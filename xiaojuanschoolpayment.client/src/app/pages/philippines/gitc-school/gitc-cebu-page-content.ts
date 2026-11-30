@@ -109,6 +109,18 @@ export const GITC_CEBU_PAGE: GitcCampusPageContent = {
     餐厅: '学生餐',
     设施: '休息区、小卖部、桑拿和淋浴间',
   },
+  videos: [
+    { name: 'campus-intro', title: 'GITC Cebu 校区介绍', description: '学校拍摄的介绍片：校内单人间、教室、餐厅、休息区、桑拿和校外公寓。', duration: '1:05', topic: '校园', shape: 'wide' },
+    { name: 'academy-lounge', title: '学习休息区', description: '教学区的学习休息区。', duration: '0:32', topic: '教室', shape: 'tall' },
+    { name: 'classroom-zone', title: '一对一教室区', description: '一对一教室所在的走廊和教室。', duration: '2:42', topic: '教室', shape: 'tall' },
+    { name: 'group-zone', title: '小组教室区', description: '小组教室和等候区。', duration: '1:45', topic: '教室', shape: 'tall' },
+    { name: 'group-class', title: '互动小组课', description: '学生和老师一起的互动课。', duration: '0:31', topic: '教室', shape: 'wide' },
+    { name: 'capsule-dorm', title: '校内胶囊单人间', description: '学校拍摄的校内宿舍：胶囊单人间、书桌和冰箱。', duration: '2:40', topic: '住宿', shape: 'wide' },
+    { name: 'off-campus-condo', title: '校外公寓和酒店', description: '学校拍摄的Mangrove Residence公寓和Sebastien Hotel，片中有不同房型；具体公寓和房间由学校安排。', duration: '5:40', topic: '住宿', shape: 'wide' },
+    { name: 'cebu-activities', title: '宿务周末活动', description: '学校拍摄的瀑布、跳岛、潜水和城市观光等活动，自愿参加，费用自付。', duration: '1:54', topic: '活动', shape: 'wide' },
+    { name: 'cebu-activities-short', title: '宿务海岛活动', description: '浮潜、跳岛和水上活动，自愿参加，费用自付。', duration: '1:01', topic: '活动', shape: 'tall' },
+  ],
+  roomVideoNames: { 'cb-capsule': 'capsule-dorm' },
   roomProfiles: [
     {
       id: 'cb-capsule', rateIds: ['cb-capsule-regular', 'cb-capsule-big'],

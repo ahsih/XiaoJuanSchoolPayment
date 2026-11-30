@@ -42,7 +42,7 @@ Hand checks against the sheet's own totals (deposit included, textbooks excluded
 - The brochure's local-fee table (deposit 5,000, flat weekly facility and utilities) and its note “Facility fee 2,000 / Electricity 3,000 per 4 weeks”: older than the dedicated sheet (user decision 2026-11-26).
 - Golf & Study package: its membership figure is printed as “$42,000” (currency unclear). Public service training, Korean university programs, online-English partnership proposals: agency or Korea-only material.
 - Junior and family camp 4/6/8-week prices with numbers in brackets (meaning not stated): only the 4-week price is shown, as adviser-quoted programs.
-- Cebu campus signboard photos (print the school website), the school map image, developer renderings of One Spatial, small (under 600 px) images, and the Iloilo and Cebu videos (not reviewed frame by frame; the dorm film carries a website watermark, its stills were cropped above it).
+- Cebu campus signboard photos (print the school website), the school map image, developer renderings of One Spatial, small (under 600 px) images, and, until 2026-11-30, the videos. Videos added 2026-11-30 after a frame check (see `docs/agents/schools/gitc.md`): the website header clips stay out by user decision, and the Cebu walk-through `1. School View with Accommodation.mp4` stays out (website watermark in every frame and a website end card).
 - The Iloilo IELTS test-venue photo (IDP logo; IDP also runs a study-abroad agency) and the name IDP on the page (2026-11-30).
 - The brochure line “Electricity & water bills: included for on-campus dormitory”: the fee sheet charges on-campus electricity and water, so the page says meals only.
 - No “No.1 TOEIC school”, “best instructor” or “100%” wording (rule 6).

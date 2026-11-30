@@ -128,6 +128,21 @@ export const GITC_SHARED_FAQS: FaqItem[] = [
 
 export const GITC_FINAL_CTA_BADGES = ['免费选校建议', '确认空房和价格', '签证与入境协助'];
 
+/**
+ * A clip in public/assets/gitc-<campus>/videos/ (720p H.264 with a jpg poster), from GITC's Drive pack. Every clip was
+ * checked at its opening and ending and sampled throughout: no contact details or other company. The dormitory film's
+ * website watermark is cropped off, and its map and website end card are cut. The 18-minute Cebu walk-through
+ * (watermark throughout, website end card, same footage as these clips) and both website header clips are left out.
+ */
+export interface GitcVideo {
+  name: string;
+  title: string;
+  description: string;
+  duration: string;
+  topic: string;
+  shape: 'wide' | 'tall';
+}
+
 /** Everything one campus page adds to the shared parts above; gitc-page-profile.ts turns it into the profile. */
 export interface GitcCampusPageContent {
   campus: GitcCampus;
@@ -163,6 +178,9 @@ export interface GitcCampusPageContent {
   campusAreas: ReadonlyArray<{ code: string; title: string; icon: string; facilities: string[] }>;
   galleryImages: ReadonlyArray<{ category: '校园' | '教室' | '住宿' | '餐厅' | '设施'; title: string; description: string; src: string }>;
   albumDescriptions: Readonly<Record<'校园' | '教室' | '住宿' | '餐厅' | '设施', string>>;
+  videos: readonly GitcVideo[];
+  /** Room profile id → name of a video showing that accommodation. */
+  roomVideoNames: Readonly<Record<string, string>>;
   roomProfiles: readonly PhRoomProfile[];
   roomGroupNotes: Readonly<Record<string, string>>;
   dormRules: ReadonlyArray<{ title: string; text: string }>;

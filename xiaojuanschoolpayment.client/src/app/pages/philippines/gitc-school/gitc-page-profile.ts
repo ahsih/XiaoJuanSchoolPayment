@@ -12,7 +12,7 @@ import {
   CIA_SIDA_TRUST_BADGES,
   type RoomRateGroup,
 } from '../cia-school/cia-page-content';
-import type { PhPageCopy, PhSchoolProfile } from '../school-page/ph-school-profile';
+import type { PhPageCopy, PhSchoolProfile, PhVideoItem, PhVideoTab } from '../school-page/ph-school-profile';
 import { GITC_2027_ARRIVAL_START, createDefaultGitcContentConfig, gitcCampusContent, type GitcCampus } from './gitc-content-config';
 import { GITC_CEBU_PAGE } from './gitc-cebu-page-content';
 import { GITC_ILOILO_PAGE } from './gitc-iloilo-page-content';
@@ -25,6 +25,7 @@ import {
   GITC_SHARED_FAQS,
   gitcOffers,
   type GitcCampusPageContent,
+  type GitcVideo,
 } from './gitc-shared-content';
 
 /** Exact database name of the GITC record that holds both campuses' photos and content revision. */
@@ -146,6 +147,18 @@ export function gitcPageProfile(campus: GitcCampus): PhSchoolProfile {
       .filter(room => room.enabled && room.group === title)
       .map(room => ({ id: room.id, label: room.label, code: room.code, location: room.location })),
   }));
+  const folder = campus === 'iloilo' ? 'gitc-iloilo' : 'gitc-cebu';
+  const albumVideo = (video: GitcVideo): PhVideoItem => ({
+    title: video.title, text: video.description, src: `/assets/${folder}/videos/${video.name}.mp4`,
+    poster: `/assets/${folder}/videos/${video.name}.jpg`, duration: video.duration, shape: video.shape,
+  });
+  const videoTabs: PhVideoTab[] = [...new Set(page.videos.map(video => video.topic))].map(topic => ({
+    label: `${topic}视频`, icon: 'videocam', items: page.videos.filter(video => video.topic === topic).map(albumVideo),
+  }));
+  const roomVideos = Object.fromEntries(Object.entries(page.roomVideoNames)
+    .map(([roomId, name]) => [roomId, page.videos.find(video => video.name === name)] as const)
+    .filter((entry): entry is readonly [string, GitcVideo] => !!entry[1])
+    .map(([roomId, video]) => [roomId, albumVideo(video)]));
   const afternoon = page.schedule.findIndex(row => row.time.startsWith(page.afternoonFrom));
   const shortName = campus === 'iloilo' ? 'GITC Iloilo' : 'GITC Cebu';
   const prefix = campus === 'iloilo' ? 'il' : 'cb';
@@ -157,12 +170,12 @@ export function gitcPageProfile(campus: GitcCampus): PhSchoolProfile {
     copy: copyFor(page),
     compactLayout: true,
     overviewFacts: page.overviewFacts,
-    videoTabs: [],
+    videoTabs,
     courseHighlights: {
       [`${prefix}-ielts-guarantee`]: { badge: '最低12周', icon: 'workspace_premium' },
       [`${prefix}-toeic-guarantee`]: { badge: '最低12周', icon: 'workspace_premium' },
     },
-    roomVideos: {},
+    roomVideos,
     gallery: {
       categories: CIA_GALLERY_CATEGORIES,
       albumCategories: ['校园', '教室', '住宿', '餐厅', '设施'],

@@ -109,6 +109,13 @@ export const GITC_ILOILO_PAGE: GitcCampusPageContent = {
     餐厅: '学生餐',
     设施: '自习室、休息区和公寓设施',
   },
+  videos: [
+    { name: 'campus-intro', title: 'GITC Iloilo 校区介绍', description: '学校拍摄的介绍片：学院校舍、教室、自习室和Avida、Mega World、One Spatial公寓。', duration: '3:46', topic: '校园', shape: 'wide' },
+    { name: 'local-class', title: 'GITC学院的课堂', description: 'GITC学院当地大学生的课堂。', duration: '0:24', topic: '校园', shape: 'wide' },
+    { name: 'local-welcome', title: 'GITC学院的大学生', description: '学院大学生在校舍前的欢迎。', duration: '0:06', topic: '校园', shape: 'wide' },
+    { name: 'one-spatial-room', title: 'One Spatial 公寓房间', description: '学校拍摄的One Spatial两居室：客厅、厨房、卫生间和卧室；具体房间由学校安排。', duration: '0:51', topic: '住宿', shape: 'tall' },
+  ],
+  roomVideoNames: { 'il-one-spatial': 'one-spatial-room' },
   roomProfiles: [
     {
       id: 'il-one-spatial', rateIds: ['il-one-spatial-single', 'il-one-spatial-single-b', 'il-one-spatial-twin', 'il-one-spatial-triple'],
