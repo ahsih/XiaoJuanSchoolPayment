@@ -207,6 +207,7 @@ export function cellaPageProfile(campus: CellaCampus): PhSchoolProfile {
     faqs: () => page.faqs.map(item => ({ ...item })),
     shows2026Prices: () => false,
     defaultContent,
+    schoolCompareId: campus === 'uni' ? 'cella-uni' : 'cella-premium',
     cloneContent: value => cloneCellaContentConfig(value, campus),
   };
 }

@@ -226,5 +226,6 @@ export const LA_MER_PAGE_PROFILE: PhSchoolProfile = {
   faqs: () => LA_MER_FAQS.map(item => ({ ...item })),
   shows2026Prices: () => false,
   defaultContent: createDefaultLaMerContentConfig,
+  schoolCompareId: 'la-mer',
   cloneContent: cloneLaMerContentConfig,
 };

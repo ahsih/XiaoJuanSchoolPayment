@@ -7,7 +7,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, RouterModule } from '@angular/router';
-import { catchError, of, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { ExchangeRateService } from '../../../services/exchange-rate.service';
 import { connectQuoteRates } from '../../../services/quote-exchange-rates';
 import { SchoolContentService } from '../../../services/school-content.service';
@@ -142,15 +142,24 @@ export class SchoolComparePageComponent implements OnInit {
       this.schoolService.getSchools({ name: source.pricingSchoolName }).pipe(
         switchMap(schools => {
           const school = schools.find(item => item.name === source.pricingSchoolName);
-          return school?.id
-            ? this.contentService.getPublished<unknown>(school.id).pipe(catchError(() => of(null)))
-            : of(null);
+          if (!school?.id) return of(null);
+          const published = this.contentService.getPublished<unknown>(school.id).pipe(catchError(() => of(null)));
+          if (!source.applyDatabasePrices) return published.pipe(map(revision => ({ revision, database: null })));
+          // Same order as the school page: database 4-week prices first, then the published revision.
+          return forkJoin({
+            revision: published,
+            database: forkJoin({
+              lessons: this.schoolService.getSchoolLessons({ schoolId: school.id, week: 4 }),
+              rooms: this.schoolService.getSchoolRooms({ schoolId: school.id, week: 4 }),
+              fees: this.schoolService.getSchoolFees({ schoolId: school.id }),
+            }).pipe(catchError(() => of(null))),
+          });
         }),
         catchError(() => of(null)),
-      ).subscribe(revision => {
-        if (!revision?.content) return;
-        source.applyPublished(revision.content);
-        this.comparison.retainValidSelections();
+      ).subscribe(loaded => {
+        if (loaded?.database) source.applyDatabasePrices?.(loaded.database.lessons, loaded.database.rooms, loaded.database.fees);
+        if (loaded?.revision?.content) source.applyPublished(loaded.revision.content);
+        if (loaded?.database || loaded?.revision?.content) this.comparison.retainValidSelections();
       });
     }
   }

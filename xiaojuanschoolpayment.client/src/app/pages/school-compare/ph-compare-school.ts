@@ -9,6 +9,7 @@ import {
   type CompareCourseOption,
   type CompareCurrency,
   type CompareGoal,
+  type CompareRates,
   type CompareRoomOption,
   type CompareSchool,
   type CompareSchoolPlan,
@@ -29,6 +30,11 @@ export interface PhCompareSchoolOptions<S extends PhCompareStudent> {
   applyConditions(student: S, conditions: CompareConditions): void;
   /** Course ids per goal, best match first; `closest` when the school has no real course of that kind. */
   goals: Partial<Record<CompareGoal, { ids: readonly string[]; closest?: boolean }>>;
+  /**
+   * The school's calculator reads `usdToCny`/`phpPerCny` from its pricing object, as its page component supplies
+   * them (Genius converts dollar-priced local fees to pesos); the comparison then hands it the live rates.
+   */
+  ratesInPricing?: boolean;
 }
 
 export class PhCompareSchool<S extends PhCompareStudent> implements CompareSchool {
@@ -76,6 +82,11 @@ export class PhCompareSchool<S extends PhCompareStudent> implements CompareSchoo
 
   createPlan(courseId: string, roomId: string): CompareSchoolPlan {
     return new PhComparePlan(this.options, courseId, roomId);
+  }
+
+  useRates(rates: CompareRates): void {
+    if (!this.options.ratesInPricing) return;
+    Object.assign(this.options.pricing, { usdToCny: rates.usdToCny, phpPerCny: rates.phpPerCny });
   }
 }
 

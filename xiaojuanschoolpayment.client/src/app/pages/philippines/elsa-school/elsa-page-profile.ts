@@ -255,5 +255,6 @@ export const ELSA_PAGE_PROFILE: PhSchoolProfile = {
   },
   shows2026Prices: () => false,
   defaultContent: createDefaultElsaContentConfig,
+  schoolCompareId: 'elsa',
   cloneContent: cloneElsaContentConfig,
 };

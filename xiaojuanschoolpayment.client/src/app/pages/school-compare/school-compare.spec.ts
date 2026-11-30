@@ -144,7 +144,13 @@ describe('Cross-school price comparison', () => {
     expect(comparison.ready).toBeFalse();
     expect(comparison.countries).toEqual(['菲律宾']);
     expect(comparison.schoolsByCity('菲律宾').map(group => `${group.city}:${group.schools.map(school => school.id).join(',')}`))
-      .toEqual(['宿务:cia,ev,cpils,cpi,cg-banilad,ibreeze', '碧瑶:pines,monol']);
+      .toEqual([
+        '宿务:cia,ev,cpils,cpi,cg-banilad,ibreeze,la-mer,cg-sparta,bcebu,btes,cboa,cella-uni,cella-premium,elsa,fella-first,'
+          + 'fella-second,genius,gitc-cebu,glc,icl,ims,iu,philinter,qq-it-park,qq-beachfront,smeag-capital,smeag-encanto,'
+          + 'target,winning-ayala,winning-ocean',
+        '碧瑶:pines,monol',
+      ]);
+    expect(new Set(createCompareSchools().map(source => source.school.id)).size).toBe(createCompareSchools().length);
     comparison.toggleSchool('pines');
     comparison.toggleSchool('monol');
     expect(comparison.selections.map(selection => selection.school.id)).toEqual(['pines', 'monol']);
@@ -163,9 +169,10 @@ describe('Cross-school price comparison', () => {
   it('starts from the same prices as each page without a published revision', () => {
     pageProviders();
     const pages = createPages();
-    expect(createCompareSchools().map(source => source.school.id))
+    expect(createCompareSchools().map(source => source.school.id).slice(0, 8))
       .toEqual(['cia', 'ev', 'cpils', 'cpi', 'cg-banilad', 'ibreeze', 'pines', 'monol']);
-    for (const source of createCompareSchools()) {
+    // The schools added later check this in their own spec under sources/.
+    for (const source of createCompareSchools().filter(item => pages[item.school.id])) {
       const page = pages[source.school.id];
       expect(source.school.rooms.map(room => `${room.id}:${room.fee}`).sort())
         .toEqual(page.roomFees.map(room => `${room.id}:${room.fee}`).sort());

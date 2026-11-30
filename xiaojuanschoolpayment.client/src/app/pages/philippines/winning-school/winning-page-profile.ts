@@ -215,6 +215,7 @@ export function winningPageProfile(campus: WinningCampus): PhSchoolProfile {
     },
     shows2026Prices: () => false,
     defaultContent,
+    schoolCompareId: campus === 'ayala' ? 'winning-ayala' : 'winning-ocean',
     cloneContent: value => winningCampusContent(value, campus),
   };
 }
