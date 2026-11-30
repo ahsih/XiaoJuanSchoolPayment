@@ -861,6 +861,11 @@ const routes: Routes = [
           import('./pages/overseas-study-tour/ireland-schools/atc/atc-school.component').then((m) => m.AtcSchoolComponent),
       },
       {
+        path: 'overseas-study-tour/ireland/emerald-cultural-institute',
+        loadComponent: () =>
+          import('./pages/overseas-study-tour/ireland-schools/emerald/emerald-school.component').then((m) => m.EmeraldSchoolComponent),
+      },
+      {
         path: 'overseas-study-tour/uk',
         loadComponent: () =>
           import('./pages/overseas-study-tour/uk-tour/uk-tour.component').then((m) => m.UkTourComponent),

@@ -820,6 +820,11 @@ export const mainNavigation: NavigationItem[] = [
             label: 'ATC Language Schools（布雷／都柏林）',
             route: '/overseas-study-tour/ireland/atc-language-schools',
           },
+          {
+            id: 'emerald-cultural-institute',
+            label: 'Emerald Cultural Institute（都柏林）',
+            route: '/overseas-study-tour/ireland/emerald-cultural-institute',
+          },
         ],
       },
       {

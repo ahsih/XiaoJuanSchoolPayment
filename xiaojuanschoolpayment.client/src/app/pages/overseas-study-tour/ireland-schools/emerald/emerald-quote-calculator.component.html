@@ -1,0 +1,103 @@
+<div class="aq">
+  <div class="aq-grid aq-student">
+    <label>学生称呼（可选）
+      <input type="text" [(ngModel)]="input.studentName" maxlength="20" placeholder="例如：张同学" />
+    </label>
+    <label>报价顾问
+      <select [(ngModel)]="consultantName"><option *ngFor="let item of consultants" [ngValue]="item.name">{{ item.name }} · {{ item.title }}</option></select>
+    </label>
+  </div>
+
+  <div class="aq-plans" [class.two]="input.plans.length > 1">
+    <section class="aq-plan" *ngFor="let plan of input.plans; let index = index; trackBy: trackIndex">
+      <header>
+        <strong>{{ input.plans.length > 1 ? planTags[index] : '报价方案' }}</strong>
+        <button type="button" class="aq-link" *ngIf="input.plans.length > 1" (click)="removePlan(index)">
+          <mat-icon>close</mat-icon>删除
+        </button>
+      </header>
+
+      <div class="aq-grid">
+        <label class="aq-wide">课程
+          <select [ngModel]="plan.course" (ngModelChange)="changeCourse(plan, $event)">
+            <optgroup *ngFor="let group of courseGroups" [label]="group.group">
+              <option *ngFor="let course of group.courses" [ngValue]="course.id">{{ course.name }}</option>
+            </optgroup>
+          </select>
+          <small>{{ courseNote(plan) }}</small>
+        </label>
+
+        <label>开课日期（周一）
+          <select [ngModel]="plan.start" (ngModelChange)="changeStart(plan, $event)">
+            <option *ngFor="let date of startsFor(plan)" [ngValue]="date">{{ dateText(date) }}</option>
+          </select>
+        </label>
+
+        <label *ngIf="!isCambridge(plan)">课程周数
+          <select [ngModel]="plan.weeks" (ngModelChange)="changeWeeks(plan, $event)">
+            <option *ngFor="let weeks of weekOptions(plan)" [ngValue]="weeks">{{ weeks }}周</option>
+          </select>
+        </label>
+        <div class="aq-fixed" *ngIf="isCambridge(plan)"><span>课程周数</span><strong>12周（固定开课）</strong></div>
+
+        <label>住宿
+          <select [ngModel]="plan.stayType" (ngModelChange)="changeStayType(plan, $event)">
+            <option ngValue="homestay">寄宿家庭（含早晚餐）</option>
+            <option ngValue="residence">学生宿舍单人间（自己做饭）</option>
+            <option ngValue="none">不需要住宿</option>
+          </select>
+        </label>
+        <ng-container *ngIf="plan.stayType !== 'none'">
+          <label *ngIf="plan.stayType === 'homestay'">房型
+            <select [(ngModel)]="plan.room">
+              <option ngValue="single">单人间 · {{ homestay.single }}欧元／周</option>
+              <option ngValue="twin">双人间（两人同住）· {{ homestay.twin }}欧元／周</option>
+            </select>
+          </label>
+          <div class="aq-fixed" *ngIf="plan.stayType === 'residence'"><span>房型</span><strong>单人间 · {{ residence.yearRound }}欧元起／周</strong></div>
+          <label>住宿周数（每周7晚）
+            <select [(ngModel)]="plan.stayWeeks"><option *ngFor="let weeks of stayWeekOptions" [ngValue]="weeks">{{ weeks }}周</option></select>
+          </label>
+          <div class="aq-checks" *ngIf="plan.stayType === 'homestay'">
+            <label class="check"><input type="checkbox" [(ngModel)]="plan.bathroom" />独立卫浴（每周加{{ homestay.bathroom }}欧元）</label>
+            <label class="check"><input type="checkbox" [(ngModel)]="plan.diet" />特殊饮食（每周加{{ homestay.diet }}欧元）</label>
+            <label class="check"><input type="checkbox" [(ngModel)]="plan.lunch" />学校热午餐券（每周{{ homestay.lunch }}欧元）</label>
+          </div>
+        </ng-container>
+
+        <label *ngIf="!isYear(plan)">考试报名
+          <select [(ngModel)]="plan.exam">
+            <option ngValue="none">暂不报考</option>
+            <option *ngFor="let exam of exams" [ngValue]="exam.id">{{ exam.name }} · {{ exam.price }}欧元</option>
+          </select>
+        </label>
+        <label>加购一对一课（小时）
+          <input type="number" min="0" step="1" [(ngModel)]="plan.individualHours" />
+        </label>
+        <label>都柏林机场接送
+          <select [(ngModel)]="plan.transfer">
+            <option ngValue="arrival">只接机</option>
+            <option ngValue="return">接机＋送机</option>
+            <option ngValue="none">不需要</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <button type="button" class="aq-add" *ngIf="input.plans.length < 2" (click)="addPlan()">
+      <mat-icon>add</mat-icon>添加方案二，并排对比（例如换课程或住宿）
+    </button>
+  </div>
+
+  <label class="check aq-shared" *ngIf="hasTransfer">
+    <input type="checkbox" [(ngModel)]="input.sharedTransfer" />和同学一起预订、拼车接送（每人每程{{ fees.transferShared }}欧元）
+  </label>
+
+  <app-uk-quote-sheet [sheet]="sheet"></app-uk-quote-sheet>
+
+  <div class="aq-actions">
+    <app-quote-image-download-button [quote]="quoteImage" [disabled]="!canExport" [previewBeforeDownload]="true"
+      label="预览／保存报价图片" buttonClass="primary-action"></app-quote-image-download-button>
+    <p *ngIf="sheet.issues.length">请先按上面的提示修改，再保存报价图片。</p>
+  </div>
+</div>

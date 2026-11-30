@@ -14,6 +14,7 @@
 /overseas-study-tour/uk/st-giles/cambridge
 /overseas-study-tour/uk/st-giles/eastbourne
 /overseas-study-tour/ireland/atc-language-schools
+/overseas-study-tour/ireland/emerald-cultural-institute
 /overseas-study-tour/singapore/canadian-education-college
 /philippines-study/cebu/elsa-international-language-school
 /philippines-study/cebu/ethos-language-school
