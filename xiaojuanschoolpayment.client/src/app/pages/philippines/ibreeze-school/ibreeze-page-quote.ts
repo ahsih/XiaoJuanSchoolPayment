@@ -63,7 +63,7 @@ const fromTemplateVisa = (value: string): IbreezeVisaType =>
  * The prices the student calculator reads, from the page's (published) course and room lists. The option lists
  * are rebuilt only when the page replaces its price lists, so the quote form's selects stay stable.
  */
-class IbreezePricesView implements IbreezeQuotePrices {
+export class IbreezePricesView implements IbreezeQuotePrices {
   private courseSource?: readonly CiaQuoteCourse[];
   private roomSource?: readonly CiaQuoteRoom[];
   private courseCache: typeof IBREEZE_COURSES = [];

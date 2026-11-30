@@ -136,7 +136,10 @@ export const ANJ_ALBUM_DESCRIPTIONS = {
  * A clip in public/assets/anj/videos/ (H.264 with a poster each). The landscape clips come from A&J's own pack; the
  * vertical ones (720×1280) from A&J's WeChat Channels folder (user 2026-11-24), whose labels name only the school and
  * the place. Its 复式套房 clip is left out: it walks through a Premium apartment and then another unit, so it cannot be
- * matched to one priced room. Check every frame of a new clip for other companies or contact details.
+ * matched to one priced room. The 学员 clips (user request 2026-11-27) come from A&J's official YouTube channel (six
+ * 2026 interview reels) and Facebook page (October 2026 graduation and monthly test, an Eco Hub presentation); each
+ * names or shows the ECO campus. Stacey's reel carries a gray mosaic over the Taiwan authorities' flag beside her name.
+ * Check every frame of a new clip for other companies or contact details.
  */
 export interface AnjVideo {
   name: string;
@@ -145,7 +148,7 @@ export interface AnjVideo {
   duration: string;
   orientation: 'landscape' | 'portrait';
   /** Hero album group. */
-  topic: '校园' | '宿舍' | '设施' | '餐厅';
+  topic: '校园' | '学员' | '宿舍' | '设施' | '餐厅';
 }
 
 export const anjVideoSrc = (video: AnjVideo) => `/assets/anj/videos/${video.name}.mp4`;
@@ -155,6 +158,36 @@ export const ANJ_VIDEOS: AnjVideo[] = [
   { name: 'campus-film', title: 'A&J ECO 校区介绍', description: '学校的宣传片：校园、课堂、宿舍和活动。', duration: '3:58', orientation: 'landscape', topic: '校园' },
   { name: 'gate', title: '学校大门', description: '从门卫室走进大门，沿主路看校园。', duration: '0:21', orientation: 'portrait', topic: '校园' },
   { name: 'public-area', title: '松林校园', description: '校园的草坪、松林、户外露台和露营区。', duration: '0:37', orientation: 'portrait', topic: '校园' },
+  { name: 'graduation', title: '10月毕业典礼', description: '2026年10月的毕业典礼，学员一个个上台领结业证书。', duration: '1:11', orientation: 'portrait', topic: '学员' },
+  {
+    name: 'interview-stacey', title: '中国台湾学员 Stacey', duration: '1:42', orientation: 'portrait', topic: '学员',
+    description: '读了3个月：一对一老师常鼓励她，小组课和各国同学交流想法（英文）。',
+  },
+  {
+    name: 'interview-kimi', title: '日本学员 Kimi', duration: '1:41', orientation: 'portrait', topic: '学员',
+    description: '读雅思课程：碧瑶气候好、设施新；日本学生少，平时也得说英语（英文）。',
+  },
+  {
+    name: 'interview-hanna', title: '韩国学员 Hanna', duration: '1:13', orientation: 'portrait', topic: '学员',
+    description: '17岁，读托福2个月：听说读写都练，开始难，后来进步了（英文）。',
+  },
+  {
+    name: 'interview-sam', title: '沙特学员 Sam', duration: '1:55', orientation: 'portrait', topic: '学员',
+    description: '心理学毕业，准备去英国读硕士：老师和管理人员都很帮忙（英文）。',
+  },
+  {
+    name: 'interview-mohammed', title: '沙特学员 Mohammed', duration: '1:01', orientation: 'portrait', topic: '学员',
+    description: '读ESL 2个月：和各国朋友只说英语，课后也出去练口语（英文）。',
+  },
+  {
+    name: 'interview-fahad', title: '沙特学员 Fahad', duration: '0:55', orientation: 'portrait', topic: '学员',
+    description: '读口语课（Speaking Accelerator）3个月：课后写作业、复习生词和课堂内容（英文）。',
+  },
+  {
+    name: 'eco-hub-presentation', title: 'Eco Hub 课堂演讲', duration: '0:35', orientation: 'landscape', topic: '学员',
+    description: 'Eco Hub 口语课（Speaking Accelerator）的学员在小组课上做英文演讲。',
+  },
+  { name: 'monthly-test', title: '每月考试', description: '2026年10月的月考：学员和老师都要考，有笔试，也有戴耳机在电脑上考。', duration: '0:35', orientation: 'portrait', topic: '学员' },
   { name: 'dorm-area', title: '宿舍楼', description: '宿舍楼外观、楼梯和走廊。', duration: '0:36', orientation: 'portrait', topic: '宿舍' },
   { name: 'deluxe-single', title: 'Deluxe 单人间', description: '走一圈看 Deluxe 单人间。', duration: '1:05', orientation: 'landscape', topic: '宿舍' },
   { name: 'deluxe-single-tour', title: 'Deluxe 单人间实拍', description: '床、书桌、冰箱、梳妆台和卫生间。', duration: '0:43', orientation: 'portrait', topic: '宿舍' },

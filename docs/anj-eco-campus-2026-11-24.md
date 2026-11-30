@@ -22,8 +22,19 @@ asked to update the Baguio A&J page from it.
 - 14 vertical clips (720×1280) from A&J's WeChat Channels folder (user, 2026-11-24): gate, campus lawns, dorm
   building, Deluxe single, twin and triple, Villa, gym, indoor sports hall, golf range, camping area, store, cafe and
   dining hall, meals. Their overlays name only 碧瑶A&J and the place; no other company, contact or end card. The hero
-  album groups all clips as 校园／宿舍／设施／餐厅. The channel's 复式套房 clip is not used: it walks through a Premium
+  album groups all clips as 校园／学员／宿舍／设施／餐厅. The channel's 复式套房 clip is not used: it walks through a Premium
   apartment and then another unit, so it cannot be matched to one priced room.
+- 学员 clips (user request 2026-11-27: more videos from the school's official YouTube and Facebook that build trust).
+  Sources: YouTube channel "A&J e-Edu English Academy in Baguio" and the Facebook page AJeEduDC. Used, re-encoded to
+  720p H.264 with posters: the 2026 interview reels of Stacey, Kimi, Hanna, Sam, Mohammed and Fahad (each labelled
+  A&J ECO CAMPUS or filmed at a place that matches the campus photos), the October 2026 graduation and monthly test
+  (both in the ECO dining hall) and an Eco Hub Speaking Accelerator presentation. Stacey's reel shows the Taiwan
+  authorities' flag beside her name from 8 s to the end; it is covered with a gray mosaic. The stickers "TOEFL" and
+  "IELTS" in two reels are the school's own course labels, not exam logos. Left out: Ian's reel (he lists Taiwan among
+  countries), Mina's presentation (her slides show the Threads logo and Taiwan statistics), the teacher-training reel
+  (not clearly filmed at the ECO campus), the Speaking Road Map videos (first-month baseline recordings, no progress
+  shown yet), the 2025-and-older Main Campus, Korean-language and BESA fam-tour videos, and the two long school films,
+  which repeat the existing campus film.
 - The page has the optional 报名优惠 section above the quote (ANJ_OFFERS in anj-page-content.ts, 优惠 tab). Each
   card hides itself after its last arrival date. The 在校续读 card (students already at A&J extending) is text only.
 - 15 room prices do not fit the template's one-row price table on wide screens, so `anj-school-page.component.css`

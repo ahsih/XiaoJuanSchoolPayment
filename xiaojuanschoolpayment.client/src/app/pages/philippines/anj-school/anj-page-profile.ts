@@ -188,7 +188,7 @@ const shortVideo = (item: AnjVideo): CiaShortVideo => ({
   ...(item.orientation === 'landscape' ? { shape: 'wide' as const } : {}),
 });
 
-const ANJ_VIDEO_TOPICS: ReadonlyArray<AnjVideo['topic']> = ['校园', '宿舍', '设施', '餐厅'];
+const ANJ_VIDEO_TOPICS: ReadonlyArray<AnjVideo['topic']> = ['校园', '学员', '宿舍', '设施', '餐厅'];
 const ANJ_VIDEO_TABS: PhVideoTab[] = ANJ_VIDEO_TOPICS.map(topic => ({
   label: `${topic}视频`,
   icon: 'videocam',

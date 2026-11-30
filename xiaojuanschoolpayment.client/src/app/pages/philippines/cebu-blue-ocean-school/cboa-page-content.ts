@@ -341,7 +341,7 @@ export const CBOA_PRACTICAL_GUIDES: CampusPracticalGuide[] = [
       { label: '洗衣烘干', value: '每次200比索，最多7公斤' },
       { label: '学生证补办', value: '170比索' },
     ],
-    note: '教材按实际购买结算；报价里按学校价目表预估。',
+    note: '教材按实际购买结算，报价里的教材费为预估。',
   },
 ];
 

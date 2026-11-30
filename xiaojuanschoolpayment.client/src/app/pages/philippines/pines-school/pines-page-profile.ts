@@ -273,5 +273,6 @@ export const PINES_PAGE_PROFILE: PhSchoolProfile = {
   faqs: () => PINES_FAQS.map(item => ({ ...item })),
   shows2026Prices: pinesListsTwoPriceYears,
   defaultContent: createDefaultPinesContentConfig,
+  schoolCompareId: 'pines',
   cloneContent: clonePinesContentConfig,
 };
