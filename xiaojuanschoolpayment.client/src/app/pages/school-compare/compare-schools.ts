@@ -26,7 +26,9 @@ import { syncSingleCoursePrices } from '../philippines/school-page/course-price-
 import { EvPageStudent, type EvQuotePricing } from '../philippines/ev-school/ev-page-quote';
 import { PhCompareSchool } from './ph-compare-school';
 import type { CompareSchoolSource } from './school-compare';
+import { createAnjCompareSource } from './sources/anj';
 import { createBCebuCompareSource } from './sources/bcebu';
+import { createBeciCityCompareSource, createBeciEopCompareSource, createBeciSpartaCompareSource } from './sources/beci';
 import { createBtesCompareSource } from './sources/btes';
 import { createCboaCompareSource } from './sources/cboa';
 import { createCellaPremiumCompareSource, createCellaUniCompareSource } from './sources/cella';
@@ -37,8 +39,10 @@ import { createGeniusCompareSource } from './sources/genius';
 import { createGitcCebuCompareSource } from './sources/gitc-cebu';
 import { createGlcCompareSource } from './sources/glc';
 import { createImsCompareSource } from './sources/ims';
+import { createJicChallengerCompareSource, createJicPremiumCompareSource } from './sources/jic';
 import { createIclCompareSource, createIuCompareSource } from './sources/iu-icl';
 import { createLaMerCompareSource } from './sources/la-mer';
+import { createMonolSpartaCompareSource } from './sources/monol-sparta';
 import { createPhilinterCompareSource } from './sources/philinter';
 import { createQqBeachFrontCompareSource, createQqItParkCompareSource } from './sources/qq';
 import { createSmeagCapitalCompareSource } from './sources/smeag-capital';
@@ -416,5 +420,13 @@ export function createCompareSchools(): CompareSchoolSource[] {
     createTargetCompareSource(),
     createWinningAyalaCompareSource(),
     createWinningOceanCompareSource(),
+    // Baguio, added 2026-12-01.
+    createMonolSpartaCompareSource(),
+    createAnjCompareSource(),
+    createBeciEopCompareSource(),
+    createBeciSpartaCompareSource(),
+    createBeciCityCompareSource(),
+    createJicChallengerCompareSource(),
+    createJicPremiumCompareSource(),
   ];
 }

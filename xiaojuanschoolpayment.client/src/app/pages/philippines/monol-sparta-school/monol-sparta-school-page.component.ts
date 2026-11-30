@@ -7,21 +7,9 @@ import { SchoolLessonDTO } from '../../../../interfaces/school-lessons.dto';
 import { SchoolRoomDTO } from '../../../../interfaces/school-rooms.dto';
 import { PH_SCHOOL_PAGE_IMPORTS, PhSchoolPageComponent } from '../school-page/ph-school-page.component';
 import type { PhSchoolProfile } from '../school-page/ph-school-profile';
+import { applyMonolSpartaDatabasePrices, MONOL_SPARTA_SCHOOL_NAMES } from './monol-sparta-database-prices';
 import { MonolSpartaPageStudent, MonolSpartaPlanComparison, MonolSpartaQuote } from './monol-sparta-page-quote';
 import { MONOL_SPARTA_PAGE_PROFILE } from './monol-sparta-page-profile';
-
-/** Database school names, newest first; the seed renames older records to the first one. */
-const MONOL_SPARTA_SCHOOL_NAMES = ['菲律宾碧瑶MONOL斯巴达校区', 'MONOL Sparta Campus', 'MONOL Sparta'];
-
-/** Database course and room names (the seed's English lookup names) to the content document's ids. */
-const COURSE_IDS: Record<string, string> = { 'booster esl': 'booster-esl', 'master ielts': 'master-ielts' };
-const ROOM_IDS: Record<string, string> = {
-  'premium single room': 'premium-single-room',
-  'standard single room': 'standard-single-room',
-  'semi single room': 'semi-single-room',
-  'double room': 'double-room',
-  'triple room': 'triple-room',
-};
 
 @Component({
   selector: 'app-cia-school',
@@ -51,18 +39,6 @@ export class MonolSpartaSchoolPageComponent extends PhSchoolPageComponent<MonolS
 
   /** The database still supplies 4-week prices; names, schedules and notes come from the content document. */
   protected override applyPricingData(lessons: SchoolLessonDTO[], rooms: SchoolRoomDTO[], fees: SchoolFeeDTO[]): void {
-    for (const lesson of lessons.filter(item => item.week === 4 && item.price > 0)) {
-      const course = this.courseFees.find(item => item.id === COURSE_IDS[lesson.name.trim().toLowerCase()]);
-      if (course) {
-        course.tuition = lesson.price;
-        course.tuition2027 = lesson.price;
-      }
-    }
-    for (const room of rooms.filter(item => item.week === 4 && item.price > 0)) {
-      const option = this.roomFees.find(item => item.id === ROOM_IDS[room.name.trim().toLowerCase()]);
-      if (option) option.fee = room.price;
-    }
-    const registration = fees.find(item => item.name === '注册费')?.fee;
-    if (registration !== undefined) this.registrationFee = registration;
+    applyMonolSpartaDatabasePrices(this, lessons, rooms, fees);
   }
 }

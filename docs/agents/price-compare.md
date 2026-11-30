@@ -2,6 +2,10 @@
 
 Moved verbatim from AGENTS.md on 2026-11-26 to keep that file small. Record new decisions about this topic here; AGENTS.md holds only rules that apply to every task.
 
+## Baguio batch (2026-12-01)
+
+Added the Baguio schools on the shared template the same way: MONOL Sparta (`monol-sparta.ts`, database prices through the pure `monol-sparta-database-prices.ts` its page also uses), A&J (`anj.ts`), BECI EOP, Sparta and City (`beci.ts`; City leaves out its two-person pair rooms, as its page's 方案对比 does for one person) and JIC Challenger and Premium (`jic.ts`). Wales and HELP Longlong are not on the shared template and are not compared.
+
 ## Cebu batch (2026-11-30)
 
 The comparison now lists every Cebu school on the shared template except CIEC (a junior and family school; the comparison's goals are adult courses). The schools added on 2026-11-30 keep one source file each in `src/app/pages/school-compare/sources/` (campuses of one school share a file: `cella.ts`, `fella.ts`, `iu-icl.ts`, `qq.ts`, `winning.ts`) with its own spec next to it that checks the comparison against that school's page in the four standard scenarios. `compare-schools.ts` only imports them and lists them in `createCompareSchools()`. Each page profile sets `schoolCompareId`, so its quote links to the comparison (GITC only for the Cebu campus).

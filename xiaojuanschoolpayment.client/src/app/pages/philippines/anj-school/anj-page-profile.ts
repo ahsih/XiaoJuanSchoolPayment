@@ -288,5 +288,6 @@ export const ANJ_PAGE_PROFILE: PhSchoolProfile = {
   faqs: () => ANJ_FAQS.map(item => ({ ...item })),
   shows2026Prices: () => false,
   defaultContent: createDefaultAnjContentConfig,
+  schoolCompareId: 'anj',
   cloneContent: cloneAnjContentConfig,
 };

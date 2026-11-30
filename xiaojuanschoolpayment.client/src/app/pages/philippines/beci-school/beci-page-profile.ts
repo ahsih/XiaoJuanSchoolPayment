@@ -230,5 +230,6 @@ export function beciPageProfile(campus: BeciCampus): PhSchoolProfile {
     shows2026Prices: () => false,
     defaultContent,
     cloneContent: value => beciCampusContent(value, campus),
+    schoolCompareId: campus === 'eop' ? 'beci-eop' : campus === 'sparta' ? 'beci-sparta' : 'beci-city',
   };
 }
