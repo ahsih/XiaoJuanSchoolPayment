@@ -336,9 +336,14 @@ export const mainNavigation: NavigationItem[] = [
             route: '/philippines-study/cebu/stargate-global-education',
           },
           {
-            id: 'winning-english-academy',
-            label: '菲律宾宿务Winning English Academy',
-            route: '/philippines-study/cebu/winning-english-academy',
+            id: 'winning-ayala-campus',
+            label: '菲律宾宿务Winning Ayala校区',
+            route: '/philippines-study/cebu/winning-ayala-campus',
+          },
+          {
+            id: 'winning-ocean-campus',
+            label: '菲律宾宿务Winning Ocean校区',
+            route: '/philippines-study/cebu/winning-ocean-campus',
           },
           {
             id: 'glant',
@@ -409,6 +414,11 @@ export const mainNavigation: NavigationItem[] = [
             id: 'cebu-blue-ocean-academy',
             label: '菲律宾宿务Cebu Blue Ocean Academy',
             route: '/philippines-study/cebu/cebu-blue-ocean-academy',
+          },
+          {
+            id: 'gitc-cebu-campus',
+            label: '菲律宾宿务GITC College语言学校（Cebu校区）',
+            route: '/philippines-study/cebu/gitc-cebu-campus',
           },
           {
             id: 'cella-premium-campus',
