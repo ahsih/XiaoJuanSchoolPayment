@@ -68,6 +68,7 @@ import type { PhCompareFocus, PhPlanComparison } from './ph-plan-compare';
 import type { PhSchoolQuote } from './ph-school-quote';
 import type {
   PhAlbumCategory,
+  PhCampCard,
   PhOfferCard,
   PhPageStudent,
   PhRoomProfile,
@@ -313,6 +314,14 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     return this.offerCards.filter(card => (!card.until || today < card.until)
       && (!card.promotionIds?.length || card.promotionIds.some(id => this.promotions.some(rule => rule.id === id && rule.enabled))));
+  }
+  private readonly campCards = this.profile.camps ?? [];
+  /** Group camps after the quote that have not started yet (profile.camps; BTES). */
+  get visibleCamps(): readonly PhCampCard[] {
+    if (!this.campCards.length) return this.campCards;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return this.campCards.filter(card => !card.until || today < card.until);
   }
   readonly ieltsComputerExamDates2027 = this.profile.ieltsComputerExamDates2027;
   readonly courseDetailGuides = this.profile.courseDetailGuides;

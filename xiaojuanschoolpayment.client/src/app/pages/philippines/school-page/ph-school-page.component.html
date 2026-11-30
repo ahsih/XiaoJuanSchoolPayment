@@ -1286,6 +1286,33 @@
       <p class="section-reference-note" *ngIf="copy.referenceNote"><mat-icon>info</mat-icon>{{ copy.referenceNote }}</p>
     </section>
 
+    <!-- School-only (profile.camps, BTES): group camps with fixed dates and an all-in price, outside the quote; a camp hides itself from its first day. -->
+    <section class="cia-section school-camps" id="camps" *ngIf="copy.camps && visibleCamps.length" aria-labelledby="school-camps-title">
+      <div class="section-heading">
+        <span class="section-eyebrow">{{ copy.camps.eyebrow }}</span>
+        <h2 id="school-camps-title">{{ copy.camps.title }}</h2>
+        <p>{{ copy.camps.intro }}</p>
+      </div>
+      <div class="camp-grid">
+        <article class="camp-card" *ngFor="let camp of visibleCamps">
+          <img *ngIf="camp.image" [src]="camp.image" [alt]="camp.imageAlt || camp.title" loading="lazy" decoding="async" />
+          <div class="camp-body">
+            <div class="camp-head">
+              <h3>{{ camp.title }}</h3>
+              <span class="camp-badge" *ngIf="camp.badge">{{ camp.badge }}</span>
+            </div>
+            <p class="camp-dates"><mat-icon>event</mat-icon>{{ camp.dates }}</p>
+            <strong class="camp-price">{{ camp.price }}</strong>
+            <dl class="camp-facts">
+              <div *ngFor="let fact of camp.facts"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
+            </dl>
+          </div>
+        </article>
+      </div>
+      <p class="offer-note" *ngIf="copy.camps.note"><mat-icon>info</mat-icon>{{ copy.camps.note }}</p>
+      <p class="section-reference-note" *ngIf="copy.referenceNote"><mat-icon>info</mat-icon>{{ copy.referenceNote }}</p>
+    </section>
+
     <section class="cia-section sida-cia-section" id="service-process">
       <div class="sida-cia-heading">
         <span>{{ copy.sida.eyebrow }}</span>
