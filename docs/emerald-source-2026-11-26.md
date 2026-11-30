@@ -57,10 +57,28 @@ Leaflet level columns are partly ambiguous (Intensive Plus Communication A2–C1
 
 最好的位置, 最高质量, 国家最高标准, 最具公信力, 学生可保证住宿, 受顶尖的人力招聘机构推荐, "唯一基准" (policy wording, only after checking QQI), named or specific score targets as promises.
 
-## Open questions (2026-11-26)
+## Price lists (received 2026-11-30)
 
-1. **Price list missing:** course prices by week tiers (2026 and 2027), registration fee, accommodation prices and placement fee, airport transfer, medical insurance, exam fees, materials, summer/peak supplements, Christmas closure, public holidays, minimum weeks. No quote calculator or price table until it arrives.
-2. Course start dates for "fixed" courses (Academic, Cambridge, teacher courses).
-3. Whether the mp4 in the same folder is Emerald's.
-4. Whether to show the teacher courses at all (our students are mostly not teachers).
-5. Photos: leaflet photos are the school's own; extract and check each (no contacts, no peers).
+`2027 Emerald Adult Price List.pdf` (9 pages) is the source of every price on the page. `Emerald Price List 2026 Adult.pdf` was received too but is not used: the page quotes only 2027 starts. Both now sit in the WeChat `msg/file/2026-11/` folder (the temp folder was cleared).
+
+- 1–24 weeks, euros per week for all weeks at the tier of the total: Integrated English 20 h (GEN1), Cambridge (GEN5A) and IELTS (GEN5B) 390 / 365 / 340 (1–4, 5–11, 12–24 weeks); Integrated English + 5 individual (GEN2) 810 / 775 / 750; 26 h courses Speaking Skills (GEN4), Examination/IELTS (GEN6), Business (GEN7), EAP (GEN8) 485 / 455 / 430. Individual tuition (GEN3) 95 per hour.
+- Academic Year: AYP1 (20 h) 25 wk 6,600, extra week 255, 35 wk 9,100, extra week 250; AYP2 (26 h afternoon) 8,720 / 345 / 12,050 / 340; AYP3 (average 23 h) 7,675 / 300 / 10,570 / 295. Page reads "extra week" under 25 weeks as each week from 26 to 34.
+- Specialised (leaflet: 21+): Personal Intensive 30 / 25 / 20 individual hours 2,430 / 2,050 / 1,660 per week; Intensive Combined (20 group + 10 individual) 1,220 per week. Teacher courses SPC5/7/8/9 550 per week (dates p. 6), not on the page. English Plus Internship: price on request.
+- Included: 60-minute lessons, teaching materials (textbook not included), study centre and Wi-Fi, welcome kit, pre-course assessment, diploma, social programme, student engagement platform. Not included: registration 100, textbooks 55, non-EU bank charges 35, medical insurance (long-term non-EU) 170 per year, PEL under TrustEd rules (no amount). Non-EU Academic Year bookings: register for an exam, 180 exam deposit; insurance added automatically.
+- Homestay half board: single 300, twin sharing 275 (subject to availability), extra night 45; supplements diet 45, hot lunch voucher 65, private bathroom 80, Christmas (2 weeks) 75, summer 40 per week. Residence self-catering single: year-round (January–early June, September–December) from 395, summer (June–August) from 415; 150 deposit on arrival. Placement fee 100 on every accommodation. Homestay arrivals Saturday or Sunday, residence Sunday only. Accommodation change fee 100.
+- Transfer 115 each way, shared 70 per student each way.
+- Exams: FCE 265, CAE 265, IELTS 240, TOEIC from 195, Oxford Test of English 195 (module 75). Cambridge 2027: 15 March–4 June and 20 September–10 December (12 weeks, provisional, minimum numbers), exams 5 June and 11 December. IELTS courses from target 5.5 with an entrance test; GEN4 needs A2; GEN7/GEN8 need B2.
+- Dates: courses any Monday at 9:00; on a Monday public holiday start Tuesday. Closed 1 Jan, 1 Feb, 17 Mar, 29 Mar, 3 May, 7 Jun, 2 Aug, 25 Oct and 19 Dec 2027–3 Jan 2028; public holidays non-refundable.
+- Terms used on the page: postponement once free with 14 days' written notice, then 200; visa refusal refund minus 265 within 20 days with written proof; IRP registration 300 for non-EU courses over 12 weeks; Stamp 2 work 20 h/week, 40 h/week 15 Dec–15 Jan and June–September; holidays for long-term students (25 weeks: 2 periods, minimum 2 weeks, not in the first 8 weeks); no beginner class (free pre-course assessment, private lessons for beginners); credit card 3%. Agency-facing terms (booking deposit, group allocation deadlines, cancellation scales) are not published.
+
+## Decisions (user, 2026-11-30)
+
+1. Christmas closure: the two closed weeks count as normal course weeks (no extension), 2027 prices.
+2. Summer homestay supplement: follow the price table (1–11-week bookings, June–September), not the terms' July–August wording.
+3. PEL amount: not printed; quotes and the page say 请咨询顾问.
+4. Textbook: 55 per book, bought again at each change of book depending on the student.
+
+## Open questions
+
+1. Teacher courses and internship: show them or not (proposed: not).
+2. Whether the mp4 (`d0a0c76e22eb803048bd546204bdf375.mp4`) was Emerald's; it is no longer in the temp folder.

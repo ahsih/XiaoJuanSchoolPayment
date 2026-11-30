@@ -288,6 +288,7 @@ var sitemapEntries = new (string Path, string ChangeFrequency, string Priority)[
   ("/overseas-study-tour/uk/st-giles/cambridge", "monthly", "0.8"),
   ("/overseas-study-tour/uk/st-giles/eastbourne", "monthly", "0.8"),
   ("/overseas-study-tour/ireland/atc-language-schools", "monthly", "0.8"),
+  ("/overseas-study-tour/ireland/emerald-cultural-institute", "monthly", "0.8"),
   ("/overseas-study-tour/singapore/canadian-education-college", "monthly", "0.8"),
   ("/philippines-study/cebu/elsa-international-language-school", "monthly", "0.8"),
   ("/philippines-study/cebu/ethos-language-school", "monthly", "0.8"),

@@ -57,6 +57,12 @@ export const SEO_PAGES: Record<string, SeoPage> = {
     keywords: 'ATC Language Schools, ATC语言学校, 爱尔兰语言学校, 爱尔兰游学, 都柏林语言学校, 布雷语言学校, 爱尔兰半工半读, ATC报价',
     image: '/assets/atc/bray-aerial.webp',
   },
+  '/overseas-study-tour/ireland/emerald-cultural-institute': {
+    title: '爱尔兰Emerald语言学校（爱蒙路学院）｜都柏林课程住宿费用与在线报价',
+    description: 'Emerald Cultural Institute 位于都柏林南城，2026年进入首批TrustEd Ireland质量标章名单；成人英语课程1周起报、每周一开课；查看2027年学费、寄宿家庭和学生宿舍价格、学年课程半工半读，在线计算费用并保存报价图片。',
+    keywords: 'Emerald Cultural Institute, 爱蒙路学院, Emerald语言学校, 爱尔兰语言学校, 都柏林语言学校, 爱尔兰游学, 爱尔兰半工半读, TrustEd Ireland',
+    image: '/assets/emerald/campus-street.webp',
+  },
   '/overseas-study-tour/uk/st-giles': {
     title: '英国St Giles语言学校｜伦敦、布莱顿、剑桥、伊斯特本5个校区与青少年夏校',
     description: 'St Giles International 1955年创办，英国有伦敦中心、伦敦海格特、布莱顿、剑桥和伊斯特本5个全年校区，暑期另有6个青少年全包夏校和亲子课程。对比各校区年龄、规模、住宿和费用，在线计算夏校报价；思达启航提供英国游学选校与报名咨询。',

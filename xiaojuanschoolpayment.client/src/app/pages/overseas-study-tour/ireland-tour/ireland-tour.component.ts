@@ -59,6 +59,13 @@ export class IrelandTourComponent {
         text: '1973年创办的爱尔兰语言学校，海边小镇布雷和都柏林市中心两个校区；成人英语课程1周起报、每周一开课，25周课程可半工半读。',
         tags: ['成人16／17岁起', '1周起报', '寄宿家庭／学校公寓', '25周半工半读'],
       },
+      {
+        name: 'Emerald Cultural Institute（都柏林）',
+        route: '/overseas-study-tour/ireland/emerald-cultural-institute',
+        image: '/assets/emerald/campus-street.webp',
+        text: '都柏林南城维多利亚式宅邸里的语言学校，2026年进入首批TrustEd Ireland质量标章名单；成人英语课程1周起报、每周一开课，25–35周学年课程可半工半读。',
+        tags: ['18岁以上', '1周起报', '寄宿家庭／学生宿舍', '学年课程半工半读'],
+      },
     ],
     sources: [
       { label: 'Education in Ireland', url: 'https://www.educationinireland.com/en/' },
