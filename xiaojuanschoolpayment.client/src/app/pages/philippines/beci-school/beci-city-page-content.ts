@@ -2,7 +2,7 @@
 // orientation guide, the 2026 price list and the photos and campus film in BECI's Drive pack. Read by
 // beci-page-profile.ts. Keep it pure data (no Angular, DOM or storage). Never add the school's phone, address, website
 // or social accounts.
-import type { BeciCampusPageContent } from './beci-shared-content';
+import { BECI_THREE_CAMPUSES_VIDEO, type BeciCampusPageContent } from './beci-shared-content';
 
 const img = (file: string) => `assets/beci-city/${file}.webp`;
 const SERVICE = '每周可预约1次深度打扫（含换床单）；工作日日常简单打扫（学校安排）';
@@ -116,6 +116,8 @@ export const BECI_CITY_PAGE: BeciCampusPageContent = {
   },
   videos: [
     { name: 'campus-film', title: 'BECI City 校区介绍', description: '学校的宣传片：教学区、学习空间、餐厅和房型。', duration: '2:48', topic: '校园' },
+    BECI_THREE_CAMPUSES_VIDEO,
+    { name: 'unlimited-esl', title: 'Unlimited ESL 课程', description: '学校拍摄的 Unlimited ESL 介绍：一名学员一天里的一对一课和小组课。每天的课数、科目和时间以学校实际安排为准。', duration: '1:20', topic: '课程' },
   ],
   roomVideoNames: {},
   roomProfiles: [
