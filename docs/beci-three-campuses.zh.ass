@@ -1,0 +1,38 @@
+[Script Info]
+; Chinese subtitles for BECI's three-campus film (YouTube Ev7XeXdk198), burned into
+; xiaojuanschoolpayment.client/public/assets/beci-eop/videos/three-campuses.mp4.
+; Times are in the original YouTube clip; the encode applies them before cutting 84.63-85.92.
+; Translated from the school's own English captions; wording avoids absolute claims (rule 6).
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: zh,Microsoft YaHei,64,&H00FFFFFF,&H00FFFFFF,&H8C000000,&H8C000000,1,0,0,0,100,100,0,0,3,10,0,2,120,120,330,134
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:06.20,0:00:10.40,zh,,0,0,0,,选择在哪里学英语，也是在选择你想要的学习体验。
+Dialogue: 0,0:00:10.40,0:00:16.60,zh,,0,0,0,,在 BECI，三个校区的学习和生活方式各不相同。
+Dialogue: 0,0:00:16.60,0:00:20.40,zh,,0,0,0,,EOP 校区注重自然的英语沉浸。
+Dialogue: 0,0:00:20.40,0:00:25.90,zh,,0,0,0,,校园被自然环境环绕，英语就是日常生活的一部分：
+Dialogue: 0,0:00:25.90,0:00:29.30,zh,,0,0,0,,在交谈中、在公共空间里、在来自各国的同学之间。
+Dialogue: 0,0:00:29.30,0:00:33.50,zh,,0,0,0,,这里有开放的户外学习空间，环境更安静，
+Dialogue: 0,0:00:33.50,0:00:38.50,zh,,0,0,0,,自信心会随着时间更自然地建立起来。
+Dialogue: 0,0:00:38.80,0:00:42.50,zh,,0,0,0,,斯巴达校区管理更规律，学习强度更高，
+Dialogue: 0,0:00:42.50,0:00:44.70,zh,,0,0,0,,适合目标明确的学员，
+Dialogue: 0,0:00:44.70,0:00:47.10,zh,,0,0,0,,尤其是准备雅思、托业等考试的学员。
+Dialogue: 0,0:00:47.10,0:00:50.70,zh,,0,0,0,,这里的一天围绕专注学习展开：
+Dialogue: 0,0:00:50.70,0:00:55.90,zh,,0,0,0,,自习空间、有安排的作息，以及帮助你保持节奏的管理方式；
+Dialogue: 0,0:00:55.90,0:00:59.90,zh,,0,0,0,,同时，需要时进城也很方便。
+Dialogue: 0,0:00:59.90,0:01:05.30,zh,,0,0,0,,City 校区的安排更灵活。
+Dialogue: 0,0:01:05.30,0:01:09.20,zh,,0,0,0,,三个校区中，只有这里开设 Native ESL 外教课程，
+Dialogue: 0,0:01:09.20,0:01:13.70,zh,,0,0,0,,课程围绕真实生活中的交流展开。
+Dialogue: 0,0:01:13.70,0:01:16.30,zh,,0,0,0,,校区位于市中心，生活很方便。
+Dialogue: 0,0:01:16.30,0:01:22.60,zh,,0,0,0,,每个校区的日常生活都注重舒适和平衡：
+Dialogue: 0,0:01:22.60,0:01:27.20,zh,,0,0,0,,从一起用餐，到学习、休息和交朋友的空间。
+Dialogue: 0,0:01:29.40,0:01:32.90,zh,,0,0,0,,所以，关键不在于哪个校区更好，
+Dialogue: 0,0:01:32.90,0:01:37.60,zh,,0,0,0,,而在于哪个校区更适合你。
