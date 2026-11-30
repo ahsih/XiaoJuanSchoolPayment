@@ -236,8 +236,8 @@ const routes: Routes = [
       {
         path: 'philippines-study/cebu/target-global-english-academy',
         loadComponent: () =>
-          import('./pages/philippines/target-school/target-school.component').then(
-            (m) => m.TargetSchoolComponent,
+          import('./pages/philippines/target-school/target-school-page.component').then(
+            (m) => m.TargetSchoolPageComponent,
           ),
       },
       {
@@ -264,9 +264,12 @@ const routes: Routes = [
       {
         path: 'philippines-study/cebu/qqenglish-beachfront-campus',
         loadComponent: () =>
-          import(
-            './pages/philippines/qqenglish-beachfront-school/qqenglish-beachfront-school.component'
-          ).then((m) => m.QqenglishBeachfrontSchoolComponent),
+          import('./pages/philippines/qq-school/qq-beachfront-school.component').then((m) => m.QqBeachfrontSchoolComponent),
+      },
+      {
+        path: 'philippines-study/cebu/qqenglish-it-park-campus',
+        loadComponent: () =>
+          import('./pages/philippines/qq-school/qq-it-park-school.component').then((m) => m.QqItParkSchoolComponent),
       },
       {
         path: 'philippines-study/cebu/stargate-global-education',
@@ -677,7 +680,7 @@ const routes: Routes = [
       {
         path: 'philippines-study/iloilo/mk-language-training-center',
         loadComponent: () =>
-          import('./pages/philippines/mk-school/mk-school.component').then((m) => m.MkSchoolComponent),
+          import('./pages/philippines/mk-school/mk-school-page.component').then((m) => m.MkSchoolPageComponent),
       },
       {
         path: 'philippines-study/iloilo',
@@ -831,6 +834,13 @@ const routes: Routes = [
         loadComponent: () =>
           import('./pages/overseas-study-tour/ireland-tour/ireland-tour.component').then(
             (m) => m.IrelandTourComponent,
+          ),
+      },
+      {
+        path: 'overseas-study-tour/ireland/babel-academy-of-english',
+        loadComponent: () =>
+          import('./pages/overseas-study-tour/ireland-schools/babel-academy/babel-academy.component').then(
+            (m) => m.BabelAcademyComponent,
           ),
       },
       {
