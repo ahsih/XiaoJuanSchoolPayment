@@ -149,6 +149,7 @@ describe('Cross-school price comparison', () => {
           + 'fella-second,genius,gitc-cebu,glc,icl,ims,iu,philinter,qq-it-park,qq-beachfront,smeag-capital,smeag-encanto,'
           + 'target,winning-ayala,winning-ocean',
         '碧瑶:pines,monol,monol-sparta,anj,beci-eop,beci-sparta,beci-city,jic-challenger,jic-premium',
+        '克拉克:cip,help-clark,hana,we',
       ]);
     expect(new Set(createCompareSchools().map(source => source.school.id)).size).toBe(createCompareSchools().length);
     comparison.toggleSchool('pines');

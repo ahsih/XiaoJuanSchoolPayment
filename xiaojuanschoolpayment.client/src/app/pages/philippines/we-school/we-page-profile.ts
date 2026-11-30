@@ -250,7 +250,7 @@ export const WE_PAGE_PROFILE: PhSchoolProfile = {
   ieltsResults: [],
   studentReviews: [],
   reviewPath: '',
-  schoolCompareId: undefined,
+  schoolCompareId: 'we',
   holidayCalendars: WE_HOLIDAY_CALENDARS,
   ieltsComputerExamDates2027: [],
   studentCareServices: [],
