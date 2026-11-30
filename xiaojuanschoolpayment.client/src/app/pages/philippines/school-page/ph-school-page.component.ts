@@ -35,6 +35,7 @@ import type { QuoteImageCardData } from '../../../components/quote-image-types';
 import type { CtaConsultant } from '../cia-school/cia-page-content';
 import { consultantsInTodaysOrder, quoteContactCard } from '../../../components/sida-consultants';
 import { canShareVideo, videoShareLabel, videoSharePath, videoShareTitle, VideoShareShape } from '../../../components/video-share';
+import { markVideoShareHint } from '../../../components/video-share-hint';
 import {
   CiaContentConfig,
   CiaExtraNightRate,
@@ -584,14 +585,24 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   private videoShareNoticeTimer?: ReturnType<typeof setTimeout>;
 
   /**
-   * Sends one video on its own: the phone's share menu where the browser has one, otherwise the link is copied.
-   * The shared page shows only the video and our consultants, never the school's name.
+   * Sends one video on its own. The shared page shows only the video and our consultants, never the school's name.
+   * - Inside WeChat (its browser and the mini program's web-view) a page can neither open WeChat's share sheet nor
+   *   rely on navigator.share, which iPhone WeChat exposes but never answers (the button did nothing, user report
+   *   2026-11-30). So the video page opens with a full page load, which makes it the page WeChat's own ··· menu
+   *   forwards, and shows a one-time hint pointing there.
+   * - Elsewhere: the phone's share menu where the browser has one, otherwise the link is copied; a copy that never
+   *   answers falls back to showing the link.
    */
   async shareVideo(video: { src: string; poster?: string | null; title?: string; shape?: VideoShareShape }, event?: Event): Promise<void> {
     event?.stopPropagation();
     const label = videoShareLabel(this.schoolName, this.videoShareNumber(video.src));
     const path = videoSharePath({ src: video.src, poster: video.poster ?? undefined, shape: video.shape, label });
     if (!path) return;
+    if (/MicroMessenger/i.test(navigator.userAgent)) {
+      markVideoShareHint(path);
+      window.location.assign(path);
+      return;
+    }
     const url = `${window.location.origin}${path}`;
     const brandPrefix = /^[A-Za-z&'.]+/.exec(this.schoolName)?.[0];
     const title = videoShareTitle(video.title, [this.schoolName, brandPrefix]);
@@ -605,9 +616,11 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
     }
     let copied = false;
     try {
-      await navigator.clipboard.writeText(url);
-      copied = true;
-    } catch { /* older WeChat browsers: show the link to copy by hand */ }
+      copied = await Promise.race([
+        navigator.clipboard.writeText(url).then(() => true),
+        new Promise<boolean>(resolve => setTimeout(() => resolve(false), 1500)),
+      ]);
+    } catch { /* no clipboard access: show the link to copy by hand */ }
     this.showVideoShareNotice(copied ? '视频链接已复制，粘贴发给好友即可' : `长按复制链接：${url}`);
   }
 
