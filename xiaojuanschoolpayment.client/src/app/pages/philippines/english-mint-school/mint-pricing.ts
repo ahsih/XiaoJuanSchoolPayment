@@ -70,18 +70,80 @@ export const MINT_LOCAL_TOTALS: Record<MintLocalFeeWeeks, number> = {
 
 export const MINT_REGISTRATION_FEE = 100;
 
-export const MINT_FAMILY_PRICES: Record<'one-one' | 'one-two' | 'two-two', Record<number, number>> = {
-  'one-one': { 4: 5000, 6: 7500, 8: 10000, 10: 12500, 12: 15000 },
-  'one-two': { 4: 6500, 6: 9750, 8: 13000, 10: 16250, 12: 19500 },
-  'two-two': { 4: 10000, 6: 15000, 8: 20000, 10: 25000, 12: 30000 },
+export type MintFamilyCombination = 'one-one' | 'one-two' | 'two-one' | 'two-two';
+
+/** Family program weeks in the school's family guide of 2026-11-25. */
+export const MINT_FAMILY_WEEKS = [2, 3, 4, 6, 8, 10, 12] as const;
+
+/**
+ * Family package totals per family in dollars (school family guide 2026-11-25, project period
+ * 2026/12/01–2027/02/28). The 2-parent + 1-child Triple package has only 2/3/4-week prices; the
+ * school has not set 6–12 weeks (待学校确认), so those weeks are missing and cannot be quoted.
+ */
+export const MINT_FAMILY_PRICES: Record<MintFamilyCombination, Record<number, number>> = {
+  'one-one': { 2: 3000, 3: 4000, 4: 5000, 6: 7500, 8: 10000, 10: 12500, 12: 15000 },
+  'one-two': { 2: 3900, 3: 5200, 4: 6500, 6: 9750, 8: 13000, 10: 16250, 12: 19500 },
+  'two-one': { 2: 3720, 3: 4960, 4: 6200 },
+  'two-two': { 2: 6000, 3: 8000, 4: 10000, 6: 15000, 8: 20000, 10: 25000, 12: 30000 },
 };
 
-export const MINT_FAMILY_UPGRADES: Record<'premium-twin' | 'premium-single', Record<number, number>> = {
-  'premium-twin': { 4: 250, 6: 375, 8: 500, 10: 625, 12: 750 },
-  'premium-single': { 4: 400, 6: 600, 8: 800, 10: 1000, 12: 1200 },
+export interface MintFamilyCombinationInfo {
+  id: MintFamilyCombination;
+  label: string;
+  parents: number;
+  children: number;
+  rooms: string;
+  note: string;
+}
+
+export const MINT_FAMILY_COMBINATIONS: MintFamilyCombinationInfo[] = [
+  { id: 'one-one', label: '1位家长＋1位孩子', parents: 1, children: 1, rooms: '1间Deluxe Twin双床房', note: '家长和孩子同住一间双床房。' },
+  { id: 'one-two', label: '1位家长＋2位孩子', parents: 1, children: 2, rooms: '1间Deluxe Twin双床房', note: '三人共住一间双床房，房间空间可能较紧凑。' },
+  { id: 'two-one', label: '2位家长＋1位孩子', parents: 2, children: 1, rooms: '1间Triple三人房', note: '学校目前只公布2、3、4周价格；6至12周待学校确认。' },
+  { id: 'two-two', label: '2位家长＋2位孩子', parents: 2, children: 2, rooms: '2间Deluxe Twin双床房', note: '须在报名时直接申请两间房套餐。' },
+];
+
+export const mintFamilyCombination = (id: MintFamilyCombination): MintFamilyCombinationInfo =>
+  MINT_FAMILY_COMBINATIONS.find(item => item.id === id) ?? MINT_FAMILY_COMBINATIONS[0];
+
+/** Weeks with a published family price, fixed per combination so a select never rebuilds its options. */
+export const MINT_FAMILY_WEEKS_BY_COMBINATION: Record<MintFamilyCombination, number[]> = Object.fromEntries(
+  MINT_FAMILY_COMBINATIONS.map(item => [item.id, MINT_FAMILY_WEEKS.filter(weeks => MINT_FAMILY_PRICES[item.id][weeks] !== undefined)]),
+) as Record<MintFamilyCombination, number[]>;
+
+/** Per non-studying parent, fixed at registration: 2–3 weeks 150, 4–6 weeks 250, 8–10 weeks 350, 12+ weeks 500 dollars. */
+export const MINT_FAMILY_NO_COURSE_TIERS = [
+  { label: '2–3周', amount: 150 },
+  { label: '4–6周', amount: 250 },
+  { label: '8–10周', amount: 350 },
+  { label: '12周及以上', amount: 500 },
+] as const;
+
+export const mintFamilyNoCourseDeduction = (weeks: number): number => weeks >= 12 ? 500 : weeks >= 8 ? 350 : weeks >= 4 ? 250 : 150;
+
+export const MINT_FAMILY_DEPOSIT = 500;
+export const MINT_FAMILY_PROGRAM_START = '2026-12-01';
+export const MINT_FAMILY_PROGRAM_END = '2027-02-28';
+
+/** Latest entry date the school's 2-week adult/parent-child poster gives (最晚入学时间12/7). */
+export const MINT_TWO_WEEK_LATEST_ARRIVAL = '2026-12-07';
+
+/**
+ * Local dates (YYYY-MM-DD) from which each dated offer disappears from the page (AGENTS.md rule 10):
+ * the low-season campaign takes registrations until 2026/11/30, the 2-week packages until the
+ * 2026/12/07 latest entry, and the family program while a 2-week stay still fits before 2027/02/28.
+ */
+export const MINT_LOW_SEASON_UNTIL = '2026-12-01';
+export const MINT_TWO_WEEK_UNTIL = '2026-12-08';
+export const MINT_FAMILY_UNTIL = '2027-02-15';
+
+export const mintLocalIsoDate = (date: Date): string => {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 };
 
-export const mintFamilyNoCourseDeduction = (weeks: number): number => weeks >= 12 ? 500 : weeks >= 8 ? 375 : 250;
+export const mintOfferShown = (until: string, today: Date = new Date()): boolean => mintLocalIsoDate(today) < until;
+
 export const mintLowSeasonCashDiscount = (weeks: number): number => weeks >= 20 ? 1250 : weeks >= 16 ? 900 : weeks >= 12 ? 600 : weeks >= 8 ? 350 : weeks >= 4 ? 150 : 0;
 
 export const mintEndDate = (startDate: string, weeks: number): string => {
