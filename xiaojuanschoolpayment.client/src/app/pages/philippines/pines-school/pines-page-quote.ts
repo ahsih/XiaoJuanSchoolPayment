@@ -243,7 +243,8 @@ export class PinesPageStudent implements PhPageStudent {
   private fixedAmount(rule: CiaPromotionRule): number {
     if (rule.discountType === 'none' || rule.discountType === 'percentage' || !this.eligible(rule)) return 0;
     if (rule.discountType === 'per-course-week') return this.offPeakCourseWeeks * rule.discountValue;
-    if (rule.id === OFF_SEASON_2026_RULE_ID) return Math.floor(this.offPeakCourseWeeks / 4) * rule.discountValue;
+    // 150 dollars at 4 non-peak weeks, then the same average per further week (user rule 2026-11-30: 6 weeks = 225).
+    if (rule.id === OFF_SEASON_2026_RULE_ID) return this.offPeakCourseWeeks >= 4 ? this.offPeakCourseWeeks * rule.discountValue / 4 : 0;
     const steps = rule.incrementWeeks && rule.incrementValue
       ? Math.floor((this.quotePlan.courseWeeks - rule.minimumCourseWeeks) / rule.incrementWeeks) : 0;
     return rule.discountValue + Math.max(0, steps) * (rule.incrementValue ?? 0);
