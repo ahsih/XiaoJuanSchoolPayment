@@ -324,6 +324,7 @@
   :host .camp-grid { grid-template-columns: 1fr; gap: 10px; }
   :host .camp-body { padding: 12px 12px 14px; }
 }
+
 /* Optional certificate naming 思达启航 the school's official representative (copy.authorization), under the advisor review. */
 :host .school-authorization { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 18px; align-items: center; margin: 18px 0 0; padding: 14px 18px 14px 14px; border: 1px solid #e7d7a8; border-radius: 12px; background: linear-gradient(135deg, #fffaf0 0%, #ffffff 70%); }
 :host .compact-overview .school-authorization { margin: 0; }
