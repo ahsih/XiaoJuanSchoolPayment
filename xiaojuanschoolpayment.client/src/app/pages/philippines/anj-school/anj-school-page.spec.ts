@@ -178,13 +178,19 @@ describe('A&J ECO Campus page on the shared template', () => {
 
   it('groups every clip in the hero album, vertical WeChat clips as tall videos', () => {
     const tabs = ANJ_PAGE_PROFILE.videoTabs ?? [];
-    expect(tabs.map(tab => tab.label)).toEqual(['校园视频', '宿舍视频', '设施视频', '餐厅视频']);
+    expect(tabs.map(tab => tab.label)).toEqual(['校园视频', '学员视频', '宿舍视频', '设施视频', '餐厅视频']);
     const items = tabs.flatMap(tab => tab.items);
-    expect(items.length).toBe(22);
-    expect(new Set(items.map(item => item.src)).size).toBe(22);
+    expect(items.length).toBe(31);
+    expect(new Set(items.map(item => item.src)).size).toBe(31);
     expect(items.find(item => item.title === '便利店')?.shape).toBe('tall');
     expect(items.find(item => item.title === 'A&J ECO 校区介绍')?.shape).toBe('wide');
     expect(items.some(item => item.src.includes('复式') || item.title.includes('复式'))).toBeFalse();
+    const students = tabs[1].items;
+    expect(students.length).toBe(9);
+    expect(students[0].title).toBe('10月毕业典礼');
+    expect(students.find(item => item.title === 'Eco Hub 课堂演讲')?.shape).toBe('wide');
+    // Taiwan is written as 中国台湾, never as a country of its own.
+    expect(students.some(item => /(?<!中国)台湾/.test(item.title + item.text))).toBeFalse();
   });
 
   it('upgrades a document saved before the 2026-11-24 pack once', () => {
