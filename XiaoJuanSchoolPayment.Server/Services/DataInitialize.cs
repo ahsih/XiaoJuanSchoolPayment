@@ -244,10 +244,14 @@ namespace XiaoJuanSchoolPayment.Server.Services
       UpsertLesson(context, schoolId, "成人2周全包方案", 2, 1050m, "成人每天4节一对一 + 2节1:2 + 2节1:8；Deluxe双人间", now, "每人1,050美元，另收100美元注册费；含课程、Deluxe Twin、餐食、当地费用和TAG机场接机。");
       UpsertLesson(context, schoolId, "亲子2周全包方案", 2, 1850m, "1位家长每天4节一对一；1位10岁以上孩子每天4节一对一 + 4节团体课；共用Deluxe双人间", now, "每家庭1,850美元，另收注册费100美元/人；含课程、住宿、餐食、当地费用和TAG机场接机。");
 
-      var familyWeeks = new[] { 4, 6, 8, 10, 12 };
-      AddLessons(context, schoolId, now, familyWeeks, "家庭项目｜1位家长＋1位孩子", new[] { 5000m, 7500m, 10000m, 12500m, 15000m }, "家长上午4节一对一；孩子按年龄与等级安排常规课程；1间Deluxe Twin", "项目期2026/12/01–2027/02/28；套餐总价含500美元家庭预约金及海报列明项目。");
-      AddLessons(context, schoolId, now, familyWeeks, "家庭项目｜1位家长＋2位孩子", new[] { 6500m, 9750m, 13000m, 16250m, 19500m }, "家长上午4节一对一；孩子按年龄与等级安排常规课程；1间Deluxe Twin，空间有限", "项目期2026/12/01–2027/02/28；套餐总价含500美元家庭预约金及海报列明项目。");
-      AddLessons(context, schoolId, now, familyWeeks, "家庭项目｜2位家长＋2位孩子", new[] { 10000m, 15000m, 20000m, 25000m, 30000m }, "家长上午4节一对一；孩子按年龄与等级安排常规课程；2间Deluxe Twin", "项目期2026/12/01–2027/02/28；套餐总价含500美元家庭预约金及海报列明项目。");
+      // School family guide 2026-11-25: 2/3/4/6/8/10/12 weeks; 2 parents + 1 child (Triple) has only 2–4 weeks, 6–12 weeks are 待学校确认.
+      var familyWeeks = new[] { 2, 3, 4, 6, 8, 10, 12 };
+      const string familySchedule = "家长每天4节一对一（上午Session A或下午Session B）；6至14周岁孩子每天4节一对一＋2节Speak-Up Duo＋2节Debate & Roundtable，另有2节选修课";
+      const string familyNote = "项目期2026/12/01–2027/02/28；每个家庭的套餐总价，含500美元家庭定金及学校家庭项目指南列明项目。";
+      AddLessons(context, schoolId, now, familyWeeks, "家庭项目｜1位家长＋1位孩子", new[] { 3000m, 4000m, 5000m, 7500m, 10000m, 12500m, 15000m }, familySchedule + "；1间Deluxe Twin", familyNote);
+      AddLessons(context, schoolId, now, familyWeeks, "家庭项目｜1位家长＋2位孩子", new[] { 3900m, 5200m, 6500m, 9750m, 13000m, 16250m, 19500m }, familySchedule + "；1间Deluxe Twin，空间可能较紧凑", familyNote);
+      AddLessons(context, schoolId, now, new[] { 2, 3, 4 }, "家庭项目｜2位家长＋1位孩子", new[] { 3720m, 4960m, 6200m }, familySchedule + "；1间Triple三人房", familyNote + "6至12周价格待学校确认。");
+      AddLessons(context, schoolId, now, familyWeeks, "家庭项目｜2位家长＋2位孩子", new[] { 6000m, 8000m, 10000m, 15000m, 20000m, 25000m, 30000m }, familySchedule + "；2间Deluxe Twin", familyNote);
 
       UpsertFee(context, schoolId, "注册费", 100m, UsdCurrencyId, "常规课程一次性100美元/人；2周全包方案按人数另计", now);
       UpsertFee(context, schoolId, "房间押金", 3000m, PhpCurrencyId, "学校当地费表各完整周数均列3,000比索；官方当地费合计包含此项，符合条件时可退", now);
@@ -267,9 +271,10 @@ namespace XiaoJuanSchoolPayment.Server.Services
       UpsertFee(context, schoolId, "离校机场送机", 500m, PhpCurrencyId, "薄荷岛邦劳国际机场每人500比索", now);
       UpsertFee(context, schoolId, "离校码头送站", 1200m, PhpCurrencyId, "塔比拉兰码头每人1,200比索", now);
       UpsertFee(context, schoolId, "洗衣", 150m, PhpCurrencyId, "每5公斤150比索，超出每公斤10比索；通常1至3天", now);
-      UpsertFee(context, schoolId, "家庭项目预约金", 500m, UsdCurrencyId, "每个家庭500美元，已包含在家庭套餐总价中并从余额抵扣", now);
+      UpsertFee(context, schoolId, "家庭项目预约金", 500m, UsdCurrencyId, "每个家庭500美元，与周数、人数和房间数无关；已包含在家庭套餐总价中并从余额抵扣", now);
+      UpsertFee(context, schoolId, "家庭项目家长不参加课程减免｜2至3周", 150m, UsdCurrencyId, "每位不参加课程的家长减150美元；须报名时确定，不能恢复、增加或转让", now);
       UpsertFee(context, schoolId, "家庭项目家长不参加课程减免｜4至6周", 250m, UsdCurrencyId, "每位不参加课程的家长减250美元；须报名时确定，不能恢复、增加或转让", now);
-      UpsertFee(context, schoolId, "家庭项目家长不参加课程减免｜8至10周", 375m, UsdCurrencyId, "每位不参加课程的家长减375美元；须报名时确定，不能恢复、增加或转让", now);
+      UpsertFee(context, schoolId, "家庭项目家长不参加课程减免｜8至10周", 350m, UsdCurrencyId, "每位不参加课程的家长减350美元；须报名时确定，不能恢复、增加或转让", now);
       UpsertFee(context, schoolId, "家庭项目家长不参加课程减免｜12周起", 500m, UsdCurrencyId, "每位不参加课程的家长减500美元；须报名时确定，不能恢复、增加或转让", now);
 
       await context.SaveChangesAsync();

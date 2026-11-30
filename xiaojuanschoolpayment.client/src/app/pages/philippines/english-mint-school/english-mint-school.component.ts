@@ -18,12 +18,34 @@ import { CiaContentConfig } from '../cia-school/cia-content-config';
 import { connectUnifiedSchoolContent, notifyUnifiedPreviewLocated, notifyUnifiedPreviewReady, unifiedPreviewContent } from '../unified-school-content-bridge';
 import { cloneMintContentConfig, createDefaultMintContentConfig } from './mint-content-config';
 import {
+  currentMintFaqs,
+  MINT_FAMILY_CHILD_TIMETABLE,
+  MINT_FAMILY_COURSES,
+  MINT_FAMILY_EXCLUDED,
+  MINT_FAMILY_INCLUDED,
+  MINT_FAMILY_NIGHT_PROGRAM,
+  MINT_FAMILY_NIGHT_PROGRAM_NOTE,
+  MINT_FAMILY_POLICIES,
+} from './mint-page-content';
+import {
   isSunday,
   MINT_PRICE_WEEKS,
   MINT_COURSES,
+  MINT_FAMILY_COMBINATIONS,
+  MINT_FAMILY_NO_COURSE_TIERS,
   MINT_FAMILY_PRICES,
-  MINT_FAMILY_UPGRADES,
+  MINT_FAMILY_PROGRAM_END,
+  MINT_FAMILY_PROGRAM_START,
+  MINT_FAMILY_UNTIL,
+  MINT_FAMILY_WEEKS,
+  MINT_FAMILY_WEEKS_BY_COMBINATION,
   MINT_LOCAL_FEES,
+  MINT_LOW_SEASON_UNTIL,
+  MINT_TWO_WEEK_LATEST_ARRIVAL,
+  MINT_TWO_WEEK_UNTIL,
+  MintFamilyCombination,
+  mintFamilyCombination,
+  mintOfferShown,
   MINT_LOCAL_TOTALS,
   MINT_REGISTRATION_FEE,
   MINT_ROOMS,
@@ -37,8 +59,6 @@ import {
 
 type MintQuoteMode = 'standard' | 'two-week-adult' | 'two-week-family' | 'family';
 type GalleryCategory = '全部' | '校园' | '教室' | '公共区域' | '住宿' | '餐食' | '宣传资料';
-type FamilyCombination = 'one-one' | 'one-two' | 'two-two';
-type FamilyUpgrade = 'none' | 'premium-twin' | 'premium-single';
 
 interface GalleryImage { category: Exclude<GalleryCategory, '全部'>; title: string; description: string; src: string; group?: string; }
 
@@ -66,6 +86,11 @@ const MINT_COMPLETE_GALLERY: GalleryImage[] = [
   ...mintGallerySeries('住宿', 'room-deluxe-bathroom', 4, '标准双人间浴室', 'Deluxe Twin浴室细节实拍。', '标准双人间'),
   ...mintGallerySeries('住宿', 'room-premium-single', 17, '高级单人间', 'Premium Single房间及卫浴多角度实拍。', '高级单人间'),
   ...mintGallerySeries('住宿', 'room-premium-twin', 9, '高级双人间', 'Premium Twin房间多角度实拍。', '高级双人间'),
+  ...[
+    { title: '家庭三人房 · 卧室', description: 'Triple三人房实拍（学校2026家庭项目资料）：一张单人床和一张上下铺；2位家长＋1位孩子的家庭套餐入住此房型。' },
+    { title: '家庭三人房 · 书桌', description: 'Triple三人房内的三张书桌（学校2026家庭项目资料）；实际房间以学校分配为准。' },
+    { title: '家庭三人房 · 浴室', description: 'Triple三人房浴室实拍（学校2026家庭项目资料）。' },
+  ].map((item, index): GalleryImage => ({ category: '住宿', group: '家庭三人房', ...item, src: `/assets/english-mint/gallery/room-triple-0${index + 1}.jpg` })),
   ...mintGallerySeries('餐食', 'meal-curry-beef', 2, '咖喱牛肉饭套餐', '校内真实餐食照片；菜单按当期安排变化。', '咖喱牛肉饭'),
   ...mintGallerySeries('餐食', 'meal-pork-cutlet', 2, '香酥炸猪排套餐', '校内真实餐食照片；菜单按当期安排变化。', '香酥炸猪排'),
   ...mintGallerySeries('餐食', 'meal-boiled-pork', 3, '白切肉与肉饼套餐', '校内真实餐食照片；菜单按当期安排变化。', '白切肉与肉饼'),
@@ -123,7 +148,23 @@ export class EnglishMintSchoolComponent implements OnInit, AfterViewInit {
   readonly localFeeWeeks = [4, 8, 12, 16, 20, 24] as const;
   readonly localFeeReferenceRows = MINT_LOCAL_FEES;
   readonly localFeeReferenceTotals = MINT_LOCAL_TOTALS;
-  readonly familyWeeks = [4, 6, 8, 10, 12];
+  readonly familyWeeks = MINT_FAMILY_WEEKS;
+  readonly familyCombinations = MINT_FAMILY_COMBINATIONS;
+  readonly familyNoCourseTiers = MINT_FAMILY_NO_COURSE_TIERS;
+  readonly familyCourses = MINT_FAMILY_COURSES;
+  readonly familyChildTimetable = MINT_FAMILY_CHILD_TIMETABLE;
+  readonly familyIncluded = MINT_FAMILY_INCLUDED;
+  readonly familyExcluded = MINT_FAMILY_EXCLUDED;
+  readonly familyPolicies = MINT_FAMILY_POLICIES;
+  readonly familyNightProgram = MINT_FAMILY_NIGHT_PROGRAM;
+  readonly familyNightProgramNote = MINT_FAMILY_NIGHT_PROGRAM_NOTE;
+  readonly triplePhotos = ['/assets/english-mint/gallery/room-triple-01.jpg', '/assets/english-mint/gallery/room-triple-02.jpg', '/assets/english-mint/gallery/room-triple-03.jpg'];
+  /** Dated offers disappear on their end date (AGENTS.md rule 10). */
+  readonly lowSeasonShown = mintOfferShown(MINT_LOW_SEASON_UNTIL);
+  readonly twoWeekPackagesShown = mintOfferShown(MINT_TWO_WEEK_UNTIL);
+  readonly familyProgramShown = mintOfferShown(MINT_FAMILY_UNTIL);
+  readonly faqs = currentMintFaqs();
+  readonly packagesShown = this.lowSeasonShown || this.twoWeekPackagesShown || this.familyProgramShown;
   readonly galleryCategories: GalleryCategory[] = ['全部', '校园', '教室', '公共区域', '住宿', '餐食', '宣传资料'];
   readonly galleryAlbumCategories: Exclude<GalleryCategory, '全部'>[] = ['校园', '教室', '公共区域', '住宿', '餐食', '宣传资料'];
   selectedGalleryCategory: GalleryCategory = '全部';
@@ -147,9 +188,8 @@ export class EnglishMintSchoolComponent implements OnInit, AfterViewInit {
   set startDate(value: string) { if (this.quoteMode === 'standard') this.quotePlan.updateStartDate('course', this.quotePlan.courses[0].id, value); else this.packageStart = value; }
   registrationDate = '2026-09-17';
   selectedBenefit: 'ssp' | 'ow' = 'ssp';
-  familyCombination: FamilyCombination = 'one-one';
+  familyCombination: MintFamilyCombination = 'one-one';
   selectedFamilyWeeks = 4;
-  familyUpgrade: FamilyUpgrade = 'none';
   nonStudyingGuardians = 0;
   quoteCalculated = false;
   usdToCny = Number.NaN;
@@ -171,13 +211,13 @@ export class EnglishMintSchoolComponent implements OnInit, AfterViewInit {
   readonly highlights = [
     { title: '薄荷岛学习与海岛生活结合', text: '学校位于邦劳，距机场、阿罗娜海滩和多尔霍海滩均约10分钟车程。' },
     { title: '一对一为核心的课程结构', text: '四类课程均包含每天4节一对一；Adult ESL另含1:2与1:8互动课。' },
-    { title: '成人、青少年与家庭项目', text: '常规成人与Junior课程之外，另有2周成人/亲子全包和冬季家庭项目。' },
+    { title: '成人、青少年与家庭项目', text: '常规成人与Junior课程之外，学校另有2026/12/01–2027/02/28冬季家庭项目，家长和6至14周岁孩子同校学习。' },
   ];
 
   readonly suitableFor = [
     { title: '希望在薄荷岛集中学习', text: '校内教室、住宿、餐厅、泳池与自习空间集中，日常通勤较少。' },
     { title: '想兼顾口语输出和自由时间', text: '可在Adult ESL、Speaking Master与Lite ESL之间按课量选择。' },
-    { title: '亲子或家庭同行', text: '学校开设青少年课程、2周亲子全包及4至12周家庭项目。' },
+    { title: '亲子或家庭同行', text: '学校开设青少年课程，冬季家庭项目可选2至12周，按家庭人数安排双床房或三人房。' },
   ];
 
   readonly lessSuitableFor = [
@@ -200,7 +240,7 @@ export class EnglishMintSchoolComponent implements OnInit, AfterViewInit {
     { label: '套餐优惠', target: 'packages', icon: 'sell' },
     { label: '费用报价', target: 'quote', icon: 'calculate' },
     { label: '相册视频', target: 'gallery', icon: 'photo_library' },
-  ];
+  ].filter(item => item.target !== 'packages' || this.packagesShown);
 
   ngOnInit(): void {
     this.loadExchangeRate();
@@ -272,18 +312,29 @@ export class EnglishMintSchoolComponent implements OnInit, AfterViewInit {
 
   setQuoteMode(mode: MintQuoteMode): void {
     this.quoteMode = mode;
-    if (mode === 'two-week-adult' || mode === 'two-week-family') this.startDate ||= '2026-09-20';
+    if (mode === 'two-week-adult' || mode === 'two-week-family') this.startDate = '2026-12-06';
     if (mode === 'family') { this.startDate = '2026-12-06'; this.selectedFamilyWeeks = 4; }
     this.quoteCalculated = false;
   }
   get activeWeeks(): number { return this.quoteMode === 'family' ? this.selectedFamilyWeeks : this.quoteMode.startsWith('two-week') ? 2 : this.selectedWeeks; }
   get endDate(): string { return mintEndDate(this.startDate, this.activeWeeks); }
-  get parentCount(): number { return this.familyCombination === 'two-two' ? 2 : 1; }
-  get childCount(): number { return this.familyCombination === 'one-two' || this.familyCombination === 'two-two' ? 2 : 1; }
-  get familyLabel(): string { return this.familyCombination === 'one-one' ? '1位家长＋1位孩子' : this.familyCombination === 'one-two' ? '1位家长＋2位孩子' : '2位家长＋2位孩子'; }
+  get familyInfo() { return mintFamilyCombination(this.familyCombination); }
+  get parentCount(): number { return this.familyInfo.parents; }
+  get childCount(): number { return this.familyInfo.children; }
+  get familyLabel(): string { return this.familyInfo.label; }
+  /** Weeks with a published price for the chosen family; the 2-parent + 1-child Triple has only 2–4 weeks. */
+  get availableFamilyWeeks(): number[] { return MINT_FAMILY_WEEKS_BY_COMBINATION[this.familyCombination]; }
+  onFamilyCombinationChange(): void {
+    this.nonStudyingGuardians = 0;
+    if (!this.availableFamilyWeeks.includes(this.selectedFamilyWeeks)) this.selectedFamilyWeeks = 4;
+  }
+  familyPriceText(combination: MintFamilyCombination, weeks: number): string {
+    const amount = MINT_FAMILY_PRICES[combination][weeks];
+    return amount === undefined ? '待学校确认' : this.formatMoney(amount);
+  }
 
   get lowSeasonEligible(): boolean {
-    return this.quoteMode === 'standard'
+    return this.quoteMode === 'standard' && this.lowSeasonShown
       && this.registrationDate >= '2026-08-15' && this.registrationDate <= '2026-11-30'
       && this.startDate <= '2026-12-31' && this.startDate >= this.registrationDate
       && this.quotePlan.rooms.every(row => row.optionId === 'premium-twin' || row.optionId === 'deluxe-twin');
@@ -295,15 +346,12 @@ export class EnglishMintSchoolComponent implements OnInit, AfterViewInit {
     return MINT_REGISTRATION_FEE + this.quotePlan.total('course') + this.quotePlan.total('room');
   }
   get familyBase(): number { return MINT_FAMILY_PRICES[this.familyCombination][this.selectedFamilyWeeks] ?? 0; }
-  get familyUpgradeAmount(): number {
-    return this.familyCombination === 'one-one' && this.familyUpgrade !== 'none' ? MINT_FAMILY_UPGRADES[this.familyUpgrade][this.selectedFamilyWeeks] ?? 0 : 0;
-  }
   get guardianDeduction(): number { return Math.min(this.parentCount, Math.max(0, this.nonStudyingGuardians)) * mintFamilyNoCourseDeduction(this.selectedFamilyWeeks); }
   get quoteUsd(): number {
     if (this.quoteMode === 'standard') return this.standardSubtotal - this.cashDiscount;
     if (this.quoteMode === 'two-week-adult') return 1050 + 100;
     if (this.quoteMode === 'two-week-family') return 1850 + 200;
-    return this.familyBase + this.familyUpgradeAmount - this.guardianDeduction;
+    return this.familyBase - this.guardianDeduction;
   }
   get quoteHeading(): string {
     if (this.quoteMode === 'two-week-adult') return 'English MINT成人2周全包报价';
@@ -315,10 +363,12 @@ export class EnglishMintSchoolComponent implements OnInit, AfterViewInit {
   get quoteError(): string {
     if (this.quoteMode === 'standard' && this.quotePlan.error) return this.quotePlan.error;
     if (this.quoteMode === 'standard' && !this.hasConfirmedLocalFees) return '当前周数的完整学杂费尚未确认，请联系顾问。';
-    if (this.quoteMode === 'family' && !this.familyWeeks.includes(this.selectedFamilyWeeks)) return '请选择已公布的家庭套餐周数。';
+    if (this.quoteMode === 'family' && this.familyCombination === 'two-one' && !this.availableFamilyWeeks.includes(this.selectedFamilyWeeks)) return '2位家长＋1位孩子的6至12周价格待学校确认，请联系顾问。';
+    if (this.quoteMode === 'family' && !this.availableFamilyWeeks.includes(this.selectedFamilyWeeks)) return '请选择已公布的家庭套餐周数。';
     if (!this.startDate || !isSunday(this.startDate)) return '入学及入住日期请选择周日。';
-    if (this.quoteMode === 'standard' && this.registrationDate > this.startDate) return '报名注册日不能晚于入学日期。';
-    if (this.quoteMode === 'family' && (this.startDate < '2026-12-01' || this.endDate > '2027-02-28')) return '家庭项目须完整安排在2026年12月1日至2027年2月28日项目期内。';
+    if (this.quoteMode === 'standard' && this.lowSeasonShown && this.registrationDate > this.startDate) return '报名注册日不能晚于入学日期。';
+    if (this.quoteMode.startsWith('two-week') && this.startDate > MINT_TWO_WEEK_LATEST_ARRIVAL) return '2周全包最晚须在2026年12月7日前入学（学校海报所列），请改选常规课程或家庭项目。';
+    if (this.quoteMode === 'family' && (this.startDate < MINT_FAMILY_PROGRAM_START || this.endDate > MINT_FAMILY_PROGRAM_END)) return '家庭项目须完整安排在2026年12月1日至2027年2月28日项目期内。';
     if (this.quoteMode === 'family' && this.nonStudyingGuardians > this.parentCount) return '不参加课程的家长人数不能超过当前家庭组合中的家长人数。';
     if (!this.quoteUsd) return '当前选择没有完整价格，不能生成报价。';
     return '';
@@ -355,9 +405,8 @@ export class EnglishMintSchoolComponent implements OnInit, AfterViewInit {
         { icon: '套', label: '亲子2周全包方案', amount: '1,850 美元', note: '孩子须满10岁；含两人课程、1间Deluxe双人间、餐食、当地费用和机场接机。' },
       ];
     } else {
-      items = [{ icon: '套', label: `${this.familyLabel}家庭套餐`, amount: `${this.formatMoney(this.familyBase)} 美元`, note: '已含套餐列明的课程、住宿、餐食、签证当地费用、教材、接机和家庭活动。' }];
-      if (this.familyUpgradeAmount) items.push({ icon: '宿', label: this.familyUpgrade === 'premium-twin' ? '升级高级双人间' : '升级高级单人间', amount: `${this.formatMoney(this.familyUpgradeAmount)} 美元`, note: '仅1位家长＋1位孩子组合可选。' });
-      if (this.guardianDeduction) items.push({ icon: '减', label: '家长不参加课程减免', amount: `−${this.formatMoney(this.guardianDeduction)} 美元`, note: '须报名时确定，之后不可恢复、加回或转让课程。', accent: true });
+      items = [{ icon: '套', label: `${this.familyLabel}家庭套餐｜${this.familyInfo.rooms}`, amount: `${this.formatMoney(this.familyBase)} 美元`, note: '含家长和孩子课程、住宿、三餐、教材、水电管理、SSP与签证相关费用（如适用）、TAG接机及每满4周1次家庭活动；500美元家庭定金已含在内。' }];
+      if (this.guardianDeduction) items.push({ icon: '减', label: '家长不上课减免', amount: `−${this.formatMoney(this.guardianDeduction)} 美元`, note: '须报名时确定，之后不能恢复、追加、变更或转让课程。', accent: true });
     }
     return applyEditableQuotePaymentItems(items, this.contentConfig.quoteImageSettings, this.contentConfig.quoteSettings.promotions);
   }
@@ -411,7 +460,7 @@ export class EnglishMintSchoolComponent implements OnInit, AfterViewInit {
       校园: '校舍、泳池与校园动线',
       教室: '一对一、团体与视听教室',
       公共区域: '餐厅、咖啡区与学习空间',
-      住宿: '40张Deluxe与Premium房型细节',
+      住宿: '43张Deluxe、Premium与家庭三人房细节',
       餐食: '27张真实餐食与菜单照片',
       宣传资料: '学校海报、宣传照片与AI处理图',
     };
