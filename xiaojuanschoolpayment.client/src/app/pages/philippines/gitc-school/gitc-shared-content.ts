@@ -1,4 +1,4 @@
-// Text and data that the two GITC campus pages share (programs, rules, refunds, offers and FAQ), from GITC's 2026 and
+// Text and data that the two GITC campus pages share (programs, rules, offers and FAQ), from GITC's 2026 and
 // 2027 brochures and the 2026 orientation guides (docs/gitc-source-2026-11-26.md). Campus-only text is in
 // gitc-iloilo-page-content.ts and gitc-cebu-page-content.ts. Keep it pure data (no Angular, DOM or storage). Never add
 // the school's phone, e-mail, website, street address, messenger accounts or any agency term.
@@ -38,7 +38,7 @@ export const GITC_PROGRAM_GUIDES: CourseDetailGuide[] = [
     ],
     points: [
       '保分条件与托业保分相同：全勤、完成作业、遵守校规、每天夜间自习和每月月考；考试费由学生自付。',
-      '官方雅思考试可在GITC Iloilo校区（IDP雅思官方考点）参加。',
+      '官方雅思考试可在GITC Iloilo校区（雅思官方考点）参加。',
     ],
     notice: '具体分数要求以学校书面保分规定为准，报名前顾问会和你逐项确认。',
   },
@@ -81,7 +81,9 @@ export const GITC_CAMP_GUIDE: CourseDetailGuide = {
   subtitle: '季节性项目，报价向顾问索取',
   facts: [
     { label: '亲子课程', value: '孩子每天4节一对一 + 2节小组课 + 2节活动，家长每天2节一对一 + 1节小组课；1名孩子 + 1名家长每4周：Cebu 3,500美元、Iloilo 2,500美元' },
-    { label: '青少年营地', value: '暑期（6–8月）和寒假（12–1月）；每天4节一对一 + 2节小组课 + 2节活动；每4周：Cebu 2,600美元、Iloilo 2,300美元' },
+    { label: '青少年营地', value: '暑期（6–8月）和寒假（12–1月）；每天4节一对一 + 2节小组课 + 2节活动' },
+    { label: '营地价格 Cebu', value: 'ESL：4周2,600、6周3,700、8周4,700美元；雅思：4周2,750、6周3,950、8周5,000美元' },
+    { label: '营地价格 Iloilo', value: 'ESL：4周2,300、6周3,200、8周4,100美元；雅思：4周2,450、6周3,450、8周4,400美元' },
     { label: '营地住宿', value: '3名学生和1名老师同住一间；异性学生不能进入彼此房间' },
   ],
   points: ['营地价格包含课程、住宿、教材、活动和SSP；机票、保险等不含。日期、名额和每周活动以学校当期方案为准。'],
@@ -101,48 +103,6 @@ export const GITC_RULES_GUIDE: CampusPracticalGuide = {
     { label: '保险', value: '须购买保险后才能入学' },
   ],
   note: '宿舍内禁止饮酒和吸烟；损坏物品从押金扣除。以学校当期规定为准。',
-};
-
-/** The school's refund rules after arrival plus 思达启航's own deposit rule (user rule 2026-11-24). */
-export const GITC_REFUND_COPY = {
-  summaryTitle: 'GITC 取消、改期与退款规定',
-  summaryHint: '报名定金、改期、到校后退款和不退款的情况',
-  eyebrow: 'CANCELLATION & REFUND',
-  title: 'GITC 取消与退款规定',
-  intro: '到校后因个人原因取消，按已过去的学习时间计算退款；退款在学生回国后办理。',
-  alert: '报名前请确认',
-  groups: [
-    {
-      title: '报名与入学前',
-      note: '',
-      rules: [
-        { when: '报名定金', text: '通过思达启航报名时预收定金2,000元人民币，为学生向学校订位；定金交了以后不退。' },
-        { when: '改期与保留', text: '入学4周前告诉顾问，可以改入学日期，或把定金保留1年；临近入学改期或取消，学校可能收违约金，以学校确认为准。' },
-      ],
-      footnote: '',
-    },
-    {
-      title: '到校以后',
-      note: '',
-      rules: [
-        { when: '4周及以下', text: '报名4周及以下的课程和优惠课程，到校后不退款。' },
-        { when: '已过不到30%', text: '退剩余期间学费的50%。' },
-        { when: '已过30%以上', text: '不退款。' },
-        { when: '学校原因', text: '因学校原因无法继续，退还剩余费用的100%。' },
-        { when: '办理时间', text: '退款在学生回国后办理；其他细节按报名协议。' },
-      ],
-      footnote: '',
-    },
-    {
-      title: '不退款的情况',
-      note: '',
-      rules: [
-        { when: '被退学', text: '因个人原因被遣返或被退学，不退款。' },
-        { when: '不可抗力', text: '天灾、疫情等原因无法上课，不退款。' },
-      ],
-      footnote: GITC_REFERENCE_NOTE,
-    },
-  ],
 };
 
 /** School programs shown above the quote (no promotionIds: they are standing programs, not discounts). */

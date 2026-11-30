@@ -6,7 +6,7 @@ import {
   type GitcCourseContent,
   type GitcRoomContent,
 } from './gitc-content-config';
-import { GitcPageStudent, gitcPeriodFee, type GitcQuotePricing } from './gitc-page-quote';
+import { gitcDepositItems, GitcPageStudent, gitcPeriodFee, type GitcQuotePricing } from './gitc-page-quote';
 
 // GITC's two campus pages on the shared Philippine template. The amounts below were worked out by hand from the
 // school's 2026 and 2027 brochures and its 2026 local-fee sheet (docs/gitc-source-2026-11-26.md). The sheet's own
@@ -122,6 +122,15 @@ describe('GITC quote rules', () => {
     const student = studentFor('cebu', { course: 'cb-basic', room: 'cb-capsule-big', start: '2027-03-07', weeks: 4 });
     student.returningStudent = true;
     expect(student.quoteUsd).toBe(700 + 550);
+  });
+
+  it('deposit: 2,000 before the 2027 list (2026 sheet), 5,000 from 2027-02-15 (2027 brochures), summed per student', () => {
+    const pricing = pricingFor('cebu');
+    const before = studentFor('cebu', { course: 'cb-basic', room: 'cb-capsule-big', start: '2027-02-07', weeks: 4 });
+    const after = studentFor('cebu', { course: 'cb-basic', room: 'cb-capsule-big', start: '2027-02-14', weeks: 4 });
+    expect(gitcDepositItems(pricing, [before])[0].amount).toBe('2,000 比索');
+    expect(gitcDepositItems(pricing, [after])[0].amount).toBe('5,000 比索');
+    expect(gitcDepositItems(pricing, [before, after])[0].amount).toBe('7,000 比索');
   });
 
   it('facility fee follows the sheet for every week count', () => {
