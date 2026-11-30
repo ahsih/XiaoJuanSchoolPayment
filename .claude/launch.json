@@ -39,6 +39,20 @@
       ],
       "port": 4330,
       "autoPort": false
+    },
+    {
+      "name": "mint-preview",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "cd /d C:\\Work\\XJ-mint\\xiaojuanschoolpayment.client && npx ng serve --port 4340 --ssl=false"],
+      "port": 4340,
+      "autoPort": false
+    },
+    {
+      "name": "video-share-preview",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "cd /d C:\\Work\\XiaoJuanSchoolPayment-video-share\\xiaojuanschoolpayment.client && npx ng serve --port 4360 --ssl=false"],
+      "port": 4360,
+      "autoPort": false
     }
   ]
 }

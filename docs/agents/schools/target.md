@@ -37,5 +37,9 @@ re-exports the TARGET document for the employee editors. Sources and open questi
   Room albums open with that room type's video. The old hero `public/assets/philippines/target-campus-hero.webp` stays
   because the quote-image editor still uses it.
 - Not yet synced to the mini program (waiting for the user's layout and content review).
+- YouTube (checked 2026-11-30): the school's official channel `@TARGETGlobalEnglishAcademy` (linked from its website)
+  holds only four English-learning explainer animations and daily vocabulary Shorts; every TARGET campus tour found on
+  YouTube is by an agency (Taiwanese or Japanese) or another school, so none may be used. User decision: add no YouTube
+  video and none of the unused Drive activity videos for now.
 
 Tests: `npx ng test --watch=false --browsers=ChromeHeadlessNoSandbox --ts-config=tsconfig.target-spec.json --include=src/app/pages/philippines/target-school/target-school-page.spec.ts --progress=false`.
