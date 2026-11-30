@@ -1,9 +1,12 @@
 export interface NavigationItem {
   id: string;
   label: string;
-  route: string;
+  /** Omitted for a column heading that has no page of its own. */
+  route?: string;
   type?: string;
   note?: string;
+  /** Extra words the menu search should match (English names, other spellings). */
+  keywords?: string[];
   /** A static page outside the Angular app (for example /study60/): link with a full page load. */
   external?: boolean;
   children?: NavigationItem[];
@@ -11,63 +14,59 @@ export interface NavigationItem {
 
 const placeholderRoute = '/';
 
+/**
+ * Menu rules (2026-11-30): at most six top-level items so the desktop bar fits
+ * without a hamburger on ordinary laptops; each item opens columns grouped by
+ * what a visitor wants to do; every page appears once; the header search
+ * (navigation-search.ts) finds any page or school by name.
+ */
 export const mainNavigation: NavigationItem[] = [
   {
     id: 'ireland-study',
     label: '爱尔兰留学',
     route: '/ireland-study/experience-ireland',
-    note: '本科、硕士、预科申请与签证、住宿指导',
+    note: '本科、硕士、预科申请，院校、签证、住宿和留学攻略',
     children: [
       {
-        id: 'why-ireland',
-        label: '为什么选择爱尔兰',
-        route: '/ireland-study/experience-ireland',
-        type: '内容页',
+        id: 'ireland-services',
+        label: '申请服务',
         children: [
           {
-            id: 'experience-ireland',
-            label: '体验爱尔兰',
-            route: '/ireland-study/experience-ireland',
+            id: 'ireland-undergraduate',
+            label: '爱尔兰本科申请',
+            route: '/ireland-study/undergraduate-application',
           },
           {
-            id: 'ireland-education-system',
-            label: '爱尔兰教育系统',
-            route: '/ireland-study/education-system',
+            id: 'ireland-master',
+            label: '爱尔兰硕士申请',
+            route: '/ireland-study/master-application',
           },
           {
-            id: 'working-in-ireland',
-            label: '在爱尔兰工作',
-            route: '/ireland-study/working-in-ireland',
+            id: 'ireland-foundation',
+            label: '爱尔兰预科申请',
+            route: '/ireland-study/foundation-application',
           },
           {
-            id: 'ireland-economy-jobs',
-            label: '爱尔兰经济与就业',
-            route: '/ireland-study/economy-careers',
+            id: 'ireland-work-study',
+            label: '爱尔兰半工半读',
+            route: '/ireland-study/work-study',
+          },
+          {
+            id: 'ireland-undergraduate-process',
+            label: '本科课程申请流程',
+            route: '/ireland-study/application/undergraduate-course',
+          },
+          {
+            id: 'ireland-postgraduate-process',
+            label: '研究生课程申请流程',
+            route: '/ireland-study/application/postgraduate-course',
           },
         ],
       },
       {
-        id: 'ireland-work-study',
-        label: '爱尔兰半工半读',
-        route: '/ireland-study/work-study',
-        type: '重点落地页',
-      },
-      {
         id: 'ireland-schools',
-        label: '爱尔兰院校库',
-        route: placeholderRoute,
-        type: '院校聚合页',
+        label: '爱尔兰院校',
         children: [
-          {
-            id: 'ireland-admission-info',
-            label: '院校招生信息',
-            route: '/ireland-study/schools/admission-info',
-          },
-          {
-            id: 'ireland-scholarships',
-            label: '院校奖学金信息',
-            route: '/ireland-study/schools/scholarships',
-          },
           {
             id: 'ireland-universities',
             label: '综合性大学',
@@ -89,82 +88,59 @@ export const mainNavigation: NavigationItem[] = [
             route: '/ireland-study/schools/language-schools',
           },
           {
+            id: 'ireland-admission-info',
+            label: '院校招生信息',
+            route: '/ireland-study/schools/admission-info',
+          },
+          {
+            id: 'ireland-scholarships',
+            label: '院校奖学金信息',
+            route: '/ireland-study/schools/scholarships',
+          },
+          {
             id: 'nci',
             label: 'NCI 爱尔兰国家学院',
             route: '/ireland-study/schools/nci',
+            keywords: ['National College of Ireland'],
           },
           {
             id: 'schm',
             label: 'SCHM 爱尔兰香农酒店管理学院',
             route: '/ireland-study/schools/schm',
+            keywords: ['Shannon College of Hotel Management'],
           },
           {
             id: 'mic',
             label: 'MIC 爱尔兰伊玛克特教育学院',
             route: '/ireland-study/schools/mic',
+            keywords: ['Mary Immaculate College'],
           },
         ],
       },
       {
-        id: 'ireland-undergraduate',
-        label: '爱尔兰本科申请',
-        route: '/ireland-study/undergraduate-application',
-        type: '服务页',
-      },
-      {
-        id: 'ireland-master',
-        label: '爱尔兰硕士申请',
-        route: '/ireland-study/master-application',
-        type: '服务页',
-      },
-      {
-        id: 'ireland-foundation',
-        label: '爱尔兰预科申请',
-        route: '/ireland-study/foundation-application',
-        type: '服务页',
-      },
-      {
-        id: 'ireland-application',
-        label: '如何申请爱尔兰院校',
-        route: '/ireland-study/application/undergraduate-course',
-        type: '流程页',
+        id: 'why-ireland',
+        label: '了解爱尔兰',
         children: [
           {
-            id: 'ireland-undergraduate-process',
-            label: '本科课程申请',
-            route: '/ireland-study/application/undergraduate-course',
+            id: 'experience-ireland',
+            label: '体验爱尔兰',
+            route: '/ireland-study/experience-ireland',
           },
           {
-            id: 'ireland-postgraduate-process',
-            label: '研究生课程申请',
-            route: '/ireland-study/application/postgraduate-course',
-          },
-        ],
-      },
-      {
-        id: 'ireland-visa-accommodation',
-        label: '爱尔兰签证与住宿',
-        route: '/ireland-study/visa-guide',
-        type: '指南页',
-        children: [
-          {
-            id: 'ireland-visa-guide',
-            label: '签证指南',
-            route: '/ireland-study/visa-guide',
+            id: 'ireland-education-system',
+            label: '爱尔兰教育系统',
+            route: '/ireland-study/education-system',
           },
           {
-            id: 'ireland-accommodation-guide',
-            label: '住宿指南',
-            route: '/ireland-study/accommodation-guide',
+            id: 'working-in-ireland',
+            label: '在爱尔兰工作',
+            route: '/ireland-study/working-in-ireland',
           },
-        ],
-      },
-      {
-        id: 'ireland-life',
-        label: '爱尔兰生活指南',
-        route: '/ireland-study/living-in-ireland',
-        type: '指南页',
-        children: [
+          {
+            id: 'ireland-economy-jobs',
+            label: '爱尔兰经济与就业',
+            route: '/ireland-study/economy-careers',
+          },
           {
             id: 'living-in-ireland',
             label: '住在爱尔兰',
@@ -180,10 +156,92 @@ export const mainNavigation: NavigationItem[] = [
             label: '健康与安全',
             route: '/ireland-study/health-safety',
           },
+        ],
+      },
+      {
+        id: 'ireland-visa-accommodation',
+        label: '签证、住宿与行前',
+        children: [
+          {
+            id: 'ireland-visa-guide',
+            label: '爱尔兰签证指南',
+            route: '/ireland-study/visa-guide',
+          },
+          {
+            id: 'ireland-accommodation-guide',
+            label: '爱尔兰住宿指南',
+            route: '/ireland-study/accommodation-guide',
+          },
           {
             id: 'ireland-pre-departure',
-            label: '行前准备清单',
+            label: '爱尔兰行前准备清单',
             route: '/ireland-study/pre-departure',
+          },
+          {
+            id: 'study-visa-guide',
+            label: '留学签证申请指南',
+            route: '/study-abroad-guide/visa',
+          },
+          {
+            id: 'study-pre-departure',
+            label: '留学住宿与行前准备',
+            route: '/study-abroad-guide/pre-departure',
+          },
+        ],
+      },
+      {
+        id: 'study-abroad-guide',
+        label: '留学攻略',
+        children: [
+          {
+            id: 'ireland-study-cost',
+            label: '爱尔兰留学费用',
+            route: '/study-abroad-guide/ireland-cost',
+          },
+          {
+            id: 'ireland-application-timeline',
+            label: '爱尔兰申请时间线',
+            route: '/study-abroad-guide/ireland-application-timeline',
+          },
+          {
+            id: 'ireland-school-selection',
+            label: '爱尔兰院校选择指南',
+            route: '/study-abroad-guide/ireland-school-selection',
+          },
+          {
+            id: 'major-selection-guide',
+            label: '专业选择指南',
+            route: '/study-abroad-guide/major-selection',
+          },
+          {
+            id: 'application-materials',
+            label: '申请材料清单',
+            route: '/study-abroad-guide/application-materials',
+          },
+          {
+            id: 'study-faq',
+            label: '留学常见问题',
+            route: '/study-abroad-guide/faq',
+          },
+          {
+            id: 'undergraduate-guide',
+            label: '本科申请指南',
+            route: '/study-abroad-guide/undergraduate',
+          },
+          {
+            id: 'master-guide',
+            label: '硕士申请指南',
+            route: '/study-abroad-guide/master',
+          },
+          {
+            id: 'foundation-guide',
+            label: '预科申请指南',
+            route: '/study-abroad-guide/foundation',
+          },
+          {
+            id: 'ireland-work-study-guide',
+            label: '爱尔兰半工半读指南',
+            route: '/study-abroad-guide/ireland-work-study',
           },
         ],
       },
@@ -245,7 +303,7 @@ export const mainNavigation: NavigationItem[] = [
         id: 'bohol-study',
         label: '薄荷岛游学',
         route: '/philippines-study/bohol/english-mint-international-academy',
-        type: '学校页',
+        type: '城市页',
         children: [
           {
             id: 'english-mint-international-academy',
@@ -727,96 +785,20 @@ export const mainNavigation: NavigationItem[] = [
     ],
   },
   {
-    id: 'online-english',
-    label: '线上英语',
-    route: '/online-english/free-english-test',
-    note: '免费英语测评与在线课程',
-    children: [
-      {
-        id: 'english-test',
-        label: '免费英语水平测试',
-        route: '/online-english/free-english-test',
-        type: '引流页',
-      },
-      {
-        id: 'online-english-courses',
-        label: '线上英语课程',
-        route: '/online-english/courses',
-        type: '课程总页',
-      },
-      {
-        id: 'filipino-teacher-1v1',
-        label: '菲律宾外教一对一',
-        route: '/online-english/filipino-teacher-1v1',
-        type: '课程页',
-      },
-      {
-        id: 'ielts-speaking-writing',
-        label: '雅思口语/写作辅导',
-        route: '/online-english/ielts-speaking-writing',
-        type: '课程页',
-      },
-      {
-        id: 'junior-online-english',
-        label: '青少年英语课程',
-        route: '/online-english/junior-courses',
-        type: '课程页',
-      },
-      {
-        id: 'adult-speaking',
-        label: '成人口语课程',
-        route: '/online-english/adult-speaking',
-        type: '课程页',
-      },
-      {
-        id: 'trial-booking',
-        label: '体验课预约',
-        route: '/online-english/trial-booking',
-        type: '转化页',
-      },
-      {
-        id: 'online-english-faq',
-        label: '线上英语常见问题',
-        route: '/online-english/faq',
-        type: 'FAQ页',
-      },
-    ],
-  },
-  {
     id: 'overseas-study-tour',
     label: '海外游学',
     route: '/overseas-study-tour/offers',
-    note: '英国等其他国家的游学项目',
+    note: '英国、爱尔兰、新加坡等国家的语言学校与游学项目',
     children: [
       {
         id: 'exclusive-offers',
         label: '思达启航独家最新优惠',
         route: '/overseas-study-tour/offers',
-        type: '活动页',
-      },
-      {
-        id: 'ireland-tour',
-        label: '爱尔兰游学',
-        route: '/overseas-study-tour/ireland',
-        type: '国家页',
-        children: [
-          {
-            id: 'ireland-tour-overview',
-            label: '爱尔兰游学总览',
-            route: '/overseas-study-tour/ireland',
-          },
-          {
-            id: 'atc-language-schools',
-            label: 'ATC Language Schools（布雷／都柏林）',
-            route: '/overseas-study-tour/ireland/atc-language-schools',
-          },
-        ],
       },
       {
         id: 'uk-tour',
         label: '英国游学',
         route: '/overseas-study-tour/uk',
-        type: '国家页',
         children: [
           {
             id: 'uk-tour-overview',
@@ -861,10 +843,31 @@ export const mainNavigation: NavigationItem[] = [
         ],
       },
       {
+        id: 'ireland-tour',
+        label: '爱尔兰游学',
+        route: '/overseas-study-tour/ireland',
+        children: [
+          {
+            id: 'ireland-tour-overview',
+            label: '爱尔兰游学总览',
+            route: '/overseas-study-tour/ireland',
+          },
+          {
+            id: 'atc-language-schools',
+            label: 'ATC Language Schools（布雷／都柏林）',
+            route: '/overseas-study-tour/ireland/atc-language-schools',
+          },
+          {
+            id: 'emerald-cultural-institute',
+            label: 'Emerald Cultural Institute（都柏林）',
+            route: '/overseas-study-tour/ireland/emerald-cultural-institute',
+          },
+        ],
+      },
+      {
         id: 'singapore-tour',
         label: '新加坡游学',
         route: '/overseas-study-tour/singapore',
-        type: '国家页',
         children: [
           {
             id: 'singapore-tour-overview',
@@ -875,50 +878,106 @@ export const mainNavigation: NavigationItem[] = [
             id: 'canadian-education-college',
             label: '加拿大教育学院（新加坡）',
             route: '/overseas-study-tour/singapore/canadian-education-college',
+            keywords: ['Canadian Education College', 'CEC'],
           },
         ],
       },
       {
-        id: 'malaysia-tour',
-        label: '马来西亚游学',
-        route: '/overseas-study-tour/malaysia',
-        type: '国家页',
+        id: 'more-tour-countries',
+        label: '更多国家',
+        children: [
+          {
+            id: 'malaysia-tour',
+            label: '马来西亚游学',
+            route: '/overseas-study-tour/malaysia',
+          },
+          {
+            id: 'canada-tour',
+            label: '加拿大游学',
+            route: '/overseas-study-tour/canada',
+          },
+          {
+            id: 'australia-tour',
+            label: '澳大利亚游学',
+            route: '/overseas-study-tour/australia',
+          },
+          {
+            id: 'usa-tour',
+            label: '美国游学',
+            route: '/overseas-study-tour/usa',
+          },
+          {
+            id: 'france-tour',
+            label: '法国游学',
+            route: '/overseas-study-tour/france',
+          },
+          {
+            id: 'germany-tour',
+            label: '德国游学',
+            route: '/overseas-study-tour/germany',
+          },
+          {
+            id: 'vietnam-tour',
+            label: '越南游学',
+            route: '/overseas-study-tour/vietnam',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'online-english',
+    label: '线上英语',
+    route: '/online-english/courses',
+    note: '免费英语测评、体验课与在线课程',
+    children: [
+      {
+        id: 'online-english-free',
+        label: '免费体验',
+        children: [
+          {
+            id: 'english-test',
+            label: '免费英语水平测试',
+            route: '/online-english/free-english-test',
+          },
+          {
+            id: 'trial-booking',
+            label: '体验课预约',
+            route: '/online-english/trial-booking',
+          },
+          {
+            id: 'online-english-faq',
+            label: '线上英语常见问题',
+            route: '/online-english/faq',
+          },
+        ],
       },
       {
-        id: 'canada-tour',
-        label: '加拿大游学',
-        route: '/overseas-study-tour/canada',
-        type: '国家页',
-      },
-      {
-        id: 'australia-tour',
-        label: '澳大利亚游学',
-        route: '/overseas-study-tour/australia',
-        type: '国家页',
-      },
-      {
-        id: 'usa-tour',
-        label: '美国游学',
-        route: '/overseas-study-tour/usa',
-        type: '国家页',
-      },
-      {
-        id: 'france-tour',
-        label: '法国游学',
-        route: '/overseas-study-tour/france',
-        type: '国家页',
-      },
-      {
-        id: 'germany-tour',
-        label: '德国游学',
-        route: '/overseas-study-tour/germany',
-        type: '国家页',
-      },
-      {
-        id: 'vietnam-tour',
-        label: '越南游学',
-        route: '/overseas-study-tour/vietnam',
-        type: '国家页',
+        id: 'online-english-courses',
+        label: '线上英语课程',
+        route: '/online-english/courses',
+        children: [
+          {
+            id: 'filipino-teacher-1v1',
+            label: '菲律宾外教一对一',
+            route: '/online-english/filipino-teacher-1v1',
+          },
+          {
+            id: 'ielts-speaking-writing',
+            label: '雅思口语/写作辅导',
+            route: '/online-english/ielts-speaking-writing',
+          },
+          {
+            id: 'junior-online-english',
+            label: '青少年英语课程',
+            route: '/online-english/junior-courses',
+          },
+          {
+            id: 'adult-speaking',
+            label: '成人口语课程',
+            route: '/online-english/adult-speaking',
+          },
+        ],
       },
     ],
   },
@@ -926,248 +985,174 @@ export const mainNavigation: NavigationItem[] = [
     id: 'study-tour-guide',
     label: '游学指南',
     route: '/study-tour-guide/cost',
-    note: '游学费用、准备和常见问题',
+    note: '游学费用、选校、签证住宿、行前准备和实用工具',
     children: [
       {
-        id: 'tour-cost-guide',
-        label: '游学费用指南',
-        route: '/study-tour-guide/cost',
-        type: 'SEO指南页',
+        id: 'tour-planning',
+        label: '费用与选校',
+        children: [
+          {
+            id: 'tour-cost-guide',
+            label: '游学费用指南',
+            route: '/study-tour-guide/cost',
+          },
+          {
+            id: 'choose-language-school',
+            label: '如何选择语言学校',
+            route: '/study-tour-guide/choose-language-school',
+          },
+          {
+            id: 'philippines-guide',
+            label: '菲律宾游学指南',
+            route: '/study-tour-guide/philippines',
+          },
+          {
+            id: 'online-english-guide',
+            label: '线上英语怎么选',
+            route: '/study-tour-guide/online-english',
+          },
+          {
+            id: 'tour-faq',
+            label: '游学常见问题',
+            route: '/study-tour-guide/faq',
+          },
+        ],
       },
       {
-        id: 'choose-language-school',
-        label: '如何选择语言学校',
-        route: '/study-tour-guide/choose-language-school',
-        type: 'SEO指南页',
+        id: 'tour-by-audience',
+        label: '按人群和目标',
+        children: [
+          {
+            id: 'family-tour-guide',
+            label: '亲子游学指南',
+            route: '/study-tour-guide/family',
+          },
+          {
+            id: 'holiday-tour-guide',
+            label: '寒暑假游学指南',
+            route: '/study-tour-guide/holiday',
+          },
+          {
+            id: 'ielts-tour-guide',
+            label: '雅思备考游学指南',
+            route: '/study-tour-guide/ielts',
+          },
+          {
+            id: 'gap-year-guide',
+            label: 'Gap Year 游学指南',
+            route: '/study-tour-guide/gap-year',
+          },
+        ],
       },
       {
-        id: 'philippines-guide',
-        label: '菲律宾游学指南',
-        route: '/study-tour-guide/philippines',
-        type: 'SEO指南页',
+        id: 'tour-before-departure',
+        label: '签证、住宿与行前',
+        children: [
+          {
+            id: 'tour-visa-guide',
+            label: '游学签证指南',
+            route: '/study-tour-guide/visa',
+          },
+          {
+            id: 'tour-accommodation-guide',
+            label: '游学住宿指南',
+            route: '/study-tour-guide/accommodation',
+          },
+          {
+            id: 'tour-pre-departure',
+            label: '游学行前准备清单',
+            route: '/study-tour-guide/pre-departure',
+          },
+          {
+            id: 'baguio-airport-pickup',
+            label: '碧瑶接机指南',
+            route: '/philippines-study/baguio/airport-pickup',
+          },
+        ],
       },
       {
-        id: 'baguio-airport-pickup',
-        label: '碧瑶接机指南',
-        route: '/philippines-study/baguio/airport-pickup',
-        type: 'SEO指南页',
-      },
-      {
-        id: 'study60-english-plan',
-        label: '游学前60天英语学习',
-        route: '/study60/',
-        type: '学习工具',
-        external: true,
-      },
-      {
-        id: 'online-english-guide',
-        label: '线上英语怎么选',
-        route: '/study-tour-guide/online-english',
-        type: 'SEO指南页',
-      },
-      {
-        id: 'family-tour-guide',
-        label: '亲子游学指南',
-        route: '/study-tour-guide/family',
-        type: 'SEO指南页',
-      },
-      {
-        id: 'holiday-tour-guide',
-        label: '寒暑假游学指南',
-        route: '/study-tour-guide/holiday',
-        type: 'SEO指南页',
-      },
-      {
-        id: 'ielts-tour-guide',
-        label: '雅思备考游学指南',
-        route: '/study-tour-guide/ielts',
-        type: 'SEO指南页',
-      },
-      {
-        id: 'gap-year-guide',
-        label: 'Gap Year 游学指南',
-        route: '/study-tour-guide/gap-year',
-        type: 'SEO指南页',
-      },
-      {
-        id: 'tour-accommodation-guide',
-        label: '游学住宿指南',
-        route: '/study-tour-guide/accommodation',
-        type: 'SEO指南页',
-      },
-      {
-        id: 'tour-visa-guide',
-        label: '游学签证指南',
-        route: '/study-tour-guide/visa',
-        type: 'SEO指南页',
-      },
-      {
-        id: 'tour-pre-departure',
-        label: '行前准备清单',
-        route: '/study-tour-guide/pre-departure',
-        type: '工具页',
-      },
-      {
-        id: 'tour-faq',
-        label: '游学常见问题',
-        route: '/study-tour-guide/faq',
-        type: 'FAQ页',
-      },
-      {
-        id: 'phone-top-up',
-        label: '海外手机话费充值',
-        route: '/study-tour-guide/phone-top-up',
-        type: '工具页',
-      },
-    ],
-  },
-  {
-    id: 'study-abroad-guide',
-    label: '留学指南',
-    route: '/study-abroad-guide/ireland-cost',
-    note: '爱尔兰留学费用与申请攻略',
-    children: [
-      {
-        id: 'ireland-study-cost',
-        label: '爱尔兰留学费用',
-        route: '/study-abroad-guide/ireland-cost',
-        type: 'SEO指南页',
-      },
-      {
-        id: 'ireland-application-timeline',
-        label: '爱尔兰申请时间线',
-        route: '/study-abroad-guide/ireland-application-timeline',
-        type: 'SEO指南页',
-      },
-      {
-        id: 'ireland-school-selection',
-        label: '爱尔兰院校选择指南',
-        route: '/study-abroad-guide/ireland-school-selection',
-        type: 'SEO指南页',
-      },
-      {
-        id: 'ireland-work-study-guide',
-        label: '爱尔兰半工半读指南',
-        route: '/study-abroad-guide/ireland-work-study',
-        type: 'SEO指南页',
-      },
-      {
-        id: 'undergraduate-guide',
-        label: '本科申请指南',
-        route: '/study-abroad-guide/undergraduate',
-        type: 'SEO指南页',
-      },
-      {
-        id: 'master-guide',
-        label: '硕士申请指南',
-        route: '/study-abroad-guide/master',
-        type: 'SEO指南页',
-      },
-      {
-        id: 'foundation-guide',
-        label: '预科申请指南',
-        route: '/study-abroad-guide/foundation',
-        type: 'SEO指南页',
-      },
-      {
-        id: 'major-selection-guide',
-        label: '专业选择指南',
-        route: '/study-abroad-guide/major-selection',
-        type: 'SEO指南页',
-      },
-      {
-        id: 'application-materials',
-        label: '申请材料清单',
-        route: '/study-abroad-guide/application-materials',
-        type: '工具页',
-      },
-      {
-        id: 'study-visa-guide',
-        label: '签证申请指南',
-        route: '/study-abroad-guide/visa',
-        type: 'SEO指南页',
-      },
-      {
-        id: 'study-pre-departure',
-        label: '住宿与行前准备',
-        route: '/study-abroad-guide/pre-departure',
-        type: 'SEO指南页',
-      },
-      {
-        id: 'study-faq',
-        label: '留学常见问题',
-        route: '/study-abroad-guide/faq',
-        type: 'FAQ页',
-      },
-      {
-        id: 'phone-top-up-abroad',
-        label: '海外手机话费充值',
-        route: '/study-tour-guide/phone-top-up',
-        type: '工具页',
-      },
-    ],
-  },
-  {
-    id: 'student-feedback',
-    label: '学员反馈',
-    route: '/student-feedback/study-tour',
-    note: '学员的游学故事与反馈',
-    children: [
-      {
-        id: 'youxue-feedback',
-        label: '游学反馈',
-        route: '/student-feedback/study-tour',
-        type: '反馈页',
-      },
-      {
-        id: 'liuxue-feedback',
-        label: '留学反馈',
-        route: '/student-feedback/study-abroad',
-        type: '反馈页',
+        id: 'tour-tools',
+        label: '实用工具',
+        children: [
+          {
+            id: 'study60-english-plan',
+            label: '游学前60天英语学习',
+            route: '/study60/',
+            external: true,
+          },
+          {
+            id: 'phone-top-up',
+            label: '海外手机话费充值',
+            route: '/study-tour-guide/phone-top-up',
+            keywords: ['充值', '话费'],
+          },
+        ],
       },
     ],
   },
   {
     id: 'about-sida',
-    label: '关于思达启航',
+    label: '关于我们',
     route: '/about-sida/about',
-    note: '品牌与团队信息',
+    note: '思达启航的服务、顾问团队和学员反馈',
     children: [
       {
-        id: 'about',
+        id: 'about-company',
         label: '关于思达启航',
-        route: '/about-sida/about',
-        type: '品牌页',
+        children: [
+          {
+            id: 'about',
+            label: '公司介绍',
+            route: '/about-sida/about',
+          },
+          {
+            id: 'services',
+            label: '服务项目',
+            route: '/about-sida/services',
+          },
+          {
+            id: 'advantages',
+            label: '服务优势',
+            route: '/about-sida/advantages',
+          },
+          {
+            id: 'pricing',
+            label: '收费说明',
+            route: '/about-sida/pricing',
+          },
+        ],
       },
       {
-        id: 'services',
-        label: '服务项目',
-        route: '/about-sida/services',
-        type: '品牌页',
+        id: 'about-contact',
+        label: '顾问与联系',
+        children: [
+          {
+            id: 'consultants',
+            label: '顾问团队',
+            route: '/about-sida/consultants',
+          },
+          {
+            id: 'contact',
+            label: '联系我们',
+            route: '/about-sida/contact',
+          },
+        ],
       },
       {
-        id: 'advantages',
-        label: '服务优势',
-        route: '/about-sida/advantages',
-        type: '品牌页',
-      },
-      {
-        id: 'consultants',
-        label: '顾问团队',
-        route: '/about-sida/consultants',
-        type: '团队页',
-      },
-      {
-        id: 'pricing',
-        label: '收费说明',
-        route: '/about-sida/pricing',
-        type: '说明页',
-      },
-      {
-        id: 'contact',
-        label: '联系我们',
-        route: '/about-sida/contact',
-        type: '联系页',
+        id: 'student-feedback',
+        label: '学员反馈',
+        children: [
+          {
+            id: 'youxue-feedback',
+            label: '游学反馈',
+            route: '/student-feedback/study-tour',
+          },
+          {
+            id: 'liuxue-feedback',
+            label: '留学反馈',
+            route: '/student-feedback/study-abroad',
+          },
+        ],
       },
     ],
   },
