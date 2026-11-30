@@ -13,3 +13,7 @@ The user resent the same pack (brochure, September 2026–2027 price list, famil
 ## 百问百答 materials (2026-11-26)
 
 The 百问百答 bot reads newest school packs from `G:思达启航学校资料包学校最新资料（YYYY-MM）<city><school>` (`tools/school-knowledge-pack`, branch `claude/materials-qa-bot-fdf09f`, not yet on main). This PC has no G: drive, so the 2026-11-26 Genius files (four PDFs, both offer posters and `Genius 补充说明 2026-11-26.txt` with the age rules, no peak surcharge and the holiday list) were saved to `OneDrive思达启航学校资料包学校最新资料（2026-11）宿务Genius` for the user to copy over.
+
+## Chinese subtitles on the school's other videos (2026-12-01)
+
+Chinese subtitles are now also burned into `genius/videos/business-english.mp4`, `genius/videos/family-program.mp4`, `genius/videos/general-english.mp4`, `genius/videos/kid-reading.mp4`, `genius/videos/toeic.mp4` (same file names). Videos with only music, song lyrics or unusable speech, and videos that already carry Chinese subtitles, were left as they are. The `.srt` files are in `docs/agents/subtitles/`; method and rules in its `README.md`. Promises, superlatives, prices and counts heard in the audio were softened or left out, so the subtitles are not a word-for-word transcript.

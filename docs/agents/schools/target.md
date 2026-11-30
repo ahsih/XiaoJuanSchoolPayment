@@ -43,3 +43,7 @@ re-exports the TARGET document for the employee editors. Sources and open questi
   video and none of the unused Drive activity videos for now.
 
 Tests: `npx ng test --watch=false --browsers=ChromeHeadlessNoSandbox --ts-config=tsconfig.target-spec.json --include=src/app/pages/philippines/target-school/target-school-page.spec.ts --progress=false`.
+
+## Chinese subtitles on the school's other videos (2026-12-01)
+
+Chinese subtitles are now also burned into `target/videos/school-intro.mp4` (same file names). Videos with only music, song lyrics or unusable speech, and videos that already carry Chinese subtitles, were left as they are. The `.srt` files are in `docs/agents/subtitles/`; method and rules in its `README.md`. Promises, superlatives, prices and counts heard in the audio were softened or left out, so the subtitles are not a word-for-word transcript.
