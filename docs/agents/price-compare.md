@@ -2,6 +2,10 @@
 
 Moved verbatim from AGENTS.md on 2026-11-26 to keep that file small. Record new decisions about this topic here; AGENTS.md holds only rules that apply to every task.
 
+## Clark batch (2026-12-01)
+
+Added the Clark schools on the shared template: CIP (`cip.ts`), HELP Clark (`help-clark.ts`), HANA (`hana.ts`) and WE Academy (`we.ts`). HANA quotes only 2026 arrivals until its 2027 prices exist, and the comparison sets `bigPromoChosen = false` as HANA's own 方案对比 does (standard prices, not the 付4周读8周 offer). EG, Talk and AELC are not on the shared template and are not compared.
+
 ## Baguio batch (2026-12-01)
 
 Added the Baguio schools on the shared template the same way: MONOL Sparta (`monol-sparta.ts`, database prices through the pure `monol-sparta-database-prices.ts` its page also uses), A&J (`anj.ts`), BECI EOP, Sparta and City (`beci.ts`; City leaves out its two-person pair rooms, as its page's 方案对比 does for one person) and JIC Challenger and Premium (`jic.ts`). Wales and HELP Longlong are not on the shared template and are not compared.

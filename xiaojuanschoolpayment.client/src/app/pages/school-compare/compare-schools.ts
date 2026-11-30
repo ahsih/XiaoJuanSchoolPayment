@@ -33,6 +33,10 @@ import { createBtesCompareSource } from './sources/btes';
 import { createCboaCompareSource } from './sources/cboa';
 import { createCellaPremiumCompareSource, createCellaUniCompareSource } from './sources/cella';
 import { createCgSpartaCompareSource } from './sources/cg-sparta';
+import { createCipCompareSource } from './sources/cip';
+import { createHanaCompareSource } from './sources/hana';
+import { createHelpClarkCompareSource } from './sources/help-clark';
+import { createWeCompareSource } from './sources/we';
 import { createElsaCompareSource } from './sources/elsa';
 import { createFellaFirstCompareSource, createFellaSecondCompareSource } from './sources/fella';
 import { createGeniusCompareSource } from './sources/genius';
@@ -428,5 +432,10 @@ export function createCompareSchools(): CompareSchoolSource[] {
     createBeciCityCompareSource(),
     createJicChallengerCompareSource(),
     createJicPremiumCompareSource(),
+    // Clark, added 2026-12-01.
+    createCipCompareSource(),
+    createHelpClarkCompareSource(),
+    createHanaCompareSource(),
+    createWeCompareSource(),
   ];
 }
