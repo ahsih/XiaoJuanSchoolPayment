@@ -33,6 +33,12 @@ const routes: Routes = [
           import('./pages/reset-password/reset-password.component').then((m) => m.ResetPasswordComponent),
       },
       {
+        // One school video sent on its own (components/video-share.ts); not indexed and not in the sitemap.
+        path: 'video/:code',
+        loadComponent: () =>
+          import('./pages/video-share/video-share.component').then((m) => m.VideoShareComponent),
+      },
+      {
         path: 'ireland-study/experience-ireland',
         component: IrelandInfoPageComponent,
         data: { infoKey: 'experience' },

@@ -338,3 +338,15 @@
 @media (max-width: 640px) {
   :host .school-authorization { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px; }
 }
+
+/* 转发: send one video on its own (user decision 2026-11-30). Top-left by default, because the 全屏 button sits
+   top-right on short clips; in the hero beside 全屏 (the album counter is top-right); top-right on course video
+   cards and room videos, whose labels are top-left. */
+:host .video-share-button { position: absolute; top: 8px; left: 8px; z-index: 3; display: inline-flex; gap: 3px; align-items: center; padding: 3px 9px 3px 6px; border: 0; border-radius: 999px; background: rgba(8, 22, 41, 0.72); color: #ffffff; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; touch-action: manipulation; }
+:host .video-share-button mat-icon { width: 16px; height: 16px; font-size: 16px; }
+:host .video-share-button:hover { background: rgba(242, 85, 24, 0.92); }
+:host .video-share-button--hero { top: 10px; left: 76px; }
+/* Room videos carry the 房型视频 label top-left, so 转发 sits left of 全屏 at the top right. */
+:host .video-share-button--room { left: auto; right: 74px; }
+:host .video-media .video-share-button { top: 12px; left: auto; right: 12px; }
+:host .video-share-notice { position: fixed; left: 50%; bottom: 84px; z-index: 80; max-width: min(92vw, 420px); margin: 0; padding: 10px 16px; border-radius: 12px; background: rgba(15, 35, 30, 0.92); color: #ffffff; font-size: 13.5px; font-weight: 700; line-height: 1.5; text-align: center; word-break: break-all; transform: translateX(-50%); user-select: text; }

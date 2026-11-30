@@ -23,7 +23,17 @@ export interface SeoPage {
   keywords: string;
   image?: string;
   type?: 'article';
+  /** Kept out of search results (the /video/ pages, which repeat school-page videos). */
+  noindex?: boolean;
 }
+
+/** /video/:code, one school video sent on its own; the title never names a school. */
+const VIDEO_SHARE_SEO: SeoPage = {
+  title: '视频分享',
+  description: '思达启航分享的菲律宾游学视频，可添加顾问微信免费咨询。',
+  keywords: '思达启航,菲律宾游学,视频',
+  noindex: true,
+};
 
 export const SITE_NAME = '思达启航游学';
 export const DEFAULT_IMAGE = '/assets/sida-qihang-education-logo-rectangle.webp';
@@ -613,6 +623,7 @@ for (const school of SCHOOL_DETAIL_SEO) {
 
 /** City-level fallbacks for detail pages without their own entry, checked in order. */
 export const SECTION_SEO: Array<{ prefix: string; page: SeoPage }> = [
+  { prefix: '/video/', page: VIDEO_SHARE_SEO },
   {
     prefix: '/philippines-study/cebu/cia-cebu-international-academy/student-reviews/',
     page: {
@@ -860,7 +871,7 @@ export class SeoService {
     this.title.setTitle(title);
     this.upsertTag('name', 'description', page.description);
     this.upsertTag('name', 'keywords', page.keywords);
-    this.upsertTag('name', 'robots', 'index, follow, max-image-preview:large');
+    this.upsertTag('name', 'robots', page.noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large');
     this.upsertTag('property', 'og:site_name', SITE_NAME);
     this.upsertTag('property', 'og:type', page.type ?? 'website');
     this.upsertTag('property', 'og:title', title);

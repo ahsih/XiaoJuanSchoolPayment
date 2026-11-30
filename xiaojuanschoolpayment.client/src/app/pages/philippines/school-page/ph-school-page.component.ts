@@ -34,6 +34,7 @@ import type { PlanCompareSheet } from '../../../components/plan-compare/plan-com
 import type { QuoteImageCardData } from '../../../components/quote-image-types';
 import type { CtaConsultant } from '../cia-school/cia-page-content';
 import { consultantsInTodaysOrder, quoteContactCard } from '../../../components/sida-consultants';
+import { canShareVideo, videoShareLabel, videoSharePath, videoShareTitle, VideoShareShape } from '../../../components/video-share';
 import {
   CiaContentConfig,
   CiaExtraNightRate,
@@ -576,6 +577,60 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
     return [...this.videoCards, ...this.uploadedVideoCards];
   }
 
+  /** Every video can be sent on its own (user decision 2026-11-30); see components/video-share.ts. */
+  readonly canShareVideo = canShareVideo;
+  /** The short note after a share button is used (链接已复制 …), shown for a few seconds. */
+  videoShareNotice = '';
+  private videoShareNoticeTimer?: ReturnType<typeof setTimeout>;
+
+  /**
+   * Sends one video on its own: the phone's share menu where the browser has one, otherwise the link is copied.
+   * The shared page shows only the video and our consultants, never the school's name.
+   */
+  async shareVideo(video: { src: string; poster?: string | null; title?: string; shape?: VideoShareShape }, event?: Event): Promise<void> {
+    event?.stopPropagation();
+    const label = videoShareLabel(this.schoolName, this.videoShareNumber(video.src));
+    const path = videoSharePath({ src: video.src, poster: video.poster ?? undefined, shape: video.shape, label });
+    if (!path) return;
+    const url = `${window.location.origin}${path}`;
+    const brandPrefix = /^[A-Za-z&'.]+/.exec(this.schoolName)?.[0];
+    const title = videoShareTitle(video.title, [this.schoolName, brandPrefix]);
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title, url });
+        return;
+      } catch (error) {
+        if ((error as DOMException)?.name === 'AbortError') return;
+      }
+    }
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(url);
+      copied = true;
+    } catch { /* older WeChat browsers: show the link to copy by hand */ }
+    this.showVideoShareNotice(copied ? '视频链接已复制，粘贴发给好友即可' : `长按复制链接：${url}`);
+  }
+
+  /** The video's 1-based number on this page: hero album first, then room, course-card and short-clip videos. */
+  private videoShareNumber(src: string): number {
+    const sources: string[] = [];
+    const add = (item: string | undefined) => {
+      if (item && sources.indexOf(item) < 0) sources.push(item);
+    };
+    this.videoTabs.forEach(tab => tab.items.forEach(item => add(item.src)));
+    Object.values(this.roomVideos).forEach(item => add(item.src));
+    this.displayedVideoCards.forEach(item => add(item.videoSrc));
+    [...this.campusLifeVideos, ...this.interviewVideos].forEach(item => add(item.src));
+    add(src);
+    return sources.indexOf(src) + 1;
+  }
+
+  private showVideoShareNotice(text: string): void {
+    clearTimeout(this.videoShareNoticeTimer);
+    this.videoShareNotice = text;
+    this.videoShareNoticeTimer = setTimeout(() => (this.videoShareNotice = ''), 6000);
+  }
+
   /**
    * Plays a short clip fullscreen. Narrow players hide the browser's own fullscreen control in the "⋮" menu,
    * so each short-clip card has this button; iPhone Safari and WeChat only offer the video's webkit fullscreen.
@@ -749,6 +804,7 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
 
   ngOnDestroy(): void {
     clearTimeout(this.previewFocusTimer);
+    clearTimeout(this.videoShareNoticeTimer);
   }
 
   @HostListener('window:message', ['$event'])

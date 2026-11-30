@@ -1,0 +1,45 @@
+:host { display: block; }
+.video-share-page { display: grid; align-content: start; justify-items: center; gap: 16px; min-height: 70vh; padding: 24px 16px 96px; background: #0b1a17; }
+.video-share-frame { width: min(100%, 960px); border-radius: 14px; overflow: hidden; background: #000000; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35); }
+.video-share-frame.is-tall { width: min(100%, 420px); }
+.video-share-frame.is-square { width: min(100%, 560px); }
+.video-share-frame.is-tall video { aspect-ratio: 9 / 16; }
+.video-share-frame.is-square video { aspect-ratio: 1 / 1; }
+.video-share-frame video { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 78vh; background: #000000; object-fit: contain; }
+.video-share-code { justify-self: center; box-sizing: border-box; width: min(100%, 960px); padding: 0 12px; margin-top: -10px; color: #5f7470; font-size: 11px; letter-spacing: 0.04em; text-align: right; }
+.video-share-frame.is-tall + .video-share-code { width: min(100%, 420px); }
+.video-share-frame.is-square + .video-share-code { width: min(100%, 560px); }
+.video-share-consult { display: inline-flex; gap: 6px; align-items: center; padding: 11px 22px; border: 0; border-radius: 999px; background: #ff5a1f; color: #ffffff; box-shadow: 0 8px 20px rgba(194, 65, 12, 0.32); font: inherit; font-size: 15px; font-weight: 900; cursor: pointer; touch-action: manipulation; }
+.video-share-consult mat-icon { width: 20px; height: 20px; font-size: 20px; }
+.video-share-missing { display: grid; justify-items: center; gap: 10px; margin-top: 12vh; color: #d7e2de; text-align: center; }
+.video-share-missing mat-icon { width: 44px; height: 44px; font-size: 44px; color: #8a9893; }
+.video-share-missing p { margin: 0; font-size: 15px; }
+.video-share-missing a { color: #ffb38f; font-weight: 800; }
+@media (max-width: 640px) {
+  .video-share-page { padding: 12px 0 96px; }
+  .video-share-frame { border-radius: 0; }
+}
+
+/* The floating 免费咨询 panel, as on the school pages (school-page/ph-school-page-options.css). */
+.float-consult { position: fixed; right: 10px; top: 58%; z-index: 60; }
+.float-consult-toggle { display: grid; place-items: center; gap: 2px; width: 54px; padding: 8px 0 7px; border: 0; border-radius: 14px; background: #ff5a1f; color: #ffffff; box-shadow: 0 8px 20px rgba(194, 65, 12, 0.32); font: inherit; font-size: 12px; font-weight: 900; line-height: 1.2; cursor: pointer; touch-action: manipulation; }
+.float-consult-toggle.is-open { background: #374b52; box-shadow: 0 8px 20px rgba(23, 59, 75, 0.28); }
+.float-consult-toggle mat-icon { width: 22px; height: 22px; font-size: 22px; }
+.float-consult-panel { position: absolute; right: 64px; top: 50%; display: grid; justify-items: center; gap: 8px; width: 286px; padding: 16px 14px 14px; border: 1px solid #f3d7c4; border-radius: 16px; background: #ffffff; box-shadow: 0 16px 40px rgba(15, 35, 30, 0.22); transform: translateY(-50%); text-align: center; }
+.float-consult-panel strong { color: #173b4b; font-size: 14px; font-weight: 900; }
+.float-consult-panel .float-consult-qr { display: block; width: 168px; height: 168px; border-radius: 8px; }
+.float-consult-people { display: flex; justify-content: center; gap: 2px; width: 100%; }
+.float-consult-people button { display: grid; justify-items: center; gap: 3px; width: 52px; padding: 5px 0 4px; border: 1.5px solid transparent; border-radius: 12px; background: transparent; color: #52636c; font: inherit; font-size: 11.5px; font-weight: 800; cursor: pointer; }
+.float-consult-people button.is-active { border-color: #ff5a1f; background: #fff4ee; color: #c2410c; }
+.float-consult-avatar { display: block; width: 40px; height: 40px; overflow: hidden; border-radius: 50%; background: #f3eef6; }
+.float-consult-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.float-consult-panel p { margin: 0; color: #52636c; font-size: 12.5px; line-height: 1.5; }
+.float-consult-panel p small { display: block; color: #8a9893; font-size: 11.5px; }
+.float-consult-panel a { display: inline-flex; align-items: center; gap: 4px; color: #087343; font-size: 13px; font-weight: 900; text-decoration: none; }
+.float-consult-panel a mat-icon { width: 16px; height: 16px; font-size: 16px; }
+.float-consult-close { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: #f1f4f3; color: #52636c; cursor: pointer; }
+.float-consult-close mat-icon { width: 18px; height: 18px; font-size: 18px; }
+@media (max-width: 760px) {
+  .float-consult { right: 6px; top: 62%; }
+  .float-consult-toggle { width: 48px; font-size: 11.5px; }
+}
