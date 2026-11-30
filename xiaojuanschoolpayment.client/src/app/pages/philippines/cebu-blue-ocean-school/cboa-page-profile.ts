@@ -281,5 +281,6 @@ export const CBOA_PAGE_PROFILE: PhSchoolProfile = {
   faqs: () => CBOA_FAQS.map(item => ({ ...item })),
   shows2026Prices: () => cboaShows2026Prices(),
   defaultContent: createDefaultBlueOceanContentConfig,
+  schoolCompareId: 'cboa',
   cloneContent: cloneBlueOceanContentConfig,
 };

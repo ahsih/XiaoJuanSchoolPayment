@@ -289,5 +289,6 @@ export const PHILINTER_PAGE_PROFILE: PhSchoolProfile = {
   faqs: () => PHILINTER_FAQS.map(item => ({ ...item })),
   shows2026Prices: () => false,
   defaultContent: createDefaultPhilinterContentConfig,
+  schoolCompareId: 'philinter',
   cloneContent: clonePhilinterContentConfig,
 };

@@ -2,6 +2,14 @@
 
 Moved verbatim from AGENTS.md on 2026-11-26 to keep that file small. Record new decisions about this topic here; AGENTS.md holds only rules that apply to every task.
 
+## Cebu batch (2026-11-30)
+
+The comparison now lists every Cebu school on the shared template except CIEC (a junior and family school; the comparison's goals are adult courses). The schools added on 2026-11-30 keep one source file each in `src/app/pages/school-compare/sources/` (campuses of one school share a file: `cella.ts`, `fella.ts`, `iu-icl.ts`, `qq.ts`, `winning.ts`) with its own spec next to it that checks the comparison against that school's page in the four standard scenarios. `compare-schools.ts` only imports them and lists them in `createCompareSchools()`. Each page profile sets `schoolCompareId`, so its quote links to the comparison (GITC only for the Cebu campus).
+- `CompareSchoolSource.applyDatabasePrices` is for a page that still lays the database's 4-week prices over its defaults (only SMEAG Capital, through the pure `smeag-database-prices.ts` both use); the comparison page then also loads lessons, rooms and fees and applies them before the published revision, as the page does.
+- `PhCompareSchoolOptions.ratesInPricing` hands the live rates to a school whose calculator reads them from its pricing object (Genius converts dollar-priced local fees to pesos).
+- SMEAG Encanto lists only its adult courses and rooms (as its page's 方案对比 does) and quotes adults only outside its family seasons; QQ's meals are part of the school fee; Winning Ocean pauses in Nov–Dec 2026; IU/ICL and Philinter guarantee courses quote only at their fixed lengths. Each gives the page's own message.
+- Tests: the command above, with `--include=src/app/pages/school-compare` for all sources.
+
 ## Cross-school price comparison (2026-11-20)
 
 `/price-compare` (学校价格对比, menu 菲律宾游学 → 学校价格对比) puts two or three schools side by side for the same goal, room size, weeks, Sunday arrival and student conditions. The student picks a country, then two or three of its schools, listed by city (user decision 2026-11-20: nothing is preselected except the school a 和其他学校比一比 link came from; a picked school can always be removed, and the result shows once two are picked; schools picked in another country stay selected, so cross-country comparison works once a second country has schools). Comparable schools: Cebu CIA, EV, CPILS, CPI (CPILS and CPI added 2026-11-21; CPI's goals map to the nearest CPI course, with a note where CPI has no separate speaking course), CG Banilad and I.BREEZE; Baguio PINES and MONOL main campus (these four added 2026-11-30). Later phases are more Philippine schools, then other countries (Burlington), then the mini program. Files are in `src/app/pages/school-compare/`:
