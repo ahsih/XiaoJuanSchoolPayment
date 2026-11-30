@@ -4,6 +4,9 @@
 // To add a school: give it an adapter here (for a school on the shared Philippine template, a
 // PhCompareSchool with its goal map) and append it to createCompareSchools().
 // Keep this file free of Angular, DOM and storage access.
+import { cloneCgBaniladContentConfig, createDefaultCgBaniladContentConfig } from '../philippines/cg-banilad-school/cg-banilad-content-config';
+import { CG_BANILAD_RULES } from '../philippines/cg-banilad-school/cg-banilad-page-quote';
+import { CgPageStudent, type CgQuotePricing } from '../philippines/cg-page-quote';
 import { cloneCiaContentConfig, createDefaultCiaContentConfig, type CiaContentConfig } from '../philippines/cia-school/cia-content-config';
 import { applyCiaQuoteContent, createCiaQuotePricing, isCiaContentConfig, type CiaQuotePricing } from '../philippines/cia-school/cia-quote-engine';
 import { CiaStudentQuote } from '../philippines/cia-school/cia-student-quote';
@@ -13,18 +16,18 @@ import { cloneCpilsContentConfig, createDefaultCpilsContentConfig } from '../phi
 import { CpilsPageStudent, type CpilsQuotePricing } from '../philippines/cpils-school/cpils-page-quote';
 import { cpilsRooms2027, cpilsVisibleCourses } from '../philippines/cpils-school/cpils-pricing';
 import { cloneEvContentConfig, createDefaultEvContentConfig, EV_IELTS_GUARANTEE_ID } from '../philippines/ev-school/ev-content-config';
+import { cloneIbreezeContentConfig, createDefaultIbreezeContentConfig } from '../philippines/ibreeze-school/ibreeze-content-config';
+import { IbreezePageStudent, IbreezePricesView, type IbreezeQuotePricing } from '../philippines/ibreeze-school/ibreeze-page-quote';
+import { cloneMonolContentConfig, createDefaultMonolContentConfig } from '../philippines/monol-school/monol-content-config';
+import { MonolPageStudent, monolRoomFees2027, type MonolQuotePricing } from '../philippines/monol-school/monol-page-quote';
+import { clonePinesContentConfig, createDefaultPinesContentConfig } from '../philippines/pines-school/pines-content-config';
+import { PinesPageStudent, type PinesQuotePricing } from '../philippines/pines-school/pines-page-quote';
 import { syncSingleCoursePrices } from '../philippines/school-page/course-price-years';
 import { EvPageStudent, type EvQuotePricing } from '../philippines/ev-school/ev-page-quote';
 import { PhCompareSchool } from './ph-compare-school';
-import type { CompareSchool } from './school-compare';
+import type { CompareSchoolSource } from './school-compare';
 
-export interface CompareSchoolSource {
-  readonly school: CompareSchool;
-  /** Database name of the school, used to find its published revision. */
-  readonly pricingSchoolName: string;
-  /** Applies a published revision; anything that is not this school's document is ignored. */
-  applyPublished(content: unknown): void;
-}
+export type { CompareSchoolSource } from './school-compare';
 
 const isContentFor = (code: string, value: unknown): value is CiaContentConfig => {
   const content = value as Partial<CiaContentConfig> | null;
@@ -193,7 +196,177 @@ export function createCpiCompareSource(): CompareSchoolSource {
   };
 }
 
-/** Every school that can be compared, in the order the page lists them. */
+/**
+ * A school on the shared template whose page takes its prices only from its content document: the same
+ * mapping the page uses (applyCiaQuoteContent after syncSingleCoursePrices), kept in one pricing object.
+ */
+function contentPricing<P extends CiaQuotePricing>(
+  code: string,
+  defaults: CiaContentConfig,
+  clone: (value: CiaContentConfig) => CiaContentConfig,
+  extend: (pricing: CiaQuotePricing, content: () => CiaContentConfig) => P,
+): { pricing: P; applyPublished(value: unknown): void } {
+  let applied = syncSingleCoursePrices(clone(defaults));
+  const pricing = extend(createCiaQuotePricing(applied), () => applied);
+  applyCiaQuoteContent(pricing, applied);
+  return {
+    pricing,
+    applyPublished: value => {
+      if (!isContentFor(code, value)) return;
+      applied = syncSingleCoursePrices(clone(value));
+      applyCiaQuoteContent(pricing, applied);
+    },
+  };
+}
+
+export function createCgBaniladCompareSource(): CompareSchoolSource {
+  const { pricing, applyPublished } = contentPricing<CiaQuotePricing & CgQuotePricing>(
+    'CG-BANILAD', createDefaultCgBaniladContentConfig(), cloneCgBaniladContentConfig, base => base);
+  const school = new PhCompareSchool<CgPageStudent>({
+    id: 'cg-banilad',
+    tag: 'CG Banilad',
+    name: '菲律宾宿务 CG Academy Banilad 校区',
+    city: '宿务',
+    location: '宿务市区 Banilad',
+    pagePath: '/philippines-study/cebu/cg-academy-banilad-campus',
+    pricing,
+    createStudent: () => new CgPageStudent(pricing, CG_BANILAD_RULES),
+    applyConditions: (student, conditions) => {
+      student.selectedAgeGroup = conditions.ageGroup;
+      student.visaType = conditions.visaType;
+      student.returningStudent = false;
+    },
+    goals: {
+      general: { ids: ['general-esl', 'intensive-esl', 'semi-sparta', 'premier-semi-sparta', 'light-esl'] },
+      // No speaking-only course; Power ESL has the most one-to-one classes (6 a day).
+      speaking: { ids: ['power-esl', 'intensive-esl'], closest: true },
+      ielts: { ids: ['ielts-basic'] },
+      // No guarantee course at Banilad.
+      'ielts-guarantee': { ids: ['ielts-basic'], closest: true },
+      toeic: { ids: ['toeic'] },
+      business: { ids: ['business'] },
+    },
+  });
+  return { school, pricingSchoolName: '菲律宾宿务CG Academy（Banilad Campus）', applyPublished };
+}
+
+export function createIbreezeCompareSource(): CompareSchoolSource {
+  const { pricing, applyPublished } = contentPricing<CiaQuotePricing & IbreezeQuotePricing>(
+    'IBREEZE', createDefaultIbreezeContentConfig(), cloneIbreezeContentConfig,
+    (base, content) => Object.defineProperty(base, 'ibreezeContent', { get: content, enumerable: true }) as CiaQuotePricing & IbreezeQuotePricing);
+  const prices = new IbreezePricesView(pricing);
+  const school = new PhCompareSchool<IbreezePageStudent>({
+    id: 'ibreeze',
+    tag: 'I.BREEZE',
+    name: '菲律宾宿务 I.BREEZE 语言学校',
+    city: '宿务',
+    location: '宿务市区',
+    pagePath: '/philippines-study/cebu/ibreeze',
+    pricing,
+    createStudent: () => new IbreezePageStudent(prices),
+    applyConditions: (student, conditions) => {
+      student.selectedAgeGroup = conditions.ageGroup;
+      student.visaType = conditions.visaType;
+      student.selectedRegistrationDate = conditions.registrationDate;
+      student.returningStudent = false;
+    },
+    goals: {
+      general: { ids: ['light-esl', 'power-esl', 'intensive-beginner'] },
+      speaking: { ids: ['intensive-speaking', 'power-esl'] },
+      ielts: { ids: ['ielts-target', 'ielts-starter'] },
+      // No guarantee course; IELTS Target is the school's exam course.
+      'ielts-guarantee': { ids: ['ielts-target'], closest: true },
+      toeic: { ids: ['toeic-target'] },
+      business: { ids: ['general-business-and-bec'] },
+    },
+  });
+  return { school, pricingSchoolName: '菲律宾宿务I.BREEZE语言学校', applyPublished };
+}
+
+export function createPinesCompareSource(): CompareSchoolSource {
+  const { pricing, applyPublished } = contentPricing<CiaQuotePricing & PinesQuotePricing>(
+    'PINES', createDefaultPinesContentConfig(), clonePinesContentConfig,
+    (base, content) => Object.defineProperties(base, {
+      pinesCourses: { get: () => content().courses, enumerable: true },
+      pinesRooms: { get: () => content().rooms, enumerable: true },
+    }) as CiaQuotePricing & PinesQuotePricing);
+  const school = new PhCompareSchool<PinesPageStudent>({
+    id: 'pines',
+    tag: 'PINES',
+    name: '菲律宾碧瑶 PINES 语言学校',
+    city: '碧瑶',
+    location: '碧瑶',
+    pagePath: '/philippines-study/baguio/pines-international-academy',
+    pricing,
+    createStudent: () => new PinesPageStudent(pricing),
+    applyConditions: (student, conditions) => {
+      student.selectedAgeGroup = conditions.ageGroup;
+      student.visaType = conditions.visaType;
+      student.selectedRegistrationDate = conditions.registrationDate;
+      student.returningStudent = false;
+    },
+    goals: {
+      // Intensive ESL is PINES's general English course; Light ESL 4 and Power ESL 5/7 follow.
+      general: { ids: ['intensive-esl', 'light-esl-4', 'power-esl-5', 'power-esl-7'] },
+      speaking: { ids: ['power-speaking'] },
+      ielts: { ids: ['ielts-regular', 'pre-ielts', 'ielts-intensive'] },
+      'ielts-guarantee': {
+        ids: ['ielts-guarantee-8-weeks-5-5-6-0', 'ielts-guarantee-12-weeks-5-5-6-0', 'ielts-guarantee-8-weeks-6-5-7-0', 'ielts-guarantee-12-weeks-6-5-7-0'],
+      },
+      toeic: { ids: ['toeic-toeic-speaking'] },
+      business: { ids: ['business-english-practical', 'business-english-executive'] },
+    },
+  });
+  return { school, pricingSchoolName: '菲律宾碧瑶PINES语言学校', applyPublished };
+}
+
+export function createMonolCompareSource(): CompareSchoolSource {
+  const { pricing, applyPublished } = contentPricing<CiaQuotePricing & MonolQuotePricing>(
+    'MONOL', createDefaultMonolContentConfig(), cloneMonolContentConfig,
+    (base, content) => Object.defineProperty(base, 'roomFees2027', {
+      get: () => monolRoomFees2027(content().rooms), enumerable: true,
+    }) as CiaQuotePricing & MonolQuotePricing);
+  const school = new PhCompareSchool<MonolPageStudent>({
+    id: 'monol',
+    tag: 'MONOL主校区',
+    name: '菲律宾碧瑶 MONOL 主校区',
+    city: '碧瑶',
+    location: '碧瑶',
+    pagePath: '/philippines-study/baguio/monol',
+    pricing,
+    createStudent: () => new MonolPageStudent(pricing),
+    applyConditions: (student, conditions) => {
+      student.selectedAgeGroup = conditions.ageGroup;
+      student.visaType = conditions.visaType;
+      student.selectedRegistrationDate = conditions.registrationDate;
+      student.returningStudent = false;
+      // The comparison's local fees leave pickup out at every school.
+      student.pickup = 'none';
+    },
+    goals: {
+      general: { ids: ['general-esl', 'esl-4'] },
+      // MONOL has no separate speaking, guarantee, TOEIC or business course: General ESL has the most
+      // one-to-one classes at the base price, and LEAP lets the student pick TOEIC or business subjects.
+      speaking: { ids: ['general-esl'], closest: true },
+      ielts: { ids: ['ielts'] },
+      'ielts-guarantee': { ids: ['ielts'], closest: true },
+      toeic: { ids: ['leap-english'], closest: true },
+      business: { ids: ['leap-english'], closest: true },
+    },
+  });
+  return { school, pricingSchoolName: '菲律宾碧瑶MONOL主校区', applyPublished };
+}
+
+/** Every school that can be compared, in the order the page lists them (grouped by country, then city). */
 export function createCompareSchools(): CompareSchoolSource[] {
-  return [createCiaCompareSource(), createEvCompareSource(), createCpilsCompareSource(), createCpiCompareSource()];
+  return [
+    createCiaCompareSource(),
+    createEvCompareSource(),
+    createCpilsCompareSource(),
+    createCpiCompareSource(),
+    createCgBaniladCompareSource(),
+    createIbreezeCompareSource(),
+    createPinesCompareSource(),
+    createMonolCompareSource(),
+  ];
 }

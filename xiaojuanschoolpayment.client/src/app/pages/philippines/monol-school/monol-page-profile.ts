@@ -291,5 +291,6 @@ export const MONOL_PAGE_PROFILE: PhSchoolProfile = {
   faqs: () => MONOL_FAQS.map(item => ({ ...item })),
   shows2026Prices: () => false,
   defaultContent: createDefaultMonolContentConfig,
+  schoolCompareId: 'monol',
   cloneContent: cloneMonolContentConfig,
 };

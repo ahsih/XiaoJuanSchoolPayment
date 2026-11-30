@@ -264,5 +264,6 @@ export const CG_BANILAD_PAGE_PROFILE: PhSchoolProfile = {
   faqs: () => CG_BANILAD_FAQS.map(item => ({ ...item })),
   shows2026Prices: () => false,
   defaultContent: createDefaultCgBaniladContentConfig,
+  schoolCompareId: 'cg-banilad',
   cloneContent: cloneCgBaniladContentConfig,
 };
