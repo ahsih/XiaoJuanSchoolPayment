@@ -131,8 +131,8 @@ describe('CIA per-person quote pilot', () => {
   });
   it('merges equal discounts in images but retains per-person webpage deductions', () => {
     c.setQuoteMode('group'); c.students.forEach(s=>configure(s));
-    expect(c.schoolPaymentItems.filter(x=>x.label.includes('思达折扣')).length).toBe(2);
-    const discounts=c.quoteImageData.paymentItems!.filter(x=>x.label.includes('思达折扣'));
+    expect(c.schoolPaymentItems.filter(x=>x.label.includes('思达启航折扣')).length).toBe(2);
+    const discounts=c.quoteImageData.paymentItems!.filter(x=>x.label.includes('思达启航折扣'));
     expect(discounts.length).toBe(1);
     expect(discounts[0].note).toBe('2人适用；课程费和住宿费享95折');
     expect(discounts[0].amount).toBe('− '+c.formatUsd(c.sidaDiscountAmount)+' 美元');

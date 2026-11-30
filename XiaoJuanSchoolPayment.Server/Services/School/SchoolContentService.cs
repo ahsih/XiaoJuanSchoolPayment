@@ -474,6 +474,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.School
       var root = JsonNode.Parse(content.GetRawText()) as JsonObject
         ?? throw new ArgumentException("School content must be a JSON object.");
       NormalizeStoredMediaUrls(root);
+      NormalizeBrandName(root);
       var json = root.ToJsonString();
       if (Encoding.UTF8.GetByteCount(json) > MaxContentBytes)
       {
@@ -568,7 +569,47 @@ namespace XiaoJuanSchoolPayment.Server.Services.School
         }
       }
 
+      NormalizeBrandName(root);
       return JsonSerializer.Deserialize<JsonElement>(root.ToJsonString());
+    }
+
+    /// <summary>
+    /// Rewrites the old short brand ("思达…") and suffixed forms ("思达启航教育/游学") in every string
+    /// value to "思达启航". Applied to every response and every save, so the website, quote images, the
+    /// mini program and the employee editors all show the unified name, and each new save stores it,
+    /// without a data migration. Property names are left alone.
+    /// </summary>
+    private static void NormalizeBrandName(JsonNode? node)
+    {
+      switch (node)
+      {
+        case JsonObject obj:
+          foreach (var property in obj.ToList())
+          {
+            if (TryNormalizeBrandText(property.Value, out var text)) obj[property.Key] = text;
+            else NormalizeBrandName(property.Value);
+          }
+          break;
+        case JsonArray array:
+          for (var i = 0; i < array.Count; i++)
+          {
+            if (TryNormalizeBrandText(array[i], out var text)) array[i] = text;
+            else NormalizeBrandName(array[i]);
+          }
+          break;
+      }
+    }
+
+    private static bool TryNormalizeBrandText(JsonNode? node, out string normalized)
+    {
+      normalized = string.Empty;
+      if (node is not JsonValue value || !value.TryGetValue<string>(out var text) || !text.Contains("思达", StringComparison.Ordinal))
+      {
+        return false;
+      }
+
+      normalized = BrandName.Normalize(text);
+      return !string.Equals(normalized, text, StringComparison.Ordinal);
     }
 
     private static void NormalizeStoredMediaUrls(JsonObject root)

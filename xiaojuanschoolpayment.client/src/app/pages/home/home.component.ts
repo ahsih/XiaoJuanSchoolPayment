@@ -1,4 +1,6 @@
 import { Component } from '@angular/core';
+import { BRAND_FACTS } from '../../../services/brand-facts';
+import { HOME_HERO } from './home-page-content';
 
 interface ServiceCard {
   icon: string;
@@ -59,19 +61,21 @@ interface FooterColumn {
   styleUrl: './home.component.host.css',
 })
 export class HomeComponent {
+  readonly hero = HOME_HERO;
+
   readonly services: ServiceCard[] = [
-    {
-      icon: 'school',
-      title: '爱尔兰留学申请',
-      description: '本科、硕士、半工半读申请规划与院校匹配，文书指导到签证跟进。',
-      route: '/ireland-study/undergraduate-application',
-      tone: 'orange',
-    },
     {
       icon: 'beach_access',
       title: '菲律宾英语游学',
       description: '精选语言学校、沉浸式课程与住宿方案，按目标和预算定制路线。',
       route: '/philippines-study/schools/by-city',
+      tone: 'orange',
+    },
+    {
+      icon: 'school',
+      title: '爱尔兰留学申请',
+      description: '本科、硕士、半工半读申请规划与院校匹配，文书指导到签证跟进。',
+      route: '/ireland-study/undergraduate-application',
       tone: 'purple',
     },
     {
@@ -117,12 +121,8 @@ export class HomeComponent {
     },
   ];
 
-  readonly whyPoints = [
-    '深耕留学与语言培训领域，经验扎实',
-    '个性化定制方案，兼顾预算和目标',
-    '专业团队全程陪伴，服务透明安心',
-    '真实案例与院校资源，申请路径清晰',
-  ];
+  // Same facts as the brand fact card that crawlers and /llms.txt read (src/services/brand-facts.ts).
+  readonly whyPoints = BRAND_FACTS.highlights;
 
   readonly processSteps: ProcessStep[] = [
     {
@@ -146,31 +146,31 @@ export class HomeComponent {
       description: '录取、签证与住宿协调',
     },
     {
-      marker: '30+',
+      marker: '05',
       title: '后续确认',
       description: '行前提醒与入学支持',
     },
   ];
 
   readonly stats: Statistic[] = [
-    { value: '12+', label: '行业经验' },
+    { value: '2018', label: '年起运营' },
     { value: '5000+', label: '成功案例' },
     { value: '98%', label: '申请成功率' },
-    { value: '30+', label: '合作院校' },
+    { value: '100+', label: '合作院校' },
   ];
 
   readonly projects: ProjectCard[] = [
-    {
-      image: '/assets/study-hero-collage.webp',
-      title: '爱尔兰留学申请',
-      description: '本科、硕士、预科和半工半读申请，覆盖选校、材料、签证与行前准备。',
-      route: '/ireland-study/undergraduate-application',
-    },
     {
       image: '/assets/philippines/baguio-study-hero.webp',
       title: '菲律宾英语游学',
       description: 'ESL、雅思、商务英语等课程规划，适合短期突破与长期沉浸学习。',
       route: '/philippines-study/schools/by-city',
+    },
+    {
+      image: '/assets/study-hero-collage.webp',
+      title: '爱尔兰留学申请',
+      description: '本科、硕士、预科和半工半读申请，覆盖选校、材料、签证与行前准备。',
+      route: '/ireland-study/undergraduate-application',
     },
     {
       image: '/assets/philinter/group-classroom.webp',

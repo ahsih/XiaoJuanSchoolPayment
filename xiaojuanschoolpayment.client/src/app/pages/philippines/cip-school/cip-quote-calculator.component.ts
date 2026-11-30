@@ -111,7 +111,7 @@ export class CipQuoteCalculatorComponent {
         { title: '课余活动', text: '体育、阅读、音乐社团及英语主题活动。' },
       ],
       importantNotes: [this.seasonalNote, ...this.extras.slice(1), '课程、床位及费用以学校最终确认和正式账单为准。'], note: '',
-      contact: { name: '思达启航教育', phone: '', avatarSrc: '', qrSrc: '', placeholder: true },
+      contact: { name: '思达启航', phone: '', avatarSrc: '', qrSrc: '', placeholder: true },
     };
   }
 }

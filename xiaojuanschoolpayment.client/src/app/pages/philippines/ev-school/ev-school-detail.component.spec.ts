@@ -45,7 +45,7 @@ describe('EV accommodation management fees', () => {
     component.phpPerCny = 9.3037;
     component.exchangeRateDate = '2026-09-03'; component.exchangeRateLive = true;
     const quote = component.quoteImageData;
-    const discount = quote.paymentItems.find(row => row.label === '思达折扣')!;
+    const discount = quote.paymentItems.find(row => row.label === '思达启航折扣')!;
     expect(discount.amount).toBe('− 188 美元');
     expect(discount.note).toBe('课程费和住宿费享95折；旺季附加费不参与折扣');
     expect(quote.totalUsd).toBe('3,672 美元');
@@ -87,7 +87,7 @@ describe('EV accommodation management fees', () => {
     expect(component.discountPercent).toBe(10);
     expect(component.quoteUsd).toBe(2800);
     expect(component.includedLocalFees.find(item => item.item === 'SSP特殊学习许可证')?.total).toBe(9000);
-    expect(component.quoteImageData.paymentItems.find(item => item.label === '思达折扣')?.amount).toBe('− 300 美元');
+    expect(component.quoteImageData.paymentItems.find(item => item.label === '思达启航折扣')?.amount).toBe('− 300 美元');
     expect(component.quoteImageData.paymentItems.find(item => item.label.startsWith('课程费'))?.note).toContain('员工修改后的课程图片说明');
   });
 
@@ -475,7 +475,7 @@ describe('EV accommodation management fees', () => {
 
     expect(component.schoolPaymentItems.find(row => row.label === '旺季附加费')?.amount).toBe('240 美元');
     expect(component.schoolPaymentItems.find(row => row.label === '未成年管理费')?.amount).toBe('100 美元');
-    expect(component.schoolPaymentItems.find(row => row.label === '思达折扣')?.amount).toBe('− 94 美元');
+    expect(component.schoolPaymentItems.find(row => row.label === '思达启航折扣')?.amount).toBe('− 94 美元');
     expect(component.quoteUsd).toBe(2226);
     expect(component.quoteImageData.paymentItems.some(row => row.label === '旺季附加费')).toBeTrue();
     expect(component.quoteImageData.paymentItems.some(row => row.label === '未成年管理费')).toBeTrue();
@@ -666,7 +666,7 @@ describe('EV accommodation management fees', () => {
     expect(webpageRow?.note).not.toContain('95折');
     expect(imageRow?.amount).toBe('480 美元');
     expect(imageRow?.note).toBe(webpageRow?.note);
-    expect(component.quoteImageData.paymentItems.find(row => row.label === '思达折扣')?.note).toBe('课程费和住宿费享95折；旺季附加费不参与折扣');
+    expect(component.quoteImageData.paymentItems.find(row => row.label === '思达启航折扣')?.note).toBe('课程费和住宿费享95折；旺季附加费不参与折扣');
 
     component.selectedStartDate = '2027-08-29';
     expect(component.peakSeasonWeeks).toBe(0);

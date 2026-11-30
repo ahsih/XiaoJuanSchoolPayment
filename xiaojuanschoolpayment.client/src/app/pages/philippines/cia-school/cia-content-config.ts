@@ -361,7 +361,7 @@ export const createDefaultCiaContentConfig = (): CiaContentConfig => {
     peakSeasonPolicyVersion: 2027,
     promotions: [
       {
-        id: 'sida-discount', name: '思达折扣', description: '课程费和住宿费享95折', enabled: true, sortOrder: 0,
+        id: 'sida-discount', name: '思达启航折扣', description: '课程费和住宿费享95折', enabled: true, sortOrder: 0,
         priority: 10, stackable: true, newStudentsOnly: false, discountType: 'percentage', discountValue: 5,
         appliesTo: 'tuition-and-accommodation', waiveRegistration: false, minimumCourseWeeks: 0,
         minimumAccommodationWeeks: 0, coverageTarget: 'none',

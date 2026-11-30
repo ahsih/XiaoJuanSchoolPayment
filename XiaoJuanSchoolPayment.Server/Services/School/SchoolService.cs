@@ -446,6 +446,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.School
       }
 
       var result = await query.ToListAsync(ct);
+      foreach (var lesson in result) { lesson.Description = BrandName.Normalize(lesson.Description); lesson.Note = BrandName.Normalize(lesson.Note); }
 
       return result;
     }
@@ -485,6 +486,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.School
       }
 
       var result = await query.ToListAsync(cancellationToken);
+      foreach (var room in result) room.Description = BrandName.Normalize(room.Description);
 
       return result;
     }
@@ -529,6 +531,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.School
       }
 
       var result = await query.ToListAsync(cancellationToken);
+      foreach (var fee in result) fee.Description = BrandName.Normalize(fee.Description); // names stay: the seed matches on them
 
       return result;
     }
@@ -557,6 +560,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.School
       }
 
       var result = await query.ToListAsync(cancellationToken);
+      foreach (var note in result) note.Notes = BrandName.Normalize(note.Notes);
 
       return result;
     }

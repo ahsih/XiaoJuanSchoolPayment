@@ -166,7 +166,8 @@ if (!app.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(app.Configurat
 }
 
 app.UseCors("AllowAll");
-// "/" is served as the static index.html, whose built-in tags are already the home page's SEO.
+// Endpoint routing matches "/" to the SPA fallback below before UseDefaultFiles runs, so the home page
+// also gets the server-rendered SEO tags and page summary; /index.html itself is the raw file.
 app.UseDefaultFiles();
 var staticContentTypes = new FileExtensionContentTypeProvider();
 staticContentTypes.Mappings[".mov"] = "video/quicktime";
@@ -333,6 +334,14 @@ app.MapGet("/robots.txt", (HttpRequest request) =>
   return Results.Text(robots, "text/plain; charset=utf-8");
 });
 
+// A plain-text site map for AI assistants (https://llmstxt.org/), generated at build time into
+// seo-pages.json by scripts/export-seo-pages.cjs from the same SEO data and brand fact card.
+app.MapGet("/llms.txt", (HttpRequest request, SpaSeoHtmlRenderer seoHtml) =>
+{
+  var text = seoHtml.RenderLlmsTxt(GetPublicOrigin(request, app.Configuration));
+  return text == null ? Results.NotFound() : Results.Text(text, "text/plain; charset=utf-8");
+});
+
 app.MapGet("/sitemap.xml", (HttpRequest request) =>
 {
   var origin = GetPublicOrigin(request, app.Configuration);
@@ -350,8 +359,9 @@ app.MapGet("/sitemap.xml", (HttpRequest request) =>
 
 app.MapControllers();
 
-// SPA fallback with each route's own <title>/description/Open Graph/canonical tags in the HTML, for
-// crawlers and link previews (Baidu, WeChat) that do not run JavaScript. See SpaSeoHtmlRenderer.
+// SPA fallback with each route's own <title>/description/Open Graph/canonical tags, JSON-LD and page
+// summary in the HTML, for crawlers, AI assistants and link previews (Baidu, WeChat) that do not run
+// JavaScript. See SpaSeoHtmlRenderer.
 app.MapFallback((HttpContext context, SpaSeoHtmlRenderer seoHtml) =>
 {
   var path = context.Request.Path.Value ?? "/";

@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
+import { BRAND_FACTS } from './brand-facts';
 
 // SEO data below is also exported to seo-pages.json at build time (scripts/export-seo-pages.cjs)
 // so the ASP.NET server can put each page's title and description into the initial HTML for
@@ -15,21 +16,22 @@ export interface SeoPage {
   type?: 'article';
 }
 
-export const SITE_NAME = '思达启航游学';
+export const SITE_NAME = '思达启航';
 export const DEFAULT_IMAGE = '/assets/sida-qihang-education-logo-rectangle.webp';
 
+// Home page (user decision 2026-11-18): Philippines English study first, because most students come for it.
 export const DEFAULT_SEO: SeoPage = {
-  title: '思达启航游学 | 爱尔兰留学与菲律宾游学申请',
+  title: '思达启航 | 菲律宾英语游学与语言学校报名、爱尔兰留学申请',
   description:
-    '思达启航提供爱尔兰留学与菲律宾游学申请服务，覆盖语言学校选校、费用规划、雅思ESL课程和行前服务。',
-  keywords: '爱尔兰留学与菲律宾游学申请, 爱尔兰留学, 菲律宾游学, 菲律宾英语游学, 菲律宾语言学校, 宿务游学, 碧瑶游学, 克拉克游学',
-  image: '/assets/study-hero-collage.webp',
+    '思达启航2018年起运营，深圳总部，提供菲律宾英语游学选校报名，覆盖宿务、碧瑶、克拉克等地语言学校的课程比较、费用核算、签证协助和在读跟进，0中介服务费；同时提供爱尔兰本科、硕士留学申请。',
+  keywords: '菲律宾游学, 菲律宾英语游学, 菲律宾语言学校, 菲律宾游学机构, 菲律宾游学费用, 宿务游学, 碧瑶游学, 克拉克游学, 爱尔兰留学, 思达启航',
+  image: '/assets/philippines/cebu-study-hero.webp',
 };
 
 export const SEO_PAGES: Record<string, SeoPage> = {
   '/': DEFAULT_SEO,
   '/student-feedback/study-tour': {
-    title: '游学故事与学员反馈 | 思达启航游学',
+    title: '游学故事与学员反馈 | 思达启航',
     description: '记录思达启航学员在海外学习和生活的片段，从菲律宾英语游学的节日问候，到出发后的持续陪伴。',
     keywords: '菲律宾英语游学, 思达启航, 游学反馈, 海外学员, 学员关怀',
     image: '/assets/student-stories/mid-autumn/student-moments.png',
@@ -599,6 +601,168 @@ export function seoTitle(page: SeoPage): string {
   return page.type === 'article' || page.title.includes(SITE_NAME) ? page.title : `${page.title} | ${SITE_NAME}`;
 }
 
+const BREADCRUMB_LABELS: Record<string, string> = {
+  'philippines-study': '菲律宾留学',
+  'study-tour-guide': '游学攻略',
+  'student-feedback': '学员反馈',
+  'study-tour': '游学反馈',
+  'philippines-study-mid-autumn': '中秋关怀记录',
+  recommendations: '学校推荐',
+  schools: '语言学校',
+  cebu: '宿务',
+  baguio: '碧瑶',
+  'airport-pickup': '碧瑶接机指南',
+  clark: '克拉克',
+  iloilo: '伊洛伊洛',
+  bacolod: '巴科洛德',
+  'eg-academy': '菲律宾克拉克EG语言学校',
+  'clark-we-academy': '菲律宾克拉克WE Academy语言学校',
+  'help-english-clark': '菲律宾克拉克HELP English语言学校',
+  'help-english-longlong-campus': 'HELP English Longlong Campus',
+  'aelc-native-focused-clark-schools': '菲律宾克拉克AELC语言学校',
+  'hana-academy': '菲律宾克拉克HANA Academy',
+  manila: '马尼拉',
+  'enderun-extension': '菲律宾马尼拉Enderun语言学校',
+  'american-english-skills-development-center': '菲律宾马尼拉American-English-Skill语言学校',
+  'berlitz-philippines': '菲律宾马尼拉Berlitz语言学校',
+  'manila-business-college': '菲律宾马尼拉Business College学校',
+  'mk-language-training-center': '菲律宾伊洛伊洛MK Language Training Center',
+  'polyglot-international-academy': '菲律宾伊洛伊洛PIA语言学校',
+  'gitc-college-international-language-center': '菲律宾伊洛伊洛GITC College语言学校',
+  'e-room-language-center': '菲律宾巴科洛德E-Room Language Center',
+  cost: '费用',
+  faq: '常见问题',
+  offers: '优惠',
+  'by-city': '按城市选校',
+  'by-course': '按课程选校',
+  'by-style': '按风格选校',
+  popular: '热门学校',
+};
+
+function humanizeSegment(segment: string): string {
+  return segment
+    .split('-')
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+/** Breadcrumb trail for a normalized path, starting at the home page. */
+export function breadcrumbTrail(path: string): Array<{ name: string; path: string }> {
+  const trail = [{ name: '首页', path: '/' }];
+  let currentPath = '';
+  for (const segment of path.split('/').filter(Boolean)) {
+    currentPath = `${currentPath}/${segment}`;
+    trail.push({
+      name: BREADCRUMB_LABELS[segment] ?? humanizeSegment(segment),
+      path: currentPath === '/student-feedback' ? '/student-feedback/study-tour' : currentPath,
+    });
+  }
+  return trail;
+}
+
+function absoluteSeoUrl(origin: string, pathOrUrl: string): string {
+  if (/^https?:\/\//i.test(pathOrUrl)) {
+    return pathOrUrl;
+  }
+  return `${origin}${pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`}`;
+}
+
+/**
+ * The page's JSON-LD (schema.org @graph). The client SeoService sets it after every navigation, and the
+ * build exports it per page so the server can put the same data in the initial HTML.
+ */
+export function buildStructuredData(path: string, origin: string, page: SeoPage): Record<string, unknown> {
+  const canonicalUrl = absoluteSeoUrl(origin, path);
+  const title = seoTitle(page);
+  const imageUrl = absoluteSeoUrl(origin, page.image ?? DEFAULT_IMAGE);
+  const brand = BRAND_FACTS;
+  const organization: Record<string, unknown> = {
+    '@type': 'EducationalOrganization',
+    '@id': `${origin}/#organization`,
+    name: brand.name,
+    alternateName: brand.alternateNames,
+    description: brand.summary,
+    url: `${origin}/`,
+    logo: absoluteSeoUrl(origin, brand.logo),
+    telephone: brand.telephone,
+    email: brand.email,
+    address: {
+      '@type': 'PostalAddress',
+      addressCountry: brand.address.country,
+      addressRegion: brand.address.region,
+      addressLocality: brand.address.locality,
+      streetAddress: brand.address.street,
+    },
+    contactPoint: {
+      '@type': 'ContactPoint',
+      contactType: 'customer service',
+      telephone: brand.telephone,
+      email: brand.email,
+      availableLanguage: ['zh-CN', 'en'],
+    },
+    knowsAbout: brand.services.map((service) => service.name),
+  };
+  if (brand.foundingDate) {
+    organization['foundingDate'] = brand.foundingDate;
+  }
+  if (brand.sameAs.length > 0) {
+    organization['sameAs'] = brand.sameAs;
+  }
+
+  const graph: Array<Record<string, unknown>> = [
+    {
+      '@type': 'WebSite',
+      '@id': `${origin}/#website`,
+      url: `${origin}/`,
+      name: SITE_NAME,
+      publisher: { '@id': `${origin}/#organization` },
+      inLanguage: 'zh-CN',
+    },
+    organization,
+    {
+      '@type': 'WebPage',
+      '@id': `${canonicalUrl}#webpage`,
+      url: canonicalUrl,
+      name: title,
+      description: page.description,
+      image: imageUrl,
+      isPartOf: { '@id': `${origin}/#website` },
+      about: { '@id': `${origin}/#organization` },
+      inLanguage: 'zh-CN',
+    },
+  ];
+
+  if (page.type === 'article') {
+    graph.push({
+      '@type': 'Article',
+      '@id': `${canonicalUrl}#article`,
+      headline: title,
+      description: page.description,
+      image: imageUrl,
+      mainEntityOfPage: { '@id': `${canonicalUrl}#webpage` },
+      author: { '@id': `${origin}/#organization` },
+      publisher: { '@id': `${origin}/#organization` },
+      inLanguage: 'zh-CN',
+    });
+  }
+
+  if (path !== '/') {
+    graph.push({
+      '@type': 'BreadcrumbList',
+      '@id': `${canonicalUrl}#breadcrumb`,
+      itemListElement: breadcrumbTrail(path).map((crumb, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        name: crumb.name,
+        item: absoluteSeoUrl(origin, crumb.path),
+      })),
+    });
+  }
+
+  return { '@context': 'https://schema.org', '@graph': graph };
+}
+
 @Injectable({ providedIn: 'root' })
 export class SeoService {
   constructor(
@@ -638,7 +802,7 @@ export class SeoService {
     this.upsertTag('name', 'twitter:description', page.description);
     this.upsertTag('name', 'twitter:image', imageUrl);
     this.setCanonical(canonicalUrl);
-    this.setStructuredData(path, canonicalUrl, title, page.description, imageUrl, page.type);
+    this.setStructuredData(path, page);
   }
 
   private findSectionSeo(path: string): SeoPage | undefined {
@@ -675,7 +839,7 @@ export class SeoService {
     link.setAttribute('href', url);
   }
 
-  private setStructuredData(path: string, canonicalUrl: string, title: string, description: string, imageUrl: string, type?: 'article'): void {
+  private setStructuredData(path: string, page: SeoPage): void {
     let script = this.document.getElementById('seo-json-ld') as HTMLScriptElement | null;
     if (!script) {
       script = this.document.createElement('script');
@@ -684,131 +848,12 @@ export class SeoService {
       this.document.head.appendChild(script);
     }
 
-    const origin = this.document.location.origin;
-    const graph: Array<Record<string, unknown>> = [
-      {
-        '@type': 'WebSite',
-        '@id': `${origin}/#website`,
-        url: origin,
-        name: SITE_NAME,
-        inLanguage: 'zh-CN',
-      },
-      {
-        '@type': 'EducationalOrganization',
-        '@id': `${origin}/#organization`,
-        name: SITE_NAME,
-        url: origin,
-        logo: this.absoluteUrl('/assets/sida-qihang-education-logo-rectangle.webp'),
-      },
-      {
-        '@type': 'WebPage',
-        '@id': `${canonicalUrl}#webpage`,
-        url: canonicalUrl,
-        name: title,
-        description,
-        image: imageUrl,
-        isPartOf: { '@id': `${origin}/#website` },
-        inLanguage: 'zh-CN',
-      },
-    ];
+    script.textContent = JSON.stringify(buildStructuredData(path, this.document.location.origin, page));
 
-    if (type === 'article') {
-      graph.push({
-        '@type': 'Article',
-        '@id': `${canonicalUrl}#article`,
-        headline: title,
-        description,
-        image: imageUrl,
-        mainEntityOfPage: { '@id': `${canonicalUrl}#webpage` },
-        author: { '@id': `${origin}/#organization` },
-        publisher: { '@id': `${origin}/#organization` },
-        inLanguage: 'zh-CN',
-      });
+    // The server adds FAQPage data only for the page it rendered; drop it after navigating elsewhere.
+    const faq = this.document.getElementById('seo-faq-json-ld');
+    if (faq && faq.getAttribute('data-path') !== path) {
+      faq.remove();
     }
-
-    if (path !== '/') {
-      graph.push({
-        '@type': 'BreadcrumbList',
-        '@id': `${canonicalUrl}#breadcrumb`,
-        itemListElement: this.buildBreadcrumbItems(path, origin),
-      });
-    }
-
-    script.textContent = JSON.stringify({
-      '@context': 'https://schema.org',
-      '@graph': graph,
-    });
-  }
-
-  private buildBreadcrumbItems(path: string, origin: string): Array<Record<string, unknown>> {
-    const labels: Record<string, string> = {
-      'philippines-study': '菲律宾留学',
-      'study-tour-guide': '游学攻略',
-      'student-feedback': '学员反馈',
-      'study-tour': '游学反馈',
-      'philippines-study-mid-autumn': '中秋关怀记录',
-      recommendations: '学校推荐',
-      schools: '语言学校',
-      cebu: '宿务',
-      baguio: '碧瑶',
-      'airport-pickup': '碧瑶接机指南',
-      clark: '克拉克',
-      iloilo: '伊洛伊洛',
-      bacolod: '巴科洛德',
-      'eg-academy': '菲律宾克拉克EG语言学校',
-      'clark-we-academy': '菲律宾克拉克WE Academy语言学校',
-      'help-english-clark': '菲律宾克拉克HELP English语言学校',
-      'help-english-longlong-campus': 'HELP English Longlong Campus',
-      'aelc-native-focused-clark-schools': '菲律宾克拉克AELC语言学校',
-      'hana-academy': '菲律宾克拉克HANA Academy',
-      manila: '马尼拉',
-      'enderun-extension': '菲律宾马尼拉Enderun语言学校',
-      'american-english-skills-development-center': '菲律宾马尼拉American-English-Skill语言学校',
-      'berlitz-philippines': '菲律宾马尼拉Berlitz语言学校',
-      'manila-business-college': '菲律宾马尼拉Business College学校',
-      'mk-language-training-center': '菲律宾伊洛伊洛MK Language Training Center',
-      'polyglot-international-academy': '菲律宾伊洛伊洛PIA语言学校',
-      'gitc-college-international-language-center': '菲律宾伊洛伊洛GITC College语言学校',
-      'e-room-language-center': '菲律宾巴科洛德E-Room Language Center',
-      cost: '费用',
-      faq: '常见问题',
-      offers: '优惠',
-      'by-city': '按城市选校',
-      'by-course': '按课程选校',
-      'by-style': '按风格选校',
-      popular: '热门学校',
-    };
-
-    const segments = path.split('/').filter(Boolean);
-    const items: Array<Record<string, unknown>> = [
-      {
-        '@type': 'ListItem',
-        position: 1,
-        name: '首页',
-        item: `${origin}/`,
-      },
-    ];
-
-    segments.reduce((currentPath, segment, index) => {
-      const nextPath = `${currentPath}/${segment}`;
-      items.push({
-        '@type': 'ListItem',
-        position: index + 2,
-        name: labels[segment] ?? this.humanizeSegment(segment),
-        item: `${origin}${nextPath === '/student-feedback' ? '/student-feedback/study-tour' : nextPath}`,
-      });
-
-      return nextPath;
-    }, '');
-
-    return items;
-  }
-
-  private humanizeSegment(segment: string): string {
-    return segment
-      .split('-')
-      .filter(Boolean)
-      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(' ');
   }
 }

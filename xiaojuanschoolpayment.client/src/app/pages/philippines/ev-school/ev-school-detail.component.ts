@@ -318,10 +318,10 @@ export class EvSchoolDetailComponent implements OnInit, AfterViewInit, OnDestroy
   readonly serviceSteps: ProcessStep[] = [
     { icon: 'person_search', title: '判断斯巴达 / 半斯巴达是否适合', text: '先了解学习目标、自律程度、预算、年龄和入学时间，判断EV制度是否匹配。' },
     { icon: 'fact_check', title: '确认课程、空房和优惠', text: '免费协助确认课程、房型、空房、优惠和正式报价，避免只按网页价格做决定。' },
-    { icon: 'assignment_turned_in', title: '协助入境和签证手续', text: '思达免费协助办理菲律宾入境及签证相关手续，学生只需按顾问指引准备个人资料。' },
+    { icon: 'assignment_turned_in', title: '协助入境和签证手续', text: '思达启航免费协助办理菲律宾入境及签证相关手续，学生只需按顾问指引准备个人资料。' },
     { icon: 'inventory', title: '发送学习资料和行前清单', text: '入学前免费发送学习资料、行李清单、费用清单和到校注意事项。' },
-    { icon: 'support_agent', title: '到校后继续跟进', text: '遇到换老师、调课、学习方法、宿舍生活或学校沟通问题，也可以继续联系思达协助。' },
-    { icon: 'location_on', title: '宿务当地支持', text: '思达在宿务有工作人员驻点，可提供当地支持，直到学生完成学习并顺利回国。' },
+    { icon: 'support_agent', title: '到校后继续跟进', text: '遇到换老师、调课、学习方法、宿舍生活或学校沟通问题，也可以继续联系思达启航协助。' },
+    { icon: 'location_on', title: '宿务当地支持', text: '思达启航在宿务有工作人员驻点，可提供当地支持，直到学生完成学习并顺利回国。' },
   ];
 
   readonly sidaEvReasons: SidaEvReason[] = [
@@ -385,7 +385,7 @@ export class EvSchoolDetailComponent implements OnInit, AfterViewInit, OnDestroy
     { question: 'EV的斯巴达和半斯巴达怎么选？', answer: '斯巴达更适合冲刺型学生，日程、自习和门禁要求更强；半斯巴达适合想学习但也希望保留一定外出和生活弹性的学生。' },
     { question: '页面上的报价包含全部费用吗？', answer: '不包含全部。前期支付参考包含注册费、95折后的课程费、住宿费与适用的旺季附加费，以及不参与折扣的未成年管理费；到校后仍需支付SSP、SSP E-card、管理费、水电、教材、学生证及适用的签证费用。接机和可退押金单独列示。' },
     { question: 'EV适合亲子或未成年学生吗？', answer: '可以考虑，但15岁以下通常需父母陪同。报价器会为未满18岁学生按每4周100美元自动计入管理费，具体陪同、住宿和门禁规则仍需报名时确认。' },
-    { question: '思达会协助签证和入境吗？', answer: '会。通过思达报名EV，思达顾问会免费协助菲律宾入境及签证相关手续，学生只需要按顾问指引准备个人资料。' },
+    { question: '思达启航会协助签证和入境吗？', answer: '会。通过思达启航报名EV，思达启航顾问会免费协助菲律宾入境及签证相关手续，学生只需要按顾问指引准备个人资料。' },
   ];
   readonly sideNav: SideNavItem[] = [
     { label: '学校环境', target: 'gallery', icon: 'image' },
@@ -761,7 +761,7 @@ export class EvSchoolDetailComponent implements OnInit, AfterViewInit, OnDestroy
   get localFeeEstimateNote(): string {
     return this.localFeeIntro;
   }
-  readonly paymentDeadlineNote = '1、学费部分需在到校前2周交齐，可交由思达游学代收，或自行直接向学校转付美元；本报价单所列学校费用即为最终价格，人民币支付时按照支付宝最新参考汇率将美元换算为人民币结算。';
+  readonly paymentDeadlineNote = '1、学费部分需在到校前2周交齐，可交由思达启航代收，或自行直接向学校转付美元；本报价单所列学校费用即为最终价格，人民币支付时按照支付宝最新参考汇率将美元换算为人民币结算。';
   get registrationTotal() { return this.activeStudents.reduce((sum, student) => sum + student.calculator.registration, 0); }
   get tuitionTotal() { return this.activeStudents.reduce((sum, student) => sum + student.calculator.tuition, 0); }
   get accommodationTotal() { return this.activeStudents.reduce((sum, student) => sum + student.calculator.accommodation, 0); }
@@ -809,7 +809,7 @@ export class EvSchoolDetailComponent implements OnInit, AfterViewInit, OnDestroy
       { icon: '注', label: '注册费', amount: `${this.formatUsd(this.registrationTotal)} 美元`, note: this.schoolPaymentItems[0].note },
       ...courseItems, ...roomItems,
       ...(this.peakTotal ? [{ icon: '旺', label: '旺季附加费', amount: `${this.formatUsd(this.peakTotal)} 美元`, note: this.schoolPaymentItems.find(item => item.label === '旺季附加费')!.note }] : []),
-      ...(this.discountTotal ? [{ icon: '折', label: discountRule?.name ?? '思达折扣', amount: `− ${this.formatUsd(this.discountTotal)} 美元`, note: [discountRule?.description, this.quoteImageSettings.paymentNotes.promotion].filter(Boolean).join('；'), accent: true }] : []),
+      ...(this.discountTotal ? [{ icon: '折', label: discountRule?.name ?? '思达启航折扣', amount: `− ${this.formatUsd(this.discountTotal)} 美元`, note: [discountRule?.description, this.quoteImageSettings.paymentNotes.promotion].filter(Boolean).join('；'), accent: true }] : []),
       ...(this.minorTotal ? [{ icon: '未', label: '未成年管理费', amount: `${this.formatUsd(this.minorTotal)} 美元`, note: this.schoolPaymentItems.find(item => item.label === '未成年管理费')!.note }] : []),
     ];
     const startDate = this.activeStudents.map(student => student.calculator.plan.startDate).filter(Boolean).sort()[0] ?? '';
