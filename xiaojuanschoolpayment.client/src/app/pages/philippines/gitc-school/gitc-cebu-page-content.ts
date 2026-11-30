@@ -12,7 +12,7 @@ export const GITC_CEBU_PAGE: GitcCampusPageContent = {
   text: {
     breadcrumb: '菲律宾游学 / 宿务学校 / GITC College Cebu校区',
     heroTitle: '菲律宾宿务 GITC College 语言学校 Cebu 校区',
-    heroLead: 'GITC学院在宿务麦克坦岛Lapu-Lapu市的新校区：可以住校内胶囊式单人间（含三餐和水电），下楼就上课，也可以住附近的公寓坐班车上学。课程有ESL、口语强化、雅思和托业入门及保分课程；校内有桑拿、休息区和化妆间。',
+    heroLead: 'GITC学院在宿务麦克坦岛Lapu-Lapu市的新校区：可以住校内胶囊式单人间（含三餐），下楼就上课，也可以住附近的公寓坐班车上学。课程有ESL、口语强化、雅思和托业入门及保分课程；校内有桑拿、休息区和化妆间。',
     heroTags: [
       { icon: 'king_bed', text: '校内单人间' },
       { icon: 'restaurant', text: '含三餐' },
@@ -21,7 +21,7 @@ export const GITC_CEBU_PAGE: GitcCampusPageContent = {
     ],
     overviewTitle: '30 秒看懂 GITC Cebu 校区',
     advisorTitle: '顾问怎么看 GITC Cebu',
-    advisorText: 'Cebu校区适合想住单人间、又不想每天通勤的学生：校内宿舍全部是胶囊式单人间，价格比公寓低，三餐和水电都含在住宿费里；老师也住在校内宿舍（学校安排），课后容易找到人说英语。校区在麦克坦岛，周末去潜水、跳岛很方便。想要更大空间可以选附近的公寓。',
+    advisorText: 'Cebu校区适合想住单人间、又不想每天通勤的学生：校内宿舍全部是胶囊式单人间，价格比公寓低，住宿费含三餐，水电按周在学杂费里收取；老师也住在校内宿舍（学校安排），课后容易找到人说英语。校区在麦克坦岛，周末去潜水、跳岛很方便。想要更大空间可以选附近的公寓。',
     campusTitle: 'GITC Cebu 校区介绍',
     campusIntro: '教学楼、校内宿舍、餐厅和休息区在同一个校园；一对一教室区和小组教室分开，另有学习休息区、桑拿、淋浴间、化妆间和小卖部。',
     galleryTitle: '按区域查看 GITC Cebu 校区环境',
@@ -39,7 +39,7 @@ export const GITC_CEBU_PAGE: GitcCampusPageContent = {
     compareRoomHint: '如校内单人间和校外公寓',
   },
   quickInfo: [
-    { icon: 'king_bed', title: '校内单人间', text: '胶囊式单人间，含三餐和水电' },
+    { icon: 'king_bed', title: '校内单人间', text: '胶囊式单人间，含三餐' },
     { icon: 'apartment', title: '校外公寓', text: '单人或双人，班车约10分钟到校' },
     { icon: 'record_voice_over', title: '课后英语环境', text: '老师住校内宿舍（学校安排）' },
     { icon: 'workspace_premium', title: '保分课程', text: '雅思、托业保分，最低12周' },
@@ -48,8 +48,8 @@ export const GITC_CEBU_PAGE: GitcCampusPageContent = {
   ],
   overviewFacts: [
     { icon: 'location_on', label: '位置', value: '菲律宾宿务麦克坦岛Lapu-Lapu市' },
-    { icon: 'account_balance', label: '学校', value: 'CHED认可的四年制学院GITC在宿务的校区，2025年开设' },
-    { icon: 'king_bed', label: '住宿', value: '校内胶囊式单人间（含三餐和水电），或校外公寓（含三餐和班车，水电另付）' },
+    { icon: 'account_balance', label: '学校', value: 'CHED认可的四年制学院GITC在宿务的校区' },
+    { icon: 'king_bed', label: '住宿', value: '校内胶囊式单人间（含三餐，水电按周另付），或校外公寓（含三餐和班车，水电按实际用量另付）' },
     { icon: 'menu_book', label: '课程', value: 'Basic、Regular、Power Speaking，雅思／托业入门和保分课程' },
     { icon: 'event', label: '入学', value: '每周日入住，周一开课；2027/02/15起开课按2027年价格' },
     { icon: 'flight_land', label: '接机', value: '麦克坦机场到学校1,000比索' },
@@ -91,6 +91,8 @@ export const GITC_CEBU_PAGE: GitcCampusPageContent = {
     { category: '住宿', title: '校内胶囊单人间', description: '校内宿舍的胶囊式单人间，上下两层。', src: img('capsule-rooms') },
     { category: '住宿', title: '胶囊间和书桌', description: '胶囊间旁边的书桌。', src: img('capsule-desk') },
     { category: '住宿', title: '胶囊间内部', description: '胶囊间里的床。', src: img('capsule-inside') },
+    { category: '住宿', title: '校外公寓双人房', description: 'Sebastien Hotel的双人房（学校视频）。', src: img('condo-twin-sebastian') },
+    { category: '住宿', title: '校外公寓大堂', description: 'Mangrove Residence公寓的大堂（学校视频）。', src: img('condo-lobby-mangrove') },
     { category: '设施', title: '学习休息区', description: '教学区的休息和自习空间。', src: img('academy-lounge') },
     { category: '设施', title: '休息区', description: '课后休息的地方。', src: img('resting-area') },
     { category: '设施', title: '休息区', description: '懒人沙发区。', src: img('resting-area-2') },
@@ -103,21 +105,28 @@ export const GITC_CEBU_PAGE: GitcCampusPageContent = {
   albumDescriptions: {
     校园: 'Cebu校区校舍和入口',
     教室: '一对一和小组教室',
-    住宿: '校内胶囊式单人间',
+    住宿: '校内胶囊式单人间和校外公寓',
     餐厅: '学生餐',
     设施: '休息区、小卖部、桑拿和淋浴间',
   },
   roomProfiles: [
     {
       id: 'cb-capsule', rateIds: ['cb-capsule-regular', 'cb-capsule-big'],
-      label: '校内胶囊单人间', location: '校内', service: '含三餐和水电；更衣室、淋浴间、化妆间和桑拿共用',
+      label: '校内胶囊单人间', location: '校内', service: '含三餐（水电按周在学杂费里收取）；更衣室、淋浴间、化妆间和桑拿共用',
       suitable: '想住单人间、控制预算、不想通勤的学生', note: '胶囊式单人间，有标准和大尺寸两种；照片来自学校的宿舍视频，没有标出尺寸。',
       image: img('capsule-rooms'), gallery: [img('capsule-rooms'), img('capsule-desk'), img('capsule-inside'), img('locker-room'), img('shower-room'), img('powder-room')],
       imageAlt: 'GITC Cebu校内胶囊单人间实景',
     },
+    {
+      id: 'cb-condo-twin', rateIds: ['cb-condo-twin'],
+      label: '校外公寓双人房', location: '校外', service: '含三餐和到校班车（约10分钟）；水电按实际用量另付',
+      suitable: '想要比校内宿舍更大房间、可以和人同住的学生', note: '学校视频中标为双人房（Twin Room）的Mangrove Residence公寓和Sebastien Hotel；具体公寓、房间和床型由学校安排。单人房的照片学校资料里没有单独标出。',
+      image: img('condo-twin-sebastian'), gallery: [img('condo-twin-sebastian'), img('condo-twin-mangrove'), img('condo-lobby-mangrove')],
+      imageAlt: 'GITC Cebu校外公寓双人房实景',
+    },
   ],
   roomGroupNotes: {
-    'Cebu 校外公寓': '校外公寓在New Town区，班车约10分钟到校；公寓照片学校暂未单独提供，可向顾问索取。',
+    'Cebu 校外公寓': '校外公寓在New Town区（学校安排Mangrove Residence公寓或Sebastien Hotel等），班车约10分钟到校。',
   },
   dormRules: [
     { title: '水电', text: '校内宿舍的水电在学杂费里按周收取；校外公寓按实际用量另付。' },

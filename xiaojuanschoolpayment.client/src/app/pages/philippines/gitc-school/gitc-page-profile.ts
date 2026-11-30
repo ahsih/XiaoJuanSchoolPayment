@@ -21,7 +21,6 @@ import {
   GITC_FINAL_CTA_BADGES,
   GITC_PROGRAM_GUIDES,
   GITC_REFERENCE_NOTE,
-  GITC_REFUND_COPY,
   GITC_RULES_GUIDE,
   GITC_SHARED_FAQS,
   gitcOffers,
@@ -113,7 +112,6 @@ function copyFor(page: GitcCampusPageContent): PhPageCopy {
       ],
     },
     fees: CIA_PAGE_COPY.fees,
-    refund: GITC_REFUND_COPY,
     practicalGuide: {
       summaryTitle: '到校须知与学校规定',
       summaryHint: '接机、用餐与开放时间、学习与生活规定、周末活动',

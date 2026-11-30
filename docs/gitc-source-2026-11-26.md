@@ -43,13 +43,15 @@ Hand checks against the sheet's own totals (deposit included, textbooks excluded
 - Golf & Study package: its membership figure is printed as “$42,000” (currency unclear). Public service training, Korean university programs, online-English partnership proposals: agency or Korea-only material.
 - Junior and family camp 4/6/8-week prices with numbers in brackets (meaning not stated): only the 4-week price is shown, as adviser-quoted programs.
 - Cebu campus signboard photos (print the school website), the school map image, developer renderings of One Spatial, small (under 600 px) images, and the Iloilo and Cebu videos (not reviewed frame by frame; the dorm film carries a website watermark, its stills were cropped above it).
+- The Iloilo IELTS test-venue photo (IDP logo; IDP also runs a study-abroad agency) and the name IDP on the page (2026-11-30).
+- The brochure line “Electricity & water bills: included for on-campus dormitory”: the fee sheet charges on-campus electricity and water, so the page says meals only.
 - No “No.1 TOEIC school”, “best instructor” or “100%” wording (rule 6).
 
-## Open questions for the school
+## Answers (user, 2026-11-30)
 
-1. Do the 1/2/3-week ratios (40/75/90%) apply to accommodation as well as tuition? The page applies them to both.
-2. Is 12 weeks the minimum for the guarantee courses (the shortest term in the guarantee tables)? The page requires 12.
-3. Deposit: 2,000 (sheet) or 5,000 (brochure table)?
-4. 2027 prices of SMDC and Mega World rooms and of the Avida/SMDC/Mega World two-bedroom single rooms.
-5. Off-campus Cebu condo photos (Mangrove Residence, Sebastian Hotel) by room type.
-6. Meaning of the bracketed junior-camp prices (for example 4 weeks 2,600 (2,750)).
+1. Yes, the 1/2/3-week ratios apply to accommodation too.
+2. Yes, the guarantee courses have a minimum length; the page keeps 12 weeks (shortest guarantee term).
+3. Deposit by the files: 2,000 (2026 sheet, courses before 2027-02-15); 5,000 (English 2027 brochure pages 25/36 and Chinese 2027 manual page 25, “保证金 5,000”, from 2027-02-15).
+4. SMDC/Mega World 2027: the files give only ranges, so they stay 待学校确认 with the file ranges.
+5. Cebu condo photos: the files have only the dorm film; frames labelled TWIN ROOM (Sebastien Hotel, Mangrove Residence) and the Mangrove lobby are used for the twin room, cropped above the website watermark. No frame is labelled as the single room.
+6. Junior camp brackets: `4.Junior Camp/3.CN/[Chinese] Junior Camp 202600902.pdf` lists ESL 4w 2,600 (2,300) and IELTS 4w 2,750 (2,450); with the brochure line “Cebu 2,600(2,750) / Iloilo 2,300(2,450)” the bracket is the IELTS camp in the brochure and the Iloilo price in the Chinese file.

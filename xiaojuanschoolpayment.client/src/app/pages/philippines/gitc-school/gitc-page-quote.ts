@@ -7,7 +7,8 @@ import { nextQuoteSunday, QuotePlanRow, SchoolQuotePlan } from '../../../compone
 import type { CiaLocalFeeRule } from '../cia-school/cia-content-config';
 import type { CiaQuoteCourse, CiaQuoteRoom } from '../cia-school/cia-quote-engine';
 import { PhComparePricing, PhPlanComparison } from '../school-page/ph-plan-compare';
-import { PhSchoolQuote } from '../school-page/ph-school-quote';
+import { quoteCurrencyText } from '../../../../services/quote-currency-text';
+import { PhSchoolQuote, type PhOptionalFeeItem } from '../school-page/ph-school-quote';
 import type { PhExtraChoice, PhPageStudent } from '../school-page/ph-school-profile';
 import {
   GITC_2027_ARRIVAL_START,
@@ -220,7 +221,13 @@ export class GitcPageStudent implements PhPageStudent {
   // ---- conditions --------------------------------------------------------------------------------
 
   get visaLabel(): string { return this.visaOptions.find(option => option.value === this.visaType)?.label ?? ''; }
-  get minorNote(): string { return '未成年学生须由监护人陪同或另行确认监护安排；寒暑假可考虑学校的青少年营地。'; }
+  get minorNote(): string { return '未成年学生的入学和监护安排请先和顾问确认；寒暑假可考虑学校的青少年营地。'; }
+
+  /** Deposit of this student's course start date: the 2027 amount from the rule's future start on. */
+  depositPhp(rule: CiaLocalFeeRule): number {
+    const future = rule.futureEffectiveStart && rule.futureAmount !== undefined && this.courseStart >= GITC_2027_ARRIVAL_START;
+    return future ? rule.futureAmount! : rule.amount;
+  }
 
   // ---- local fees --------------------------------------------------------------------------------
 
@@ -296,6 +303,23 @@ export class GitcPageStudent implements PhPageStudent {
   }
 }
 
+/**
+ * The refundable deposit, outside the local-fee total: 2,000 pesos for courses starting before 2027-02-15 (2026 local-fee
+ * sheet), 5,000 from then on (both 2027 brochures). Each student pays the amount of their own start date.
+ */
+export function gitcDepositItems(pricing: GitcQuotePricing, students: readonly GitcPageStudent[]): PhOptionalFeeItem[] {
+  const rule = pricing.localFeeRules.find(item => item.id === 'deposit' && item.enabled && !item.includeInTotal);
+  if (!rule) return [];
+  const total = students.reduce((sum, student) => sum + student.depositPhp(rule), 0);
+  const group = students.length > 1 ? `（${students.length}人）` : '';
+  return [{
+    label: rule.name,
+    amount: formatPhp(total),
+    cnyAmount: `约人民币 ${quoteCurrencyText(Math.round(total / pricing.phpPerCny), 'zh-CN')} 元`,
+    note: `遵守规定、物品无损坏时离校前退还${group}。`,
+  }];
+}
+
 export class GitcQuote extends PhSchoolQuote<GitcPageStudent> {
   constructor(pricing: GitcQuotePricing, campus: GitcCampus) {
     const holder: { quote?: GitcQuote } = {};
@@ -308,6 +332,7 @@ export class GitcQuote extends PhSchoolQuote<GitcPageStudent> {
       headingPrefix: names.short,
       image: { schoolCode: 'GITC', schoolName: names.full, filePrefix: names.file, heroSrc: names.hero },
       priceMultiplier: weeks => pricing.shortTermPriceRatios[String(weeks)] ?? weeks / 4,
+      optionalFeeItems: students => gitcDepositItems(pricing, students),
       layoutVersion: 2,
     });
     holder.quote = this;

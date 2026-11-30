@@ -11,7 +11,7 @@ export const GITC_ILOILO_PAGE: GitcCampusPageContent = {
   text: {
     breadcrumb: '菲律宾游学 / 伊洛伊洛学校 / GITC College',
     heroTitle: '菲律宾伊洛伊洛 GITC College 语言学校',
-    heroLead: '在菲律宾高等教育委员会（CHED）认可的四年制学院里上课：上午、下午在学院校舍上课，课后住市区的公寓，公寓有泳池和健身房，班车约10分钟到校。课程有ESL、口语强化、雅思和托业入门及保分课程；Iloilo校区是IDP雅思官方考点。',
+    heroLead: '在菲律宾高等教育委员会（CHED）认可的四年制学院里上课：上午、下午在学院校舍上课，课后住市区的公寓，公寓有泳池和健身房，班车约10分钟到校。课程有ESL、口语强化、雅思和托业入门及保分课程；Iloilo校区是雅思官方考点。',
     heroTags: [
       { icon: 'account_balance', text: 'CHED认可的学院' },
       { icon: 'apartment', text: '市区公寓住宿' },
@@ -42,7 +42,7 @@ export const GITC_ILOILO_PAGE: GitcCampusPageContent = {
     { icon: 'apartment', title: '市区公寓', text: '单人、两居室单间或亲友合住，含三餐' },
     { icon: 'pool', title: '公寓设施', text: '泳池、健身房，班车约10分钟到校' },
     { icon: 'workspace_premium', title: '保分课程', text: '雅思、托业保分，最低12周' },
-    { icon: 'fact_check', title: '雅思官方考点', text: '可在本校区参加IDP雅思考试' },
+    { icon: 'fact_check', title: '雅思官方考点', text: '可在本校区参加雅思考试' },
     { icon: 'laptop_chromebook', title: '免费线上课', text: '学习期间每周2次，每次25分钟' },
   ],
   overviewFacts: [
@@ -88,7 +88,6 @@ export const GITC_ILOILO_PAGE: GitcCampusPageContent = {
     { category: '教室', title: '一对一隔间', description: '隔间里的桌椅。', src: img('one-to-one-booth') },
     { category: '教室', title: '小组教室', description: '小组课的教室。', src: img('group-classroom') },
     { category: '教室', title: '教学楼走廊', description: '教室所在的走廊。', src: img('hallway') },
-    { category: '教室', title: '雅思考场', description: 'GITC是IDP认可的雅思官方考点。', src: img('ielts-test-venue') },
     { category: '设施', title: '自习室', description: '可以自习和看书的大教室。', src: img('study-hall') },
     { category: '设施', title: '自习室', description: '自习室的长桌。', src: img('study-hall-2') },
     { category: '设施', title: '走廊休息区', description: '校舍走廊上的桌椅。', src: img('veranda') },
@@ -150,7 +149,7 @@ export const GITC_ILOILO_PAGE: GitcCampusPageContent = {
   },
   dormRules: [
     { title: '公寓收费', text: '学校按公寓实际房租收费；水电按实际用量另付，洗衣外包，每天可送洗。' },
-    { title: '同住和陪读', text: '家人可以不上课同住；同住人数按公寓规定。' },
+    { title: '同住和陪读', text: '家人可以不上课同住，费用和人数请先向顾问确认。' },
     { title: '房卡和学生证', text: '房卡和学生证由学生自己保管。' },
     { title: '禁止事项', text: '公寓内禁止饮酒和吸烟；损坏物品从押金扣除。' },
   ],

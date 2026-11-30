@@ -80,7 +80,7 @@ function campusCourses(campus: GitcCampus, base: number): GitcCourseContent[] {
 
 const createCourses = (): GitcCourseContent[] => [
   ...campusCourses('iloilo', 0),
-  course('iloilo', 'junior', 'Junior ESL 青少年英语', 'Iloilo课程', 800, 0, '每天4节一对一 + 2节小组课', '青少年学生（须监护人陪同）', '只在2026年价目表中开设：2027/02/15起开课的学生请选其他课程或学校的青少年营地。', 7),
+  course('iloilo', 'junior', 'Junior ESL 青少年英语', 'Iloilo课程', 800, 0, '每天4节一对一 + 2节小组课', '青少年学生', '只在2026年价目表中开设：2027/02/15起开课的学生请选其他课程或学校的青少年营地。', 7),
   ...campusCourses('cebu', 100),
 ];
 
@@ -121,8 +121,8 @@ const createRooms = (): GitcRoomContent[] => [
   room('iloilo', 'smdc-triple', 'SMDC 家庭三人', IL_TRIPLE, '校外', 560, 0, `${TRIPLE_NOTE}${CONDO}`, 11, { shareCount: 3 }),
   room('iloilo', 'megaworld-triple', 'Mega World 家庭三人', IL_TRIPLE, '校外', 685, 0, `${TRIPLE_NOTE}${CONDO}`, 12, { shareCount: 3 }),
   // Cebu: single capsule rooms on campus, or condos nearby.
-  room('cebu', 'capsule-regular', '校内胶囊单人间 Regular Size', 'Cebu 校内宿舍', '校内', 300, 450, '校内胶囊式单人间（标准尺寸），含三餐和水电。', 100, { single: true }),
-  room('cebu', 'capsule-big', '校内胶囊单人间 Big Size', 'Cebu 校内宿舍', '校内', 320, 550, '校内胶囊式单人间（大尺寸），含三餐和水电。', 101, { single: true }),
+  room('cebu', 'capsule-regular', '校内胶囊单人间 Regular Size', 'Cebu 校内宿舍', '校内', 300, 450, '校内胶囊式单人间（标准尺寸），含三餐；水电按周在学杂费里收取。', 100, { single: true }),
+  room('cebu', 'capsule-big', '校内胶囊单人间 Big Size', 'Cebu 校内宿舍', '校内', 320, 550, '校内胶囊式单人间（大尺寸），含三餐；水电按周在学杂费里收取。', 101, { single: true }),
   room('cebu', 'condo-single', '校外公寓单人房', 'Cebu 校外公寓', '校外', 850, 980, '校外公寓一人一间，含三餐和到校班车（约10分钟）；水电按实际用量另付。', 102, { single: true }),
   room('cebu', 'condo-twin', '校外公寓双人房', 'Cebu 校外公寓', '校外', 600, 750, '校外公寓两人一间的每人价格，含三餐和到校班车（约10分钟）；水电按实际用量另付。', 103),
 ];
@@ -145,10 +145,14 @@ const createLocalFees = (): CiaLocalFeeRule[] => [
   fee({ id: 'acr-i-card', name: 'ACR I-Card 外国人居留证', amount: 4000, billingRule: 'first-visa-extension', waiveForLongTermVisa: true, includeInTotal: true, note: '与第一次签证延期一起办理，只收一次。', sortOrder: 8 }),
   fee({ id: 'student-id', name: '学生证', amount: 500, billingRule: 'once', includeInTotal: true, note: '一次性费用，可享GITC合作商家优惠。', sortOrder: 9 }),
   fee({ id: 'books', name: '教材费（预估）', amount: 500, billingRule: 'per-course-period', periodWeeks: 4, rounding: 'ceil', includeInTotal: true, note: '按实际购买，每本约500比索；按每4周1本预估。', sortOrder: 10 }),
-  fee({ id: 'deposit', name: '押金（可退）', amount: 2000, billingRule: 'optional', includeInTotal: false, multiplyByStudents: true, note: '遵守规定、物品无损坏时离校前退还。', sortOrder: 11 }),
+  fee({
+    id: 'deposit', name: '押金（可退）', amount: 2000, futureAmount: 5000, futureEffectiveStart: GITC_2027_COURSE_START,
+    billingRule: 'optional', includeInTotal: false, multiplyByStudents: true,
+    note: '遵守规定、物品无损坏时离校前退还；2027/02/15前开课2,000比索，2027/02/15起开课5,000比索。', sortOrder: 11,
+  }),
 ];
 
-const LOCAL_FEE_INTRO = '以下费用到校后用比索现金缴纳（学校2026年10月起报名的学杂费表），按每位学生的签证、周数和住宿预估；押金另列，不计入合计。';
+const LOCAL_FEE_INTRO = '以下费用到校后用比索现金缴纳，按每位学生的签证、周数和住宿预估；押金另列，不计入合计。';
 const ALUMNI_BENEFIT_TEXT = '老学员结业后可享线上一对一英语课程专属优惠，留学爱尔兰及欧美英语学校专属奖学金和优惠。';
 
 export const createDefaultGitcContentConfig = (): CiaContentConfig => ({
