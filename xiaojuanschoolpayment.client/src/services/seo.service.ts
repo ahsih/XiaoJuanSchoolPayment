@@ -67,6 +67,12 @@ export const SEO_PAGES: Record<string, SeoPage> = {
     keywords: 'ATC Language Schools, ATC语言学校, 爱尔兰语言学校, 爱尔兰游学, 都柏林语言学校, 布雷语言学校, 爱尔兰半工半读, ATC报价',
     image: '/assets/atc/bray-aerial.webp',
   },
+  '/overseas-study-tour/ireland/emerald-cultural-institute': {
+    title: '爱尔兰Emerald语言学校（爱蒙路学院）｜都柏林课程住宿费用与在线报价',
+    description: 'Emerald Cultural Institute 位于都柏林南城，2026年进入首批TrustEd Ireland质量标章名单；成人英语课程1周起报、每周一开课；查看2027年学费、寄宿家庭和学生宿舍价格、学年课程半工半读，在线计算费用并保存报价图片。',
+    keywords: 'Emerald Cultural Institute, 爱蒙路学院, Emerald语言学校, 爱尔兰语言学校, 都柏林语言学校, 爱尔兰游学, 爱尔兰半工半读, TrustEd Ireland',
+    image: '/assets/emerald/campus-street.webp',
+  },
   '/overseas-study-tour/uk/st-giles': {
     title: '英国St Giles语言学校｜伦敦、布莱顿、剑桥、伊斯特本5个校区与青少年夏校',
     description: 'St Giles International 1955年创办，英国有伦敦中心、伦敦海格特、布莱顿、剑桥和伊斯特本5个全年校区，暑期另有6个青少年全包夏校和亲子课程。对比各校区年龄、规模、住宿和费用，在线计算夏校报价；思达启航提供英国游学选校与报名咨询。',
@@ -588,12 +594,14 @@ const SCHOOL_DETAIL_SEO: Array<{ path: string; name: string; brand: string; alia
   { path: '/philippines-study/cebu/qqenglish-it-park-campus', name: '菲律宾宿务QQ English IT Park校区', brand: 'QQ English IT Park校区', aliases: 'QQEnglish', quote: true, image: '/assets/campustop/itp/front-office.webp' },
   { path: '/philippines-study/cebu/qqenglish-beachfront-campus', name: '菲律宾宿务QQ English Beach Front校区', brand: 'QQ English Beach Front校区', aliases: 'QQEnglish', quote: true, image: '/assets/campustop/bfc/campus-tower.webp' },
   { path: '/philippines-study/cebu/stargate-global-education', name: '菲律宾宿务STARGATE Global Education', brand: 'STARGATE', quote: false },
-  { path: '/philippines-study/cebu/winning-english-academy', name: '菲律宾宿务Winning English Academy', brand: 'Winning', quote: false },
+  { path: '/philippines-study/cebu/winning-ayala-campus', name: '菲律宾宿务Winning Ayala校区', brand: 'Winning Ayala校区', aliases: 'Winning English Academy', quote: true, image: '/assets/winning/ayala/building.webp' },
+  { path: '/philippines-study/cebu/winning-ocean-campus', name: '菲律宾宿务Winning Ocean校区', brand: 'Winning Ocean校区', aliases: 'Winning English Academy', quote: true, image: '/assets/winning/ocean/building.webp' },
   { path: '/philippines-study/boracay/boracay-coco-english-academy', name: '菲律宾长滩岛Boracay Coco English Academy', brand: 'Coco English', quote: false },
   { path: '/philippines-study/boracay/paradise-english-boracay-language-institute', name: '菲律宾长滩岛Paradise English语言学校', brand: 'Paradise English', quote: false },
   { path: '/philippines-study/clark/hana-academy', name: '菲律宾克拉克HANA语言学校', brand: 'HANA Academy', aliases: 'HANA Academy Clark', quote: true, image: '/assets/hana/campus/pool-fountain.webp' },
   { path: '/philippines-study/clark/talk-academy', name: '菲律宾克拉克TALK Academy语言学校', brand: 'TALK Academy', quote: false },
-  { path: '/philippines-study/iloilo/gitc-college-international-language-center', name: '菲律宾伊洛伊洛GITC College语言学校', brand: 'GITC', quote: false },
+  { path: '/philippines-study/iloilo/gitc-college-international-language-center', name: '菲律宾伊洛伊洛GITC College语言学校', brand: 'GITC', aliases: 'GITC Iloilo', quote: true, image: '/assets/gitc-iloilo/campus-main.webp' },
+  { path: '/philippines-study/cebu/gitc-cebu-campus', name: '菲律宾宿务GITC College语言学校（Cebu校区）', brand: 'GITC', aliases: 'GITC Cebu', quote: true, image: '/assets/gitc-cebu/campus-main.webp' },
   { path: '/philippines-study/iloilo/we-academy', name: '菲律宾伊洛伊洛WE Academy语言学校', brand: 'WE Academy', quote: false },
 ];
 
@@ -723,6 +731,7 @@ const BREADCRUMB_LABELS: Record<string, string> = {
   'mk-language-training-center': '菲律宾伊洛伊洛MK Language Training Center',
   'polyglot-international-academy': '菲律宾伊洛伊洛PIA语言学校',
   'gitc-college-international-language-center': '菲律宾伊洛伊洛GITC College语言学校',
+  'gitc-cebu-campus': '菲律宾宿务GITC College语言学校（Cebu校区）',
   'e-room-language-center': '菲律宾巴科洛德E-Room Language Center',
   cost: '费用',
   faq: '常见问题',

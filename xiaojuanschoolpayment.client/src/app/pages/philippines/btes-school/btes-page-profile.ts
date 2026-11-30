@@ -269,7 +269,7 @@ export const BTES_PAGE_PROFILE: PhSchoolProfile = {
   ieltsResults: [],
   studentReviews: [],
   reviewPath: '',
-  schoolCompareId: undefined,
+  schoolCompareId: 'btes',
   offers: BTES_OFFERS,
   camps: BTES_CAMPS,
   holidayCalendars: BTES_HOLIDAY_CALENDARS,

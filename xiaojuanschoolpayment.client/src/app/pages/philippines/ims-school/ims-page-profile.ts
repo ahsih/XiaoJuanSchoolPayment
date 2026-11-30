@@ -260,5 +260,6 @@ export const IMS_PAGE_PROFILE: PhSchoolProfile = {
   faqs: () => IMS_FAQS.map(item => ({ ...item })),
   shows2026Prices: () => false,
   defaultContent: createDefaultImsContentConfig,
+  schoolCompareId: 'ims',
   cloneContent: cloneImsContentConfig,
 };

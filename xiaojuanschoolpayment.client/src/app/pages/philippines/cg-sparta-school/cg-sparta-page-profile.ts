@@ -264,5 +264,6 @@ export const CG_SPARTA_PAGE_PROFILE: PhSchoolProfile = {
   faqs: () => CG_SPARTA_FAQS.map(item => ({ ...item })),
   shows2026Prices: () => false,
   defaultContent: createDefaultCgSpartaContentConfig,
+  schoolCompareId: 'cg-sparta',
   cloneContent: cloneCgSpartaContentConfig,
 };

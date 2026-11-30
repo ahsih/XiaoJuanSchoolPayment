@@ -242,5 +242,6 @@ export const TARGET_PAGE_PROFILE: PhSchoolProfile = {
   },
   shows2026Prices: () => false,
   defaultContent: createDefaultTargetContentConfig,
+  schoolCompareId: 'target',
   cloneContent: cloneTargetContentConfig,
 };

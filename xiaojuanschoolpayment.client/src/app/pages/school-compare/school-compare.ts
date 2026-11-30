@@ -8,6 +8,9 @@
 import type { PlanCompareRow, PlanCompareSheet } from '../../components/plan-compare/plan-compare-sheet';
 import { nextQuoteSunday } from '../../components/school-quote-plan';
 import { quoteCurrencyText } from '../../../services/quote-currency-text';
+import type { SchoolFeeDTO } from '../../../interfaces/school-fees.dto';
+import type { SchoolLessonDTO } from '../../../interfaces/school-lessons.dto';
+import type { SchoolRoomDTO } from '../../../interfaces/school-rooms.dto';
 
 /** What a student wants to study; each school lists its matching courses, best match first. */
 export type CompareGoal = 'general' | 'speaking' | 'ielts' | 'ielts-guarantee' | 'toeic' | 'business';
@@ -118,6 +121,8 @@ export interface CompareSchool {
   /** Shortest quotable length of a course (guarantee courses), 0 when free. */
   minimumWeeks(courseId: string): number;
   createPlan(courseId: string, roomId: string): CompareSchoolPlan;
+  /** Hands the live rates to a school whose own calculator converts some fees with them (Genius). */
+  useRates?(rates: CompareRates): void;
 }
 
 /** A school as the comparison page loads it: the school plus how to find and apply its published revision. */
@@ -127,6 +132,11 @@ export interface CompareSchoolSource {
   readonly pricingSchoolName: string;
   /** Applies a published revision; anything that is not this school's document is ignored. */
   applyPublished(content: unknown): void;
+  /**
+   * For a page that still lays the database's 4-week prices over its defaults (SMEAG Capital): the same merge,
+   * applied before the published revision, as on the page. The page loads the rows only when this is set.
+   */
+  applyDatabasePrices?(lessons: readonly SchoolLessonDTO[], rooms: readonly SchoolRoomDTO[], fees: readonly SchoolFeeDTO[]): void;
 }
 
 export interface CompareSelection {
@@ -291,7 +301,11 @@ export class SchoolPriceComparison {
   }
 
   get results(): CompareSchoolResult[] {
-    return this.selections.map(selection => selection.plan.result(this.conditions));
+    const rates = this.rates();
+    return this.selections.map(selection => {
+      selection.school.useRates?.(rates);
+      return selection.plan.result(this.conditions);
+    });
   }
 
   get ratesUsable(): boolean {

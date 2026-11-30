@@ -42,6 +42,15 @@ describe('PINES school page on the shared template', () => {
     expect(page.quoteImageData.headingText).toBe('PINES 4周报价');
   });
 
+  it('pro-rates the 2026-list off-season offer after four weeks (150 per 4 weeks, 37.5 per further week)', () => {
+    page.selectedWeeks = 6;
+    expect(payment('常规优惠')?.amount).toBe('− 225 美元');
+    page.selectedWeeks = 5;
+    expect(payment('常规优惠')?.amount).toBe('− 187.5 美元');
+    page.selectedWeeks = 3;
+    expect(payment('常规优惠')).toBeUndefined();
+  });
+
   it('adds the 12-week offer for 2026-list registrations', () => {
     page.selectedWeeks = 12;
     // 2,790 + 2,100 − 5% of 4,890 − 450 off-season − 100 twelve weeks
