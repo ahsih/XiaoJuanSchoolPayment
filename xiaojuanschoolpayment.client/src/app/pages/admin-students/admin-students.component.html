@@ -62,10 +62,11 @@
       </form>
 
       <h3>报名订单</h3>
-      <p class="empty" *ngIf="!selected.orders.length">还没有关联订单。在学生工作台新建订单时选这位学生即可。</p>
+      <p class="empty" *ngIf="!selected.orders.length">还没有关联订单。新建报名订单或线上订单时选这位学生即可。</p>
       <ul class="orders" *ngIf="selected.orders.length">
         <li *ngFor="let order of selected.orders">
-          <a routerLink="/admin/student-applications" [queryParams]="{ applicationId: order.id }">{{ order.orderNumber || '未编号' }}</a>
+          <a *ngIf="!order.online" routerLink="/admin/student-applications" [queryParams]="{ applicationId: order.id }">{{ order.orderNumber || '未编号' }}</a>
+          <a *ngIf="order.online" routerLink="/admin/online-orders" [queryParams]="{ orderId: order.id }">{{ order.orderNumber }}</a>
           <span>{{ order.schoolName }} · {{ order.startDate ? (order.startDate | date: 'yyyy-MM-dd') + ' 入学' : '日期待定' }}</span>
           <b>{{ order.status }}</b>
         </li>

@@ -39,6 +39,10 @@
           <mat-icon>folder_shared</mat-icon>
           <span>报名订单</span>
         </a>
+        <a *ngIf="canUse('students')" routerLink="/admin/online-orders" routerLinkActive="active">
+          <mat-icon>laptop_chromebook</mat-icon>
+          <span>线上订单</span>
+        </a>
         <a *ngIf="canUse('students')" routerLink="/admin/students" routerLinkActive="active">
           <mat-icon>badge</mat-icon>
           <span>学生档案</span>

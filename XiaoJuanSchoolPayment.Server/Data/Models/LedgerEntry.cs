@@ -17,11 +17,19 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
 
     public DateTime Date { get; set; }
 
-    public Guid StudentApplicationId { get; set; }
+    /// <summary>The offline order (LX) this row belongs to; exactly one of this and OnlineOrderId is set.</summary>
+    public Guid? StudentApplicationId { get; set; }
     public StudentApplication? StudentApplication { get; set; }
 
     /// <summary>The confirmed student payment this row records, when it comes from one.</summary>
     public Guid? StudentPaymentId { get; set; }
+
+    /// <summary>The online order (OL) this row belongs to.</summary>
+    public Guid? OnlineOrderId { get; set; }
+    public OnlineOrder? OnlineOrder { get; set; }
+
+    /// <summary>The confirmed online-order payment this row records.</summary>
+    public Guid? OnlineOrderPaymentId { get; set; }
 
     /// <summary>线下游学 or 线上课程.</summary>
     [MaxLength(20)]

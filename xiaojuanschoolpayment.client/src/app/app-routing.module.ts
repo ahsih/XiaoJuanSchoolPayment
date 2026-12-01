@@ -1236,6 +1236,12 @@ const routes: Routes = [
           ),
       },
       {
+        path: 'online-orders',
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/admin-online-orders/admin-online-orders.component').then((m) => m.AdminOnlineOrdersComponent),
+      },
+      {
         path: 'students',
         loadComponent: () =>
           import('./pages/admin-students/admin-students.component').then((m) => m.AdminStudentsComponent),

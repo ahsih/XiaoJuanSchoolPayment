@@ -65,6 +65,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public required string SchoolName { get; set; }
     public DateTime? StartDate { get; set; }
     public required string Status { get; set; }
+    /// <summary>true for an online (OL) order, which opens on the online orders page.</summary>
+    public bool Online { get; set; }
   }
 
   public class SaveStudentProfileDTO
@@ -102,7 +104,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public Guid Id { get; set; }
     public required string Number { get; set; }
     public DateTime Date { get; set; }
-    public Guid StudentApplicationId { get; set; }
+    public Guid? StudentApplicationId { get; set; }
+    public Guid? OnlineOrderId { get; set; }
     public string? OrderNumber { get; set; }
     public string? StudentName { get; set; }
     public string? SchoolName { get; set; }

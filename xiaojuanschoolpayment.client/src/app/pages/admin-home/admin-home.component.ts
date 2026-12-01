@@ -8,6 +8,8 @@ import { SchoolContentReviewDTO } from '../../../interfaces/school-content.dto';
 import { AuthService } from '../../../services/auth.service';
 import { SchoolContentService } from '../../../services/school-content.service';
 import { StudentApplicationService } from '../../../services/student-application.service';
+import { FinanceService } from '../../../services/finance.service';
+import { OnlineOrderPaymentDTO } from '../../../interfaces/student-order.dto';
 import {
   BalanceTodo,
   DepartureTodo,
@@ -32,6 +34,7 @@ export class AdminHomeComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly students = inject(StudentApplicationService);
   private readonly schoolContent = inject(SchoolContentService);
+  private readonly finance = inject(FinanceService);
 
   readonly isPublisher: boolean;
   readonly today = new Date();
@@ -45,6 +48,7 @@ export class AdminHomeComponent implements OnInit {
   schoolReviews: SchoolContentReviewDTO[] = [];
   studentReviews: StudentApplicationDTO[] = [];
   paymentReviews: StudentPaymentDTO[] = [];
+  onlinePaymentReviews: OnlineOrderPaymentDTO[] = [];
 
   constructor() {
     const roles = this.auth.getRoles().map(role => role.toLowerCase());
@@ -56,7 +60,7 @@ export class AdminHomeComponent implements OnInit {
   }
 
   get reviewCount(): number {
-    return this.schoolReviews.length + this.studentReviews.length + this.paymentReviews.length;
+    return this.schoolReviews.length + this.studentReviews.length + this.paymentReviews.length + this.onlinePaymentReviews.length;
   }
 
   get nothingToDo(): boolean {
@@ -70,6 +74,7 @@ export class AdminHomeComponent implements OnInit {
       schoolReviews: this.isPublisher ? this.schoolContent.getPendingReviews().pipe(catchError(() => empty<SchoolContentReviewDTO>())) : empty<SchoolContentReviewDTO>(),
       studentReviews: this.isPublisher ? this.students.getPendingReviews().pipe(catchError(() => empty<StudentApplicationDTO>())) : empty<StudentApplicationDTO>(),
       paymentReviews: this.isPublisher ? this.students.getPendingPaymentReviews().pipe(catchError(() => empty<StudentPaymentDTO>())) : empty<StudentPaymentDTO>(),
+      onlinePaymentReviews: this.isPublisher ? this.finance.pendingOnlinePayments().pipe(catchError(() => empty<OnlineOrderPaymentDTO>())) : empty<OnlineOrderPaymentDTO>(),
     }).subscribe(result => {
       this.balance = balanceTodos(result.applications, this.today);
       this.departures = departureTodos(result.applications, this.today);
@@ -78,6 +83,7 @@ export class AdminHomeComponent implements OnInit {
       this.schoolReviews = result.schoolReviews;
       this.studentReviews = result.studentReviews;
       this.paymentReviews = result.paymentReviews;
+      this.onlinePaymentReviews = result.onlinePaymentReviews;
       this.isLoading = false;
     });
   }

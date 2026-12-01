@@ -1151,7 +1151,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (order.StudentProfileId is Guid profileId && profileId != application.StudentProfileId)
       {
         var profiles = _context.StudentProfiles.Where(x => x.Id == profileId);
-        if (!SeesAllStudents()) profiles = profiles.Where(StudentOwnership.ProfileVisibleTo(_context.StudentApplications, userId));
+        if (!SeesAllStudents()) profiles = profiles.Where(StudentOwnership.ProfileVisibleTo(_context.StudentApplications, _context.OnlineOrders, userId));
         if (!await profiles.AnyAsync(cancellationToken)) return "找不到这个学生档案，或者它属于其他顾问的学生，请联系管理关联。";
       }
       application.StudentProfileId = order.StudentProfileId;

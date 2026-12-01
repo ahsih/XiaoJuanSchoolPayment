@@ -1,8 +1,12 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
+import { ChangeLogEntryDTO } from '../interfaces/student-application.dto';
 import {
   LedgerEntryDTO,
+  OnlineOrderDTO,
+  OnlineOrderPaymentDTO,
+  SaveOnlineOrderDTO,
   PerformanceBoardDTO,
   SaveStudentProfileDTO,
   StudentProfileDTO,
@@ -42,6 +46,47 @@ export class FinanceService {
 
   performance(month: string): Observable<PerformanceBoardDTO> {
     return this.http.get<PerformanceBoardDTO>('/finance/performance', { headers: this.authHeaders(), params: { month } });
+  }
+
+  onlineOrders(search = ''): Observable<OnlineOrderDTO[]> {
+    return this.http.get<OnlineOrderDTO[]>('/online-orders', { headers: this.authHeaders(), params: search ? { search } : {} });
+  }
+
+  saveOnlineOrder(id: string | null, order: SaveOnlineOrderDTO): Observable<OnlineOrderDTO> {
+    return id
+      ? this.http.put<OnlineOrderDTO>(`/online-orders/${id}`, order, { headers: this.authHeaders() })
+      : this.http.post<OnlineOrderDTO>('/online-orders', order, { headers: this.authHeaders() });
+  }
+
+  onlineOrderChangeLog(id: string): Observable<ChangeLogEntryDTO[]> {
+    return this.http.get<ChangeLogEntryDTO[]>(`/online-orders/${id}/change-log`, { headers: this.authHeaders() });
+  }
+
+  pendingOnlinePayments(): Observable<OnlineOrderPaymentDTO[]> {
+    return this.http.get<OnlineOrderPaymentDTO[]>('/online-orders/payment-reviews', { headers: this.authHeaders() });
+  }
+
+  submitOnlinePayment(orderId: string, payment: Record<string, string>, file: File): Observable<OnlineOrderPaymentDTO> {
+    const body = new FormData();
+    body.append('file', file);
+    Object.entries(payment).forEach(([key, value]) => body.append(key, value));
+    return this.http.post<OnlineOrderPaymentDTO>(`/online-orders/${orderId}/payments`, body, { headers: this.authHeaders() });
+  }
+
+  confirmOnlinePayment(orderId: string, paymentId: string, cny?: { cnyAmount: number; rateDate?: string; rateSource?: string }): Observable<OnlineOrderPaymentDTO> {
+    return this.http.post<OnlineOrderPaymentDTO>(`/online-orders/${orderId}/payments/${paymentId}/confirm`, { note: '', ...cny }, { headers: this.authHeaders() });
+  }
+
+  returnOnlinePayment(orderId: string, paymentId: string, reason: string): Observable<OnlineOrderPaymentDTO> {
+    return this.http.post<OnlineOrderPaymentDTO>(`/online-orders/${orderId}/payments/${paymentId}/return`, { reason }, { headers: this.authHeaders() });
+  }
+
+  deleteOnlinePayment(orderId: string, paymentId: string): Observable<void> {
+    return this.http.delete<void>(`/online-orders/${orderId}/payments/${paymentId}`, { headers: this.authHeaders() });
+  }
+
+  onlineReceipt(orderId: string, paymentId: string): Observable<Blob> {
+    return this.http.get(`/online-orders/${orderId}/payments/${paymentId}/receipt`, { headers: this.authHeaders(), responseType: 'blob' });
   }
 
   cnyRates(): Observable<CnyRates> {

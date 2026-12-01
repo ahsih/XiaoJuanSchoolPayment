@@ -168,7 +168,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       IQueryable<StudentProfile> query = _context.StudentProfiles;
       if (User.IsInRole("Admin") || User.IsInRole("Manager")) return query;
       var userId = await CurrentUserIdAsync() ?? "";
-      return query.Where(StudentOwnership.ProfileVisibleTo(_context.StudentApplications, userId));
+      return query.Where(StudentOwnership.ProfileVisibleTo(_context.StudentApplications, _context.OnlineOrders, userId));
     }
 
     private async Task<IList<StudentProfileDTO>> ToDtosAsync(IEnumerable<StudentProfile> profiles, CancellationToken cancellationToken)
@@ -180,9 +180,18 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         .ToDictionaryAsync(x => x.Id, cancellationToken);
       var orderQuery = _context.StudentApplications.AsNoTracking().Where(x => x.StudentProfileId != null && ids.Contains(x.StudentProfileId.Value));
       if (!User.IsInRole("Admin") && !User.IsInRole("Manager")) orderQuery = orderQuery.Where(StudentOwnership.VisibleTo(await CurrentUserIdAsync() ?? ""));
-      var orders = await orderQuery
+      var orders = (await orderQuery
         .Select(x => new { x.Id, x.StudentProfileId, x.OrderNumber, SchoolName = x.School!.Name, x.StartDate, x.Status, x.CreatedAt })
-        .ToListAsync(cancellationToken);
+        .ToListAsync(cancellationToken))
+        .Select(x => new { x.Id, x.StudentProfileId, x.OrderNumber, x.SchoolName, x.StartDate, x.Status, x.CreatedAt, Online = false })
+        .ToList();
+      var onlineQuery = _context.OnlineOrders.AsNoTracking().Where(x => ids.Contains(x.StudentProfileId));
+      if (!User.IsInRole("Admin") && !User.IsInRole("Manager")) onlineQuery = onlineQuery.Where(StudentOwnership.OnlineVisibleTo(await CurrentUserIdAsync() ?? ""));
+      orders.AddRange((await onlineQuery
+        .Select(x => new { x.Id, x.StudentProfileId, x.OrderNumber, x.Partner, x.PackageName, x.StartDate, x.Status, x.CreatedAt })
+        .ToListAsync(cancellationToken))
+        .Select(x => new { x.Id, StudentProfileId = (Guid?)x.StudentProfileId, OrderNumber = (string?)x.OrderNumber,
+          SchoolName = $"线上 · {x.Partner} · {x.PackageName}", x.StartDate, x.Status, x.CreatedAt, Online = true }));
       var today = DateTime.UtcNow.AddHours(8).Date;
 
       return list.Select(profile => new StudentProfileDTO
@@ -214,6 +223,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
             SchoolName = order.SchoolName,
             StartDate = order.StartDate,
             Status = order.Status,
+            Online = order.Online,
           }).ToList(),
       }).ToList();
     }

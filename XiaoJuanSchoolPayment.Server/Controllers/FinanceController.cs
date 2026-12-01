@@ -38,8 +38,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var query = _context.LedgerEntries.AsNoTracking().Where(x => x.Date >= from && x.Date < to);
       if (!SeesAll())
       {
-        var visible = _context.StudentApplications.Where(StudentOwnership.VisibleTo(await CurrentUserIdAsync() ?? ""));
-        query = query.Where(x => visible.Any(application => application.Id == x.StudentApplicationId));
+        var userId = await CurrentUserIdAsync() ?? "";
+        var visible = _context.StudentApplications.Where(StudentOwnership.VisibleTo(userId));
+        var visibleOnline = _context.OnlineOrders.Where(StudentOwnership.OnlineVisibleTo(userId));
+        query = query.Where(x => visible.Any(application => application.Id == x.StudentApplicationId)
+          || visibleOnline.Any(order => order.Id == x.OnlineOrderId));
       }
       var rows = await query.OrderByDescending(x => x.Date).ThenByDescending(x => x.Number)
         .Select(x => new LedgerEntryDTO
@@ -48,9 +51,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           Number = x.Number,
           Date = x.Date,
           StudentApplicationId = x.StudentApplicationId,
-          OrderNumber = x.StudentApplication!.OrderNumber,
-          StudentName = ((x.StudentApplication.StudentFirstName ?? "") + " " + (x.StudentApplication.StudentLastName ?? "")).Trim(),
-          SchoolName = x.StudentApplication.School!.Name,
+          OnlineOrderId = x.OnlineOrderId,
+          OrderNumber = x.StudentApplicationId != null ? x.StudentApplication!.OrderNumber : x.OnlineOrder!.OrderNumber,
+          StudentName = x.StudentApplicationId != null
+            ? ((x.StudentApplication!.StudentFirstName ?? "") + " " + (x.StudentApplication.StudentLastName ?? "")).Trim()
+            : (x.OnlineOrder!.StudentProfile!.ChineseName ?? x.OnlineOrder.StudentProfile.PassportName),
+          SchoolName = x.StudentApplicationId != null ? x.StudentApplication!.School!.Name : "线上 · " + x.OnlineOrder!.Partner + " · " + x.OnlineOrder.PackageName,
           BusinessType = x.BusinessType,
           EntryType = x.EntryType,
           Stage = x.Stage,

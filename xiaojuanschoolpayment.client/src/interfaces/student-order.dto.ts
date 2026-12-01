@@ -31,6 +31,8 @@ export interface StudentProfileOrderDTO {
   schoolName: string;
   startDate?: string;
   status: string;
+  /** An online (OL) order, opened on the online orders page. */
+  online?: boolean;
 }
 
 export interface StudentProfileDTO {
@@ -88,7 +90,8 @@ export interface LedgerEntryDTO {
   id: string;
   number: string;
   date: string;
-  studentApplicationId: string;
+  studentApplicationId?: string;
+  onlineOrderId?: string;
   orderNumber?: string;
   studentName?: string;
   schoolName?: string;
@@ -121,4 +124,92 @@ export interface PerformanceBoardDTO {
   month: string;
   consultants: PerformanceRowDTO[];
   assistants: PerformanceRowDTO[];
+}
+
+export const ONLINE_PARTNERS = ['思达启航', '11 Talk', 'CPILS'] as const;
+export const ONLINE_STATUSES = ['进行中', '已结束', '已取消'] as const;
+export const ONLINE_PAYMENT_STAGES = ['定金', '尾款', '全款', '其他'] as const;
+
+export interface CommissionSplitDTO {
+  userId: string;
+  name?: string;
+  percent: number;
+}
+
+export interface OnlineOrderPaymentDTO {
+  id: string;
+  onlineOrderId: string;
+  orderNumber?: string;
+  studentName?: string;
+  payerName: string;
+  stage: string;
+  amount: number;
+  currencyCode: string;
+  paidAt: string;
+  receivingAccount?: string;
+  note?: string;
+  reviewStatus: 'PendingReview' | 'Confirmed' | 'Returned';
+  reviewNote?: string;
+  submittedByName?: string;
+  submittedAt: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  originalFileName: string;
+}
+
+export interface OnlineOrderDTO {
+  id: string;
+  orderNumber: string;
+  studentProfileId: string;
+  studentName?: string;
+  studentPhone?: string;
+  partner: string;
+  packageName: string;
+  lessonMinutes: number;
+  months: number;
+  lessonsPerMonth: number;
+  lessonsPurchased: number;
+  bonusLessons: number;
+  enrollmentDate: string;
+  startDate?: string;
+  expiryDate?: string;
+  dealAmount: number;
+  status: string;
+  cancelReason?: string;
+  cancelledAt?: string;
+  accountOpened: boolean;
+  accountOpenedAt?: string;
+  consultantUserId?: string;
+  consultantName?: string;
+  commissionSplits: CommissionSplitDTO[];
+  note?: string;
+  paidCny: number;
+  remainingCny: number;
+  fullyPaidDate?: string;
+  createdByName?: string;
+  createdAt: string;
+  lastUpdated: string;
+  payments: OnlineOrderPaymentDTO[];
+}
+
+export interface SaveOnlineOrderDTO {
+  studentProfileId: string;
+  partner: string;
+  packageName: string;
+  lessonMinutes: number;
+  months: number;
+  lessonsPerMonth: number;
+  lessonsPurchased: number;
+  bonusLessons: number;
+  enrollmentDate?: string;
+  startDate?: string;
+  expiryDate?: string;
+  dealAmount: number;
+  status: string;
+  cancelReason?: string;
+  accountOpened: boolean;
+  consultantUserId?: string;
+  commissionSplits: CommissionSplitDTO[];
+  note?: string;
+  changeReason?: string;
 }

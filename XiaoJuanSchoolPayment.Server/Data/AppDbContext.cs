@@ -31,6 +31,8 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<ReceivingAccount> ReceivingAccounts { get; set; }
     public DbSet<StudentProfile> StudentProfiles { get; set; }
     public DbSet<LedgerEntry> LedgerEntries { get; set; }
+    public DbSet<OnlineOrder> OnlineOrders { get; set; }
+    public DbSet<OnlineOrderPayment> OnlineOrderPayments { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -53,6 +55,25 @@ namespace XiaoJuanSchoolPayment.Server.Data
         .WithMany()
         .HasForeignKey(x => x.StudentApplicationId)
         .OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<LedgerEntry>().HasIndex(x => x.OnlineOrderPaymentId).IsUnique();
+      builder.Entity<LedgerEntry>()
+        .HasOne(x => x.OnlineOrder)
+        .WithMany()
+        .HasForeignKey(x => x.OnlineOrderId)
+        .OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<OnlineOrder>().HasIndex(x => x.OrderNumber).IsUnique();
+      builder.Entity<OnlineOrder>().HasIndex(x => x.ConsultantUserId);
+      builder.Entity<OnlineOrder>()
+        .HasOne(x => x.StudentProfile)
+        .WithMany()
+        .HasForeignKey(x => x.StudentProfileId)
+        .OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<OnlineOrderPayment>()
+        .HasOne(x => x.OnlineOrder)
+        .WithMany(x => x.Payments)
+        .HasForeignKey(x => x.OnlineOrderId)
+        .OnDelete(DeleteBehavior.Cascade);
+      builder.Entity<OnlineOrderPayment>().HasIndex(x => new { x.ReviewStatus, x.SubmittedAt });
 
       builder.Entity<ReceivingAccount>().HasIndex(x => x.Name).IsUnique();
       builder.Entity<ChangeLogEntry>().HasIndex(x => new { x.EntityType, x.EntityId, x.ChangedAt });

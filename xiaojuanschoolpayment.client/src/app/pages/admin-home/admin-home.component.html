@@ -40,6 +40,7 @@
     <h2><mat-icon>fact_check</mat-icon>等待你审核</h2>
     <ul class="review-counts">
       <li *ngIf="paymentReviews.length"><a routerLink="/admin/reviews">待确认到账的收款 <b>{{ paymentReviews.length }}</b></a></li>
+      <li *ngIf="onlinePaymentReviews.length"><a routerLink="/admin/online-orders" [queryParams]="{ filter: 'pending' }">待确认到账的线上收款 <b>{{ onlinePaymentReviews.length }}</b></a></li>
       <li *ngIf="studentReviews.length"><a routerLink="/admin/reviews">待发布的学生档案 <b>{{ studentReviews.length }}</b></a></li>
       <li *ngIf="schoolReviews.length"><a routerLink="/admin/reviews">待发布的学校内容 <b>{{ schoolReviews.length }}</b></a></li>
     </ul>
