@@ -63,6 +63,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           Amount = x.Amount,
           CurrencyCode = x.CurrencyCode,
           CnyAmount = x.CnyAmount,
+          IsEstimate = x.IsEstimate,
           Rate = x.Rate,
           RateDate = x.RateDate,
           RateSource = x.RateSource,

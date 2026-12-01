@@ -39,3 +39,5 @@ button:disabled { opacity: .5; cursor: default; }
   table.stack td { padding: 4px 10px; border: 0; text-align: left; }
   table.stack td[data-label]::before { content: attr(data-label) "："; color: #73817c; font-size: 12px; }
 }
+td.out { color: #b42318; }
+.toolbar label { white-space: nowrap; }

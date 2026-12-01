@@ -38,6 +38,9 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public DateTime? AccountOpenedAt { get; set; }
     public string? ConsultantUserId { get; set; }
     public string? ConsultantName { get; set; }
+    public string? AssistantUserId { get; set; }
+    public string? AssistantName { get; set; }
+    public bool IsAgency { get; set; }
     public IList<CommissionSplitDTO> CommissionSplits { get; set; } = new List<CommissionSplitDTO>();
     public string? Note { get; set; }
     /// <summary>Confirmed yuan received and what is still owed.</summary>
@@ -81,6 +84,9 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public bool AccountOpened { get; set; }
     [MaxLength(255)]
     public string? ConsultantUserId { get; set; }
+    [MaxLength(255)]
+    public string? AssistantUserId { get; set; }
+    public bool IsAgency { get; set; }
     public IList<CommissionSplitDTO> CommissionSplits { get; set; } = new List<CommissionSplitDTO>();
     [MaxLength(1000)]
     public string? Note { get; set; }

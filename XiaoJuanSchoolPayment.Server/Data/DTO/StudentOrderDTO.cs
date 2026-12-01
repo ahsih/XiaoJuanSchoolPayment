@@ -115,6 +115,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public decimal Amount { get; set; }
     public required string CurrencyCode { get; set; }
     public decimal CnyAmount { get; set; }
+    public bool IsEstimate { get; set; }
     public decimal Rate { get; set; }
     public DateTime? RateDate { get; set; }
     public string? RateSource { get; set; }

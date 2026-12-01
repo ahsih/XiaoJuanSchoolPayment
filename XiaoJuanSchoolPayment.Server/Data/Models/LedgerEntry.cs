@@ -52,6 +52,12 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [Column(TypeName = "decimal(18,2)")]
     public decimal CnyAmount { get; set; }
 
+    /// <summary>The yuan amount is an estimate at the live rate (暂估) until the actual deduction is known.</summary>
+    public bool IsEstimate { get; set; }
+
+    /// <summary>The school payment this row records.</summary>
+    public Guid? SchoolPaymentId { get; set; }
+
     /// <summary>Yuan per unit of the currency (1 for 人民币).</summary>
     [Column(TypeName = "decimal(18,6)")]
     public decimal Rate { get; set; }

@@ -33,6 +33,10 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<LedgerEntry> LedgerEntries { get; set; }
     public DbSet<OnlineOrder> OnlineOrders { get; set; }
     public DbSet<OnlineOrderPayment> OnlineOrderPayments { get; set; }
+    public DbSet<FinanceRule> FinanceRules { get; set; }
+    public DbSet<SchoolPayment> SchoolPayments { get; set; }
+    public DbSet<PayrollAdjustment> PayrollAdjustments { get; set; }
+    public DbSet<PayrollRun> PayrollRuns { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -74,6 +78,14 @@ namespace XiaoJuanSchoolPayment.Server.Data
         .HasForeignKey(x => x.OnlineOrderId)
         .OnDelete(DeleteBehavior.Cascade);
       builder.Entity<OnlineOrderPayment>().HasIndex(x => new { x.ReviewStatus, x.SubmittedAt });
+      builder.Entity<FinanceRule>().HasIndex(x => new { x.Kind, x.EmployeeUserId, x.Key, x.EffectiveFrom });
+      builder.Entity<SchoolPayment>()
+        .HasOne(x => x.StudentApplication)
+        .WithMany()
+        .HasForeignKey(x => x.StudentApplicationId)
+        .OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<PayrollAdjustment>().HasIndex(x => new { x.EmployeeUserId, x.Month });
+      builder.Entity<PayrollRun>().HasIndex(x => new { x.EmployeeUserId, x.Month }).IsUnique();
 
       builder.Entity<ReceivingAccount>().HasIndex(x => x.Name).IsUnique();
       builder.Entity<ChangeLogEntry>().HasIndex(x => new { x.EntityType, x.EntityId, x.ChangedAt });

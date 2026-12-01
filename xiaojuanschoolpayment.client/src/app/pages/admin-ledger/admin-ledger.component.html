@@ -16,7 +16,7 @@
   <section class="card" *ngIf="!loading && !error">
     <div class="totals">
       <span>{{ rows.length }} 条流水</span>
-      <span>合计 <b>{{ money(cnyTotal, 'CNY') }}</b></span>
+      <span>收支净额 <b>{{ money(cnyTotal, 'CNY') }}</b></span>
     </div>
     <p class="empty" *ngIf="!rows.length">这个月还没有确认到账的收款。</p>
     <table class="stack" *ngIf="rows.length">
@@ -34,7 +34,7 @@
           </td>
           <td data-label="类型">{{ row.entryType }}<small>{{ row.businessType }} · {{ row.stage }}</small></td>
           <td data-label="金额" class="num">{{ money(row.amount, row.currencyCode) }}</td>
-          <td data-label="人民币" class="num">{{ money(row.cnyAmount, 'CNY') }}<small *ngIf="row.currencyCode !== 'CNY'">{{ row.rateSource || '汇率' }}{{ row.rateDate ? ' ' + (row.rateDate | date: 'yyyy-MM-dd') : '' }}</small></td>
+          <td data-label="人民币" class="num" [class.out]="isOut(row)">{{ isOut(row) ? '−' : '' }}{{ money(row.cnyAmount, 'CNY') }}<small *ngIf="row.isEstimate">暂估</small><small *ngIf="row.currencyCode !== 'CNY'">{{ row.rateSource || '汇率' }}{{ row.rateDate ? ' ' + (row.rateDate | date: 'yyyy-MM-dd') : '' }}</small></td>
           <td data-label="账户">{{ row.account }}<small>{{ row.counterparty }}</small></td>
           <td data-label="确认人">{{ row.createdByName }}<small>{{ row.createdAt | date: 'MM-dd HH:mm' }}</small></td>
         </tr>

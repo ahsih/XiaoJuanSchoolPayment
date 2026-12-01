@@ -1,0 +1,503 @@
+using System.Globalization;
+using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using XiaoJuanSchoolPayment.Server.Data;
+using XiaoJuanSchoolPayment.Server.Data.DTO;
+using XiaoJuanSchoolPayment.Server.Data.Models;
+using XiaoJuanSchoolPayment.Server.Services;
+using XiaoJuanSchoolPayment.Server.Services.Finance;
+
+namespace XiaoJuanSchoolPayment.Server.Controllers
+{
+  /// <summary>
+  /// Finance phase 2: the rules table, school payments and payroll. 管理 (finance) maintains rules, school payments and payroll;
+  /// a 顾问 or 助理顾问 sees only their own payroll. A payroll month shows each employee's items up to that month that are not paid
+  /// yet, so a month left open (Zoe's irregular settlement) carries into the next one, and a change to an order after its month was
+  /// paid shows up as a difference in the next open month. Paying freezes the items; only Admin can unlock a paid month.
+  /// </summary>
+  [ApiController]
+  [Authorize(Roles = "Admin,Manager,Staff")]
+  [Route("finance")]
+  public class PayrollController : ControllerBase
+  {
+    private const string LogRule = "FinanceRule";
+    private const string LogSchool = "SchoolPayment";
+    private const string LogPayroll = "Payroll";
+    private static readonly string[] SchoolStages = { "定金", "尾款", "全款", "违约金", "其他" };
+    private static readonly string[] AdjustmentKinds = { "报销", "补贴", "代扣", "借款扣回", "上月结转", "其他" };
+    private static readonly HashSet<string> Currencies = new(StringComparer.OrdinalIgnoreCase) { "CNY", "USD", "PHP", "EUR", "GBP", "SGD", "MYR" };
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private readonly AppDbContext _context;
+    private readonly UserManager<SchoolUser> _userManager;
+
+    public PayrollController(AppDbContext context, UserManager<SchoolUser> userManager)
+    {
+      _context = context;
+      _userManager = userManager;
+    }
+
+    // ----- rules -----
+
+    [Authorize(Roles = "Admin,Manager")]
+    [HttpGet("rules")]
+    public async Task<ActionResult<IList<FinanceRuleDTO>>> GetRules(CancellationToken cancellationToken)
+    {
+      var rules = await _context.FinanceRules.AsNoTracking().OrderBy(x => x.Kind).ThenBy(x => x.EmployeeUserId).ThenBy(x => x.Key)
+        .ThenByDescending(x => x.EffectiveFrom).ToListAsync(cancellationToken);
+      var names = await EmployeeNamesAsync(rules.Select(x => x.EmployeeUserId), cancellationToken);
+      return Ok(rules.Select(x => new FinanceRuleDTO
+      {
+        Id = x.Id, Kind = x.Kind, EmployeeUserId = x.EmployeeUserId, EmployeeName = x.EmployeeUserId == null ? null : names.GetValueOrDefault(x.EmployeeUserId),
+        Key = x.Key, Value = x.Value, EffectiveFrom = x.EffectiveFrom, Note = x.Note, CreatedByName = x.CreatedByName,
+        CreatedAt = DateTime.SpecifyKind(x.CreatedAt, DateTimeKind.Utc),
+      }).ToList());
+    }
+
+    [Authorize(Roles = "Admin,Manager")]
+    [HttpPost("rules")]
+    public async Task<IActionResult> AddRule([FromBody] SaveFinanceRuleDTO request, CancellationToken cancellationToken)
+    {
+      if (!FinanceRuleKinds.All.Contains(request.Kind)) return BadRequest("规则类型无效。");
+      var perEmployee = FinanceRuleKinds.PerEmployee.Contains(request.Kind);
+      var keyed = FinanceRuleKinds.Keyed.Contains(request.Kind);
+      var employee = perEmployee ? Clean(request.EmployeeUserId) : null;
+      var key = keyed ? Clean(request.Key) : null;
+      if (perEmployee && (employee == null || await _userManager.FindByIdAsync(employee) == null)) return BadRequest("请选择员工。");
+      if (keyed && key == null) return BadRequest("请填写适用范围。");
+      if (request.EffectiveFrom == default) return BadRequest("请选择生效日期。");
+      if (request.Value < 0) return BadRequest("数值不能是负数。");
+      if (request.Kind is FinanceRuleKinds.Staged or FinanceRuleKinds.NoCommission && request.Value is not (0 or 1)) return BadRequest("开关只能是是或否。");
+      if (request.Kind is FinanceRuleKinds.OfflineRate or FinanceRuleKinds.OnlinePartnerRate or FinanceRuleKinds.AssistantOnlineRate
+        or FinanceRuleKinds.AssistantOnlineFactor or FinanceRuleKinds.PartnerCostRate && request.Value > 1) return BadRequest("比例请填 0 到 1 之间的小数，例如 51% 填 0.51。");
+      if (await _context.FinanceRules.AnyAsync(x => x.Kind == request.Kind && x.EmployeeUserId == employee && x.Key == key
+        && x.EffectiveFrom == request.EffectiveFrom.Date, cancellationToken)) return Conflict("同一天已经有这条规则，请删除后重新添加。");
+
+      var rule = new FinanceRule
+      {
+        Id = Guid.NewGuid(), Kind = request.Kind, EmployeeUserId = employee, Key = key, Value = request.Value,
+        EffectiveFrom = request.EffectiveFrom.Date, Note = Clean(request.Note), CreatedByName = await CurrentUserNameAsync(), CreatedAt = DateTime.UtcNow,
+      };
+      _context.FinanceRules.Add(rule);
+      new ChangeLog(_context, User).Field(LogRule, rule.Id.ToString(), null, "新增规则", null, await RuleTextAsync(rule));
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(new { rule.Id });
+    }
+
+    [Authorize(Roles = "Admin,Manager")]
+    [HttpDelete("rules/{id:guid}")]
+    public async Task<IActionResult> DeleteRule(Guid id, CancellationToken cancellationToken)
+    {
+      var rule = await _context.FinanceRules.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (rule == null) return NotFound();
+      if (await _context.PayrollRuns.AnyAsync(x => string.Compare(x.Month, rule.EffectiveFrom.ToString("yyyy-MM")) >= 0, cancellationToken))
+      {
+        return BadRequest("这条规则生效以后已经发过工资，不能删除。请新增一条更晚生效的规则来改。");
+      }
+      new ChangeLog(_context, User).Field(LogRule, rule.Id.ToString(), null, "删除规则", await RuleTextAsync(rule), null);
+      _context.FinanceRules.Remove(rule);
+      await _context.SaveChangesAsync(cancellationToken);
+      return NoContent();
+    }
+
+    // ----- school payments -----
+
+    [Authorize(Roles = "Admin,Manager")]
+    [HttpGet("school-payments")]
+    public async Task<ActionResult<IList<SchoolPaymentDTO>>> GetSchoolPayments([FromQuery] Guid applicationId, CancellationToken cancellationToken)
+    {
+      var payments = await _context.SchoolPayments.AsNoTracking().Where(x => x.StudentApplicationId == applicationId)
+        .OrderBy(x => x.Date).ThenBy(x => x.CreatedAt).ToListAsync(cancellationToken);
+      var ledgerIds = payments.Select(x => x.LedgerEntryId).ToList();
+      var numbers = await _context.LedgerEntries.AsNoTracking().Where(x => ledgerIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Number, cancellationToken);
+      return Ok(payments.Select(x => ToDto(x, numbers.GetValueOrDefault(x.LedgerEntryId))).ToList());
+    }
+
+    [Authorize(Roles = "Admin,Manager")]
+    [HttpPost("school-payments")]
+    public async Task<ActionResult<SchoolPaymentDTO>> AddSchoolPayment([FromBody] SaveSchoolPaymentDTO request, CancellationToken cancellationToken)
+    {
+      var order = await _context.StudentApplications.Include(x => x.School).FirstOrDefaultAsync(x => x.Id == request.StudentApplicationId, cancellationToken);
+      if (order == null) return NotFound();
+      if (!SchoolStages.Contains(request.Stage)) return BadRequest("款项类型无效。");
+      var currency = request.CurrencyCode.Trim().ToUpperInvariant();
+      if (!Currencies.Contains(currency)) return BadRequest("币种无效。");
+      if (request.Amount <= 0) return BadRequest("金额必须大于 0。");
+      if (request.Date == default) return BadRequest("请选择付款日期。");
+      var actual = currency == "CNY" ? request.Amount : request.CnyActual;
+      var estimate = currency == "CNY" ? request.Amount : request.CnyEstimate ?? actual;
+      if (estimate is not > 0) return BadRequest("外币付款请填写暂估人民币（按当天汇率），或实际扣款人民币。");
+      if (actual is <= 0) return BadRequest("实际扣款人民币必须大于 0。");
+
+      var now = DateTime.UtcNow;
+      var payment = new SchoolPayment
+      {
+        Id = Guid.NewGuid(), StudentApplicationId = order.Id, Date = request.Date.Date, Stage = request.Stage, Amount = decimal.Round(request.Amount, 2),
+        CurrencyCode = currency, CnyEstimate = decimal.Round(estimate.Value, 2), RateDate = currency == "CNY" ? null : request.RateDate?.Date ?? now.Date,
+        CnyActual = actual == null ? null : decimal.Round(actual.Value, 2), Account = Clean(request.Account), Note = Clean(request.Note),
+        CreatedByName = await CurrentUserNameAsync(), CreatedAt = now,
+      };
+      var ledger = new LedgerEntry
+      {
+        Id = Guid.NewGuid(),
+        Number = await OrderNumbers.NextAsync(_context.LedgerEntries.Select(x => (string?)x.Number), OrderNumbers.LedgerPrefix, 5, cancellationToken),
+        Date = payment.Date, StudentApplicationId = order.Id, SchoolPaymentId = payment.Id, BusinessType = "线下游学", EntryType = "学校付款",
+        Stage = payment.Stage, Amount = payment.Amount, CurrencyCode = currency, Account = payment.Account, Counterparty = order.School?.Name,
+        Note = payment.Note, CreatedByUserId = await CurrentUserIdAsync(), CreatedByName = payment.CreatedByName, CreatedAt = now,
+      };
+      ApplyCny(ledger, payment);
+      payment.LedgerEntryId = ledger.Id;
+      _context.SchoolPayments.Add(payment);
+      _context.LedgerEntries.Add(ledger);
+      new ChangeLog(_context, User).Field(LogSchool, payment.Id.ToString(), order.Id, "登记付学校款", null, SchoolText(payment));
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(ToDto(payment, ledger.Number));
+    }
+
+    /// <summary>Fills in (or corrects) the yuan actually deducted, the account or the note; the ledger row follows.</summary>
+    [Authorize(Roles = "Admin,Manager")]
+    [HttpPut("school-payments/{id:guid}")]
+    public async Task<ActionResult<SchoolPaymentDTO>> UpdateSchoolPayment(Guid id, [FromBody] SaveSchoolPaymentDTO request, CancellationToken cancellationToken)
+    {
+      var payment = await _context.SchoolPayments.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (payment == null) return NotFound();
+      if (request.CnyActual is <= 0) return BadRequest("实际扣款人民币必须大于 0。");
+      var before = SchoolText(payment);
+      if (payment.CurrencyCode != "CNY") payment.CnyActual = request.CnyActual == null ? null : decimal.Round(request.CnyActual.Value, 2);
+      payment.Account = Clean(request.Account);
+      payment.Note = Clean(request.Note);
+      var ledger = await _context.LedgerEntries.FirstOrDefaultAsync(x => x.Id == payment.LedgerEntryId, cancellationToken);
+      if (ledger != null)
+      {
+        ApplyCny(ledger, payment);
+        ledger.Account = payment.Account;
+        ledger.Note = payment.Note;
+      }
+      new ChangeLog(_context, User).Field(LogSchool, payment.Id.ToString(), payment.StudentApplicationId, "修改付学校款", before, SchoolText(payment));
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(ToDto(payment, ledger?.Number));
+    }
+
+    [Authorize(Roles = "Admin,Manager")]
+    [HttpDelete("school-payments/{id:guid}")]
+    public async Task<IActionResult> DeleteSchoolPayment(Guid id, CancellationToken cancellationToken)
+    {
+      var payment = await _context.SchoolPayments.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (payment == null) return NotFound();
+      var ledger = await _context.LedgerEntries.FirstOrDefaultAsync(x => x.Id == payment.LedgerEntryId, cancellationToken);
+      new ChangeLog(_context, User).Field(LogSchool, payment.Id.ToString(), payment.StudentApplicationId, "删除付学校款",
+        $"{SchoolText(payment)}{(ledger == null ? "" : $" · 流水 {ledger.Number}")}", null);
+      if (ledger != null) _context.LedgerEntries.Remove(ledger);
+      _context.SchoolPayments.Remove(payment);
+      await _context.SaveChangesAsync(cancellationToken);
+      return NoContent();
+    }
+
+    // ----- payroll -----
+
+    [HttpGet("payroll")]
+    public async Task<ActionResult<PayrollMonthDTO>> GetPayroll([FromQuery] string? month, CancellationToken cancellationToken)
+    {
+      if (!TryMonth(month, out var target)) return BadRequest("月份格式应为 2026-12。");
+      var state = await LoadAsync(cancellationToken);
+      var seesAll = SeesAll();
+      var me = await CurrentUserIdAsync();
+      var employees = seesAll ? await EmployeesAsync(cancellationToken) : new Dictionary<string, string> { [me ?? ""] = await CurrentUserNameAsync() ?? "我" };
+
+      var result = new PayrollMonthDTO { Month = target, StartMonth = state.StartMonth };
+      foreach (var (userId, name) in employees)
+      {
+        var summary = Summarize(state, userId, name, target);
+        if (seesAll && summary.Lines.Count == 0 && summary.Status == "待发") continue;
+        result.Employees.Add(summary);
+      }
+      if (seesAll)
+      {
+        result.Issues = state.Issues.Select(x => new CommissionIssueDTO { OrderId = x.OrderId, OrderNumber = x.OrderNumber, Online = x.Online, Message = x.Message }).ToList();
+        result.ReferralFees = await ReferralFeesAsync(target, cancellationToken);
+      }
+      return Ok(result);
+    }
+
+    [Authorize(Roles = "Admin,Manager")]
+    [HttpPost("payroll/{userId}/{month}/pay")]
+    public async Task<ActionResult<PayrollSummaryDTO>> Pay(string userId, string month, CancellationToken cancellationToken)
+    {
+      if (!TryMonth(month, out var target)) return BadRequest("月份格式应为 2026-12。");
+      if (string.CompareOrdinal(target, RuleBook.Month(ChinaToday())) > 0) return BadRequest("还没到这个月，不能发工资。");
+      if (await _context.PayrollRuns.AnyAsync(x => x.EmployeeUserId == userId && x.Month == target, cancellationToken)) return BadRequest("这个月已经发过。");
+      var state = await LoadAsync(cancellationToken);
+      var name = (await EmployeeNamesAsync(new[] { userId }, cancellationToken)).GetValueOrDefault(userId) ?? userId;
+      var summary = Summarize(state, userId, name, target);
+      if (summary.Lines.Count == 0) return BadRequest("这个月没有待发的项目。");
+
+      var now = DateTime.UtcNow;
+      var payer = await CurrentUserNameAsync();
+      _context.PayrollRuns.Add(new PayrollRun
+      {
+        Id = Guid.NewGuid(), EmployeeUserId = userId, Month = target, Total = summary.Total, PaidAmount = Math.Max(0, summary.Total),
+        ItemsJson = JsonSerializer.Serialize(summary.Lines, Json), PaidByName = payer, PaidAt = now,
+      });
+      if (summary.Total < 0)
+      {
+        // Not enough to take back this month: the rest carries into next month (finance requirement).
+        _context.PayrollAdjustments.Add(new PayrollAdjustment
+        {
+          Id = Guid.NewGuid(), EmployeeUserId = userId, Month = NextMonth(target), Kind = "上月结转", Amount = summary.Total,
+          Note = $"{target} 结转", CreatedByName = payer, CreatedAt = now,
+        });
+      }
+      new ChangeLog(_context, User).Field(LogPayroll, $"{userId}:{target}", null, $"工资已发 · {name} {target}", null,
+        $"应发 ¥{summary.Total:#,0.##}，实发 ¥{Math.Max(0, summary.Total):#,0.##}");
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(Summarize(await LoadAsync(cancellationToken), userId, name, target));
+    }
+
+    /// <summary>Unlocks a paid month (Admin only, owner decision 2026-12-01); its items become unpaid again.</summary>
+    [Authorize(Roles = "Admin")]
+    [HttpDelete("payroll/{userId}/{month}")]
+    public async Task<IActionResult> Unlock(string userId, string month, CancellationToken cancellationToken)
+    {
+      var run = await _context.PayrollRuns.FirstOrDefaultAsync(x => x.EmployeeUserId == userId && x.Month == month, cancellationToken);
+      if (run == null) return NotFound();
+      if (await _context.PayrollRuns.AnyAsync(x => x.EmployeeUserId == userId && string.Compare(x.Month, month) > 0, cancellationToken))
+      {
+        return BadRequest("后面的月份已经发过工资，请先解锁最近的月份。");
+      }
+      var next = NextMonth(month);
+      var carry = await _context.PayrollAdjustments.Where(x => x.EmployeeUserId == userId && x.Month == next && x.Kind == "上月结转" && x.Note == $"{month} 结转")
+        .ToListAsync(cancellationToken);
+      _context.PayrollAdjustments.RemoveRange(carry);
+      _context.PayrollRuns.Remove(run);
+      new ChangeLog(_context, User).Field(LogPayroll, $"{userId}:{month}", null, $"解锁工资 · {month}",
+        $"已发 ¥{run.PaidAmount:#,0.##}（{run.PaidByName}）", "已解锁");
+      await _context.SaveChangesAsync(cancellationToken);
+      return NoContent();
+    }
+
+    [Authorize(Roles = "Admin,Manager")]
+    [HttpPost("payroll/adjustments")]
+    public async Task<IActionResult> AddAdjustment([FromBody] SavePayrollAdjustmentDTO request, CancellationToken cancellationToken)
+    {
+      if (!TryMonth(request.Month, out var target)) return BadRequest("月份格式应为 2026-12。");
+      if (!AdjustmentKinds.Contains(request.Kind) || request.Kind == "上月结转") return BadRequest("项目类型无效。");
+      if (request.Amount == 0) return BadRequest("请填写金额。");
+      if (request.Kind is "代扣" or "借款扣回" && request.Amount > 0) request.Amount = -request.Amount;
+      if (await _context.PayrollRuns.AnyAsync(x => x.EmployeeUserId == request.EmployeeUserId && string.Compare(x.Month, target) >= 0, cancellationToken))
+      {
+        return BadRequest("这个月（或之后）已经发过工资，请加到还没发的月份。");
+      }
+      var adjustment = new PayrollAdjustment
+      {
+        Id = Guid.NewGuid(), EmployeeUserId = request.EmployeeUserId, Month = target, Kind = request.Kind, Amount = decimal.Round(request.Amount, 2),
+        Note = Clean(request.Note), CreatedByName = await CurrentUserNameAsync(), CreatedAt = DateTime.UtcNow,
+      };
+      _context.PayrollAdjustments.Add(adjustment);
+      new ChangeLog(_context, User).Field(LogPayroll, $"{request.EmployeeUserId}:{target}", null, $"工资项目 · {request.Kind}", null,
+        $"¥{adjustment.Amount:#,0.##} {adjustment.Note}");
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(new { adjustment.Id });
+    }
+
+    [Authorize(Roles = "Admin,Manager")]
+    [HttpDelete("payroll/adjustments/{id:guid}")]
+    public async Task<IActionResult> DeleteAdjustment(Guid id, CancellationToken cancellationToken)
+    {
+      var adjustment = await _context.PayrollAdjustments.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (adjustment == null) return NotFound();
+      if (adjustment.Kind == "上月结转") return BadRequest("上月结转由系统生成，解锁上个月工资时会一起取消。");
+      if (await _context.PayrollRuns.AnyAsync(x => x.EmployeeUserId == adjustment.EmployeeUserId && string.Compare(x.Month, adjustment.Month) >= 0, cancellationToken))
+      {
+        return BadRequest("这个项目已经随工资发出，不能删除。");
+      }
+      new ChangeLog(_context, User).Field(LogPayroll, $"{adjustment.EmployeeUserId}:{adjustment.Month}", null, $"删除工资项目 · {adjustment.Kind}",
+        $"¥{adjustment.Amount:#,0.##} {adjustment.Note}", null);
+      _context.PayrollAdjustments.Remove(adjustment);
+      await _context.SaveChangesAsync(cancellationToken);
+      return NoContent();
+    }
+
+    // ----- payroll computation -----
+
+    private sealed record PayrollState(RuleBook Rules, string StartMonth, List<Entitlement> Items, List<CommissionIssue> Issues,
+      List<PayrollAdjustment> Adjustments, List<PayrollRun> Runs);
+
+    private async Task<PayrollState> LoadAsync(CancellationToken cancellationToken)
+    {
+      var rules = new RuleBook(await _context.FinanceRules.AsNoTracking().ToListAsync(cancellationToken));
+      var (items, issues) = await CommissionEngine.ComputeAsync(_context, rules, cancellationToken);
+      return new PayrollState(rules, rules.StartMonth(ChinaToday()), items, issues,
+        await _context.PayrollAdjustments.AsNoTracking().ToListAsync(cancellationToken),
+        await _context.PayrollRuns.AsNoTracking().ToListAsync(cancellationToken));
+    }
+
+    private static PayrollSummaryDTO Summarize(PayrollState state, string userId, string name, string month)
+    {
+      var summary = new PayrollSummaryDTO { UserId = userId, Name = name, Status = "待发" };
+      var run = state.Runs.FirstOrDefault(x => x.EmployeeUserId == userId && x.Month == month);
+      if (run != null)
+      {
+        summary.Status = "已发";
+        summary.PaidAmount = run.PaidAmount;
+        summary.PaidAt = DateTime.SpecifyKind(run.PaidAt, DateTimeKind.Utc);
+        summary.PaidByName = run.PaidByName;
+        summary.Lines = JsonSerializer.Deserialize<List<PayrollLineDTO>>(run.ItemsJson, Json) ?? new();
+      }
+      else if (string.CompareOrdinal(month, state.StartMonth) >= 0)
+      {
+        var paid = new Dictionary<string, decimal>();
+        foreach (var line in state.Runs.Where(x => x.EmployeeUserId == userId)
+          .SelectMany(x => JsonSerializer.Deserialize<List<PayrollLineDTO>>(x.ItemsJson, Json) ?? new()))
+        {
+          paid[line.Key] = paid.GetValueOrDefault(line.Key) + line.Amount;
+        }
+        bool InRange(string m) => string.CompareOrdinal(m, state.StartMonth) >= 0 && string.CompareOrdinal(m, month) <= 0;
+        var candidates = new List<PayrollLineDTO>();
+        foreach (var item in state.Items.Where(x => x.EmployeeUserId == userId && InRange(x.Month)))
+        {
+          candidates.Add(new PayrollLineDTO
+          {
+            Key = item.Key, Category = item.Category, Label = item.Label, Detail = item.Detail, Month = item.Month, Amount = item.Amount,
+            OrderId = item.OrderId, OrderNumber = item.OrderNumber, Online = item.Online,
+          });
+        }
+        for (var m = state.StartMonth; string.CompareOrdinal(m, month) <= 0; m = NextMonth(m))
+        {
+          var monthStart = DateTime.ParseExact(m, "yyyy-MM", CultureInfo.InvariantCulture);
+          var salary = state.Rules.Get(FinanceRuleKinds.BaseSalary, userId, null, monthStart);
+          if (salary is > 0) candidates.Add(new PayrollLineDTO { Key = $"base:{m}", Category = "底薪", Label = $"{m} 底薪", Month = m, Amount = salary.Value });
+        }
+        foreach (var adjustment in state.Adjustments.Where(x => x.EmployeeUserId == userId && InRange(x.Month)))
+        {
+          candidates.Add(new PayrollLineDTO
+          {
+            Key = $"adjustment:{adjustment.Id}", Category = "调整", Label = adjustment.Kind, Detail = adjustment.Note, Month = adjustment.Month,
+            Amount = adjustment.Amount, AdjustmentId = adjustment.Id,
+          });
+        }
+        foreach (var candidate in candidates)
+        {
+          var already = paid.GetValueOrDefault(candidate.Key);
+          var open = candidate.Amount - already;
+          if (Math.Abs(open) < 0.005m) continue;
+          if (already != 0) candidate.Label += $"（差额，已发 ¥{already:#,0.##}）";
+          candidate.Amount = open;
+          summary.Lines.Add(candidate);
+        }
+      }
+      summary.BaseSalary = summary.Lines.Where(x => x.Category == "底薪").Sum(x => x.Amount);
+      summary.OfflineMain = summary.Lines.Where(x => x.Category == "线下主顾问提成").Sum(x => x.Amount);
+      summary.OfflineAssistant = summary.Lines.Where(x => x.Category == "线下助理提成").Sum(x => x.Amount);
+      summary.Online = summary.Lines.Where(x => x.Category == "线上课程提成").Sum(x => x.Amount);
+      summary.Adjustments = summary.Lines.Where(x => x.Category == "调整").Sum(x => x.Amount);
+      summary.Total = summary.Lines.Sum(x => x.Amount);
+      summary.Lines = summary.Lines.OrderBy(x => x.Category).ThenBy(x => x.Month).ThenBy(x => x.Label).ToList();
+      return summary;
+    }
+
+    /// <summary>Referral fees of students who start in the month; paid with that month's payroll at the start of the next month.</summary>
+    private async Task<IList<ReferralFeeDTO>> ReferralFeesAsync(string month, CancellationToken cancellationToken)
+    {
+      var start = DateTime.ParseExact(month, "yyyy-MM", CultureInfo.InvariantCulture);
+      var end = start.AddMonths(1);
+      return await _context.StudentApplications.AsNoTracking()
+        .Where(x => x.ReferralFee > 0 && x.Status != "已取消" && x.StartDate >= start && x.StartDate < end)
+        .OrderBy(x => x.StartDate)
+        .Select(x => new ReferralFeeDTO
+        {
+          OrderId = x.Id, OrderNumber = x.OrderNumber, StudentName = ((x.StudentFirstName ?? "") + " " + (x.StudentLastName ?? "")).Trim(),
+          ReferrerName = x.ReferrerName, Fee = x.ReferralFee ?? 0, Paid = x.ReferralFeePaid, StartDate = x.StartDate,
+        })
+        .ToListAsync(cancellationToken);
+    }
+
+    private async Task<Dictionary<string, string>> EmployeesAsync(CancellationToken cancellationToken)
+    {
+      var result = new Dictionary<string, string>();
+      foreach (var role in new[] { "Admin", "Manager", "Staff" })
+      {
+        foreach (var user in await _userManager.GetUsersInRoleAsync(role))
+        {
+          var name = $"{user.FirstName} {user.LastName}".Trim();
+          result[user.Id] = string.IsNullOrWhiteSpace(name) ? user.Email ?? "员工" : name;
+        }
+      }
+      return result;
+    }
+
+    private async Task<Dictionary<string, string>> EmployeeNamesAsync(IEnumerable<string?> ids, CancellationToken cancellationToken)
+    {
+      var list = ids.Where(x => x != null).Select(x => x!).Distinct().ToList();
+      return await _context.Users.AsNoTracking().Where(x => list.Contains(x.Id))
+        .ToDictionaryAsync(x => x.Id, x => string.IsNullOrWhiteSpace((x.FirstName + " " + x.LastName).Trim()) ? (x.Email ?? "员工") : (x.FirstName + " " + x.LastName).Trim(), cancellationToken);
+    }
+
+    private async Task<string> RuleTextAsync(FinanceRule rule)
+    {
+      var name = rule.EmployeeUserId == null ? null : (await EmployeeNamesAsync(new[] { rule.EmployeeUserId }, CancellationToken.None)).GetValueOrDefault(rule.EmployeeUserId);
+      return $"{rule.Kind}{(name == null ? "" : " · " + name)}{(rule.Key == null ? "" : " · " + rule.Key)} = {rule.Value:0.####}，{rule.EffectiveFrom:yyyy-MM-dd} 起";
+    }
+
+    private static void ApplyCny(LedgerEntry ledger, SchoolPayment payment)
+    {
+      var cny = payment.CnyActual ?? payment.CnyEstimate;
+      ledger.CnyAmount = cny;
+      ledger.IsEstimate = payment.CnyActual == null;
+      ledger.Rate = payment.CurrencyCode == "CNY" ? 1m : Math.Round(cny / payment.Amount, 6);
+      ledger.RateDate = payment.CurrencyCode == "CNY" ? null : payment.RateDate;
+      ledger.RateSource = payment.CurrencyCode == "CNY" ? null : payment.CnyActual == null ? "实时汇率暂估" : "实际扣款";
+    }
+
+    private static SchoolPaymentDTO ToDto(SchoolPayment x, string? ledgerNumber) => new()
+    {
+      Id = x.Id, StudentApplicationId = x.StudentApplicationId, Date = x.Date, Stage = x.Stage, Amount = x.Amount, CurrencyCode = x.CurrencyCode,
+      CnyEstimate = x.CnyEstimate, RateDate = x.RateDate, CnyActual = x.CnyActual, Account = x.Account, Note = x.Note, LedgerNumber = ledgerNumber,
+      CreatedByName = x.CreatedByName, CreatedAt = DateTime.SpecifyKind(x.CreatedAt, DateTimeKind.Utc),
+    };
+
+    private static string SchoolText(SchoolPayment x) =>
+      $"{x.Stage} {ChangeLog.Money(x.Amount, x.CurrencyCode)} · {ChangeLog.Date(x.Date)} · "
+      + (x.CnyActual != null ? $"实扣 ¥{x.CnyActual:#,0.##}" : $"暂估 ¥{x.CnyEstimate:#,0.##}") + $" · {x.Account ?? "未填账户"}";
+
+    private static bool TryMonth(string? month, out string result)
+    {
+      if (string.IsNullOrWhiteSpace(month))
+      {
+        result = RuleBook.Month(ChinaToday());
+        return true;
+      }
+      var ok = DateTime.TryParseExact(month.Trim(), "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed);
+      result = ok ? RuleBook.Month(parsed) : "";
+      return ok;
+    }
+
+    private static string NextMonth(string month) =>
+      DateTime.ParseExact(month, "yyyy-MM", CultureInfo.InvariantCulture).AddMonths(1).ToString("yyyy-MM");
+
+    private static DateTime ChinaToday() => DateTime.UtcNow.AddHours(8).Date;
+
+    private bool SeesAll() => User.IsInRole("Admin") || User.IsInRole("Manager");
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private async Task<string?> CurrentUserIdAsync()
+    {
+      var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
+      if (!string.IsNullOrWhiteSpace(id)) return id;
+      var email = User.FindFirstValue(ClaimTypes.Email);
+      return string.IsNullOrWhiteSpace(email) ? null : (await _userManager.FindByEmailAsync(email))?.Id;
+    }
+
+    private async Task<string?> CurrentUserNameAsync()
+    {
+      var id = await CurrentUserIdAsync();
+      var user = id == null ? null : await _userManager.FindByIdAsync(id);
+      var name = user == null ? null : $"{user.FirstName} {user.LastName}".Trim();
+      return string.IsNullOrWhiteSpace(name) ? User.Identity?.Name : name;
+    }
+  }
+}

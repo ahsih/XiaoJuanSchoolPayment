@@ -344,6 +344,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
       var consultantId = Clean(request.ConsultantUserId);
       if (consultantId != null && consultantId != order.ConsultantUserId && !await IsActiveEmployeeAsync(consultantId)) return "负责顾问必须是在职员工账号。";
+      var assistantId = Clean(request.AssistantUserId);
+      if (assistantId != null && assistantId != order.AssistantUserId && !await IsActiveEmployeeAsync(assistantId)) return "助理顾问必须是在职员工账号。";
+      if (assistantId != null && assistantId == consultantId) return "助理顾问不能和负责顾问是同一个人。";
       var splits = request.CommissionSplits.Where(x => !string.IsNullOrWhiteSpace(x.UserId)).ToList();
       if (splits.Count > 0)
       {
@@ -387,6 +390,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (!request.AccountOpened) order.AccountOpenedAt = null;
       order.AccountOpened = request.AccountOpened;
       order.ConsultantUserId = consultantId;
+      order.AssistantUserId = assistantId;
+      order.IsAgency = request.IsAgency;
       order.CommissionSplitsJson = splits.Count == 0 ? null
         : JsonSerializer.Serialize(splits.Select(x => new CommissionSplitDTO { UserId = x.UserId, Percent = x.Percent }), Json);
       order.Note = Clean(request.Note);
@@ -409,6 +414,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         ["取消原因"] = order.CancelReason,
         ["账号开通"] = order.AccountOpened ? "已开通" : "未开通",
         ["负责顾问"] = Name(order.ConsultantUserId),
+        ["助理顾问"] = Name(order.AssistantUserId),
+        ["代理订单"] = order.IsAgency ? "是（无内部提成）" : "否",
         ["提成归属"] = string.Join("、", Splits(order.CommissionSplitsJson).Select(x => $"{Name(x.UserId)} {x.Percent:0.##}%")),
       };
     }
@@ -456,6 +463,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         AccountOpenedAt = order.AccountOpenedAt,
         ConsultantUserId = order.ConsultantUserId,
         ConsultantName = order.ConsultantUserId == null ? null : names.GetValueOrDefault(order.ConsultantUserId),
+        AssistantUserId = order.AssistantUserId,
+        AssistantName = order.AssistantUserId == null ? null : names.GetValueOrDefault(order.AssistantUserId),
+        IsAgency = order.IsAgency,
         CommissionSplits = Splits(order.CommissionSplitsJson)
           .Select(x => new CommissionSplitDTO { UserId = x.UserId, Percent = x.Percent, Name = names.GetValueOrDefault(x.UserId) }).ToList(),
         Note = order.Note,
@@ -503,7 +513,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
     private async Task<IReadOnlyDictionary<string, string>> EmployeeNamesAsync(IEnumerable<OnlineOrder> orders)
     {
-      var ids = orders.SelectMany(order => Splits(order.CommissionSplitsJson).Select(x => x.UserId).Append(order.ConsultantUserId))
+      var ids = orders.SelectMany(order => Splits(order.CommissionSplitsJson).Select(x => x.UserId).Append(order.ConsultantUserId).Append(order.AssistantUserId))
         .Where(id => id != null).Select(id => id!).Distinct().ToList();
       return await _context.Users.AsNoTracking().Where(x => ids.Contains(x.Id))
         .ToDictionaryAsync(x => x.Id, x => string.IsNullOrWhiteSpace((x.FirstName + " " + x.LastName).Trim()) ? (x.Email ?? "员工") : (x.FirstName + " " + x.LastName).Trim());

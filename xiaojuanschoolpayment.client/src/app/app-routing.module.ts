@@ -1236,6 +1236,18 @@ const routes: Routes = [
           ),
       },
       {
+        path: 'payroll',
+        loadComponent: () =>
+          import('./pages/admin-payroll/admin-payroll.component').then((m) => m.AdminPayrollComponent),
+      },
+      {
+        path: 'finance-rules',
+        data: { roles: ['admin', 'manager'] },
+        canActivate: [RoleGuard],
+        loadComponent: () =>
+          import('./pages/admin-finance-rules/admin-finance-rules.component').then((m) => m.AdminFinanceRulesComponent),
+      },
+      {
         path: 'online-orders',
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>

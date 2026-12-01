@@ -23,7 +23,7 @@ namespace XiaoJuanSchoolPayment.Server.Services
 
     /// <summary>A 顾问 sees an online order they are in charge of or share commission in; one linked to nobody stays visible to all.</summary>
     public static Expression<Func<OnlineOrder, bool>> OnlineVisibleTo(string userId) =>
-      order => order.ConsultantUserId == null || order.ConsultantUserId == userId
+      order => order.ConsultantUserId == null || order.ConsultantUserId == userId || order.AssistantUserId == userId
         || (order.CommissionSplitsJson != null && order.CommissionSplitsJson.Contains(userId));
 
     /// <summary>A 顾问 sees a student record they created or one that has an offline or online order they can see.</summary>
@@ -35,7 +35,7 @@ namespace XiaoJuanSchoolPayment.Server.Services
             || application.ConsultantUserId == userId
             || application.AssistantUserId == userId))
         || onlineOrders.Any(order => order.StudentProfileId == profile.Id
-          && (order.ConsultantUserId == null || order.ConsultantUserId == userId
+          && (order.ConsultantUserId == null || order.ConsultantUserId == userId || order.AssistantUserId == userId
             || (order.CommissionSplitsJson != null && order.CommissionSplitsJson.Contains(userId))));
   }
 }

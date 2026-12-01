@@ -788,6 +788,8 @@
         </form>
       </section>
 
+      <app-school-payments-panel *ngIf="canPublish" [applicationId]="selectedApplication.id"></app-school-payments-panel>
+
       <section class="student-uploads">
         <div class="checklist-heading"><strong>学员上传的资料</strong><small>学员在官网或小程序上传；确认收到或退回后，学员中心会更新状态，退回时学员会收到邮件</small></div>
         <div class="request-chips" *ngIf="selectedApplication.requestedDocuments?.length">

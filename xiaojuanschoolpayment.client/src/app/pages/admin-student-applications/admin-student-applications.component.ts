@@ -44,6 +44,7 @@ import { CnyRates, FinanceService } from '../../../services/finance.service';
 import { SchoolContentService } from '../../../services/school-content.service';
 import { takeQuoteOrderDraft } from '../../../services/quote-order-draft';
 import { StudentProfilePickerComponent } from '../../components/student-profile-picker.component';
+import { SchoolPaymentsPanelComponent } from '../../components/school-payments-panel.component';
 import { catchError, forkJoin, of } from 'rxjs';
 
 @Component({
@@ -61,6 +62,7 @@ import { catchError, forkJoin, of } from 'rxjs';
     MatSelectModule,
     MatSnackBarModule,
     StudentProfilePickerComponent,
+    SchoolPaymentsPanelComponent,
   ],
   templateUrl: './admin-student-applications.component.html',
   styleUrls: ['./admin-student-applications.component.css', './admin-student-extras.css'],

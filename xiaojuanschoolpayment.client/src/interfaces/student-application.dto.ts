@@ -109,6 +109,7 @@ export const STUDENT_CURRENCY_NAMES: Record<string, string> = {
   EUR: '欧元',
   GBP: '英镑',
   MYR: '马来西亚林吉特',
+  SGD: '新加坡元',
 };
 
 export function studentCurrencyName(code: string | undefined | null): string {

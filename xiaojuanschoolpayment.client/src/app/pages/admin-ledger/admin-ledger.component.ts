@@ -26,7 +26,12 @@ export class AdminLedgerComponent implements OnInit {
   readonly money = studentMoney;
 
   get cnyTotal(): number {
-    return this.rows.reduce((sum, row) => sum + (row.entryType === '学生退款' ? -row.cnyAmount : row.cnyAmount), 0);
+    return this.rows.reduce((sum, row) => sum + (this.isOut(row) ? -row.cnyAmount : row.cnyAmount), 0);
+  }
+
+  /** Money leaving the company (school payments, refunds, salaries, expenses). */
+  isOut(row: LedgerEntryDTO): boolean {
+    return ['学校付款', '学生退款', '顾问工资付款', '公司支出'].includes(row.entryType);
   }
 
   ngOnInit(): void {

@@ -29,7 +29,7 @@
       <tbody>
         <tr *ngFor="let order of filtered" class="clickable" [class.cancelled]="order.status === '已取消'" (click)="open(order)">
           <td data-label="订单" class="nowrap"><strong>{{ order.orderNumber }}</strong><small>{{ order.status }}</small></td>
-          <td data-label="学生">{{ order.studentName }}<small>{{ order.consultantName || '未指定顾问' }}</small></td>
+          <td data-label="学生">{{ order.studentName }}<small>{{ order.isAgency ? '代理订单' : (order.consultantName || '未指定顾问') + (order.assistantName ? ' / ' + order.assistantName : '') }}</small></td>
           <td data-label="套餐">{{ order.partner }} · {{ order.packageName }}<small *ngIf="order.courseType">{{ order.courseType }}</small></td>
           <td data-label="课时" class="nowrap">{{ order.lessonMinutes }} 分钟<small>{{ order.lessonsPurchased }} 节 + 赠 {{ order.bonusLessons }}</small></td>
           <td data-label="日期" class="nowrap">{{ order.startDate ? (order.startDate | date: 'yyyy-MM-dd') : '未定' }}<small>至 {{ order.expiryDate ? (order.expiryDate | date: 'yyyy-MM-dd') : '未定' }}</small></td>
@@ -100,6 +100,13 @@
           <option *ngFor="let employee of activeEmployees" [value]="employee.userId">{{ employee.name || '未填姓名' }}</option>
         </select>
       </label>
+      <label>助理顾问（合作课）
+        <select [(ngModel)]="draft.assistantUserId" (ngModelChange)="changed()">
+          <option value="">无</option>
+          <option *ngFor="let employee of activeEmployees" [value]="employee.userId">{{ employee.name || '未填姓名' }}</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" [(ngModel)]="draft.isAgency" (ngModelChange)="changed()" />代理订单（如优启思达，无内部提成）</label>
       <div class="wide splits">
         <p class="hint">提成可以多人分，比例加起来要等于 100%。没填提成比例的订单不进工资单，负责顾问自己拿也请填一行 100%。Jenny 不参与分配。</p>
         <div class="split" *ngFor="let split of draft.commissionSplits; let i = index">

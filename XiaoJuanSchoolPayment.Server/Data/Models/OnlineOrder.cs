@@ -60,6 +60,13 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [MaxLength(255)]
     public string? ConsultantUserId { get; set; }
 
+    /// <summary>The 助理顾问 on a partner course (Lisa earns a share of what the student paid; finance phase 2).</summary>
+    [MaxLength(255)]
+    public string? AssistantUserId { get; set; }
+
+    /// <summary>An order taken for an agency (e.g. 优启思达 renewals): no internal commission.</summary>
+    public bool IsAgency { get; set; }
+
     /// <summary>Commission shares as JSON [{ userId, percent }], adding up to 100 (提成归属人，可多人分).</summary>
     public string? CommissionSplitsJson { get; set; }
 

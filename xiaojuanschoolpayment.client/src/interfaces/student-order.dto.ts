@@ -101,6 +101,7 @@ export interface LedgerEntryDTO {
   amount: number;
   currencyCode: string;
   cnyAmount: number;
+  isEstimate?: boolean;
   rate: number;
   rateDate?: string;
   rateSource?: string;
@@ -187,6 +188,9 @@ export interface OnlineOrderDTO {
   accountOpenedAt?: string;
   consultantUserId?: string;
   consultantName?: string;
+  assistantUserId?: string;
+  assistantName?: string;
+  isAgency: boolean;
   commissionSplits: CommissionSplitDTO[];
   note?: string;
   paidCny: number;
@@ -216,7 +220,100 @@ export interface SaveOnlineOrderDTO {
   cancelReason?: string;
   accountOpened: boolean;
   consultantUserId?: string;
+  assistantUserId?: string;
+  isAgency: boolean;
   commissionSplits: CommissionSplitDTO[];
   note?: string;
   changeReason?: string;
+}
+
+/** Finance phase 2: rules table, school payments and payroll. */
+export interface FinanceRuleDTO {
+  id: string;
+  kind: string;
+  employeeUserId?: string;
+  employeeName?: string;
+  key?: string;
+  value: number;
+  effectiveFrom: string;
+  note?: string;
+  createdByName?: string;
+  createdAt: string;
+}
+
+export interface FinanceRuleKindInfo {
+  kind: string;
+  label: string;
+  scope: 'employee' | 'key' | 'global';
+  unit: 'percent' | 'yuan' | 'switch' | 'factor' | 'date';
+  keys?: string[];
+  hint: string;
+}
+
+export const FINANCE_RULE_KINDS: FinanceRuleKindInfo[] = [
+  { kind: 'OfflineRate', label: '线下主顾问提成比例', scope: 'employee', unit: 'percent', hint: '可分配净利润 × 比例，按定金到账日选' },
+  { kind: 'Staged', label: '线下按阶段发', scope: 'employee', unit: 'switch', hint: '定金预发、学校尾款付清后补发（Perrin、Lemon）' },
+  { kind: 'OnlinePartnerRate', label: '线上合作课提成比例', scope: 'employee', unit: 'percent', hint: '（实收 − 合作方成本 − 助理提成）× 比例' },
+  { kind: 'AssistantPer4Weeks', label: '线下助理每 4 周金额', scope: 'employee', unit: 'yuan', hint: '按课程周数折算，学生入学当月计' },
+  { kind: 'AssistantOnlineRate', label: '助理线上合作课比例', scope: 'employee', unit: 'percent', hint: '学生实收 × 比例（Lisa 15%）' },
+  { kind: 'AssistantOnlineFactor', label: '主顾问的助理线上系数', scope: 'employee', unit: 'factor', hint: '选主顾问；Zoe 的单助理拿一半填 0.5' },
+  { kind: 'BaseSalary', label: '底薪（每月）', scope: 'employee', unit: 'yuan', hint: '每月计入工资单' },
+  { kind: 'NoCommission', label: '不参与提成', scope: 'employee', unit: 'switch', hint: '例如 Jenny；不能出现在提成比例里' },
+  { kind: 'PartnerCostRate', label: '合作方成本比例', scope: 'key', unit: 'percent', keys: ['11 Talk/固定课程', '11 Talk/自由预约', 'CPILS'], hint: '学生实收 × 比例' },
+  { kind: 'FloorPrice', label: '自营课底价（每节）', scope: 'key', unit: 'yuan', keys: ['25', '50'], hint: '按每节分钟数' },
+  { kind: 'PayrollStart', label: '后台开始算工资的月份', scope: 'global', unit: 'date', hint: '之前的月份已在财务总表发过，不再计算' },
+];
+
+export interface SchoolPaymentDTO {
+  id: string;
+  studentApplicationId: string;
+  date: string;
+  stage: string;
+  amount: number;
+  currencyCode: string;
+  cnyEstimate: number;
+  rateDate?: string;
+  cnyActual?: number;
+  account?: string;
+  note?: string;
+  ledgerNumber?: string;
+  createdByName?: string;
+  createdAt: string;
+}
+
+export interface PayrollLineDTO {
+  key: string;
+  category: string;
+  label: string;
+  detail?: string;
+  month: string;
+  amount: number;
+  orderId?: string;
+  orderNumber?: string;
+  online: boolean;
+  adjustmentId?: string;
+}
+
+export interface PayrollSummaryDTO {
+  userId: string;
+  name: string;
+  status: '已发' | '待发';
+  baseSalary: number;
+  offlineMain: number;
+  offlineAssistant: number;
+  online: number;
+  adjustments: number;
+  total: number;
+  paidAmount?: number;
+  paidAt?: string;
+  paidByName?: string;
+  lines: PayrollLineDTO[];
+}
+
+export interface PayrollMonthDTO {
+  month: string;
+  startMonth: string;
+  employees: PayrollSummaryDTO[];
+  issues: { orderId?: string; orderNumber?: string; online: boolean; message: string }[];
+  referralFees: { orderId: string; orderNumber?: string; studentName: string; referrerName?: string; fee: number; paid: boolean; startDate?: string }[];
 }

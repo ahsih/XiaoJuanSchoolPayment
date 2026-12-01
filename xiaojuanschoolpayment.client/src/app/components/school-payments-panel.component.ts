@@ -1,0 +1,185 @@
+import { CommonModule } from '@angular/common';
+import { Component, Input, OnChanges, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
+import { studentCurrencyName, studentMoney } from '../../interfaces/student-application.dto';
+import { SchoolPaymentDTO } from '../../interfaces/student-order.dto';
+import { CnyRates, FinanceService } from '../../services/finance.service';
+import { ReceivingAccountService } from '../../services/receiving-account.service';
+
+/**
+ * 付学校款 for one offline order (finance phase 2, 管理 only). The original amount is required; a foreign-currency payment carries a
+ * yuan estimate at today's live rate (暂估) until the actual deduction is filled in. A 尾款 or 全款 payment means the school is paid
+ * in full, which lets the order's final commission be computed.
+ */
+@Component({
+  selector: 'app-school-payments-panel',
+  standalone: true,
+  imports: [CommonModule, FormsModule, MatIconModule],
+  template: `
+    <section class="sp">
+      <h3><mat-icon>account_balance</mat-icon>付学校款 <small>只有管理能看到；登记尾款或全款后才算最终提成</small></h3>
+      <p class="sp-hint" *ngIf="loading">正在读取…</p>
+      <ul class="sp-list" *ngIf="!loading && payments.length">
+        <li *ngFor="let payment of payments">
+          <div>
+            <strong>{{ payment.stage }} {{ money(payment.amount, payment.currencyCode) }}</strong>
+            <small>{{ payment.date | date: 'yyyy-MM-dd' }} · {{ payment.account || '未填账户' }} · 流水 {{ payment.ledgerNumber }}{{ payment.note ? ' · ' + payment.note : '' }}</small>
+          </div>
+          <div class="sp-cny" *ngIf="payment.currencyCode !== 'CNY'">
+            <span *ngIf="payment.cnyActual != null">实扣 {{ money(payment.cnyActual, 'CNY') }}</span>
+            <span *ngIf="payment.cnyActual == null" class="estimate">暂估 {{ money(payment.cnyEstimate, 'CNY') }}</span>
+            <input type="number" min="0" [(ngModel)]="actualDrafts[payment.id]" placeholder="实际扣款（元）" [attr.aria-label]="'实际扣款人民币'" />
+            <button type="button" (click)="saveActual(payment)" [disabled]="busy || !actualDrafts[payment.id]">保存实扣</button>
+          </div>
+          <button type="button" class="sp-delete" (click)="remove(payment)" [disabled]="busy" aria-label="删除这笔付学校款"><mat-icon>delete</mat-icon></button>
+        </li>
+      </ul>
+      <p class="sp-hint" *ngIf="!loading && !payments.length">还没有登记付学校款。</p>
+      <div class="sp-form" (keydown.enter)="$event.preventDefault()">
+        <label>日期<input type="date" [(ngModel)]="draft.date" /></label>
+        <label>款项
+          <select [(ngModel)]="draft.stage"><option *ngFor="let stage of stages" [value]="stage">{{ stage }}</option></select>
+        </label>
+        <label>金额<input type="number" min="0" [(ngModel)]="draft.amount" (ngModelChange)="estimate()" /></label>
+        <label>币种
+          <select [(ngModel)]="draft.currencyCode" (ngModelChange)="estimate()"><option *ngFor="let code of currencies" [value]="code">{{ currencyName(code) }}</option></select>
+        </label>
+        <label *ngIf="draft.currencyCode !== 'CNY'">暂估人民币<input type="number" min="0" [(ngModel)]="draft.cnyEstimate" /></label>
+        <label *ngIf="draft.currencyCode !== 'CNY'">实际扣款（已知时填）<input type="number" min="0" [(ngModel)]="draft.cnyActual" /></label>
+        <label>付款账户
+          <select *ngIf="accounts.length; else freeAccount" [(ngModel)]="draft.account"><option value="">请选择</option><option *ngFor="let name of accounts" [value]="name">{{ name }}</option></select>
+          <ng-template #freeAccount><input [(ngModel)]="draft.account" maxlength="150" /></ng-template>
+        </label>
+        <label class="wide">备注<input [(ngModel)]="draft.note" maxlength="500" /></label>
+        <button type="button" class="sp-add" (click)="add()" [disabled]="busy">登记付学校款</button>
+      </div>
+      <p class="sp-hint" *ngIf="rates && draft.currencyCode !== 'CNY'">暂估按 {{ rates.date }} 的实时汇率，实际扣款知道后再补。</p>
+      <p class="sp-error" *ngIf="error" role="alert">{{ error }}</p>
+    </section>
+  `,
+  styles: [`
+    .sp { margin-top: 18px; padding: 14px 16px; border: 1px solid #dfe7e3; border-radius: 12px; background: #fbfcfc; }
+    .sp h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 16px; }
+    .sp h3 mat-icon { color: #007a59; }
+    .sp h3 small { color: #697782; font-size: 12px; font-weight: 600; }
+    .sp-list { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+    .sp-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid #e8ecee; border-radius: 10px; background: #fff; }
+    .sp-list small { display: block; color: #697782; font-size: 12px; }
+    .sp-cny { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+    .sp-cny input { width: 120px; }
+    .estimate { color: #9a4a12; font-weight: 700; }
+    .sp-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-items: end; }
+    .sp-form label { display: grid; gap: 4px; color: #4b5b66; font-size: 13px; font-weight: 700; }
+    .sp-form .wide { grid-column: span 2; }
+    .sp input, .sp select { width: 100%; min-height: 36px; box-sizing: border-box; padding: 6px 9px; border: 1px solid #d8e0e4; border-radius: 8px; font: inherit; background: #fff; }
+    .sp button { padding: 7px 12px; border: 1px solid #006b4f; border-radius: 8px; background: #fff; color: #006b4f; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .sp button.sp-add { background: #006b4f; color: #fff; }
+    .sp button:disabled { opacity: .5; cursor: default; }
+    .sp button.sp-delete { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; color: #697782; background: transparent; }
+    .sp-hint { margin: 8px 0 0; color: #697782; font-size: 12px; }
+    .sp-error { margin: 8px 0 0; color: #b42318; }
+    @media (max-width: 640px) { .sp-list li { grid-template-columns: 1fr auto; } .sp-cny { grid-column: 1 / -1; } .sp-form .wide { grid-column: auto; } }
+  `],
+})
+export class SchoolPaymentsPanelComponent implements OnChanges {
+  private readonly finance = inject(FinanceService);
+  private readonly receivingAccounts = inject(ReceivingAccountService);
+  @Input({ required: true }) applicationId!: string;
+
+  readonly stages = ['定金', '尾款', '全款', '违约金', '其他'];
+  readonly currencies = ['USD', 'PHP', 'CNY', 'EUR', 'GBP', 'SGD', 'MYR'];
+  readonly money = studentMoney;
+  payments: SchoolPaymentDTO[] = [];
+  accounts: string[] = [];
+  rates: CnyRates | null = null;
+  actualDrafts: Record<string, number | null> = {};
+  loading = true;
+  busy = false;
+  error = '';
+  draft = this.empty();
+
+  constructor() {
+    this.receivingAccounts.list().subscribe({ next: (accounts) => (this.accounts = accounts.filter((a) => a.active).map((a) => a.name)) });
+    this.finance.cnyRates().subscribe({ next: (rates) => (this.rates = rates) });
+  }
+
+  ngOnChanges(): void {
+    this.load();
+  }
+
+  readonly currencyName = studentCurrencyName;
+
+  load(): void {
+    this.loading = true;
+    this.finance.schoolPayments(this.applicationId).subscribe({
+      next: (payments) => {
+        this.payments = payments;
+        this.loading = false;
+      },
+      error: () => {
+        this.loading = false;
+        this.error = '付学校款读取失败。';
+      },
+    });
+  }
+
+  estimate(): void {
+    const rate = this.rates?.cnyPer[this.draft.currencyCode];
+    const amount = Number(this.draft.amount);
+    this.draft.cnyEstimate = rate && amount > 0 ? Math.round(amount * rate * 100) / 100 : null;
+  }
+
+  add(): void {
+    const amount = Number(this.draft.amount);
+    if (!(amount > 0) || !this.draft.date) {
+      this.error = '请填写日期和金额。';
+      return;
+    }
+    this.run(this.finance.addSchoolPayment({
+      studentApplicationId: this.applicationId,
+      date: this.draft.date,
+      stage: this.draft.stage,
+      amount,
+      currencyCode: this.draft.currencyCode,
+      cnyEstimate: this.draft.cnyEstimate ?? undefined,
+      rateDate: this.draft.currencyCode === 'CNY' ? undefined : this.rates?.date,
+      cnyActual: this.draft.cnyActual ?? undefined,
+      account: this.draft.account || undefined,
+      note: this.draft.note.trim() || undefined,
+    }), () => (this.draft = this.empty()));
+  }
+
+  saveActual(payment: SchoolPaymentDTO): void {
+    const actual = Number(this.actualDrafts[payment.id]);
+    if (!(actual > 0)) return;
+    this.run(this.finance.updateSchoolPayment({ ...payment, cnyActual: actual }), () => delete this.actualDrafts[payment.id]);
+  }
+
+  remove(payment: SchoolPaymentDTO): void {
+    if (!window.confirm(`删除这笔付学校款（${payment.stage} ${studentMoney(payment.amount, payment.currencyCode)}）？对应的流水 ${payment.ledgerNumber} 也会删除，修改记录会保留。`)) return;
+    this.run(this.finance.deleteSchoolPayment(payment.id));
+  }
+
+  private run(request: import('rxjs').Observable<unknown>, after?: () => void): void {
+    this.busy = true;
+    this.error = '';
+    request.subscribe({
+      next: () => {
+        this.busy = false;
+        after?.();
+        this.load();
+      },
+      error: (error) => {
+        this.busy = false;
+        this.error = typeof error?.error === 'string' ? error.error : '保存失败，请稍后重试。';
+      },
+    });
+  }
+
+  private empty() {
+    const today = new Date();
+    const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    return { date: day, stage: '尾款', amount: null as number | null, currencyCode: 'USD', cnyEstimate: null as number | null, cnyActual: null as number | null, account: '', note: '' };
+  }
+}

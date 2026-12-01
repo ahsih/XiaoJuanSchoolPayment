@@ -59,6 +59,14 @@
           <mat-icon>leaderboard</mat-icon>
           <span>本月业绩榜</span>
         </a>
+        <a routerLink="/admin/payroll" routerLinkActive="active">
+          <mat-icon>request_quote</mat-icon>
+          <span>{{ isPublisher ? '工资单' : '我的工资' }}</span>
+        </a>
+        <a *ngIf="isPublisher" routerLink="/admin/finance-rules" routerLinkActive="active">
+          <mat-icon>rule</mat-icon>
+          <span>规则表</span>
+        </a>
         <a *ngIf="isPublisher" routerLink="/admin/receiving-accounts" routerLinkActive="active">
           <mat-icon>account_balance_wallet</mat-icon>
           <span>收款账户</span>
