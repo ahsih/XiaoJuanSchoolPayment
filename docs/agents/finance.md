@@ -17,6 +17,7 @@ Replaces today's 7-days / 1-day-before balance reminders and the requirement doc
 - That Friday is the deadline and the final warning: if the balance is still unpaid, the school will cancel the place and keep the prepaid deposit. After it, the order shows red 已逾期.
 - Example: entry Sunday 2026-12-27, course Monday 2026-12-28, other school, so remind 2026-12-07 to 2026-12-11 and warn on 2026-12-11.
 - Reminders stop when the balance is confirmed, the order is cancelled or the student has started.
+- Kept as is (owner decision 2026-12-01) after finance proposed UK 1 month, Ireland and Malaysia 3 weeks, Monday and Friday reminders then daily including weekends, and red only from the next Monday: the rule above stays.
 
 ## Exchange rates (user decision 2026-11-30)
 
@@ -40,7 +41,6 @@ Migrate the existing student records, and import the finance spreadsheet, only a
 
 ## Still open
 
-- Balance deadline and reminder cadence: finance (Jenny) asks for CIA 4 weeks, UK 1 month, every other school (Ireland, Malaysia included) 3 weeks, with a first reminder on the deadline week's Monday, another on Friday, then daily including weekends until paid, cancelled or started, late enrolments from the enrolment day, and red 已逾期 only from the next Monday. This differs from the owner's decision above (CIA and every school outside the Philippines 4 weeks, daily Monday to Friday, Friday the final warning); the owner decides.
 - Whether assistants earn on online partner courses (the requirement document's Lisa 15% / Iris none conflicts with what finance remembers).
 - Whether Lemon's 60% also applies to online partner courses (still 50% in the requirement document).
 - The 财务规则.md and 待办.md rule files mentioned in the requirement document were not received; phase 2 follows the requirement document until they are.
