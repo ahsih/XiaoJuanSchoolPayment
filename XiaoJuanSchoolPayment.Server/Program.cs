@@ -112,6 +112,7 @@ builder.Services.AddOptions<TencentCosOptions>()
     "COS Redirect 模式必须配置 HTTPS 自定义域名。")
   .ValidateOnStart();
 builder.Services.AddSingleton<ISchoolMediaStorage, TencentCosSchoolMediaStorage>();
+builder.Services.AddScoped<SchoolLibraryService>();
 builder.Services.AddScoped<IAccountEmailService, AccountEmailService>();
 builder.Services.AddSingleton<StudentEmailQueue>();
 builder.Services.AddSingleton<IStudentNotifications, StudentNotifications>();

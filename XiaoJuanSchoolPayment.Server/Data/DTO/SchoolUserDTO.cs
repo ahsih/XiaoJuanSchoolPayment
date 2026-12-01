@@ -13,5 +13,8 @@
     [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.MaxLength(64)]
     public required string InvitationCode { get; set; }
     public required string AccessCode { get; set; }
+    /// <summary>Optional referral code from a 推荐链接 (sidaqihang.com/?ref=CODE); only used for Student registrations.</summary>
+    [System.ComponentModel.DataAnnotations.MaxLength(16)]
+    public string? ReferralCode { get; set; }
   }
 }

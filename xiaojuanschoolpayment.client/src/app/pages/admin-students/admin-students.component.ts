@@ -1,3 +1,5 @@
+import { ReferralService } from '../../../services/referral.service';
+import { referralLink } from '../../../services/referral-code';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -26,6 +28,30 @@ import { StudentProfilePickerComponent } from '../../components/student-profile-
 })
 export class AdminStudentsComponent implements OnInit {
   private readonly finance = inject(FinanceService);
+  private readonly referrals = inject(ReferralService);
+  copyingLink = false;
+  referralMessage = '';
+
+  /** 推荐链接 (user decision 2026-12-01): new students who register through it get this student as referrer automatically. */
+  copyReferralLink(profile: StudentProfileDTO): void {
+    this.copyingLink = true;
+    this.referrals.code(profile.id).subscribe({
+      next: async ({ code }) => {
+        this.copyingLink = false;
+        const link = referralLink(code);
+        try {
+          await navigator.clipboard.writeText(link);
+          this.referralMessage = `已复制 ${this.name(profile)} 的推荐链接：${link}。新学生通过它咨询或注册后，订单会自动记下推荐人。`;
+        } catch {
+          window.prompt('复制这个推荐链接：', link);
+        }
+      },
+      error: () => {
+        this.copyingLink = false;
+        this.referralMessage = '推荐链接生成失败，请稍后再试。';
+      },
+    });
+  }
   private readonly search$ = new Subject<string>();
   search = '';
   profiles: StudentProfileDTO[] = [];

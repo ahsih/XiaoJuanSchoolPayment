@@ -1212,6 +1212,13 @@ const routes: Routes = [
           ),
       },
       {
+        path: 'school-library',
+        loadComponent: () =>
+          import('./pages/admin-school-library/admin-school-library.component').then(
+            (m) => m.AdminSchoolLibraryComponent,
+          ),
+      },
+      {
         path: 'school-photos',
         loadComponent: () =>
           import('./pages/admin-school-photos/admin-school-photos.component').then(
@@ -1288,6 +1295,11 @@ const routes: Routes = [
         path: 'ledger',
         loadComponent: () =>
           import('./pages/admin-ledger/admin-ledger.component').then((m) => m.AdminLedgerComponent),
+      },
+      {
+        path: 'referrals',
+        loadComponent: () =>
+          import('./pages/admin-referrals/admin-referrals.component').then((m) => m.AdminReferralsComponent),
       },
       {
         path: 'performance',

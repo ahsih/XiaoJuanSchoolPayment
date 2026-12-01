@@ -41,13 +41,48 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<FinanceBalanceUse> FinanceBalanceUses { get; set; }
     public DbSet<CompanyExpense> CompanyExpenses { get; set; }
     public DbSet<ImportedIssue> ImportedIssues { get; set; }
+    public DbSet<SchoolLibraryDocument> SchoolLibraryDocuments { get; set; }
+    public DbSet<SchoolLibraryFileVersion> SchoolLibraryFileVersions { get; set; }
+    public DbSet<StudentLibraryGrant> StudentLibraryGrants { get; set; }
+    public DbSet<SchoolInvoiceFile> SchoolInvoiceFiles { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
       base.OnModelCreating(builder);
 
+      builder.Entity<SchoolLibraryDocument>().HasIndex(x => new { x.SchoolId, x.ArchivedAt });
+      builder.Entity<SchoolLibraryDocument>()
+        .HasOne(x => x.School)
+        .WithMany()
+        .HasForeignKey(x => x.SchoolId)
+        .OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<SchoolLibraryFileVersion>().HasIndex(x => new { x.DocumentId, x.VersionNumber }).IsUnique();
+      builder.Entity<SchoolLibraryFileVersion>().HasIndex(x => x.ReviewStatus);
+      builder.Entity<SchoolLibraryFileVersion>()
+        .HasOne(x => x.Document)
+        .WithMany(x => x.Versions)
+        .HasForeignKey(x => x.DocumentId)
+        .OnDelete(DeleteBehavior.Cascade);
+      builder.Entity<StudentLibraryGrant>().HasIndex(x => new { x.StudentApplicationId, x.DocumentId }).IsUnique();
+      builder.Entity<StudentLibraryGrant>()
+        .HasOne(x => x.StudentApplication)
+        .WithMany()
+        .HasForeignKey(x => x.StudentApplicationId)
+        .OnDelete(DeleteBehavior.Cascade);
+      builder.Entity<StudentLibraryGrant>()
+        .HasOne(x => x.Document)
+        .WithMany()
+        .HasForeignKey(x => x.DocumentId)
+        .OnDelete(DeleteBehavior.Cascade);
+      builder.Entity<SchoolInvoiceFile>().HasIndex(x => x.StudentApplicationId);
+      builder.Entity<SchoolInvoiceFile>()
+        .HasOne(x => x.StudentApplication)
+        .WithMany()
+        .HasForeignKey(x => x.StudentApplicationId)
+        .OnDelete(DeleteBehavior.Cascade);
       builder.Entity<StudentProfile>().HasIndex(x => x.NameKey);
       builder.Entity<StudentProfile>().HasIndex(x => x.Phone);
+      builder.Entity<StudentProfile>().HasIndex(x => x.ReferralCode).IsUnique();
       builder.Entity<StudentApplication>().HasIndex(x => x.OrderNumber).IsUnique();
       builder.Entity<StudentApplication>().HasIndex(x => x.StudentProfileId);
       builder.Entity<StudentApplication>()

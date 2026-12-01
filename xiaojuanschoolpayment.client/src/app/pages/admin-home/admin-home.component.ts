@@ -9,6 +9,8 @@ import { AuthService } from '../../../services/auth.service';
 import { SchoolContentService } from '../../../services/school-content.service';
 import { StudentApplicationService } from '../../../services/student-application.service';
 import { FinanceService } from '../../../services/finance.service';
+import { SchoolLibraryService, SchoolLibraryTodoDTO } from '../../../services/school-library.service';
+import { ReferralService } from '../../../services/referral.service';
 import { OnlineOrderPaymentDTO } from '../../../interfaces/student-order.dto';
 import {
   BalanceTodo,
@@ -35,6 +37,8 @@ export class AdminHomeComponent implements OnInit {
   private readonly students = inject(StudentApplicationService);
   private readonly schoolContent = inject(SchoolContentService);
   private readonly finance = inject(FinanceService);
+  private readonly schoolLibrary = inject(SchoolLibraryService);
+  private readonly referrals = inject(ReferralService);
 
   readonly isPublisher: boolean;
   readonly today = new Date();
@@ -50,6 +54,8 @@ export class AdminHomeComponent implements OnInit {
   paymentReviews: StudentPaymentDTO[] = [];
   onlinePaymentReviews: OnlineOrderPaymentDTO[] = [];
   anomalyCount = 0;
+  libraryTodo: SchoolLibraryTodoDTO = { canReview: false, toReview: 0, myReturned: 0 };
+  referralDue = { dueUnpaid: 0, dueUnpaidTotal: 0 };
 
   constructor() {
     const roles = this.auth.getRoles().map(role => role.toLowerCase());
@@ -65,10 +71,13 @@ export class AdminHomeComponent implements OnInit {
   }
 
   get nothingToDo(): boolean {
-    return !this.balance.length && !this.departures.length && !this.returned.length && !this.drafts.length && !this.reviewCount;
+    return !this.balance.length && !this.departures.length && !this.returned.length && !this.drafts.length && !this.reviewCount
+      && !this.libraryTodo.toReview && !this.libraryTodo.myReturned && !this.referralDue.dueUnpaid;
   }
 
   ngOnInit(): void {
+    this.schoolLibrary.todo().subscribe({ next: (todo) => (this.libraryTodo = todo) });
+    this.referrals.todo().subscribe({ next: (due) => (this.referralDue = due) });
     this.finance.anomalies().subscribe({ next: (items) => (this.anomalyCount = items.filter((item) => item.type !== '待确认收款').length) });
     const empty = <T>() => of([] as T[]);
     forkJoin({

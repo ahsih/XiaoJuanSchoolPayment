@@ -26,9 +26,24 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     private const string ConfirmedPaymentStatus = "Confirmed";
     private const string ReturnedPaymentStatus = "Returned";
     private const long MaxDocumentSizeBytes = 15 * 1024 * 1024;
+    /// <summary>Order statuses (user decision 2026-12-01), in order; 已签合同 is the 合同已签 confirmation (see ApplyContractStatus).</summary>
     private static readonly HashSet<string> AllowedStatuses = new(StringComparer.OrdinalIgnoreCase)
     {
-      "资料准备", "已提交学校", "等待学校审核", "已收到录取通知书", "签证办理中", "行前准备", "已入学", "已完成", "保留/延期", "已取消",
+      "已注册", "等待学校审核", "已签合同", "已发入学通知", "签证办理中", "行前准备", "已入学", "已完成", "保留/延期", "已取消",
+    };
+    /// <summary>Statuses that mean the contract is signed: setting one confirms 合同已签 if it was not confirmed yet.</summary>
+    internal static readonly HashSet<string> ContractSignedStatuses = new(StringComparer.Ordinal)
+    {
+      "已签合同", "已发入学通知", "签证办理中", "行前准备", "已入学", "已完成",
+    };
+    /// <summary>Names used before 2026-12-01; migration RenameApplicationStatuses renames rows, this maps old published snapshots.</summary>
+    internal static string CurrentStatus(string? status) => status switch
+    {
+      "资料准备" => "已注册",
+      "已提交学校" => "等待学校审核",
+      "已收到录取通知书" => "已发入学通知",
+      null or "" => "已注册",
+      _ => status,
     };
     private static readonly HashSet<string> AllowedVisaStatuses = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -51,6 +66,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       "学生报价单", "报价单", "学校账单/学生发票", "账单", "付款凭证", "入学通知书",
       "护照首页", "签证材料", "签证结果", "签证文件", "机票行程单", "保险资料", "其他",
     };
+    /// <summary>
+    /// 入学通知书 and the student invoice are uploaded (and removed) only by the 主顾问, 管理 or the owner (user decision 2026-12-01);
+    /// 助理顾问 may open, download and forward them. The agency invoice (中介发票) is a separate file type, see SchoolInvoicesController.
+    /// </summary>
+    private static readonly HashSet<string> MainConsultantDocumentTypes = new(StringComparer.OrdinalIgnoreCase) { "入学通知书", "学校账单/学生发票", "账单" };
+    private const string MainConsultantDocumentMessage = "入学通知书和学生发票只能由主顾问或管理上传和删除，助理顾问可以查看和下载。";
     private static readonly HashSet<string> AllowedPaymentTypes = new(StringComparer.OrdinalIgnoreCase)
     {
       "定金", "学费/住宿费", "尾款", "签证费", "服务费", "其他",
@@ -97,6 +118,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     private readonly IConfiguration _configuration;
     private readonly IStaffPermissionService _permissions;
     private readonly IStudentNotifications _notifications;
+    private readonly SchoolLibraryService _library;
 
     public StudentApplicationsController(
       AppDbContext context,
@@ -104,7 +126,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       IWebHostEnvironment environment,
       IConfiguration configuration,
       IStaffPermissionService permissions,
-      IStudentNotifications notifications)
+      IStudentNotifications notifications,
+      SchoolLibraryService library)
     {
       _context = context;
       _userManager = userManager;
@@ -112,6 +135,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       _configuration = configuration;
       _permissions = permissions;
       _notifications = notifications;
+      _library = library;
     }
 
     [Authorize(Roles = "Admin,Manager,Staff")]
@@ -195,6 +219,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       }
       if (view == null) return null;
 
+      view.Status = CurrentStatus(view.Status);
       view.Payments = ConfirmedPayments(application);
       view.Submissions = StudentSubmissions(application);
       view.FeeSummaries = ComputeFeeSummaries(view.FeeItems, view.Payments);
@@ -208,6 +233,41 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     /// </summary>
     internal static StudentApplicationDTO WorkingView(StudentApplication application) =>
       ToDto(application, includeInternalNotes: false);
+
+    /// <summary>
+    /// 已签合同 and the later stages mean the contract is signed (user decision 2026-12-01: the status and the 合同已签 button are one
+    /// thing). Saving such a status confirms 合同已签 if it was not confirmed yet; returns true when this call confirmed it.
+    /// </summary>
+    private bool ApplyContractStatus(StudentApplication application)
+    {
+      if (application.ContractSignedAt != null || !ContractSignedStatuses.Contains(application.Status)) return false;
+      application.ContractSignedAt = DateTime.UtcNow;
+      application.ContractSignedByUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+      application.ContractSignedByName = Limit(CurrentUserName(), 256);
+      new ChangeLog(_context, User).Field(LogApplication, application.Id.ToString(), application.Id, "合同已签", null,
+        $"已确认（{application.ContractSignedByName}，状态{application.Status}）");
+      return true;
+    }
+
+    /// <summary>After 合同已签 is confirmed: tell the student which school files their account now shows.</summary>
+    private async Task NotifyContractFilesAsync(StudentApplication application, CancellationToken cancellationToken)
+    {
+      if (application.StudentUser == null) return;
+      var files = (await _library.FilesForApplicationsAsync([application], false, null, cancellationToken))[application.Id]
+        .Where(file => file.Source == "auto")
+        .Select(file => $"{file.Title}（{file.Category}，适用 {file.AppliesTo}）")
+        .ToList();
+      if (files.Count > 0) _notifications.SchoolFilesShared(WorkingView(application), "已开放", files, application.StudentUser);
+    }
+
+    /// <summary>Sets the status in the published snapshot too (合同已签 is a confirmed fact, not a draft change).</summary>
+    internal static string? WithSnapshotStatus(string? json, string status)
+    {
+      var snapshot = DeserializeSnapshot(json);
+      if (snapshot == null) return json;
+      snapshot.Status = status;
+      return JsonSerializer.Serialize(snapshot);
+    }
 
     private static StudentApplicationDTO? DeserializeSnapshot(string? json)
     {
@@ -383,6 +443,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
       var firstName = request.FirstName.Trim();
       if (string.IsNullOrWhiteSpace(firstName)) return BadRequest("请填写学生姓名。");
+      // Passport name and phone are required from the start (user decision 2026-12-01).
+      if (string.IsNullOrWhiteSpace(request.LastName)) return BadRequest("请填写护照姓名（拼音）。");
+      if (string.IsNullOrWhiteSpace(request.PhoneNumber)) return BadRequest("请填写联系电话。");
       var structureError = PrepareStructure(
         request.EnrollmentType, request.Members, request.CoursePlans, request.AccommodationPlans,
         out var enrollmentType, out var members, out var coursePlans, out var accommodationPlans);
@@ -440,7 +503,19 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       application.OrderNumber = await OrderNumbers.NextAsync(
         _context.StudentApplications.Select(x => x.OrderNumber), OrderNumbers.OfflineOrderPrefix, 4, cancellationToken);
 
+      // The student registered through a 推荐链接 and the consultant named no referrer: use the link's referrer.
+      if (student?.ReferredByProfileId is Guid referredBy && application.ReferrerProfileId == null && application.ReferrerName == null)
+      {
+        var referrer = await _context.StudentProfiles.AsNoTracking().FirstOrDefaultAsync(x => x.Id == referredBy, cancellationToken);
+        if (referrer != null)
+        {
+          application.ReferrerProfileId = referrer.Id;
+          application.ReferrerName = Limit(string.IsNullOrWhiteSpace(referrer.ChineseName) ? referrer.PassportName : referrer.ChineseName, 100);
+        }
+      }
+
       _context.StudentApplications.Add(application);
+      var contractConfirmed = ApplyContractStatus(application);
       new ChangeLog(_context, User).Field(LogApplication, application.Id.ToString(), application.Id, "建立订单", null,
         $"{application.OrderNumber} · {application.StudentFirstName} · {FeeItemsText(feeItems) ?? "未登记费用"}");
       try
@@ -459,6 +534,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       application.School = await _context.Schools.AsNoTracking().FirstAsync(x => x.Id == application.SchoolId, cancellationToken);
       application.StudentProfile = application.StudentProfileId == null ? null
         : await _context.StudentProfiles.AsNoTracking().FirstOrDefaultAsync(x => x.Id == application.StudentProfileId, cancellationToken);
+      if (contractConfirmed) await NotifyContractFilesAsync(application, cancellationToken);
       return CreatedAtAction(nameof(GetAll), ToDto(application, includeInternalNotes: true));
     }
 
@@ -480,6 +556,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
       var firstName = request.FirstName.Trim();
       if (string.IsNullOrWhiteSpace(firstName)) return BadRequest("请填写学生姓名。");
+      // Passport name and phone are required from the start (user decision 2026-12-01).
+      if (string.IsNullOrWhiteSpace(request.LastName)) return BadRequest("请填写护照姓名（拼音）。");
+      if (string.IsNullOrWhiteSpace(request.PhoneNumber)) return BadRequest("请填写联系电话。");
       var structureError = PrepareStructure(
         request.EnrollmentType, request.Members, request.CoursePlans, request.AccommodationPlans,
         out var enrollmentType, out var members, out var coursePlans, out var accommodationPlans);
@@ -559,11 +638,13 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       {
         log.Field(LogApplication, application.Id.ToString(), application.Id, field, oldValue, after[field]);
       }
+      var contractConfirmed = ApplyContractStatus(application);
 
       await _context.SaveChangesAsync(cancellationToken);
       application.School = await _context.Schools.AsNoTracking().FirstAsync(x => x.Id == application.SchoolId, cancellationToken);
       application.StudentProfile = application.StudentProfileId == null ? null
         : await _context.StudentProfiles.AsNoTracking().FirstOrDefaultAsync(x => x.Id == application.StudentProfileId, cancellationToken);
+      if (contractConfirmed) await NotifyContractFilesAsync(application, cancellationToken);
       return Ok(ToDto(application, includeInternalNotes: true));
     }
 
@@ -577,6 +658,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
       if (request.File.Length == 0 || request.File.Length > MaxDocumentSizeBytes) return BadRequest("文件不能为空，且大小不能超过 15MB。");
       if (!AllowedDocumentCategories.Contains(request.DocumentType.Trim())) return BadRequest("文件类型无效。");
+      if (MainConsultantDocumentTypes.Contains(request.DocumentType.Trim()) && await IsAssistantAsync()) return StatusCode(StatusCodes.Status403Forbidden, MainConsultantDocumentMessage);
 
       var extension = Path.GetExtension(request.File.FileName);
       if (!AllowedDocumentTypes.TryGetValue(extension, out var safeContentType)) return BadRequest("仅支持 PDF、PNG、JPG 和 DOCX 文件。");
@@ -1036,6 +1118,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var document = application.Documents.FirstOrDefault(item => item.Id == documentId && !item.IsPendingDeletion);
       if (document == null) return NotFound();
       if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
+      if (MainConsultantDocumentTypes.Contains(document.DocumentType) && await IsAssistantAsync()) return StatusCode(StatusCodes.Status403Forbidden, MainConsultantDocumentMessage);
 
       EnsurePublishedSnapshot(application);
       document.IsPendingDeletion = true;
@@ -1200,7 +1283,14 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       }
       if (order.ReferralFee.HasValue && application.ReferrerName == null) return "填写推荐费时请同时填写推荐人。";
       application.ReferralFee = order.ReferralFee;
-      application.ReferralFeePaid = order.ReferralFee.HasValue && order.ReferralFeePaid;
+      // Paying a referral fee is a finance step (管理 or the owner, also on the 推荐费 page); a 顾问 cannot tick it here.
+      var paid = order.ReferralFee.HasValue && (SeesAllStudents() ? order.ReferralFeePaid : application.ReferralFeePaid);
+      if (paid != application.ReferralFeePaid)
+      {
+        application.ReferralFeePaidAt = paid ? DateTime.UtcNow : null;
+        application.ReferralFeePaidByName = paid ? Limit(CurrentUserName(), 256) : null;
+      }
+      application.ReferralFeePaid = paid;
 
       if (application.Status == "已取消")
       {
@@ -1236,6 +1326,15 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
     /// <summary>管理 and Admin see every student; 顾问 and 助理顾问 only their own (user decision 2026-11-30).</summary>
     private bool SeesAllStudents() => User.IsInRole("Admin") || User.IsInRole("Manager");
+
+    /// <summary>A 助理顾问: a Staff account marked IsAssistantConsultant.</summary>
+    private async Task<bool> IsAssistantAsync()
+    {
+      if (SeesAllStudents()) return false;
+      var userId = await GetCurrentUserIdAsync();
+      var user = userId == null ? null : await _userManager.FindByIdAsync(userId);
+      return user == null || user.IsAssistantConsultant;
+    }
 
     private async Task<bool> CanAccessApplication(StudentApplication application, CancellationToken cancellationToken)
     {
@@ -1448,6 +1547,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       CancelledAt = application.CancelledAt,
       DealDate = application.Payments.Where(payment => payment.ReviewStatus == ConfirmedPaymentStatus)
         .Select(payment => (DateTime?)payment.PaidAt.Date).Min(),
+      ContractSignedAt = application.ContractSignedAt,
+      ContractSignedByName = application.ContractSignedByName,
+      Campus = application.Campus,
     };
 
     private static IList<StudentPaymentDTO> ConfirmedPayments(StudentApplication application) =>
@@ -1792,7 +1894,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         var startDate = requested.StartDate?.Date;
         var endDate = requested.EndDate?.Date;
         var weeks = requested.Weeks;
-        if (startDate.HasValue && weeks.HasValue) endDate = startDate.Value.AddDays(weeks.Value * 7 - 1);
+        // Arrival is usually a Sunday, the level test on Monday, and departure the Saturday of the last week (user decision
+        // 2026-12-01): the end is the Saturday of the last week counted from the course Monday (same rule as BalanceDeadline).
+        if (startDate.HasValue && weeks.HasValue) endDate = BalanceDeadline.CourseMonday(startDate.Value).AddDays(weeks.Value * 7 - 2);
         else if (startDate.HasValue && endDate.HasValue)
         {
           if (endDate < startDate) return $"{label}结束日期不能早于开始日期。";
@@ -1869,7 +1973,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return null;
     }
 
-    private static string NormalizeStatus(string? status) => string.IsNullOrWhiteSpace(status) ? "资料准备" : status.Trim();
+    private static string NormalizeStatus(string? status) => string.IsNullOrWhiteSpace(status) ? "已注册" : CurrentStatus(status.Trim());
 
     private static string NormalizeVisaStatus(string? status) => string.IsNullOrWhiteSpace(status) ? "未确认" : status.Trim();
 

@@ -52,6 +52,13 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     /// <summary>The student who recommended this one (picked from the student records, finance requirement).</summary>
     public Guid? ReferrerProfileId { get; set; }
 
+    /// <summary>
+    /// This student's own referral code (推荐链接 sidaqihang.com/?ref=CODE, user decision 2026-12-01). A new student who arrives through
+    /// the link and registers gets this record as referrer on their orders automatically.
+    /// </summary>
+    [MaxLength(16)]
+    public string? ReferralCode { get; set; }
+
     [MaxLength(1000)]
     public string? Note { get; set; }
 

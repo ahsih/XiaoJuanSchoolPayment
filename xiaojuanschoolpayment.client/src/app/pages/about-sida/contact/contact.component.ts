@@ -1,3 +1,4 @@
+import { currentReferralCode } from '../../../../services/referral-code';
 import { AfterViewInit, Component, PLATFORM_ID, inject } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
@@ -60,7 +61,7 @@ export class ContactComponent implements AfterViewInit {
     this.isSubmitting = true;
 
     this.http
-      .post('/contact-form/send', payload)
+      .post('/contact-form/send', { ...payload, referralCode: currentReferralCode() })
       .pipe(finalize(() => (this.isSubmitting = false)))
       .subscribe({
         next: () => {

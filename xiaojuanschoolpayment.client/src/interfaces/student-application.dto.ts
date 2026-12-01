@@ -255,11 +255,15 @@ export interface UpdateStudentApplicationDTO {
   order?: StudentOrderFieldsDTO;
 }
 
+/**
+ * Order statuses (user decision 2026-12-01). 已签合同 is the same as the order's 合同已签 confirmation. Older names (资料准备,
+ * 已提交学校, 已收到录取通知书) are renamed by migration RenameApplicationStatuses and by the server when it reads old snapshots.
+ */
 export const STUDENT_APPLICATION_STATUSES = [
-  '资料准备',
-  '已提交学校',
+  '已注册',
   '等待学校审核',
-  '已收到录取通知书',
+  '已签合同',
+  '已发入学通知',
   '签证办理中',
   '行前准备',
   '已入学',

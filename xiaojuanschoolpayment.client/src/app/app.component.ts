@@ -1,4 +1,5 @@
 import { AfterViewInit, Component, Injector, OnInit, ViewChild, ViewContainerRef } from '@angular/core';
+import { captureReferralCode } from '../services/referral-code';
 
 @Component({
   selector: 'app-root',
@@ -14,6 +15,7 @@ export class AppComponent implements OnInit, AfterViewInit {
   constructor(private readonly injector: Injector) {}
 
   async ngOnInit() {
+    captureReferralCode();
     const { SeoService } = await import('../services/seo.service');
     this.injector.get(SeoService).init();
   }

@@ -32,6 +32,10 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public DateTime? CancelledAt { get; set; }
     /// <summary>Read-only: date of the first confirmed student payment (the order counts as a deal in that month).</summary>
     public DateTime? DealDate { get; set; }
+    /// <summary>Read-only here (set through /school-library/applications/{id}): 合同已签, who and when, and the order's campus.</summary>
+    public DateTime? ContractSignedAt { get; set; }
+    public string? ContractSignedByName { get; set; }
+    public string? Campus { get; set; }
   }
 
   public class StudentProfileDTO

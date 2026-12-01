@@ -270,7 +270,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
         var status = XlsxReader.Cell(row, 37) ?? "";
         var cancelled = status.Contains("取消");
         var orderStatus = cancelled ? "已取消" : start == null ? "保留/延期"
-          : start > today ? "资料准备" : weeks is > 0 && start.Value.AddDays(weeks.Value * 7) < today ? "已完成" : "已入学";
+          : start > today ? "已注册" : weeks is > 0 && start.Value.AddDays(weeks.Value * 7) < today ? "已完成" : "已入学";
         var members = people.Skip(1).Select((name, i) => new StudentApplicationMemberDTO { Key = $"m{i + 2}", Name = name, Relationship = "同行人" }).ToList();
         var plans = new[] { "primary" }.Concat(members.Select(m => m.Key)).Select((participant, i) => new StudentApplicationPlanDTO
         {

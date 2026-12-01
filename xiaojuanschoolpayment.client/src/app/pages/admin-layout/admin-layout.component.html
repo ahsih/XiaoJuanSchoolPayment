@@ -23,6 +23,10 @@
           <mat-icon>calculate</mat-icon>
           <span>学校报价</span>
         </a>
+        <a routerLink="/admin/school-library" routerLinkActive="active">
+          <mat-icon>folder_copy</mat-icon>
+          <span>学校资料库</span>
+        </a>
         <a *ngIf="isPublisher" routerLink="/admin/reviews" routerLinkActive="active">
           <mat-icon>fact_check</mat-icon>
           <span>审核与发布</span>
@@ -62,6 +66,10 @@
         <a routerLink="/admin/ledger" routerLinkActive="active">
           <mat-icon>receipt_long</mat-icon>
           <span>收付款流水</span>
+        </a>
+        <a routerLink="/admin/referrals" routerLinkActive="active">
+          <mat-icon>volunteer_activism</mat-icon>
+          <span>推荐费</span>
         </a>
         <a routerLink="/admin/performance" routerLinkActive="active">
           <mat-icon>leaderboard</mat-icon>

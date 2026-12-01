@@ -1247,6 +1247,55 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.ToTable("SchoolFees");
                 });
 
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.SchoolInvoiceFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StoragePath")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<Guid>("StudentApplicationId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("UploadedByName")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("UploadedByUserId")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentApplicationId");
+
+                    b.ToTable("SchoolInvoiceFiles");
+                });
+
             modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.SchoolLesson", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1285,6 +1334,144 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.HasIndex("SchoolId");
 
                     b.ToTable("SchoolLessons");
+                });
+
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.SchoolLibraryDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("AppliesTo")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ArchivedByName")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("Campus")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CreatedByName")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<Guid>("SchoolId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("Visibility")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SchoolId", "ArchivedAt");
+
+                    b.ToTable("SchoolLibraryDocuments");
+                });
+
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.SchoolLibraryFileVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("ReturnReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<string>("ReviewStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ReviewedByName")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("ReviewedByUserId")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StorageKind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<string>("StoragePath")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("UploadedByName")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("UploadedByUserId")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewStatus");
+
+                    b.HasIndex("DocumentId", "VersionNumber")
+                        .IsUnique();
+
+                    b.ToTable("SchoolLibraryFileVersions");
                 });
 
             modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.SchoolNote", b =>
@@ -1550,6 +1737,9 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<Guid?>("ReferredByProfileId")
+                        .HasColumnType("char(36)");
+
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("longtext");
 
@@ -1596,6 +1786,10 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
 
+                    b.Property<string>("Campus")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
                     b.Property<string>("CancelReason")
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
@@ -1612,6 +1806,17 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                         .HasColumnType("varchar(50)");
 
                     b.Property<string>("ConsultantUserId")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<DateTime?>("ContractSignedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ContractSignedByName")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("ContractSignedByUserId")
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
 
@@ -1692,6 +1897,13 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
 
                     b.Property<bool>("ReferralFeePaid")
                         .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime?>("ReferralFeePaidAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ReferralFeePaidByName")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
 
                     b.Property<string>("ReferrerName")
                         .HasMaxLength(100)
@@ -1843,6 +2055,39 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.HasIndex("StudentApplicationId");
 
                     b.ToTable("StudentApplicationDocuments");
+                });
+
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.StudentLibraryGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("GrantedByName")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("GrantedByUserId")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<Guid>("StudentApplicationId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId");
+
+                    b.HasIndex("StudentApplicationId", "DocumentId")
+                        .IsUnique();
+
+                    b.ToTable("StudentLibraryGrants");
                 });
 
             modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.StudentPayment", b =>
@@ -2033,6 +2278,10 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("varchar(32)");
 
+                    b.Property<string>("ReferralCode")
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
                     b.Property<Guid?>("ReferrerProfileId")
                         .HasColumnType("char(36)");
 
@@ -2045,6 +2294,9 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.HasIndex("NameKey");
 
                     b.HasIndex("Phone");
+
+                    b.HasIndex("ReferralCode")
+                        .IsUnique();
 
                     b.ToTable("StudentProfiles");
                 });
@@ -2309,6 +2561,17 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.Navigation("School");
                 });
 
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.SchoolInvoiceFile", b =>
+                {
+                    b.HasOne("XiaoJuanSchoolPayment.Server.Data.Models.StudentApplication", "StudentApplication")
+                        .WithMany()
+                        .HasForeignKey("StudentApplicationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("StudentApplication");
+                });
+
             modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.SchoolLesson", b =>
                 {
                     b.HasOne("XiaoJuanSchoolPayment.Server.Data.Models.Currency", "Currency")
@@ -2326,6 +2589,28 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.Navigation("Currency");
 
                     b.Navigation("School");
+                });
+
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.SchoolLibraryDocument", b =>
+                {
+                    b.HasOne("XiaoJuanSchoolPayment.Server.Data.Models.School", "School")
+                        .WithMany()
+                        .HasForeignKey("SchoolId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("School");
+                });
+
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.SchoolLibraryFileVersion", b =>
+                {
+                    b.HasOne("XiaoJuanSchoolPayment.Server.Data.Models.SchoolLibraryDocument", "Document")
+                        .WithMany("Versions")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Document");
                 });
 
             modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.SchoolNote", b =>
@@ -2416,6 +2701,25 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.Navigation("StudentApplication");
                 });
 
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.StudentLibraryGrant", b =>
+                {
+                    b.HasOne("XiaoJuanSchoolPayment.Server.Data.Models.SchoolLibraryDocument", "Document")
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("XiaoJuanSchoolPayment.Server.Data.Models.StudentApplication", "StudentApplication")
+                        .WithMany()
+                        .HasForeignKey("StudentApplicationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Document");
+
+                    b.Navigation("StudentApplication");
+                });
+
             modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.StudentPayment", b =>
                 {
                     b.HasOne("XiaoJuanSchoolPayment.Server.Data.Models.StudentApplication", "StudentApplication")
@@ -2475,6 +2779,11 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
             modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.SchoolCommissionPolicy", b =>
                 {
                     b.Navigation("RoomBases");
+                });
+
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.SchoolLibraryDocument", b =>
+                {
+                    b.Navigation("Versions");
                 });
 
             modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.StudentApplication", b =>

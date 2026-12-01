@@ -22,6 +22,9 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     /// tokens stop working at once, and everything it created or changed stays on record.
     /// </summary>
     public DateTime? DeactivatedAt { get; set; }
+
+    /// <summary>The student record whose 推荐链接 this Student account registered through (user decision 2026-12-01).</summary>
+    public Guid? ReferredByProfileId { get; set; }
     [System.ComponentModel.DataAnnotations.MaxLength(256)]
     public string? DeactivatedBy { get; set; }
   }

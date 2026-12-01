@@ -28,6 +28,8 @@ namespace XiaoJuanSchoolPayment.Server.Services
     void FeesDueSoon(StudentApplicationDTO application, IList<FeeReminder> fees, SchoolUser student);
     void DepartureSoon(StudentApplicationDTO application, DepartureReminder departure, SchoolUser student);
     void StaffFollowUps(IList<StaffFollowUp> items);
+    /// <summary>School library files became visible to the student, or one of them got a new version (school-library.md).</summary>
+    void SchoolFilesShared(StudentApplicationDTO application, string headline, IList<string> fileLines, SchoolUser student);
   }
 
   /// <summary>A fee item and the part of it that confirmed payments do not cover yet.</summary>
@@ -125,6 +127,20 @@ namespace XiaoJuanSchoolPayment.Server.Services
       SendWeChat(student, WeChatTemplateKinds.Progress, application, "付款已确认", "已确认",
         $"{payment.PaymentType} {Money(payment.Amount, payment.CurrencyCode)}",
         amount: WeChatValue.OfMoney(payment.Amount, payment.CurrencyCode), item: payment.PaymentType);
+    }
+
+    public void SchoolFilesShared(StudentApplicationDTO application, string headline, IList<string> fileLines, SchoolUser student)
+    {
+      if (fileLines.Count == 0) return;
+      var body = new StringBuilder();
+      body.Append(Greeting(application.StudentName));
+      body.Append($"{application.SchoolName}的学校资料{headline}：\r\n");
+      foreach (var line in fileLines) body.Append($"· {line}\r\n");
+      body.Append("\r\n资料在学员中心的“学校资料”里，学校更新后会自动换成最新版本。\r\n");
+      AppendPortalLinks(body);
+      SendEmail(student, $"学校资料{headline}：{application.SchoolName}", body);
+      SendWeChat(student, WeChatTemplateKinds.Progress, application, "学校资料" + headline, headline.Contains("更新") ? "有更新" : "已开放",
+        fileLines.Count == 1 ? fileLines[0] : $"{fileLines[0]}等{fileLines.Count}份");
     }
 
     public void SubmissionReturned(StudentApplicationDTO application, StudentSubmissionDTO submission, SchoolUser? student)

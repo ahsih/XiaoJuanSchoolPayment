@@ -13,10 +13,6 @@
   grid-template-columns: minmax(120px, 1.4fr) minmax(80px, .8fr) minmax(90px, .8fr) minmax(130px, 1fr) minmax(110px, 1.3fr);
 }
 
-/* The course/room rows were 20px wider than the editor between 761 and 1280px. */
-@media (min-width: 761px) {
-  .plan-card { grid-template-columns: minmax(110px, .9fr) minmax(130px, 1.3fr) minmax(120px, 1fr) minmax(80px, .7fr) minmax(120px, 1fr); }
-}
 
 .request-card {
   grid-template-columns: minmax(150px, .8fr) minmax(200px, 1.6fr);
@@ -235,3 +231,52 @@
 .field-caption { color: #344b43; font-size: 13px; font-weight: 700; }
 .field-note { color: #73817c; font-size: 12px; }
 .check-field { display: inline-flex; align-items: center; gap: 8px; min-height: 56px; color: #344b43; font-weight: 600; }
+.contract-tag { margin-left: 6px; padding: 2px 8px; border-radius: 6px; background: #e8f4ff; color: #1d5fa8; font-size: 13px; font-weight: 750; vertical-align: middle; }
+
+/* Order editor review (2026-12-01). styles.css hides every field's hint row site-wide; inside the editor it is shown again, so the
+   hints are readable and floating labels no longer sit on the field above. */
+.editor-drawer ::ng-deep .mat-mdc-form-field-subscript-wrapper,
+.document-modal ::ng-deep .mat-mdc-form-field-subscript-wrapper { display: block; }
+.editor-drawer ::ng-deep .mat-mdc-form-field-hint,
+.document-modal ::ng-deep .mat-mdc-form-field-hint { color: #6b7a75; font-size: 12px; line-height: 1.35; }
+
+/* Course and room rows: person and course on the first line, start, weeks and end on the second, the course details below. */
+.plan-card { grid-template-columns: repeat(6, minmax(0, 1fr)); row-gap: 12px; }
+.editor-drawer .form-grid { row-gap: 12px; }
+.plan-card .plan-person { grid-column: span 2; }
+.plan-card .plan-name { grid-column: span 4; }
+.plan-card .plan-date { grid-column: span 2; }
+.plan-card .plan-name-full,
+.plan-card .plan-info { grid-column: 1 / -1; }
+.editor-drawer ::ng-deep .plan-warn { color: #b45309; font-weight: 650; }
+.plan-info { display: grid; gap: 4px; margin: 2px 0 10px; padding: 9px 11px; border-radius: 9px; background: #eef6f3; color: #2d4a43; font-size: 13px; line-height: 1.55; }
+.plan-info b { margin-right: 8px; color: #087a5b; font-weight: 800; }
+.plan-info small { color: #7b8a85; font-size: 11px; }
+.quote-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.quote-grid .check-field { align-self: center; }
+
+@media (max-width: 560px) {
+  .plan-card { grid-template-columns: minmax(0, 1fr); padding: 48px 12px 4px; }
+  .plan-card > .mat-mdc-form-field,
+  .plan-card > .plan-info { grid-column: 1 / -1; }
+  .quote-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 学生报价和应付费用 (2026-12-01): quote, then 定金 / 尾款, then the quote file; other fees below. */
+.fee-plan { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; align-items: start; margin-top: 6px; }
+.fee-split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fee-balance { display: grid; gap: 2px; align-content: center; min-height: 56px; padding: 6px 12px; border: 1px dashed #c9dcd5; border-radius: 12px; background: #f6faf8; }
+.fee-balance span { color: #6b7a75; font-size: 12px; }
+.fee-balance strong { color: #10233d; font-size: 16px; }
+.fee-quote-file { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 8px 0 4px; padding: 10px 12px; border: 1px solid #e0e9e7; border-radius: 11px; background: #fff; font-size: 13px; }
+.fee-quote-file > span { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; color: #10233d; }
+.fee-quote-file mat-icon { width: 18px; height: 18px; font-size: 18px; color: #087a5b; }
+.fee-quote-file small { color: #5d6b66; overflow-wrap: anywhere; }
+.fee-file-button { position: relative; margin-left: auto; padding: 6px 11px; border: 1px solid #bfd8ce; border-radius: 9px; background: #fff; color: #006b4f; font-weight: 750; cursor: pointer; }
+.fee-file-button input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.fee-warn { margin: 6px 0; font-size: 13px; }
+.fee-extra-heading { margin-top: 12px !important; }
+@media (max-width: 560px) {
+  .fee-plan, .fee-split { grid-template-columns: minmax(0, 1fr); }
+  .fee-file-button { margin-left: 0; }
+}

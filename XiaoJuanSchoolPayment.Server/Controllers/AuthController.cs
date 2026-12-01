@@ -121,6 +121,11 @@ namespace MyProject.Controllers
             }
 
             var displayName = request.Name.Trim();
+            // 推荐链接 (user decision 2026-12-01): a student who registers after opening a referral link keeps its referrer.
+            var referralCode = request.ReferralCode?.Trim().ToUpperInvariant();
+            var referrer = string.IsNullOrEmpty(referralCode) || !string.Equals(role, "Student", StringComparison.OrdinalIgnoreCase)
+                ? null
+                : await _context.StudentProfiles.AsNoTracking().FirstOrDefaultAsync(x => x.ReferralCode == referralCode, cancellationToken);
             var user = new SchoolUser
             {
                 Email = email.Value,
@@ -130,6 +135,7 @@ namespace MyProject.Controllers
                 FirstName = displayName,
                 LastName = string.Empty,
                 UserName = email.UserName,
+                ReferredByProfileId = referrer?.Id,
             };
 
             var createResult = await _userManager.CreateAsync(user, request.Password);
@@ -154,6 +160,16 @@ namespace MyProject.Controllers
                     && application.StudentEmail.ToLower() == email.Value.ToLower())
                   .ExecuteUpdateAsync(setters => setters
                     .SetProperty(application => application.StudentUserId, user.Id), cancellationToken);
+                if (referrer != null)
+                {
+                    var referrerName = string.IsNullOrWhiteSpace(referrer.ChineseName) ? referrer.PassportName : referrer.ChineseName;
+                    await _context.StudentApplications
+                      .Where(application => application.StudentUserId == user.Id
+                        && application.ReferrerProfileId == null && application.ReferrerName == null)
+                      .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(application => application.ReferrerProfileId, referrer.Id)
+                        .SetProperty(application => application.ReferrerName, referrerName.Length <= 100 ? referrerName : referrerName.Substring(0, 100)), cancellationToken);
+                }
             }
 
             if (invitation != null)

@@ -1,0 +1,184 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Http;
+
+namespace XiaoJuanSchoolPayment.Server.Data.DTO
+{
+  /// <summary>The library list for employees, with what the signed-in employee may do.</summary>
+  public class SchoolLibraryListDTO
+  {
+    public bool CanReview { get; set; }
+    public bool CanDelete { get; set; }
+    /// <summary>Only the owner account sees, uploads and changes 仅内部 files.</summary>
+    public bool CanSeeInternal { get; set; }
+    public int PendingCount { get; set; }
+    public IList<SchoolLibraryDocumentDTO> Documents { get; set; } = new List<SchoolLibraryDocumentDTO>();
+  }
+
+  public class SchoolLibraryDocumentDTO
+  {
+    public Guid Id { get; set; }
+    public Guid SchoolId { get; set; }
+    public string SchoolName { get; set; } = "";
+    public string? Campus { get; set; }
+    public string Category { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string AppliesTo { get; set; } = "";
+    /// <summary>Student (学生可见) or Internal (仅内部).</summary>
+    public string Visibility { get; set; } = "";
+    public string? CreatedByName { get; set; }
+    public DateTime CreatedAt { get; set; }
+    /// <summary>The approved version students see; null until the first version is approved.</summary>
+    public SchoolLibraryVersionDTO? Current { get; set; }
+    /// <summary>A newer upload waiting for review, if any.</summary>
+    public SchoolLibraryVersionDTO? Pending { get; set; }
+    /// <summary>The newest version, when it was returned and nothing newer is waiting.</summary>
+    public SchoolLibraryVersionDTO? Returned { get; set; }
+    public int VersionCount { get; set; }
+    /// <summary>Orders that currently show this file to their student (合同已签 or added by hand).</summary>
+    public int StudentCount { get; set; }
+  }
+
+  public class SchoolLibraryVersionDTO
+  {
+    public Guid Id { get; set; }
+    public int VersionNumber { get; set; }
+    public string OriginalFileName { get; set; } = "";
+    public string ContentType { get; set; } = "";
+    public long SizeBytes { get; set; }
+    public string? Note { get; set; }
+    public string ReviewStatus { get; set; } = "";
+    public string? UploadedByName { get; set; }
+    public DateTime UploadedAt { get; set; }
+    public string? ReviewedByName { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+    public string? ReturnReason { get; set; }
+    /// <summary>Short-lived same-origin link that opens the file in the browser.</summary>
+    public string ViewUrl { get; set; } = "";
+    public string DownloadUrl { get; set; } = "";
+    public bool CanReview { get; set; }
+    public bool CanWithdraw { get; set; }
+  }
+
+  public class SchoolLibraryUploadDTO
+  {
+    public Guid SchoolId { get; set; }
+    [MaxLength(100)]
+    public string? Campus { get; set; }
+    [MaxLength(20)]
+    public string? Category { get; set; }
+    [MaxLength(200)]
+    public string? Title { get; set; }
+    [MaxLength(100)]
+    public string? AppliesTo { get; set; }
+    [MaxLength(20)]
+    public string? Visibility { get; set; }
+    [MaxLength(300)]
+    public string? Note { get; set; }
+    public IFormFile? File { get; set; }
+  }
+
+  public class SchoolLibraryVersionUploadDTO
+  {
+    [MaxLength(300)]
+    public string? Note { get; set; }
+    public IFormFile? File { get; set; }
+  }
+
+  public class SchoolLibraryUpdateDTO
+  {
+    [MaxLength(100)]
+    public string? Campus { get; set; }
+    [MaxLength(20)]
+    public string? Category { get; set; }
+    [MaxLength(200)]
+    public string? Title { get; set; }
+    [MaxLength(100)]
+    public string? AppliesTo { get; set; }
+    [MaxLength(20)]
+    public string? Visibility { get; set; }
+  }
+
+  public class SchoolLibraryReasonDTO
+  {
+    [MaxLength(300)]
+    public string? Reason { get; set; }
+  }
+
+  /// <summary>The library's line on 我的待办.</summary>
+  public class SchoolLibraryTodoDTO
+  {
+    public bool CanReview { get; set; }
+    /// <summary>Waiting versions this employee may review.</summary>
+    public int ToReview { get; set; }
+    /// <summary>This employee's uploads that were returned and not replaced yet.</summary>
+    public int MyReturned { get; set; }
+  }
+
+  public class SchoolLibraryLinkDTO
+  {
+    public string Url { get; set; } = "";
+    public DateTime ExpiresAt { get; set; }
+  }
+
+  /// <summary>One library file on a student's account, as the student (and the order's 学校资料 panel) sees it.</summary>
+  public class StudentLibraryFileDTO
+  {
+    public Guid DocumentId { get; set; }
+    public Guid VersionId { get; set; }
+    public string SchoolName { get; set; } = "";
+    public string? Campus { get; set; }
+    public string Category { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string AppliesTo { get; set; } = "";
+    public string FileName { get; set; } = "";
+    public long SizeBytes { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    /// <summary>auto (合同已签, school and campus) or manual (added by hand).</summary>
+    public string Source { get; set; } = "";
+    /// <summary>Path of the authenticated download, for the mini program (wx.downloadFile with the JWT).</summary>
+    public string DownloadPath { get; set; } = "";
+    /// <summary>Short-lived link that opens the file in a browser, for the website.</summary>
+    public string ViewUrl { get; set; } = "";
+  }
+
+  /// <summary>The student's 学校资料, one group per order (school and campus).</summary>
+  public class StudentLibraryGroupDTO
+  {
+    public Guid ApplicationId { get; set; }
+    public string SchoolName { get; set; } = "";
+    public string? Campus { get; set; }
+    public DateTime? StartDate { get; set; }
+    public IList<StudentLibraryFileDTO> Files { get; set; } = new List<StudentLibraryFileDTO>();
+  }
+
+  /// <summary>An order's 学校资料 panel for employees: the 合同已签 state and what the student sees.</summary>
+  public class ApplicationLibraryDTO
+  {
+    public Guid ApplicationId { get; set; }
+    public Guid SchoolId { get; set; }
+    public string SchoolName { get; set; } = "";
+    public string? Campus { get; set; }
+    public IList<string> CampusOptions { get; set; } = new List<string>();
+    public DateTime? ContractSignedAt { get; set; }
+    public string? ContractSignedByName { get; set; }
+    public bool StudentLinked { get; set; }
+    public bool Cancelled { get; set; }
+    public bool HasConfirmedPayment { get; set; }
+    public bool CanUndoContract { get; set; }
+    /// <summary>Files the student sees now.</summary>
+    public IList<StudentLibraryFileDTO> Files { get; set; } = new List<StudentLibraryFileDTO>();
+    /// <summary>Files the student will see once 合同已签 is confirmed (empty after that).</summary>
+    public IList<StudentLibraryFileDTO> AfterContract { get; set; } = new List<StudentLibraryFileDTO>();
+  }
+
+  public class ContractSignedDTO
+  {
+    [MaxLength(100)]
+    public string? Campus { get; set; }
+  }
+
+  public class LibraryGrantDTO
+  {
+    public Guid DocumentId { get; set; }
+  }
+}

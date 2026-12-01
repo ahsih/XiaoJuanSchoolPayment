@@ -296,9 +296,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
             Add("学校账单不符", order.Id, order.OrderNumber, name, $"学校账单 {ChangeLog.Money(invoice, billCurrency)}，已付 {ChangeLog.Money(sameCurrency, billCurrency)}，差 {ChangeLog.Money(diff, billCurrency)}", managerOnly: true);
           }
         }
-        if (order.ReferralFee > 0 && !order.ReferralFeePaid && order.StartDate is DateTime start && start < today)
+        // Due the month after the start month (user decision 2026-12-01); flagged once that month is over.
+        if (order.ReferralFee > 0 && !order.ReferralFeePaid && order.StartDate is DateTime start && today >= new DateTime(start.Year, start.Month, 1).AddMonths(2))
         {
-          Add("推荐费未付", order.Id, order.OrderNumber, name, $"推荐人 {order.ReferrerName} ¥{order.ReferralFee:#,0.##}，学生已入学", managerOnly: true);
+          Add("推荐费未付", order.Id, order.OrderNumber, name, $"推荐人 {order.ReferrerName} ¥{order.ReferralFee:#,0.##}，应在 {new DateTime(start.Year, start.Month, 1).AddMonths(1):yyyy-MM} 付", managerOnly: true);
         }
       }
 

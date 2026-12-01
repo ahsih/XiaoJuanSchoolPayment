@@ -29,7 +29,8 @@
     </section>
 
     <section class="card student-detail" *ngIf="selected; else pick">
-      <h2><mat-icon>badge</mat-icon>{{ name(selected) }}</h2>
+      <h2><mat-icon>badge</mat-icon>{{ name(selected) }}<button type="button" class="secondary referral-link" (click)="copyReferralLink(selected)" [disabled]="copyingLink"><mat-icon>share</mat-icon>复制推荐链接</button></h2>
+      <p class="referral-note" *ngIf="referralMessage">{{ referralMessage }}</p>
       <form class="profile-form" (submit)="$event.preventDefault(); save()">
         <label>护照姓名（拼音）*<input name="passportName" [(ngModel)]="draft.passportName" required maxlength="100" /></label>
         <label>中文姓名<input name="chineseName" [(ngModel)]="draft.chineseName" maxlength="100" /></label>

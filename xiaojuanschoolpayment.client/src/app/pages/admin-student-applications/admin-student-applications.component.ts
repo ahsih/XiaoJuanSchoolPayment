@@ -45,7 +45,28 @@ import { SchoolContentService } from '../../../services/school-content.service';
 import { takeQuoteOrderDraft } from '../../../services/quote-order-draft';
 import { StudentProfilePickerComponent } from '../../components/student-profile-picker.component';
 import { SchoolPaymentsPanelComponent } from '../../components/school-payments-panel.component';
+import { StudentLibraryPanelComponent } from '../../components/student-library-panel.component';
+import { SchoolInvoicePanelComponent } from '../../components/school-invoice-panel.component';
+import { SearchSelectComponent, SearchSelectOption } from '../../components/search-select.component';
+import { ApplicationLibraryDTO } from '../../../services/school-library.service';
 import { catchError, forkJoin, of } from 'rxjs';
+import { formatDay, parseDay, reminderWeek } from '../admin-home/admin-todo';
+import {
+  LibraryCourse,
+  LibraryGroup,
+  LibraryRoom,
+  chineseDate,
+  groupItems,
+  isSunday,
+  libraryCourses,
+  libraryRooms,
+  planEndDate,
+  roomsForCampus,
+  shortChineseDate,
+  weekRuleText,
+  weeksForCourse,
+  weeksWarning,
+} from './order-plan-library';
 
 @Component({
   selector: 'app-admin-student-applications',
@@ -63,6 +84,9 @@ import { catchError, forkJoin, of } from 'rxjs';
     MatSnackBarModule,
     StudentProfilePickerComponent,
     SchoolPaymentsPanelComponent,
+    StudentLibraryPanelComponent,
+    SchoolInvoicePanelComponent,
+    SearchSelectComponent,
   ],
   templateUrl: './admin-student-applications.component.html',
   styleUrls: ['./admin-student-applications.component.css', './admin-student-extras.css'],
@@ -79,6 +103,14 @@ export class AdminStudentApplicationsComponent implements OnInit {
     '学生报价单', '学校账单/学生发票', '入学通知书', '护照首页',
     '签证材料', '签证结果', '机票行程单', '保险资料', '其他',
   ];
+  /** 入学通知书 and the student invoice: only the 主顾问, 管理 or the owner upload or remove them (user decision 2026-12-01). */
+  readonly mainConsultantDocumentTypes = ['入学通知书', '学校账单/学生发票', '账单'];
+  /** A 助理顾问 (Staff marked as assistant): sees and downloads every file but cannot add or remove those types. */
+  isAssistant = false;
+  get uploadableDocumentTypes(): string[] {
+    return this.isAssistant ? this.assistantDocumentTypes : this.documentTypes;
+  }
+  private readonly assistantDocumentTypes = this.documentTypes.filter((type) => !this.mainConsultantDocumentTypes.includes(type));
   readonly documentChecklist = [
     { label: '学生报价单', types: ['学生报价单', '报价单'] },
     { label: '账单/发票', types: ['学校账单/学生发票', '账单'] },
@@ -125,15 +157,15 @@ export class AdminStudentApplicationsComponent implements OnInit {
   readonly applicationForm = this.fb.group({
     enrollmentType: ['单人报名' as StudentEnrollmentType, Validators.required],
     email: ['', Validators.email],
-    phoneNumber: [''],
+    phoneNumber: ['', Validators.required],
     firstName: ['', Validators.required],
-    lastName: [''],
+    lastName: ['', Validators.required],
     enrollmentDate: [this.todayInput(), Validators.required],
     members: new FormArray<StudentMemberFormGroup>([]),
     schoolId: ['', Validators.required],
     coursePlans: new FormArray<StudentPlanFormGroup>([]),
     accommodationPlans: new FormArray<StudentPlanFormGroup>([]),
-    status: ['资料准备', Validators.required],
+    status: ['已注册', Validators.required],
     visaStatus: ['未确认', Validators.required],
     studentVisibleNotes: [''],
     internalNotes: [''],
@@ -142,6 +174,17 @@ export class AdminStudentApplicationsComponent implements OnInit {
     assistantUserId: [''],
     changeReason: [''],
     feeItems: new FormArray<StudentFeeFormGroup>([]),
+    /**
+     * 应付费用 from the quote (user decision 2026-12-01): the quote total split into 定金 and 尾款 with due dates. Saved as the fee items
+     * 定金 and 尾款 (or one 全款), keeping their keys so reminder history still matches; other fees stay in feeItems.
+     */
+    feePlan: this.fb.nonNullable.group({
+      depositKey: [''],
+      deposit: [null as number | null, Validators.min(0)],
+      depositDue: [''],
+      balanceKey: [''],
+      balanceDue: [''],
+    }),
     requestedDocuments: new FormArray<StudentRequestFormGroup>([]),
     /** Order fields (finance phase 1). */
     order: this.fb.group({
@@ -163,14 +206,25 @@ export class AdminStudentApplicationsComponent implements OnInit {
   private readonly finance = inject(FinanceService);
   private readonly schoolContent = inject(SchoolContentService);
   readonly countries = ORDER_COUNTRIES;
+  readonly countryOptions: SearchSelectOption[] = ORDER_COUNTRIES.map((country) => ({ value: country, label: country }));
+  schoolOptions: SearchSelectOption[] = [];
   readonly quoteCurrencies = ['USD', 'PHP', 'CNY', 'EUR', 'GBP', 'MYR'];
   /** Read-only order facts of the record being edited. */
   editingOrderNumber = '';
   profileLabel = '';
   referrerLabel = '';
-  /** Course and room names of the chosen school (published page content, else the price tables), offered as suggestions. */
-  libraryCourses: string[] = [];
-  libraryRooms: string[] = [];
+  /** Courses and rooms of the chosen school (published page content, else the price tables), grouped as on the school page. */
+  libraryCourses: LibraryCourse[] = [];
+  libraryRooms: LibraryRoom[] = [];
+  courseGroups: LibraryGroup<LibraryCourse>[] = [];
+  libraryLoading = false;
+  readonly customChoice = '__custom__';
+  readonly chineseDate = chineseDate;
+  private readonly roomGroupsByCampus = new Map<string, LibraryGroup<LibraryRoom>[]>();
+  /** Plans switched to 其他（手动填写）, so a typed name never snaps back to the list. */
+  private readonly customPlanKeys = new Set<string>();
+  /** The last start date and weeks of each course plan, so rooms that followed it keep following. */
+  private readonly courseDates = new Map<string, { start: string; weeks: number }>();
   private librarySchoolId = '';
   private rates: CnyRates | null = null;
 
@@ -206,6 +260,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     if (profile) {
       const form = this.applicationForm.controls;
       if (!form.firstName.value?.trim()) form.firstName.setValue(profile.chineseName || profile.passportName);
+      if (!form.lastName.value?.trim() && profile.passportName && profile.chineseName) form.lastName.setValue(profile.passportName);
       if (!form.phoneNumber.value?.trim() && profile.phone) form.phoneNumber.setValue(profile.phone);
       if (!form.email.value?.trim() && profile.email && !this.editingHasStudentAccount) form.email.setValue(profile.email);
       if (!this.previousOrderOptions.some((option) => option.id === this.orderGroup.controls.previousApplicationId.value)) {
@@ -227,15 +282,16 @@ export class AdminStudentApplicationsComponent implements OnInit {
     return `${application.order?.orderNumber ?? '未编号'} · ${application.schoolName} · ${start}`;
   }
 
-  /** Loads the chosen school's course and room names once per school. */
+  /** Loads the chosen school's courses and rooms once per school. */
   private loadLibrary(schoolId: string): void {
-    if (!schoolId || schoolId === this.librarySchoolId) return;
+    if (schoolId === this.librarySchoolId) return;
     this.librarySchoolId = schoolId;
     this.libraryCourses = [];
     this.libraryRooms = [];
-    const names = (items: unknown): string[] => Array.isArray(items)
-      ? [...new Set(items.map((item) => `${(item as { name?: string })?.name ?? ''}`.trim()).filter(Boolean))]
-      : [];
+    this.courseGroups = [];
+    this.roomGroupsByCampus.clear();
+    if (!schoolId) return;
+    this.libraryLoading = true;
     forkJoin({
       published: this.schoolContent.getPublished<{ courses?: unknown; rooms?: unknown }>(schoolId).pipe(catchError(() => of(null))),
       lessons: this.schoolService.getSchoolLessons({ schoolId }).pipe(catchError(() => of([]))),
@@ -243,8 +299,10 @@ export class AdminStudentApplicationsComponent implements OnInit {
     }).subscribe(({ published, lessons, rooms }) => {
       if (schoolId !== this.librarySchoolId) return;
       const content = published?.content;
-      this.libraryCourses = names(content?.courses).length ? names(content?.courses) : names(lessons);
-      this.libraryRooms = names(content?.rooms).length ? names(content?.rooms) : names(rooms);
+      this.libraryCourses = libraryCourses(content?.courses, lessons ?? []);
+      this.libraryRooms = libraryRooms(content?.rooms, rooms ?? []);
+      this.courseGroups = groupItems(this.libraryCourses);
+      this.libraryLoading = false;
     });
     const country = this.orderGroup.controls.country;
     if (!country.value) country.setValue(this.guessCountry(this.schools.find((school) => school.id === schoolId)?.name ?? ''));
@@ -425,6 +483,112 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.feeItemsArray.removeAt(index);
   }
 
+  // ---------- 应付费用 from the quote: 定金 + 尾款 (user decision 2026-12-01) ----------
+
+  /** A quote file picked in the editor; uploaded as 学生报价单 once the order is saved. */
+  pendingQuoteFile: File | null = null;
+  /** The 学生报价单 files already on the order being edited. */
+  editingQuoteFiles: string[] = [];
+
+  get quoteTotal(): number | null {
+    const value = this.orderGroup.controls.quoteAmount.value;
+    const amount = Number(value);
+    return value == null || `${value}` === '' || !Number.isFinite(amount) || amount <= 0 ? null : amount;
+  }
+
+  get balanceAmount(): number | null {
+    const total = this.quoteTotal;
+    if (total == null) return null;
+    const deposit = Number(this.applicationForm.controls.feePlan.controls.deposit.value) || 0;
+    return Math.round((total - deposit) * 100) / 100;
+  }
+
+  /** The Friday of the balance-reminder week (CIA and overseas 4 weeks, other Philippine schools 3 weeks before the course Monday). */
+  get defaultBalanceDue(): string {
+    const start = this.coursePlansArray.controls.map((plan) => plan.controls.startDate.value).filter(Boolean).sort()[0];
+    if (!start) return '';
+    const schoolName = this.schools.find((school) => school.id === this.applicationForm.controls.schoolId.value)?.name;
+    return formatDay(reminderWeek(parseDay(start), schoolName).friday);
+  }
+
+  /** Itemised fees in the quote's currency would be counted twice next to the 定金/尾款 split. */
+  get itemisedFeesInQuoteCurrency(): boolean {
+    const currency = this.orderGroup.controls.quoteCurrencyCode.value || 'USD';
+    return this.feeItemsArray.controls.some((fee) => fee.controls.currencyCode.value === currency && (fee.controls.amount.value ?? 0) > 0);
+  }
+
+  get depositTooLarge(): boolean {
+    const total = this.quoteTotal;
+    return total != null && (Number(this.applicationForm.controls.feePlan.controls.deposit.value) || 0) > total;
+  }
+
+  onQuoteFilePicked(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    if (file && file.size > 15 * 1024 * 1024) {
+      this.notify('报价单不能超过 15MB。');
+      return;
+    }
+    this.pendingQuoteFile = file;
+    if (file) this.applicationForm.markAsDirty();
+  }
+
+  /** Loading an order: 定金 / 尾款 / 全款 in the quote's currency fill the split, every other fee item stays in the list. */
+  private loadFeePlan(application: StudentApplicationDTO): void {
+    const currency = application.order?.quoteCurrencyCode || 'USD';
+    const fees = application.feeItems ?? [];
+    const planned = (name: string) => application.order?.quoteAmount != null
+      ? fees.find((fee) => fee.name === name && fee.currencyCode === currency)
+      : undefined;
+    const deposit = planned('定金');
+    const balance = planned('尾款') ?? planned('全款');
+    this.applicationForm.controls.feePlan.reset({
+      depositKey: deposit?.key ?? '',
+      deposit: deposit?.amount ?? null,
+      depositDue: this.dateInput(deposit?.dueDate),
+      balanceKey: balance?.key ?? '',
+      balanceDue: this.dateInput(balance?.dueDate),
+    });
+    fees.filter((fee) => fee !== deposit && fee !== balance).forEach((fee) => this.addFee(fee));
+    this.editingQuoteFiles = application.documents
+      .filter((document) => ['学生报价单', '报价单'].includes(document.documentType))
+      .map((document) => document.displayName || document.originalFileName);
+  }
+
+  /** Saving: the quote total becomes 定金 + 尾款 (or one 全款) in the quote's currency, unless itemised fees already cover it. */
+  private feePlanItems(): StudentFeeItemDTO[] {
+    const total = this.quoteTotal;
+    if (total == null || this.itemisedFeesInQuoteCurrency) return [];
+    const plan = this.applicationForm.controls.feePlan.getRawValue();
+    const currencyCode = this.orderGroup.controls.quoteCurrencyCode.value || 'USD';
+    const deposit = Number(plan.deposit) || 0;
+    const balanceDue = plan.balanceDue || this.defaultBalanceDue || undefined;
+    if (deposit <= 0) {
+      return [{ key: plan.balanceKey || this.newKey('fee'), name: '全款', amount: total, currencyCode, dueDate: balanceDue }];
+    }
+    const items: StudentFeeItemDTO[] = [
+      { key: plan.depositKey || this.newKey('fee'), name: '定金', amount: Math.min(deposit, total), currencyCode, dueDate: plan.depositDue || undefined },
+    ];
+    const rest = Math.round((total - deposit) * 100) / 100;
+    if (rest > 0) items.push({ key: plan.balanceKey || this.newKey('fee'), name: '尾款', amount: rest, currencyCode, dueDate: balanceDue });
+    return items;
+  }
+
+  /** After saving: upload the picked quote file to the order as 学生报价单 (it reaches the student when the order is published). */
+  private uploadPendingQuote(applicationId: string): void {
+    const file = this.pendingQuoteFile;
+    this.pendingQuoteFile = null;
+    if (!file) return;
+    this.applicationService.uploadDocument(applicationId, file, '学生报价单', file.name, true).subscribe({
+      next: () => {
+        this.notify('报价单已上传到这张订单（学生报价单）。');
+        this.loadApplications();
+      },
+      error: (error) => this.notify(`订单已保存，但报价单没有上传成功：${this.errorMessage(error)}`),
+    });
+  }
+
   addRequest(request?: StudentRequestedDocumentDTO): void {
     const used = new Set(this.requestedDocumentsArray.controls.map((control) => control.controls.documentType.value));
     const nextType = this.submissionTypes.find((type) => !used.has(type)) ?? '其他';
@@ -440,7 +604,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   get participantOptions(): Array<{ key: string; name: string }> {
-    const primaryName = this.applicationForm.controls.firstName.value?.trim() || '主联系人／第一位学员';
+    const primaryName = this.applicationForm.controls.firstName.value?.trim() || '学生本人';
     return [
       { key: 'primary', name: primaryName },
       ...this.membersArray.controls.map((control, index) => ({
@@ -484,8 +648,117 @@ export class AdminStudentApplicationsComponent implements OnInit {
       weeks: [plan?.weeks ?? 4, [Validators.min(1), Validators.max(104)]],
       endDate: this.dateInput(plan?.endDate),
     });
+    if (kind === 'accommodation' && !plan) {
+      // A new room starts with the dates of that person's first course: arrive on the course's Sunday, leave the last Saturday.
+      const course = this.firstCourseOf(group.controls.participantKey.value);
+      if (course?.controls.startDate.value) {
+        group.patchValue({ startDate: course.controls.startDate.value, weeks: Number(course.controls.weeks.value) || 4 });
+      }
+    }
     (kind === 'course' ? this.coursePlansArray : this.accommodationPlansArray).push(group);
     this.syncPlanEnd(group);
+    if (kind === 'course') {
+      this.courseDates.set(group.controls.key.value, { start: group.controls.startDate.value, weeks: Number(group.controls.weeks.value) });
+    }
+  }
+
+  // ---------- course and room choices (order-plan-library.ts) ----------
+
+  /** The value the course or room select shows: the listed name, 其他 for a typed name, or nothing yet. */
+  planChoice(plan: StudentPlanFormGroup, kind: 'course' | 'accommodation'): string {
+    const name = plan.controls.name.value?.trim() ?? '';
+    if (this.customPlanKeys.has(plan.controls.key.value)) return this.customChoice;
+    const listed = kind === 'course' ? this.libraryCourses.some((course) => course.name === name) : this.libraryRooms.some((room) => room.name === name);
+    return listed ? name : name ? this.customChoice : '';
+  }
+
+  pickPlan(plan: StudentPlanFormGroup, kind: 'course' | 'accommodation', value: string): void {
+    const key = plan.controls.key.value;
+    if (value === this.customChoice) {
+      this.customPlanKeys.add(key);
+      const listed = kind === 'course' ? this.courseOf(plan) : this.libraryRooms.find((room) => room.name === plan.controls.name.value);
+      if (listed) plan.controls.name.setValue('');
+    } else {
+      this.customPlanKeys.delete(key);
+      plan.controls.name.setValue(value);
+      const course = kind === 'course' ? this.courseOf(plan) : undefined;
+      if (course) {
+        const weeks = weeksForCourse(course, Number(plan.controls.weeks.value) || 4);
+        if (weeks !== Number(plan.controls.weeks.value)) plan.controls.weeks.setValue(weeks);
+      }
+    }
+    plan.markAsDirty();
+    if (kind === 'course') this.onCourseDates(plan); else this.syncPlanEnd(plan);
+  }
+
+  courseOf(plan: StudentPlanFormGroup): LibraryCourse | undefined {
+    const name = plan.controls.name.value?.trim();
+    return name ? this.libraryCourses.find((course) => course.name === name) : undefined;
+  }
+
+  /** Rooms of the campus of that person's first course, grouped by 校内 / 校外; cached per campus for the select. */
+  roomGroupsFor(plan: StudentPlanFormGroup): LibraryGroup<LibraryRoom>[] {
+    const course = this.firstCourseOf(plan.controls.participantKey.value);
+    const campus = (course && this.courseOf(course)?.campus) ?? '';
+    let groups = this.roomGroupsByCampus.get(campus);
+    if (!groups) {
+      groups = groupItems(roomsForCampus(this.libraryRooms, campus || undefined));
+      this.roomGroupsByCampus.set(campus, groups);
+    }
+    return groups;
+  }
+
+  roomNote(plan: StudentPlanFormGroup): string {
+    return this.libraryRooms.find((room) => room.name === plan.controls.name.value)?.note ?? '';
+  }
+
+  weeksHint(plan: StudentPlanFormGroup): string {
+    const course = this.courseOf(plan);
+    return weeksWarning(course, Number(plan.controls.weeks.value)) || weekRuleText(course);
+  }
+
+  weeksInvalid(plan: StudentPlanFormGroup): boolean {
+    return !!weeksWarning(this.courseOf(plan), Number(plan.controls.weeks.value));
+  }
+
+  startHint(plan: StudentPlanFormGroup, kind: 'course' | 'accommodation'): string {
+    const start = plan.controls.startDate.value;
+    if (!start) return kind === 'course' ? '一般周日到校' : '一般和课程同一天入住';
+    return isSunday(start) ? shortChineseDate(start) : `${shortChineseDate(start)} · 一般周日到校`;
+  }
+
+  startNotSunday(plan: StudentPlanFormGroup): boolean {
+    const start = plan.controls.startDate.value;
+    return !!start && !isSunday(start);
+  }
+
+  /** A course's start or weeks changed: update its end, and rooms of the same person that still follow this course. */
+  onCourseDates(plan: StudentPlanFormGroup): void {
+    const key = plan.controls.key.value;
+    const before = this.courseDates.get(key) ?? { start: '', weeks: 4 };
+    this.syncPlanEnd(plan);
+    const now = { start: plan.controls.startDate.value, weeks: Number(plan.controls.weeks.value) };
+    const person = plan.controls.participantKey.value;
+    if (this.firstCourseOf(person) === plan) {
+      for (const room of this.accommodationPlansArray.controls.filter((item) => item.controls.participantKey.value === person)) {
+        const controls = room.controls;
+        let changed = false;
+        if (!controls.startDate.value || controls.startDate.value === before.start) {
+          controls.startDate.setValue(now.start);
+          changed = true;
+        }
+        if (Number(controls.weeks.value) === before.weeks && Number.isFinite(now.weeks) && now.weeks >= 1) {
+          controls.weeks.setValue(now.weeks);
+          changed = true;
+        }
+        if (changed) this.syncPlanEnd(room);
+      }
+    }
+    this.courseDates.set(key, now);
+  }
+
+  private firstCourseOf(participantKey: string): StudentPlanFormGroup | undefined {
+    return this.coursePlansArray.controls.find((item) => item.controls.participantKey.value === participantKey);
   }
 
   removePlan(kind: 'course' | 'accommodation', index: number): void {
@@ -501,14 +774,16 @@ export class AdminStudentApplicationsComponent implements OnInit {
       plan.controls.endDate.setValue('');
       return;
     }
-    const start = new Date(`${startValue}T00:00:00`);
-    start.setDate(start.getDate() + weeks * 7 - 1);
-    plan.controls.endDate.setValue(this.localDate(start));
+    // Leave on the Saturday of the last week, counted from the course Monday (the server applies the same rule).
+    plan.controls.endDate.setValue(planEndDate(startValue, weeks));
   }
 
   ngOnInit(): void {
     const roles = this.authService.getRoles().map((role) => role.toLowerCase());
     this.canPublish = roles.includes('admin') || roles.includes('manager');
+    if (!this.canPublish) {
+      this.staffPermissions.loadMine().subscribe({ next: (me) => (this.isAssistant = me.employeeType === 'Assistant'), error: () => (this.isAssistant = false) });
+    }
     this.targetApplicationId = this.route.snapshot.queryParamMap.get('applicationId');
     this.targetPaymentId = this.route.snapshot.queryParamMap.get('paymentId');
     this.targetSubmissionId = this.route.snapshot.queryParamMap.get('submissionId');
@@ -516,6 +791,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.schoolService.getSchools().subscribe({
       next: (schools) => {
         this.schools = [...(schools ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+        this.schoolOptions = this.schools.map((school) => ({ value: school.id, label: school.name }));
         if (fromQuote) this.openFromQuote();
       },
       error: () => this.notify('学校列表加载失败'),
@@ -823,9 +1099,20 @@ export class AdminStudentApplicationsComponent implements OnInit {
   submitApplication(): void {
     if (this.applicationForm.invalid || this.saving) {
       this.applicationForm.markAllAsTouched();
+      if (!this.saving) {
+        const controls = this.applicationForm.controls;
+        const missing = ([['firstName', '学生姓名'], ['lastName', '护照姓名'], ['phoneNumber', '联系电话'], ['schoolId', '报名学校']] as const)
+          .filter(([key]) => controls[key].invalid).map(([, label]) => label);
+        this.notify(missing.length ? `请先填写：${missing.join('、')}` : '有内容没有填好，请检查标红的地方。');
+        setTimeout(() => document.querySelector('.editor-drawer .mat-form-field-invalid')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+      }
       return;
     }
 
+    if (this.depositTooLarge) {
+      this.notify('定金不能大于学生报价。');
+      return;
+    }
     this.saving = true;
     const value = this.applicationForm.getRawValue();
     const members: StudentApplicationMemberDTO[] = (value.members ?? []).map((member) => ({
@@ -837,7 +1124,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     }));
     const coursePlans = this.planPayload(value.coursePlans ?? []);
     const accommodationPlans = this.planPayload(value.accommodationPlans ?? []);
-    const feeItems: StudentFeeItemDTO[] = (value.feeItems ?? [])
+    const feeItems: StudentFeeItemDTO[] = [...this.feePlanItems(), ...(value.feeItems ?? [])
       .filter((fee) => !!fee.name?.trim() || fee.amount != null)
       .map((fee) => ({
         key: fee.key || this.newKey('fee'),
@@ -846,7 +1133,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
         currencyCode: fee.currencyCode || 'CNY',
         dueDate: fee.dueDate || undefined,
         note: fee.note?.trim() || undefined,
-      }));
+      }))];
     const requestedDocuments: StudentRequestedDocumentDTO[] = (value.requestedDocuments ?? []).map((request) => ({
       key: request.key || this.newKey('request'),
       documentType: request.documentType,
@@ -882,7 +1169,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
         } as CreateStudentApplicationDTO);
 
     request.subscribe({
-      next: () => {
+      next: (saved) => {
+        if (saved?.id) this.uploadPendingQuote(saved.id);
         this.notify(this.editingId
           ? `修改已保存为草稿，${this.canPublish ? '可填写说明后直接同步' : '尚未同步给学生'}`
           : `报名订单草稿已建立，${this.canPublish ? '可填写说明后直接同步' : '提交审核后才会同步'}`);
@@ -936,7 +1224,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.profileLabel = order.studentProfileName ?? '';
     this.referrerLabel = order.referrerProfileId ? order.referrerName ?? '' : '';
     this.feeItemsArray.clear();
-    (application.feeItems ?? []).forEach((fee) => this.addFee(fee));
+    this.loadFeePlan(application);
     this.requestedDocumentsArray.clear();
     (application.requestedDocuments ?? []).forEach((request) => this.addRequest(request));
     this.membersArray.clear();
@@ -956,7 +1244,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.applicationForm.reset({
       enrollmentType: '单人报名',
       enrollmentDate: this.todayInput(),
-      status: '资料准备',
+      status: '已注册',
       visaStatus: '未确认',
       consultantName: '',
       consultantUserId: '',
@@ -967,6 +1255,9 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.profileLabel = '';
     this.referrerLabel = '';
     this.feeItemsArray.clear();
+    this.applicationForm.controls.feePlan.reset();
+    this.pendingQuoteFile = null;
+    this.editingQuoteFiles = [];
     this.requestedDocumentsArray.clear();
     this.membersArray.clear();
     this.coursePlansArray.clear();
@@ -1017,6 +1308,15 @@ export class AdminStudentApplicationsComponent implements OnInit {
     if (['护照首页', '签证材料', '签证结果', '签证文件'].includes(document.documentType)) return 'badge';
     if (document.documentType === '机票行程单') return 'flight';
     return 'description';
+  }
+
+  /** 合同已签 or the campus changed in the 学校资料 panel: show it on the order card without reloading. */
+  onLibraryChanged(view: ApplicationLibraryDTO): void {
+    const application = this.applications.find(item => item.id === view.applicationId);
+    if (!application?.order) return;
+    application.order.contractSignedAt = view.contractSignedAt;
+    application.order.contractSignedByName = view.contractSignedByName;
+    application.order.campus = view.campus;
   }
 
   selectApplication(application: StudentApplicationDTO): void {

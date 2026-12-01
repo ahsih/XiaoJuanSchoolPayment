@@ -21,6 +21,10 @@ export interface StudentOrderFieldsDTO {
   cancelledAt?: string;
   /** Read-only: first confirmed student payment; the order is a deal of that month. */
   dealDate?: string;
+  /** Read-only: 合同已签 (set in the order's 学校资料 panel) and the order's campus. */
+  contractSignedAt?: string;
+  contractSignedByName?: string;
+  campus?: string;
 }
 
 export const ORDER_COUNTRIES = ['菲律宾', '爱尔兰', '英国', '新加坡', '马来西亚', '加拿大', '美国', '澳大利亚', '新西兰', '马耳他', '其他'] as const;

@@ -19,15 +19,18 @@ public class ContactFormController : ControllerBase
   private readonly ContactFormOptions _options;
   private readonly OutboundMailThrottle _mailThrottle;
   private readonly ILogger<ContactFormController> _logger;
+  private readonly XiaoJuanSchoolPayment.Server.Data.AppDbContext _context;
 
   public ContactFormController(
     IOptions<ContactFormOptions> options,
     OutboundMailThrottle mailThrottle,
-    ILogger<ContactFormController> logger)
+    ILogger<ContactFormController> logger,
+    XiaoJuanSchoolPayment.Server.Data.AppDbContext context)
   {
     _options = options.Value;
     _mailThrottle = mailThrottle;
     _logger = logger;
+    _context = context;
   }
 
   [HttpPost("send")]
@@ -58,7 +61,14 @@ public class ContactFormController : ControllerBase
 
     try
     {
-      using var mailMessage = CreateMailMessage(request);
+      // 推荐链接 (user decision 2026-12-01): the email names the student who referred this visitor.
+      var referralCode = request.ReferralCode?.Trim().ToUpperInvariant();
+      var referrer = string.IsNullOrEmpty(referralCode) ? null
+        : await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.FirstOrDefaultAsync(
+            _context.StudentProfiles.Where(x => x.ReferralCode == referralCode), ct);
+      var referrerText = referrer == null ? null
+        : $"{(string.IsNullOrWhiteSpace(referrer.ChineseName) ? referrer.PassportName : referrer.ChineseName)}（推荐码 {referralCode}）";
+      using var mailMessage = CreateMailMessage(request, referrerText);
       using var smtpClient = new SmtpClient(_options.Smtp.Host, _options.Smtp.Port)
       {
         EnableSsl = _options.Smtp.EnableSsl,
@@ -76,7 +86,7 @@ public class ContactFormController : ControllerBase
     }
   }
 
-  private MailMessage CreateMailMessage(ContactFormRequestDTO request)
+  private MailMessage CreateMailMessage(ContactFormRequestDTO request, string? referrerText)
   {
     var cleanName = ToSingleLine(request.Name);
     var safeName = WebUtility.HtmlEncode(cleanName);
@@ -94,6 +104,7 @@ public class ContactFormController : ControllerBase
       .AppendLine($"<tr><td><strong>电话</strong></td><td>{safePhone}</td></tr>")
       .AppendLine($"<tr><td><strong>微信号</strong></td><td>{safeWechat}</td></tr>")
       .AppendLine($"<tr><td><strong>留言</strong></td><td>{safeMessage}</td></tr>")
+      .AppendLine(referrerText == null ? "" : $"<tr><td><strong>推荐人</strong></td><td>{WebUtility.HtmlEncode(referrerText)}</td></tr>")
       .AppendLine("</table>")
       .ToString();
 

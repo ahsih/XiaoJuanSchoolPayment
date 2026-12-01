@@ -43,6 +43,21 @@
     </ul>
   </section>
 
+  <section class="panel" *ngIf="referralDue.dueUnpaid">
+    <h2><mat-icon>volunteer_activism</mat-icon>推荐费</h2>
+    <ul class="review-counts">
+      <li><a routerLink="/admin/referrals" [queryParams]="{}">本月及之前应付、还没付的推荐费 <b>{{ referralDue.dueUnpaid }}</b></a></li>
+    </ul>
+  </section>
+
+  <section class="panel" *ngIf="libraryTodo.toReview || libraryTodo.myReturned">
+    <h2><mat-icon>folder_copy</mat-icon>学校资料库</h2>
+    <ul class="review-counts">
+      <li *ngIf="libraryTodo.toReview"><a routerLink="/admin/school-library" [queryParams]="{ status: 'pending' }">等你审核的资料 <b>{{ libraryTodo.toReview }}</b></a></li>
+      <li *ngIf="libraryTodo.myReturned"><a routerLink="/admin/school-library" [queryParams]="{ status: 'returned' }">你上传后被退回的资料 <b>{{ libraryTodo.myReturned }}</b></a></li>
+    </ul>
+  </section>
+
   <section class="panel" *ngIf="isPublisher && reviewCount">
     <h2><mat-icon>fact_check</mat-icon>等待你审核</h2>
     <ul class="review-counts">

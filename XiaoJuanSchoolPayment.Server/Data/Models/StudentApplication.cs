@@ -134,6 +134,10 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [Column(TypeName = "decimal(18,2)")]
     public decimal? ReferralFee { get; set; }
     public bool ReferralFeePaid { get; set; }
+    /// <summary>When and by whom the referral fee was marked paid (推荐费 page, user request 2026-12-01).</summary>
+    public DateTime? ReferralFeePaidAt { get; set; }
+    [MaxLength(256)]
+    public string? ReferralFeePaidByName { get; set; }
 
     /// <summary>Required when the order is cancelled: why, and how the money is handled (refund or deposit kept).</summary>
     [MaxLength(500)]
@@ -145,6 +149,20 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public decimal? SchoolInvoiceAmount { get; set; }
     [MaxLength(10)]
     public string? SchoolInvoiceCurrency { get; set; }
+
+    /// <summary>
+    /// 合同已签 (user decision 2026-12-01): the consultant confirms the deposit is in and the contract is signed. From then on the
+    /// student's account shows the approved 学生可见 library files of this order's school (and campus).
+    /// </summary>
+    public DateTime? ContractSignedAt { get; set; }
+    [MaxLength(255)]
+    public string? ContractSignedByUserId { get; set; }
+    [MaxLength(256)]
+    public string? ContractSignedByName { get; set; }
+
+    /// <summary>The campus of this order's school, used to pick campus-only library files; empty means school-wide files only.</summary>
+    [MaxLength(100)]
+    public string? Campus { get; set; }
 
     public ICollection<StudentApplicationDocument> Documents { get; set; } = new List<StudentApplicationDocument>();
     public ICollection<StudentPayment> Payments { get; set; } = new List<StudentPayment>();

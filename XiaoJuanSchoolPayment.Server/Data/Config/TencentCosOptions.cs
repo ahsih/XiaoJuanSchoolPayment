@@ -15,5 +15,7 @@ public sealed class TencentCosOptions
   public string CustomDomain { get; set; } = "";
   public int SignedUrlLifetimeSeconds { get; set; } = 900;
   public int PreviewUrlLifetimeSeconds { get; set; } = 28800;
+  /// <summary>Prefix of school library files; empty means "{KeyPrefix}/library", inside the media prefix the COS key can already write.</summary>
+  public string LibraryKeyPrefix { get; set; } = "";
   public bool UseServerSideEncryption { get; set; } = true;
 }

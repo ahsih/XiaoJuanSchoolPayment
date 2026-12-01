@@ -180,6 +180,19 @@
     </section>
   </article>
 
+  <section class="school-library" *ngIf="libraryGroups.length">
+    <h2>学校资料</h2>
+    <p class="muted">学校的规章制度、新生手册、假期表和优惠信息。学校更新以后，这里会自动换成最新版本。</p>
+    <div class="library-group" *ngFor="let group of libraryGroups">
+      <h3>{{ group.schoolName }}<small *ngIf="group.campus"> · {{ group.campus }}</small></h3>
+      <a class="document" *ngFor="let file of group.files" [href]="file.viewUrl" target="_blank" rel="noopener">
+        <span class="document-icon">{{ file.category.slice(0, 2) }}</span>
+        <span class="document-name"><strong>{{ file.title }}</strong><small>{{ file.category }} · 适用 {{ file.appliesTo }} · {{ libraryFileSize(file.sizeBytes) }}</small></span>
+        <span class="download">打开</span>
+      </a>
+    </div>
+  </section>
+
   <mat-card class="password-card">
     <mat-card-header><mat-card-title>修改登录密码</mat-card-title></mat-card-header>
     <mat-card-content>

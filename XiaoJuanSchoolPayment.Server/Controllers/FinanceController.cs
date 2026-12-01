@@ -43,6 +43,13 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         var visibleOnline = _context.OnlineOrders.Where(StudentOwnership.OnlineVisibleTo(userId));
         query = query.Where(x => visible.Any(application => application.Id == x.StudentApplicationId)
           || visibleOnline.Any(order => order.Id == x.OnlineOrderId));
+        // A 助理顾问 sees only the students' own money (user decision 2026-12-01): 学校付款 and every other type would reveal
+        // the agency price or company costs.
+        var me = await _userManager.FindByIdAsync(userId);
+        if (me == null || me.IsAssistantConsultant)
+        {
+          query = query.Where(x => x.EntryType == "学生收款" || x.EntryType == "学生退款");
+        }
       }
       var rows = await query.OrderByDescending(x => x.Date).ThenByDescending(x => x.Number)
         .Select(x => new LedgerEntryDTO

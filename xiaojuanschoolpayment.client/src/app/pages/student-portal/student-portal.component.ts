@@ -19,6 +19,7 @@ import {
 } from '../../../interfaces/student-application.dto';
 import { AuthService } from '../../../services/auth.service';
 import { StudentApplicationService } from '../../../services/student-application.service';
+import { SchoolLibraryService, StudentLibraryGroupDTO, libraryFileSize } from '../../../services/school-library.service';
 import { SIDA_PHILIPPINES_CONSULTANTS, SidaConsultant } from '../../components/sida-consultants';
 
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
@@ -55,6 +56,10 @@ export class StudentPortalComponent implements OnInit {
   readonly currencyName = studentCurrencyName;
   readonly money = studentMoney;
   applications: StudentApplicationDTO[] = [];
+  /** 学校资料: approved library files of the student's orders (合同已签 or added by a consultant). */
+  libraryGroups: StudentLibraryGroupDTO[] = [];
+  readonly libraryFileSize = libraryFileSize;
+  private readonly schoolLibrary = inject(SchoolLibraryService);
   loading = true;
   changingPassword = false;
   deletingSubmissionId: string | null = null;
@@ -80,6 +85,10 @@ export class StudentPortalComponent implements OnInit {
   }
 
   private load(): void {
+    this.schoolLibrary.mine().subscribe({
+      next: (groups) => (this.libraryGroups = groups ?? []),
+      error: () => (this.libraryGroups = []),
+    });
     this.applicationService.getMine().subscribe({
       next: (applications) => {
         this.applications = applications ?? [];

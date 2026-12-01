@@ -1,3 +1,4 @@
+import { currentReferralCode } from '../../../services/referral-code';
 import { Component } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -47,6 +48,7 @@ export class RegisterComponent {
       name: value.name.trim(),
       invitationCode: registrationCode,
       accessCode: registrationCode,
+      referralCode: currentReferralCode(),
     };
 
     this.loading = true;
