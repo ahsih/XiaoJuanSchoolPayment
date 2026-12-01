@@ -28,3 +28,12 @@ Every non-CIA video was transcribed (`transcribe-rest.ps1`, 410 videos), ranked 
 ## Do not cover the video's own text (user rule 2026-12-01)
 
 New Chinese subtitles must not cover text already in the video (captions, name tags, keyword stickers, Chinese banners). After burning, run `check3.ps1`: three frames per video while a Chinese cue shows. Where they overlap, re-burn from the git original with `burn-fix.ps1` and a new position; the positions now in use are in `fix-margins.json` (number = `MarginV`, `T<n>` = top of the frame). Short intro or end titles that appear for a second or two were accepted.
+
+## New videos (user rule 2026-12-01, cheapest steps)
+
+Every video added from now on gets Chinese subtitles before upload when it has English speech (rule in AGENTS.md). Keep it cheap:
+
+1. Transcribe locally (`transcribe.ps1`, free, seconds). Read only the `.srt` text, not frames, to decide: no real speech (music, lyrics, a lone `you`) → upload as it is.
+2. Write the Chinese `.srt` straight from that text into `subtitles/<school>/<name>.srt` (short lines, no promise wording, contacts or peers).
+3. Burn in the same ffmpeg pass as the trim and compression, from the original download (never from an already compressed or subtitled copy): portrait `FontSize=11`, landscape 17, Microsoft YaHei, `MarginV=20` portrait / 31 landscape unless the video's own captions sit there.
+4. Check one small contact sheet (about five frames while cues show) for overlap with the video's own text; move the position only if they overlap.

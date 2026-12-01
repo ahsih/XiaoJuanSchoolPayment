@@ -161,6 +161,8 @@ const DORM_PHOTOS = ['dorm-4-6-1', 'dorm-4-6-2', 'dorm-4-6-3', 'dorm-4-6-bathroo
  * Short clips from the user's PINES 视频号 pack (2026-11-24), checked frame by frame: the laundry clip stops before a
  * room list with students' names, the test-room clip before the IELTS banners, and the first-day video blurs a
  * British Council poster at its edge. The two landscape clips were cut out of their vertical frame.
+ * `cafe-flouri` (the school's own clip from the user's Drive link, 2026-12-01) stops before its closing
+ * photo-frame shot with the cafe's hashtags and opening hours.
  */
 const pinesVideo = (id: string, title: string, text: string, duration: string, shape: 'wide' | 'tall' = 'tall'): PhVideoItem => ({
   title, text, duration, shape, src: `/assets/pines/videos/${id}.mp4`, poster: `/assets/pines/videos/${id}.jpg`,
@@ -170,6 +172,7 @@ export const PINES_CAMPUS_VIDEOS: readonly PhVideoItem[] = [
   pinesVideo('first-day', '到校第一天', '新学期第一天：欢迎会、认识学生经理、参观校园，10点开始正式上课。', '0:52', 'wide'),
   pinesVideo('front-desk', '前台和办公区', '报到、咨询和日常手续在这里办理。', '0:25'),
   pinesVideo('canteen-cafe', '咖啡厅和餐厅', '校内咖啡厅和学生餐厅。', '0:18'),
+  pinesVideo('cafe-flouri', '一楼面包咖啡厅', '主楼一楼的面包咖啡厅：现烤面包和蛋糕、室内草莓种植区和用餐区；营业时间和餐品以咖啡厅实际安排为准。', '0:50'),
   pinesVideo('gym', '健身房和乒乓球', '校内健身房和乒乓球桌。', '0:13', 'wide'),
   pinesVideo('laundry', '洗衣房', '学校洗衣房，洗衣按次收费。', '0:11'),
   pinesVideo('ielts-test-room', '雅思官方考场', '校内的雅思官方机考考场。', '0:08'),

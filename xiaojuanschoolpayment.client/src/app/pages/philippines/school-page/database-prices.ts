@@ -26,6 +26,7 @@ export const CONTENT_ONLY_PRICE_SCHOOL_CODES: readonly string[] = [
   'ICL',
   'IMS',
   'JIC',
+  'MINT',
   'MONOL',
   'PINES',
   'SMEAG-ENCANTO',

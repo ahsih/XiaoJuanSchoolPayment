@@ -182,16 +182,16 @@ const routes: Routes = [
       {
         path: 'philippines-study/bohol/english-mint-international-academy/quote',
         loadComponent: () =>
-          import('./pages/philippines/english-mint-school/english-mint-school.component').then(
-            (m) => m.EnglishMintSchoolComponent,
+          import('./pages/philippines/english-mint-school/mint-school-page.component').then(
+            (m) => m.MintSchoolPageComponent,
           ),
         data: { quoteOnly: true },
       },
       {
         path: 'philippines-study/bohol/english-mint-international-academy',
         loadComponent: () =>
-          import('./pages/philippines/english-mint-school/english-mint-school.component').then(
-            (m) => m.EnglishMintSchoolComponent,
+          import('./pages/philippines/english-mint-school/mint-school-page.component').then(
+            (m) => m.MintSchoolPageComponent,
           ),
       },
       {
@@ -1184,6 +1184,13 @@ const routes: Routes = [
         loadComponent: () =>
           import('./pages/admin-school-content/admin-school-content.component').then(
             (m) => m.AdminSchoolContentComponent,
+          ),
+      },
+      {
+        path: 'school-quotes',
+        loadComponent: () =>
+          import('./pages/admin-school-quotes/admin-school-quotes.component').then(
+            (m) => m.AdminSchoolQuotesComponent,
           ),
       },
       {

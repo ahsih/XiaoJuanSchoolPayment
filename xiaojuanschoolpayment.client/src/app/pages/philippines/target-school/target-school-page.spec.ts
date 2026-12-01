@@ -115,9 +115,9 @@ describe('TARGET page on the shared template', () => {
     expect(student().upgradeText).toBe('');
     plan.courses[1].optionId = plan.courses[0].optionId;
     expect(student().upgradeText).not.toBe('');
-    student().selectedRegistrationDate = '2026-12-01';
+    student().selectedRegistrationDate = '2027-03-02';
     expect(student().upgradeText).toBe('');
-    student().selectedRegistrationDate = '2026-11-30';
+    student().selectedRegistrationDate = '2027-03-01';
     page.selectedStartDate = '2027-04-11';
     expect(student().upgradeText).toBe('');
   });
@@ -175,6 +175,14 @@ describe('TARGET page on the shared template', () => {
     const upgraded = cloneTargetContentConfig(old);
     expect(upgraded.rooms.find(item => item.id === 'single')?.fee).toBe(500);
     expect(upgraded.localFees.some(item => item.id === 'ecc')).toBeTrue();
+    const version1 = createDefaultTargetContentConfig();
+    (version1.quoteSettings as { targetPolicyVersion?: number }).targetPolicyVersion = 1;
+    const savedUpgrade = version1.quoteSettings.promotions!.find(rule => rule.id === 'target-upgrade')!;
+    savedUpgrade.registrationEnd = '2026-11-30';
+    savedUpgrade.enabled = false;
+    const extended = cloneTargetContentConfig(version1).quoteSettings.promotions!.find(rule => rule.id === 'target-upgrade')!;
+    expect(extended.registrationEnd).toBe('2027-03-01');
+    expect(extended.enabled).toBeFalse();
     expect(TARGET_PAGE_PROFILE.roomProfiles.flatMap(profile => profile.rateIds ?? []).sort())
       .toEqual(['quad', 'single', 'six', 'triple', 'twin']);
   });

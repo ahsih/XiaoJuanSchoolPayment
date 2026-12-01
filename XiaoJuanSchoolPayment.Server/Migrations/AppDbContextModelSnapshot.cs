@@ -606,6 +606,27 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.ToTable("SchoolPhotos");
                 });
 
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.SchoolQuoteAccess", b =>
+                {
+                    b.Property<string>("PagePath")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<bool>("EmployeeOnly")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.HasKey("PagePath");
+
+                    b.ToTable("SchoolQuoteAccess");
+                });
+
             modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.SchoolRoom", b =>
                 {
                     b.Property<Guid>("Id")

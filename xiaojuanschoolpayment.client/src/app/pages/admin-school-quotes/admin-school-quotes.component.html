@@ -1,0 +1,54 @@
+<div class="quote-page">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">员工报价入口</span>
+      <h1>学校报价</h1>
+      <p>员工登录后打开学校页面即可报价，包括设为“仅员工”的学校。<ng-container *ngIf="canSwitch">每个页面可单独设置：公开时所有访客都能报价，仅员工时访客和学生看到“联系顾问获取报价”。</ng-container></p>
+    </div>
+    <button type="button" (click)="load()" [disabled]="isLoading"><mat-icon>refresh</mat-icon>刷新</button>
+  </header>
+
+  <section class="toolbar">
+    <label><mat-icon>search</mat-icon><input type="search" [(ngModel)]="filter" placeholder="搜索学校或城市" /></label>
+    <span>共 {{ rows.length }} 个页面<ng-container *ngIf="!loadFailed"> · 仅员工 {{ employeeOnlyCount }} 个</ng-container></span>
+  </section>
+
+  <p *ngIf="errorMessage" class="message error">{{ errorMessage }}</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>学校页面</th><th>城市</th><th>报价对谁开放</th><th></th></tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of visibleRows">
+          <td>
+            <strong>{{ row.name }}</strong>
+            <small>{{ row.path }}</small>
+          </td>
+          <td>{{ row.region }}</td>
+          <td>
+            <ng-container *ngIf="row.locked; else switchCell">
+              <span class="state public">公开</span><small>CIA 页面已锁定，暂不能切换</small>
+            </ng-container>
+            <ng-template #switchCell>
+              <div class="switch" *ngIf="canSwitch; else readOnly" role="group" [attr.aria-label]="row.name + ' 报价开放范围'">
+                <button type="button" [class.active]="!row.employeeOnly" [attr.aria-pressed]="!row.employeeOnly" [disabled]="row.saving || loadFailed || isLoading" (click)="setEmployeeOnly(row, false)">公开</button>
+                <button type="button" [class.active]="row.employeeOnly" [attr.aria-pressed]="row.employeeOnly" [disabled]="row.saving || loadFailed || isLoading" (click)="setEmployeeOnly(row, true)">仅员工</button>
+              </div>
+              <ng-template #readOnly>
+                <span class="state" [class.public]="!row.employeeOnly">{{ row.employeeOnly ? '仅员工' : '公开' }}</span>
+              </ng-template>
+              <small *ngIf="row.updatedBy && row.updatedAt">{{ row.updatedBy }} · {{ row.updatedAt | date: 'yyyy-MM-dd HH:mm' }}</small>
+            </ng-template>
+          </td>
+          <td class="actions">
+            <a [href]="quoteUrl(row)" target="_blank" rel="noopener"><mat-icon>calculate</mat-icon>打开报价</a>
+          </td>
+        </tr>
+        <tr *ngIf="!visibleRows.length"><td colspan="4" class="empty">没有找到匹配的学校页面。</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">这里列出使用统一菲律宾学校模板的页面；其他旧版报价页面暂未接入开关，仍对所有访客公开。</p>
+</div>

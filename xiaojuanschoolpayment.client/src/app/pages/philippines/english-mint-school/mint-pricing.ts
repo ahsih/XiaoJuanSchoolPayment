@@ -90,6 +90,14 @@ export const MINT_FAMILY_PRICES: Record<MintFamilyCombination, Record<number, nu
   'two-two': { 2: 6000, 3: 8000, 4: 10000, 6: 15000, 8: 20000, 10: 25000, 12: 30000 },
 };
 
+/** Content-document course id of a family group, e.g. family-one-one. */
+export const mintFamilyCourseId = (combination: MintFamilyCombination): string => `family-${combination}`;
+export const isMintFamilyCourse = (courseId: string): boolean => courseId.startsWith('family-');
+export const mintFamilyOfCourse = (courseId: string) =>
+  MINT_FAMILY_COMBINATIONS.find(item => mintFamilyCourseId(item.id) === courseId);
+/** The family program runs 2026/12/01–2027/02/28; a family stay must fit inside it. */
+export const MINT_FAMILY_PERIOD = { start: '2026-12-01', end: '2027-02-28' } as const;
+
 /** Per non-studying parent; 2–3 weeks 150, 4–6 weeks 250, 8–10 weeks 350, 12+ weeks 500. */
 export const mintFamilyNoCourseDeduction = (weeks: number): number => weeks >= 12 ? 500 : weeks >= 8 ? 350 : weeks >= 4 ? 250 : weeks >= 2 ? 150 : 0;
 

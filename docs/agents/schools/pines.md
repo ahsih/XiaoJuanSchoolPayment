@@ -9,3 +9,8 @@ PINES quote export (2026-10-19 check, `docs/pines-quote-export-check-2026-10-19.
 ## Chinese subtitles on the school's other videos (2026-12-01)
 
 Chinese subtitles are now also burned into `pines/videos/canteen-cafe.mp4`, `pines/videos/quad.mp4`, `pines/videos/single-bc.mp4` (same file names). Videos with only music, song lyrics or unusable speech, and videos that already carry Chinese subtitles, were left as they are. The `.srt` files are in `docs/agents/subtitles/`; method and rules in its `README.md`. Promises, superlatives, prices and counts heard in the audio were softened or left out, so the subtitles are not a word-for-word transcript.
+
+## Cafe Flouri video (2026-12-01)
+
+The user's Drive video of the school's ground-floor bakery café (the school's own clip, PINES watermark, English narration and captions) is `pines/videos/cafe-flouri.mp4` (720×1280, 0:50) with poster `cafe-flouri.jpg`, listed in `PINES_CAMPUS_VIDEOS` after the canteen clip. Checked frame by frame; it stops at 50.2 s, before the closing photo-frame shot that shows the café's `#CafeFlouri #Baguio` hashtags and its opening hours. The card text says hours and menu are the café's own arrangement.
+Chinese subtitles (from the English narration) are burned in at the bottom, under the video's own English stickers; `.srt` in `docs/agents/subtitles/pines/cafe-flouri.srt`. "Every day" and "organic" from the narration were left out of the subtitles.

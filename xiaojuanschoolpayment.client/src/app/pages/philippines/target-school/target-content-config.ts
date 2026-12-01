@@ -27,9 +27,9 @@ export const TARGET_SCHOOL_CODE: CiaContentConfig['schoolCode'] = 'TARGET';
 /**
  * Raised when saved documents must take a school notice once (cloneTargetContentConfig):
  * 1 = the shared-template catalogue (room supplements), the 2026-07-10 visa table, the 2027 peak and the extended
- * upgrade offer (2026-11-26).
+ * upgrade offer (2026-11-26); 2 = the upgrade offer's registration deadline extended to 2027/03/01 (2026-12-01).
  */
-export const TARGET_POLICY_VERSION = 1;
+export const TARGET_POLICY_VERSION = 2;
 type TargetQuoteSettings = CiaQuoteSettings & { targetPolicyVersion?: number };
 
 export const TARGET_SIDA_RULE_ID = 'sida-90-percent';
@@ -37,10 +37,10 @@ export const TARGET_CAMPAIGN_RULE_ID = 'target-campaign';
 export const TARGET_UPGRADE_RULE_ID = 'target-upgrade';
 export const TARGET_RETURNING_RULE_ID = 'target-returning-registration';
 
-/** 限时尊享升级计划: register by 2026/11/30 (the card leaves the page the next day), enter 2026/08/23–2027/04/04. */
+/** 限时尊享升级计划: register by 2027/03/01 (extended from 2026/11/30 by the school's notice; the card leaves the page the next day), enter 2026/08/23–2027/04/04. */
 export const TARGET_UPGRADE_OFFER = {
-  registrationEnd: '2026-11-30',
-  hideFrom: '2026-12-01',
+  registrationEnd: '2027-03-01',
+  hideFrom: '2027-03-02',
   entryStart: '2026-08-23',
   entryEnd: '2027-04-04',
 } as const;
@@ -170,7 +170,7 @@ const createPromotions = (): CiaPromotionRule[] => [
   }),
   promotion({
     id: TARGET_UPGRADE_RULE_ID, name: '限时尊享升级计划', sortOrder: 2, discountType: 'none',
-    description: '2026/11/30前报名、2027/04/04前入学：4周以上升1档课程，8周以上再升1档房型，12周以上另选最后4周升ULTIMATE 8或雅思、或2次周末旅游；名额有限',
+    description: '2027/03/01前报名、2027/04/04前入学：4周以上升1档课程，8周以上再升1档房型，12周以上另选最后4周升ULTIMATE 8或雅思、或2次周末旅游；名额有限',
     registrationEnd: TARGET_UPGRADE_OFFER.registrationEnd, arrivalStart: TARGET_UPGRADE_OFFER.entryStart, arrivalEnd: TARGET_UPGRADE_OFFER.entryEnd,
   }),
   promotion({
@@ -271,6 +271,15 @@ function upgradeToVersion1(clone: CiaContentConfig, defaults: CiaContentConfig):
   }
 }
 
+/** Version 2: the school extended the upgrade offer's registration deadline; the rule keeps its on/off switch. */
+function upgradeToVersion2(clone: CiaContentConfig, defaults: CiaContentConfig): void {
+  const fresh = defaults.quoteSettings.promotions?.find(rule => rule.id === TARGET_UPGRADE_RULE_ID);
+  const saved = clone.quoteSettings?.promotions?.find(rule => rule.id === TARGET_UPGRADE_RULE_ID);
+  if (!fresh || !saved) return;
+  saved.registrationEnd = fresh.registrationEnd;
+  saved.description = fresh.description;
+}
+
 /** Fills a saved or previewed document up to the current schema; returns a copy. */
 export const cloneTargetContentConfig = (value: CiaContentConfig): CiaContentConfig => {
   const defaults = createDefaultTargetContentConfig();
@@ -279,6 +288,7 @@ export const cloneTargetContentConfig = (value: CiaContentConfig): CiaContentCon
   if (!clone.quoteSettings || ((clone.quoteSettings as TargetQuoteSettings).targetPolicyVersion ?? 0) < 1) {
     upgradeToVersion1(clone, defaults);
   }
+  if (((clone.quoteSettings as TargetQuoteSettings).targetPolicyVersion ?? 0) < 2) upgradeToVersion2(clone, defaults);
   clone.courses ??= copyJson(defaults.courses);
   clone.rooms ??= copyJson(defaults.rooms);
   clone.localFees ??= copyJson(defaults.localFees);

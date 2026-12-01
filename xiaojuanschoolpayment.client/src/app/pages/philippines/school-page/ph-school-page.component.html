@@ -1105,7 +1105,8 @@
     </section>
 
     <section class="quote-results-section group-quote" id="quote">
-      <div class="quote-form-card">
+      <div class="quote-form-card" *ngIf="quoteAccess.visible; else quoteEmployeeOnly">
+        <p class="quote-employee-badge" *ngIf="quoteAccess.employeeOnly"><mat-icon>lock</mat-icon>此报价仅员工可见，访客和学生看到的是“联系顾问获取报价”。</p>
         <h2 data-cia-preview-kind="section" data-cia-preview-id="quote" [class.cia-preview-highlight]="isPreviewHighlighted('section', 'quote')">{{ quoteView === 'compare' ? schoolName + ' 方案对比' : quoteHeading }}</h2>
         <div class="quote-mode" role="group" aria-label="报价方式">
           <button type="button" [class.active]="quoteView === 'single'" [attr.aria-pressed]="quoteView === 'single'" (click)="setQuoteView('single')">{{ copy.quote.modes.single }}</button>
@@ -1275,6 +1276,13 @@
           </ng-template>
         </ng-template>
       </div>
+      <ng-template #quoteEmployeeOnly>
+        <div class="quote-form-card quote-consult-card">
+          <h2>{{ schoolName }} 报价</h2>
+          <p>课程、住宿和入学日期不同，费用也不同。请联系思达启航顾问，按你的安排一对一核算最新报价。</p>
+          <a class="quote-consult-action" routerLink="/about-sida/contact"><mat-icon>support_agent</mat-icon>联系顾问获取报价</a>
+        </div>
+      </ng-template>
       <section class="local-fee-estimate" id="local-fees" *ngIf="quoteView !== 'compare'" aria-labelledby="local-fee-title">
         <div class="local-fee-heading" data-cia-preview-kind="section" data-cia-preview-id="local-fees" [class.cia-preview-highlight]="isPreviewHighlighted('section', 'local-fees')"><div><h3 id="local-fee-title">到校后学杂费明细</h3></div></div>
         <p class="local-fee-intro" data-cia-preview-kind="section" data-cia-preview-id="local-fee-intro" [class.cia-preview-highlight]="isPreviewHighlighted('section', 'local-fee-intro')">{{ localFeeIntro }}</p>
@@ -1823,7 +1831,7 @@
     <div class="mobile-bottom-actions" [attr.aria-label]="schoolName + ' 手机端固定操作'">
       <a href="#quote" (click)="scrollToSection('quote', $event)">
         <mat-icon>calculate</mat-icon>
-        计算费用
+        {{ quoteAccess.visible ? '计算费用' : '获取报价' }}
       </a>
       <a routerLink="/about-sida/contact">
         <mat-icon>support_agent</mat-icon>

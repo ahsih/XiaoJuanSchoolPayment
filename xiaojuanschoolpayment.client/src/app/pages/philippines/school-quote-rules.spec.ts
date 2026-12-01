@@ -25,7 +25,7 @@ import { FellaSecondCampusSchoolComponent } from './fella-school/fella-second-ca
 import { BtesSchoolComponent } from './btes-school/btes-school.component';
 import { CboaSchoolPageComponent } from './cebu-blue-ocean-school/cboa-school-page.component';
 import { WalesSchoolDetailComponent } from './wales-school/wales-school-detail.component';
-import { EnglishMintSchoolComponent } from './english-mint-school/english-mint-school.component';
+import { MintSchoolPageComponent } from './english-mint-school/mint-school-page.component';
 import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
@@ -69,7 +69,7 @@ const schools = [
   { name: "Blue Ocean", create: () => new CboaSchoolPageComponent() },
   { name: "TARGET", create: () => new TargetSchoolPageComponent() },
   { name: "WALES", create: () => new WalesSchoolDetailComponent() },
-  { name: "MINT", create: () => new EnglishMintSchoolComponent() },
+  { name: "MINT", create: () => new MintSchoolPageComponent() },
 ];
 const planOf = (value: any): SchoolQuotePlan => value.quotePlan ?? value.calculator?.plan ?? value.plan ?? value.quoteCalculator?.plan ?? planOf(value.activeStudents?.[0] ?? value.students?.[0]);
 const split = (plan: SchoolQuotePlan, kind: QuotePlanKind, weeks: number[]) => {
@@ -183,23 +183,7 @@ describe('confirmed common quote rules across completed routes', () => {
     expect(page.quoteImageData.totalUsd).toBe(page.quoteUsdText.replace(/起$/, ''));
     expect(page.quoteImageData.importantNotes.join('')).not.toMatch(/均价|自动同步|4周价的|÷4/);
   });
-  it('MINT keeps its form usable while adding segments before reaching a published local-fee duration', () => {
-    const fixture = TestBed.createComponent(EnglishMintSchoolComponent);
-    const page = fixture.componentInstance;
-    spyOn(page, 'ngOnInit').and.stub();
-    page.quotePlan.updateWeeks('room', page.quotePlan.rooms[0].id, 1);
-    expect(() => fixture.detectChanges()).not.toThrow();
-    expect(fixture.nativeElement.querySelector('.quote-local-fees')).toBeNull();
-    page.quotePlan.add('room');
-    expect(() => fixture.detectChanges()).not.toThrow();
-    expect(page.quoteError).toContain('学杂费尚未确认');
-    page.quotePlan.updateWeeks('room', page.quotePlan.rooms[1].id, 3);
-    expect(() => fixture.detectChanges()).not.toThrow();
-    expect(fixture.nativeElement.querySelector('.quote-local-fees')).not.toBeNull();
-    expect(page.quoteError).toBe('');
-    fixture.destroy();
-  });
-  for (const factory of [() => new CellaQuoteCalculatorComponent(), () => new EnglishMintSchoolComponent()]) it('renders split course/room amounts into a real PNG without internal algorithms', async () => {
+  for (const factory of [() => new CellaQuoteCalculatorComponent(), () => new MintSchoolPageComponent()]) it('renders split course/room amounts into a real PNG without internal algorithms', async () => {
     const page = initialize(factory), plan = planOf(page);
     split(plan, 'course', [4]); split(plan, 'room', [1,3]);
     const quote = page.quoteImageData;

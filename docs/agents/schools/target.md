@@ -22,8 +22,8 @@ re-exports the TARGET document for the employee editors. Sources and open questi
 - Offers: campaign discount 20/30/35 dollars per non-peak week (3 / 4–11 / 12+ weeks), none in 2026/06/28–08/22 and
   2027/06/27–08/14; then 思达启航 9折 on the package and the peak surcharge after it (registration and peso fees
   excluded; user decision 2026-11-26).
-  限时尊享升级计划 (registration by 2026/11/30, entry 2026/08/23–2027/04/04, whole stay on one of TARGET 4/5/6; user decision
-  2026-11-26: 4+ weeks course, 8+ weeks also room, 12+ weeks also the choice): a free 0-dollar line in the quote; its offer card and FAQ hide from 2026-12-01.
+  限时尊享升级计划 (registration by 2027/03/01, extended from 2026/11/30 by the school's notice of 2026-12-01 and moved into saved documents by `TARGET_POLICY_VERSION` 2; entry 2026/08/23–2027/04/04, whole stay on one of TARGET 4/5/6; user decision
+  2026-11-26: 4+ weeks course, 8+ weeks also room, 12+ weeks also the choice): a free 0-dollar line in the quote; its offer card and FAQ hide from 2027-03-02.
 - 2027 peak 06/27–08/14: 40 dollars per peak study week, waived when the courses add up to 8 weeks or more (a 0-dollar
   line then says so).
 - Local fees: SSP 7,800, E-CARD 4,500, ACR I-CARD 4,300 with the first extension, extensions 6,410 / 5,830 / 5,830 /

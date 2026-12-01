@@ -1,5 +1,14 @@
 import { CiaContentConfig, CiaLocalFeeRule, CiaQuoteImageSettings } from '../cia-school/cia-content-config';
-import { MINT_COURSES, MINT_LOCAL_FEES, MINT_REGISTRATION_FEE, MINT_ROOMS } from './mint-pricing';
+import {
+  MINT_COURSES,
+  MINT_FAMILY_COMBINATIONS,
+  MINT_FAMILY_PRICES,
+  MINT_LOCAL_FEES,
+  MINT_REGISTRATION_FEE,
+  MINT_ROOMS,
+  isMintFamilyCourse,
+  mintFamilyCourseId,
+} from './mint-pricing';
 import { upgradeAcrNotes } from '../acr-first-extension';
 
 const imageSettings = (): CiaQuoteImageSettings => ({
@@ -43,7 +52,16 @@ export const createDefaultMintContentConfig = (): CiaContentConfig => ({
     feeByWeeks: Object.fromEntries(Object.entries(item.prices).map(([weeks, amount]) => [weeks, amount])),
     allowedWeeks: Object.keys(item.prices).map(Number), schedule: item.schedule, suitable: item.suitable,
     note: item.suitable, enabled: true, sortOrder,
-  })),
+  })).concat(MINT_FAMILY_COMBINATIONS.map((item, index) => ({
+    // A family group is one whole-family package (school guide 2026-11-25), quoted as one "course" with its own room.
+    id: mintFamilyCourseId(item.id), name: `冬季家庭项目｜${item.label}`,
+    tuition: MINT_FAMILY_PRICES[item.id][4], tuition2027: MINT_FAMILY_PRICES[item.id][4],
+    feeByWeeks: { ...MINT_FAMILY_PRICES[item.id] }, allowedWeeks: Object.keys(MINT_FAMILY_PRICES[item.id]).map(Number),
+    schedule: '家长每天4节一对一；孩子每天4节一对一＋2节1:2＋2节1:8，另有2节选修课',
+    suitable: `${item.room}${item.roomNote ? `；${item.roomNote}` : ''}`,
+    note: '家庭套餐总价，含每个家庭500美元预订定金；2026/12/01–2027/02/28期间入住。',
+    enabled: true, sortOrder: MINT_COURSES.length + index,
+  }))),
   rooms: MINT_ROOMS.map((item, sortOrder) => ({
     id: item.id, name: item.name, label: item.name, code: item.id, location: '校内', group: '校内住宿',
     fee: item.prices[4], feeByWeeks: Object.fromEntries(Object.entries(item.prices).map(([weeks, amount]) => [weeks, amount])),
@@ -79,6 +97,10 @@ export const cloneMintContentConfig = (value: CiaContentConfig): CiaContentConfi
   if (value?.schemaVersion !== 1 || value.schoolCode !== 'MINT') return defaults;
   const result = structuredClone(value);
   result.courses ??= structuredClone(defaults.courses);
+  // Documents saved before the family program became courses (2026-11-30) get the family groups appended.
+  for (const course of defaults.courses) {
+    if (isMintFamilyCourse(course.id) && !result.courses.some(item => item.id === course.id)) result.courses.push(structuredClone(course));
+  }
   result.rooms ??= structuredClone(defaults.rooms);
   result.localFees ??= structuredClone(defaults.localFees);
   result.media ??= [];
