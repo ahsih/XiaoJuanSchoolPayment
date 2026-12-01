@@ -8,6 +8,7 @@ Consultants send the image to students, who read it in WeChat on a phone, so:
 - Local fees are an estimate: the row is 到校学杂费（预计）, each value reads 预计 … 比索, and the first note says they are only a reference, paid in cash (pesos) to the school on arrival at the actual amount, without pickup and refundable deposits. This holds for the table, the web list and both images.
 - The long image's 01 overview has one line of amounts per school in columns (学校费用合计 with its renminbi estimate, 比最低价多 with 最低价 for the cheapest, 到校学杂费（预计）), then 课程, 课程安排 and 住宿 with their labels across the full width; its text is larger than the column image's (amounts 20–25px, details 15px), because the 1032px image shows at about a third of its width on a phone. Ten schools are about 4,500px long.
 - The 课程安排 row (formerly 每日课程: classes are not held every day) is shown without opening anything.
+- Four or more schools save as two images instead of one long one (two buttons, 保存费用一览图 and 保存明细图; automatic double downloads are unreliable in WeChat): the overview (title card, 01 费用一览, notes; ten schools about 1,900px), which is usually all a student needs, and the details (heading …对比明细, per-school cards, notes). `QuoteImageCardData.planCompareListPart` picks the part; both parts keep the title card, consultant QR and the estimate note so either can be sent alone. Two or three schools keep one image.
 
 ## Up to ten schools (user decision 2026-12-01)
 

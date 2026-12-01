@@ -145,6 +145,26 @@ export class SchoolComparePageComponent implements OnInit {
     };
   }
 
+  /**
+   * From four schools on the image comes in two parts, saved separately: the overview consultants usually send,
+   * and the per-school details for a student who wants every fee. One combined image would be too long for WeChat.
+   */
+  get splitCompareImage(): boolean { return this.sheet.plans.length > 3; }
+
+  get compareOverviewImageData(): QuoteImageCardData { return this.compareImagePart('overview', '费用一览'); }
+
+  get compareDetailsImageData(): QuoteImageCardData { return this.compareImagePart('details', '各校明细'); }
+
+  private compareImagePart(part: 'overview' | 'details', label: string): QuoteImageCardData {
+    const data = this.compareImageData;
+    const { weeks, startDate } = this.comparison.conditions;
+    return {
+      ...data,
+      planCompareListPart: part,
+      fileName: `${data.planCompare?.heading ?? '学校对比'}-${label}-${weeks}周-${startDate.replace(/-/g, '')}.png`,
+    };
+  }
+
   /** A published employee revision overrides the defaults, as on each school page; loaded once a school is picked. */
   private loadSelectedContent(): void {
     for (const source of this.sources) {

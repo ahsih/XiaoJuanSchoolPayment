@@ -649,6 +649,13 @@ input {
   color: #ffffff;
 }
 
+/* The details image is the second, optional one: outlined so the overview stays the obvious first choice. */
+.compare-actions ::ng-deep .primary-action.secondary-image {
+  background: #ffffff;
+  border-color: #ff5a1f;
+  color: #ff5a1f;
+}
+
 .compare-actions ::ng-deep .primary-action:disabled {
   cursor: not-allowed;
   opacity: 0.55;

@@ -178,11 +178,20 @@ interface ListLayout {
   height: number;
 }
 
+/**
+ * Which part of the list image to draw: everything, only the overview (the image consultants usually send) or
+ * only the per-school cards. Both parts keep the title card and the notes, so either can be sent on its own.
+ */
+export type PlanCompareListPart = 'all' | 'overview' | 'details';
+
+const partOf = (quote?: QuoteImageCardData): PlanCompareListPart => quote?.planCompareListPart ?? 'all';
+
 function listLayout(context: TextContext, sheet: PlanCompareSheet, quote?: QuoteImageCardData): ListLayout {
+  const part = partOf(quote);
   const { titleHeight, conditionLines } = planCompareTitleLayout(context, sheet, quote);
-  const overview = overviewRows(context, sheet);
-  const overviewHeight = SECTION_HEAD + OVERVIEW_HEAD + overview.reduce((sum, row) => sum + row.height, 0) + 18;
-  const cardList = cards(context, sheet);
+  const overview = part === 'details' ? [] : overviewRows(context, sheet);
+  const overviewHeight = part === 'details' ? 0 : SECTION_HEAD + OVERVIEW_HEAD + overview.reduce((sum, row) => sum + row.height, 0) + 18;
+  const cardList = part === 'overview' ? [] : cards(context, sheet);
   // Place the cards: one per row, or two per row with both as tall as the taller one.
   const perRow = twoUp(sheet) ? 2 : 1;
   let offset = 0;
@@ -192,10 +201,11 @@ function listLayout(context: TextContext, sheet: PlanCompareSheet, quote?: Quote
     group.forEach((card, column) => Object.assign(card, { x: LEFT + column * (cardWidth(sheet) + CARD_GAP), top: offset, height: rowHeight }));
     offset += rowHeight + CARD_GAP;
   }
-  const cardsHeight = SECTION_HEAD + offset + 6;
+  const cardsHeight = part === 'overview' ? 0 : SECTION_HEAD + offset + 6;
   const noteLines = sheet.notes.map(note => lines(context, `✓ ${note}`, 920, { font: font(15, 400), color: COLORS.gray, lineHeight: 22 }));
   const notesHeight = 54 + noteLines.reduce((sum, item) => sum + item.length * 22, 0) + 14;
-  const height = 80 + titleHeight + SECTION_GAP + overviewHeight + SECTION_GAP + cardsHeight + SECTION_GAP + notesHeight + PAD;
+  const sections = [overviewHeight, cardsHeight, notesHeight].filter(Boolean);
+  const height = 80 + titleHeight + sections.reduce((sum, value) => sum + SECTION_GAP + value, 0) + PAD;
   return { titleHeight, conditionLines, overview, overviewHeight, cards: cardList, cardsHeight, noteLines, notesHeight, height: Math.ceil(height) };
 }
 
@@ -231,20 +241,26 @@ export function drawPlanCompareListImage<TImage extends QuoteCanvasImage>(
 ): void {
   const text = context as unknown as TextContext;
   const plan = listLayout(text, sheet, quote);
-  drawPlanCompareTitleCard(context, quote, sheet, assets, width, height, plan.titleHeight, plan.conditionLines);
+  const part = partOf(quote);
+  // The details image says so in its heading, e.g. 宿务学校对比明细.
+  const titleSheet = part === 'details' ? { ...sheet, heading: sheet.heading.replace(/报价$/, '明细') } : sheet;
+  drawPlanCompareTitleCard(context, quote, titleSheet, assets, width, height, plan.titleHeight, plan.conditionLines);
   const ranked = (index: number) => !sheet.plans[index].error && Number.isFinite(sheet.plans[index].sortValue);
+  let section = 0;
+  const nextNumber = () => String(++section).padStart(2, '0');
 
-  // 01 overview: one line per school, cheapest school fee first.
+  // Overview: one line per school, cheapest school fee first.
   const overviewTop = 80 + plan.titleHeight + SECTION_GAP;
-  drawRoundedRect(text, PAD, overviewTop, width - PAD * 2, plan.overviewHeight, 9, COLORS.white, COLORS.border, 1);
-  drawSectionNumber(text, '01', '费用一览（学校费用从低到高）', overviewTop + 34);
-  let top = overviewTop + SECTION_HEAD;
-  context.fillStyle = COLORS.head;
-  context.fillRect(LEFT, top, RIGHT - LEFT, OVERVIEW_HEAD);
-  context.font = STYLE.head.font;
-  context.fillStyle = STYLE.head.color;
-  for (const [label, x] of [['学校', LEFT + 14], ['学校费用合计', TOTAL_X + 10], ['比最低价多', DIFF_X + 10], ['到校学杂费（预计）', LOCAL_X + 10]] as const) {
-    context.fillText(label, x, top + 26);
+  if (part !== 'details') {
+    drawRoundedRect(text, PAD, overviewTop, width - PAD * 2, plan.overviewHeight, 9, COLORS.white, COLORS.border, 1);
+    drawSectionNumber(text, nextNumber(), '费用一览（学校费用从低到高）', overviewTop + 34);
+    let top = overviewTop + SECTION_HEAD;
+    context.fillStyle = COLORS.head;
+    context.fillRect(LEFT, top, RIGHT - LEFT, OVERVIEW_HEAD);
+    context.font = STYLE.head.font;
+    context.fillStyle = STYLE.head.color;
+    for (const [label, x] of [['学校', LEFT + 14], ['学校费用合计', TOTAL_X + 10], ['比最低价多', DIFF_X + 10], ['到校学杂费（预计）', LOCAL_X + 10]] as const) {
+      context.fillText(label, x, top + 26);
   }
   top += OVERVIEW_HEAD;
   plan.overview.forEach((row, rowIndex) => {
@@ -270,45 +286,49 @@ export function drawPlanCompareListImage<TImage extends QuoteCanvasImage>(
     top += row.height;
   });
   drawSolidLine(text, LEFT, top, RIGHT, top, COLORS.line);
+  }
 
-  // 02 one card per school with every row of the comparison.
-  const cardsTop = overviewTop + plan.overviewHeight + SECTION_GAP;
-  drawRoundedRect(text, PAD, cardsTop, width - PAD * 2, plan.cardsHeight, 9, COLORS.white, COLORS.border, 1);
-  drawSectionNumber(text, '02', '各校费用明细', cardsTop + 34);
-  const areaTop = cardsTop + SECTION_HEAD;
-  const cw = cardWidth(sheet);
-  plan.cards.forEach((card, cardIndex) => {
-    const planColumn = sheet.plans[card.index];
-    const cardLeft = card.x ?? LEFT;
-    const top = areaTop + (card.top ?? 0);
-    drawRoundedRect(text, cardLeft, top, cw, card.height, 8, COLORS.white, COLORS.line, 1);
-    context.fillStyle = COLORS.head;
-    context.fillRect(cardLeft + 1, top + 1, cw - 2, CARD_HEAD - 2);
-    let x = cardLeft + 14;
-    if (ranked(card.index)) {
-      drawRank(text, cardIndex + 1, x, top + 12);
-      x += 32;
-    }
-    x += drawTag(text, planColumn.tag, x, top + 12) + 10;
-    context.font = font(16, 800);
-    context.fillStyle = COLORS.green;
-    context.fillText(planColumn.title, x, top + 31);
-    let rowTop = top + CARD_HEAD;
-    for (const row of card.rows) {
-      drawSolidLine(text, cardLeft + 12, rowTop, cardLeft + cw - 12, rowTop, COLORS.line);
-      row.cells.forEach((cell, cellIndex) => {
-        const cellLeft = cardLeft + cellIndex * HALF;
-        drawBlocks(text, [{ lines: cell.label, style: STYLE.label }], cellLeft + 14, rowTop, row.height, 'left');
-        drawBlocks(text, cell.value, cellLeft + 14 + CARD_LABEL_W, rowTop, row.height, 'left');
-      });
-      rowTop += row.height;
-    }
-  });
+  // One card per school with every row of the comparison.
+  const cardsTop = overviewTop + (plan.overviewHeight ? plan.overviewHeight + SECTION_GAP : 0);
+  if (part !== 'overview') {
+    drawRoundedRect(text, PAD, cardsTop, width - PAD * 2, plan.cardsHeight, 9, COLORS.white, COLORS.border, 1);
+    drawSectionNumber(text, nextNumber(), '各校费用明细（学校费用从低到高）', cardsTop + 34);
+    const areaTop = cardsTop + SECTION_HEAD;
+    const cw = cardWidth(sheet);
+    plan.cards.forEach((card, cardIndex) => {
+      const planColumn = sheet.plans[card.index];
+      const cardLeft = card.x ?? LEFT;
+      const top = areaTop + (card.top ?? 0);
+      drawRoundedRect(text, cardLeft, top, cw, card.height, 8, COLORS.white, COLORS.line, 1);
+      context.fillStyle = COLORS.head;
+      context.fillRect(cardLeft + 1, top + 1, cw - 2, CARD_HEAD - 2);
+      let x = cardLeft + 14;
+      if (ranked(card.index)) {
+        drawRank(text, cardIndex + 1, x, top + 12);
+        x += 32;
+      }
+      x += drawTag(text, planColumn.tag, x, top + 12) + 10;
+      context.font = font(16, 800);
+      context.fillStyle = COLORS.green;
+      context.fillText(planColumn.title, x, top + 31);
+      let rowTop = top + CARD_HEAD;
+      for (const row of card.rows) {
+        drawSolidLine(text, cardLeft + 12, rowTop, cardLeft + cw - 12, rowTop, COLORS.line);
+        row.cells.forEach((cell, cellIndex) => {
+          const cellLeft = cardLeft + cellIndex * HALF;
+          drawBlocks(text, [{ lines: cell.label, style: STYLE.label }], cellLeft + 14, rowTop, row.height, 'left');
+          drawBlocks(text, cell.value, cellLeft + 14 + CARD_LABEL_W, rowTop, row.height, 'left');
+        });
+        rowTop += row.height;
+      }
+    });
 
-  // 03 notes.
-  const notesTop = cardsTop + plan.cardsHeight + SECTION_GAP;
+  }
+
+  // Notes, on both parts.
+  const notesTop = cardsTop + (plan.cardsHeight ? plan.cardsHeight + SECTION_GAP : 0);
   drawRoundedRect(text, PAD, notesTop, width - PAD * 2, plan.notesHeight, 8, '#f7faf8', '#dce7e1', 1);
-  drawSectionNumber(text, '03', '报价说明', notesTop + 34);
+  drawSectionNumber(text, nextNumber(), '报价说明', notesTop + 34);
   let noteY = notesTop + 54 + 14;
   context.font = font(15, 400);
   context.fillStyle = '#475569';
