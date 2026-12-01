@@ -37,3 +37,7 @@ Every video added from now on gets Chinese subtitles before upload when it has E
 2. Write the Chinese `.srt` straight from that text into `subtitles/<school>/<name>.srt` (short lines, no promise wording, contacts or peers).
 3. Burn in the same ffmpeg pass as the trim and compression, from the original download (never from an already compressed or subtitled copy): portrait `FontSize=11`, landscape 17, Microsoft YaHei, `MarginV=20` portrait / 31 landscape unless the video's own captions sit there.
 4. Check one small contact sheet (about five frames while cues show) for overlap with the video's own text; move the position only if they overlap.
+
+## Keep subtitles at the bottom (user rule 2026-12-01)
+
+Chinese subtitles go at the bottom of the frame, stacked directly above or below the video's own captions, never at the top or the middle. When a video has captions, question cards, name banners or Chinese slogans low down, put the Chinese in the free band just above or below them, with a smaller font (`MarginV/FontSize`, e.g. `52/10`) when the band is narrow. `burn-fix2.ps1` re-burns from the last pre-subtitle version in git; `fullcheck.ps1` shows three full frames per video; the positions now in use are in `bottom-margins.json`.
