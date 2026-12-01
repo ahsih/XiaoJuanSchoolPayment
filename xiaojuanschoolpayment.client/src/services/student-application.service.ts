@@ -2,6 +2,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
+  ChangeLogEntryDTO,
   CreateStudentApplicationDTO,
   StudentApplicationDTO,
   StudentApplicationDocumentDTO,
@@ -42,6 +43,11 @@ export class StudentApplicationService {
 
   update(id: string, request: UpdateStudentApplicationDTO): Observable<StudentApplicationDTO> {
     return this.http.put<StudentApplicationDTO>(`${this.apiUrl}/${id}`, request, { headers: this.authHeaders() });
+  }
+
+  /** The record history, newest first. */
+  getChangeLog(id: string): Observable<ChangeLogEntryDTO[]> {
+    return this.http.get<ChangeLogEntryDTO[]>(`${this.apiUrl}/${id}/change-log`, { headers: this.authHeaders() });
   }
 
   submitForReview(id: string, changeSummary: string): Observable<StudentApplicationDTO> {

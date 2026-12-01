@@ -203,6 +203,10 @@ namespace MyProject.Controllers
           ? "登录尝试过多，请稍后再试。"
           : "账号或密码不正确。");
       }
+      if (user.DeactivatedAt != null)
+      {
+        return Unauthorized("该账号已停用，请联系管理员。");
+      }
 
       return Ok(await CreateTokenAsync(user));
     }

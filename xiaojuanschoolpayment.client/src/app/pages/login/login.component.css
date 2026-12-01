@@ -107,3 +107,7 @@
   .auth-copy { margin-bottom: 23px; }
   .auth-copy h1 { font-size: 25px; }
 }
+
+/* Sign-in failure stays visible until the next attempt. */
+.form-error { display: flex; align-items: flex-start; gap: 6px; margin: 4px 0 12px; padding: 10px 12px; border-radius: 10px; background: #fff4f2; color: #b42318; font-size: 14px; line-height: 1.5; }
+.form-error mat-icon { flex: none; width: 18px; height: 18px; font-size: 18px; margin-top: 1px; }

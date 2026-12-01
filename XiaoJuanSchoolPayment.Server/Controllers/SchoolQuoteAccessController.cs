@@ -67,6 +67,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         row = new SchoolQuoteAccess { PagePath = path };
         _context.SchoolQuoteAccess.Add(row);
       }
+      new XiaoJuanSchoolPayment.Server.Services.ChangeLog(_context, User)
+        .Field("QuoteAccess", path, null, "报价开放范围", row.EmployeeOnly ? "仅员工" : "公开", request.EmployeeOnly ? "仅员工" : "公开");
       row.EmployeeOnly = request.EmployeeOnly;
       row.UpdatedBy = User.Identity?.Name;
       row.UpdatedAt = DateTime.UtcNow;

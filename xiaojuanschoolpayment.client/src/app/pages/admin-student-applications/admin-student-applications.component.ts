@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, HostListener } from '@angular/core';
 import { FormArray, FormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -11,6 +11,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { ActivatedRoute } from '@angular/router';
 import { SchoolDTO } from '../../../interfaces/school.dto';
 import {
+  ChangeLogEntryDTO,
   CreateStudentApplicationDTO,
   STUDENT_APPLICATION_STATUSES,
   STUDENT_VISA_STATUSES,
@@ -35,6 +36,9 @@ import { SchoolService } from '../../../services/school.service';
 import { StudentApplicationService } from '../../../services/student-application.service';
 import { AuthService } from '../../../services/auth.service';
 import { SIDA_PHILIPPINES_CONSULTANTS } from '../../components/sida-consultants';
+import { StaffPermissionService } from '../../../services/staff-permission.service';
+import { ReceivingAccountService } from '../../../services/receiving-account.service';
+import { EMPLOYEE_TYPE_LABELS, EmployeeDirectoryEntryDTO } from '../../../interfaces/staff-permission.dto';
 
 @Component({
   selector: 'app-admin-student-applications',
@@ -125,6 +129,9 @@ export class AdminStudentApplicationsComponent implements OnInit {
     studentVisibleNotes: [''],
     internalNotes: [''],
     consultantName: [''],
+    consultantUserId: [''],
+    assistantUserId: [''],
+    changeReason: [''],
     feeItems: new FormArray<StudentFeeFormGroup>([]),
     requestedDocuments: new FormArray<StudentRequestFormGroup>([]),
   });
@@ -153,7 +160,50 @@ export class AdminStudentApplicationsComponent implements OnInit {
     private authService: AuthService,
     private route: ActivatedRoute,
     private snackBar: MatSnackBar,
+    private staffPermissions: StaffPermissionService,
+    private receivingAccounts: ReceivingAccountService,
   ) {}
+
+  /** Standard receiving accounts in use; once 管理 sets any up, payments must pick one (user decision 2026-11-30). */
+  receivingAccountNames: string[] = [];
+  /** The active accounts, plus the old name an edited payment already has, so it is not silently cleared. */
+  get receivingAccountOptions(): string[] {
+    const current = this.paymentForm.controls.receivingAccount.value?.trim();
+    return current && !this.receivingAccountNames.includes(current) ? [current, ...this.receivingAccountNames] : this.receivingAccountNames;
+  }
+
+  /** Employee accounts for the 负责顾问 / 助理顾问 pickers (user decision 2026-11-30). */
+  employees: EmployeeDirectoryEntryDTO[] = [];
+  get leadEmployees(): EmployeeDirectoryEntryDTO[] {
+    return this.employees.filter((employee) => employee.active && employee.employeeType !== 'Assistant');
+  }
+  get assistantEmployees(): EmployeeDirectoryEntryDTO[] {
+    return this.employees.filter((employee) => employee.active && employee.employeeType === 'Assistant');
+  }
+  /** Loaded history per record id (user decision 2026-11-30). */
+  changeLogs: Record<string, ChangeLogEntryDTO[] | 'loading' | 'error'> = {};
+  changeLogOf(id: string): ChangeLogEntryDTO[] {
+    const value = this.changeLogs[id];
+    return Array.isArray(value) ? value : [];
+  }
+  toggleChangeLog(application: StudentApplicationDTO, event: Event): void {
+    if (!(event.target as HTMLDetailsElement).open) return;
+    this.changeLogs[application.id] = 'loading';
+    this.applicationService.getChangeLog(application.id).subscribe({
+      next: (entries) => (this.changeLogs[application.id] = entries),
+      error: () => (this.changeLogs[application.id] = 'error'),
+    });
+  }
+
+  employeeLabel(employee: EmployeeDirectoryEntryDTO): string {
+    return `${employee.name || '未填写姓名'}（${EMPLOYEE_TYPE_LABELS[employee.employeeType]}）`;
+  }
+  employeeName(userId?: string): string {
+    if (!userId) return '';
+    const employee = this.employees.find((item) => item.userId === userId);
+    if (!employee) return '未知员工';
+    return employee.active ? employee.name : `${employee.name}（已停用）`;
+  }
 
   get membersArray() {
     return this.applicationForm.controls.members;
@@ -280,6 +330,14 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.schoolService.getSchools().subscribe({
       next: (schools) => (this.schools = [...(schools ?? [])].sort((a, b) => a.name.localeCompare(b.name))),
       error: () => this.notify('学校列表加载失败'),
+    });
+    this.receivingAccounts.list().subscribe({
+      next: (accounts) => (this.receivingAccountNames = accounts.filter((account) => account.active).map((account) => account.name)),
+      error: () => (this.receivingAccountNames = []),
+    });
+    this.staffPermissions.getDirectory().subscribe({
+      next: (employees) => (this.employees = employees),
+      error: () => this.notify('员工列表加载失败'),
     });
     this.loadApplications();
   }
@@ -551,9 +609,22 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   closeEditor(): void {
+    if (this.hasUnsavedChanges && !window.confirm('这份档案有修改还没有保存，关闭后会丢失。确定关闭吗？')) return;
     this.editorOpen = false;
     this.resetForm();
   }
+
+  /** The record editor is open with edits that are not saved yet. */
+  get hasUnsavedChanges(): boolean {
+    return this.editorOpen && this.applicationForm.dirty && !this.saving;
+  }
+
+  /** Closing or reloading the tab with unsaved edits asks first (the router guard covers in-app navigation). */
+  @HostListener('window:beforeunload', ['$event'])
+  warnBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges) event.preventDefault();
+  }
+
 
   submitApplication(): void {
     if (this.applicationForm.invalid || this.saving) {
@@ -591,6 +662,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
       feeItems,
       requestedDocuments,
       consultantName: value.consultantName || undefined,
+      consultantUserId: value.consultantUserId || undefined,
+      assistantUserId: value.assistantUserId || undefined,
       email: value.email || undefined,
       phoneNumber: value.phoneNumber || undefined,
       enrollmentType: value.enrollmentType!,
@@ -608,7 +681,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     };
 
     const request = this.editingId
-      ? this.applicationService.update(this.editingId, common as UpdateStudentApplicationDTO)
+      ? this.applicationService.update(this.editingId, { ...common, changeReason: value.changeReason?.trim() || undefined } as UpdateStudentApplicationDTO)
       : this.applicationService.create({
           ...common,
         } as CreateStudentApplicationDTO);
@@ -646,6 +719,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
       studentVisibleNotes: application.studentVisibleNotes ?? '',
       internalNotes: application.internalNotes ?? '',
       consultantName: application.consultantName ?? '',
+      consultantUserId: application.consultantUserId ?? '',
+      assistantUserId: application.assistantUserId ?? '',
     });
     this.feeItemsArray.clear();
     (application.feeItems ?? []).forEach((fee) => this.addFee(fee));
@@ -671,6 +746,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
       status: '资料准备',
       visaStatus: '未确认',
       consultantName: '',
+      consultantUserId: '',
+      assistantUserId: '',
     });
     this.feeItemsArray.clear();
     this.requestedDocumentsArray.clear();

@@ -619,6 +619,12 @@ export class AdminSchoolContentComponent implements OnInit {
     this.sendPreview(true);
   }
 
+/** Closing or reloading the tab with unsaved edits asks first (the router guard covers in-app navigation). */
+  @HostListener('window:beforeunload', ['$event'])
+  warnBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges) event.preventDefault();
+  }
+
   @HostListener('window:message', ['$event'])
   selectFromPreview(event: MessageEvent): void {
     if (event.origin !== window.location.origin || event.source !== this.previewFrame?.nativeElement.contentWindow) return;

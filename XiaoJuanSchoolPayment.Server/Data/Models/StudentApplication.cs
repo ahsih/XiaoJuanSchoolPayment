@@ -92,6 +92,16 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [MaxLength(50)]
     public string? ConsultantName { get; set; }
 
+    /// <summary>
+    /// The employee accounts on this record (user decision 2026-11-30): the 主顾问 in charge and the 助理顾问. A 顾问 or 助理顾问 sees
+    /// only records they are linked to; 管理 and Admin see all. A record linked to neither (created before this) stays visible to
+    /// every employee until the data migration links it.
+    /// </summary>
+    [MaxLength(255)]
+    public string? ConsultantUserId { get; set; }
+    [MaxLength(255)]
+    public string? AssistantUserId { get; set; }
+
     public ICollection<StudentApplicationDocument> Documents { get; set; } = new List<StudentApplicationDocument>();
     public ICollection<StudentPayment> Payments { get; set; } = new List<StudentPayment>();
     public ICollection<StudentSubmission> Submissions { get; set; } = new List<StudentSubmission>();

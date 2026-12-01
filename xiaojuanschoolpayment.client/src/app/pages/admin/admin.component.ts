@@ -73,7 +73,7 @@ export class AdminComponent implements OnInit {
   selectedCity: SchoolCity = 'all';
   searchTerm = '';
   pageIndex = 0;
-  pageSize = 10;
+  pageSize = 25;
 
   readonly cityOptions: Array<{ id: SchoolCity; label: string }> = [
     { id: 'all', label: '全部' },

@@ -1,0 +1,95 @@
+import { CommonModule } from '@angular/common';
+import { Component, OnInit, inject } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
+import { catchError, forkJoin, of } from 'rxjs';
+import { StudentApplicationDTO, StudentPaymentDTO } from '../../../interfaces/student-application.dto';
+import { SchoolContentReviewDTO } from '../../../interfaces/school-content.dto';
+import { AuthService } from '../../../services/auth.service';
+import { SchoolContentService } from '../../../services/school-content.service';
+import { StudentApplicationService } from '../../../services/student-application.service';
+import {
+  BalanceTodo,
+  DepartureTodo,
+  balanceTodos,
+  departureTodos,
+  returnedPayments,
+  unsubmittedDrafts,
+} from './admin-todo';
+
+/**
+ * The employee backend's home page (user decision 2026-11-30): what this employee has to do today. 顾问 and 助理顾问 see their own
+ * students only (the server filters them); 管理 and Admin also see everything waiting for their review or payment confirmation.
+ */
+@Component({
+  selector: 'app-admin-home',
+  standalone: true,
+  imports: [CommonModule, MatIconModule, RouterLink],
+  templateUrl: './admin-home.component.html',
+  styleUrl: './admin-home.component.css',
+})
+export class AdminHomeComponent implements OnInit {
+  private readonly auth = inject(AuthService);
+  private readonly students = inject(StudentApplicationService);
+  private readonly schoolContent = inject(SchoolContentService);
+
+  readonly isPublisher: boolean;
+  readonly today = new Date();
+  isLoading = true;
+  loadError = false;
+
+  balance: BalanceTodo[] = [];
+  departures: DepartureTodo[] = [];
+  returned: { application: StudentApplicationDTO; payment: StudentPaymentDTO }[] = [];
+  drafts: StudentApplicationDTO[] = [];
+  schoolReviews: SchoolContentReviewDTO[] = [];
+  studentReviews: StudentApplicationDTO[] = [];
+  paymentReviews: StudentPaymentDTO[] = [];
+
+  constructor() {
+    const roles = this.auth.getRoles().map(role => role.toLowerCase());
+    this.isPublisher = roles.includes('admin') || roles.includes('manager');
+  }
+
+  get overdueCount(): number {
+    return this.balance.filter(item => item.overdue).length;
+  }
+
+  get reviewCount(): number {
+    return this.schoolReviews.length + this.studentReviews.length + this.paymentReviews.length;
+  }
+
+  get nothingToDo(): boolean {
+    return !this.balance.length && !this.departures.length && !this.returned.length && !this.drafts.length && !this.reviewCount;
+  }
+
+  ngOnInit(): void {
+    const empty = <T>() => of([] as T[]);
+    forkJoin({
+      applications: this.students.getAll().pipe(catchError(() => { this.loadError = true; return empty<StudentApplicationDTO>(); })),
+      schoolReviews: this.isPublisher ? this.schoolContent.getPendingReviews().pipe(catchError(() => empty<SchoolContentReviewDTO>())) : empty<SchoolContentReviewDTO>(),
+      studentReviews: this.isPublisher ? this.students.getPendingReviews().pipe(catchError(() => empty<StudentApplicationDTO>())) : empty<StudentApplicationDTO>(),
+      paymentReviews: this.isPublisher ? this.students.getPendingPaymentReviews().pipe(catchError(() => empty<StudentPaymentDTO>())) : empty<StudentPaymentDTO>(),
+    }).subscribe(result => {
+      this.balance = balanceTodos(result.applications, this.today);
+      this.departures = departureTodos(result.applications, this.today);
+      this.returned = returnedPayments(result.applications);
+      this.drafts = this.isPublisher ? [] : unsubmittedDrafts(result.applications);
+      this.schoolReviews = result.schoolReviews;
+      this.studentReviews = result.studentReviews;
+      this.paymentReviews = result.paymentReviews;
+      this.isLoading = false;
+    });
+  }
+
+  money(amount: number, currencyCode: string): string {
+    const names: Record<string, string> = { USD: '美元', PHP: '比索', CNY: '人民币', GBP: '英镑', EUR: '欧元', SGD: '新加坡元' };
+    return `${amount.toLocaleString('zh-CN', { maximumFractionDigits: 2 })} ${names[currencyCode.toUpperCase()] ?? currencyCode}`;
+  }
+
+  dueText(item: BalanceTodo): string {
+    if (item.overdue) return `已逾期 ${-item.daysLeft} 天`;
+    if (item.daysLeft === 0) return '今天截止';
+    return `${item.daysLeft} 天后截止`;
+  }
+}

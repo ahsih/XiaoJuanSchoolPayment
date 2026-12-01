@@ -4,6 +4,7 @@ import { RegisterComponent } from './pages/register/register.component';
 import { HomeComponent } from './pages/home/home.component';
 import { AdminComponent } from './pages/admin/admin.component';
 import { RoleGuard } from '../guard/role.guard';
+import { unsavedChangesGuard } from '../guard/unsaved-changes.guard';
 import { LoginComponent } from './pages/login/login.component';
 import { AdminLayoutComponent } from './pages/admin-layout/admin-layout.component';
 import { AdminSchoolLessonsComponent } from './pages/admin-school-lessons/admin-school-lessons.component';
@@ -1176,13 +1177,20 @@ const routes: Routes = [
     data: { roles: ['admin', 'manager', 'staff'] },
     canActivate: [RoleGuard],
     children: [
-      { path: '', component: AdminComponent },
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./pages/admin-home/admin-home.component').then((m) => m.AdminHomeComponent),
+      },
+      { path: 'schools', component: AdminComponent },
       { path: 'school-lessons', component: AdminSchoolLessonsComponent },
       { path: 'school-rooms', component: AdminSchoolRoomsComponent },
       { path: 'school-fees', component: AdminSchoolFeesComponent },
       { path: 'school-notes', component: AdminSchoolNotesComponent },
       {
         path: 'school-content',
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./pages/admin-school-content/admin-school-content.component').then(
             (m) => m.AdminSchoolContentComponent,
@@ -1197,6 +1205,7 @@ const routes: Routes = [
       },
       {
         path: 'school-quote-image',
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./pages/admin-school-quote-image/admin-school-quote-image.component').then(
             (m) => m.AdminSchoolQuoteImageComponent,
@@ -1211,6 +1220,7 @@ const routes: Routes = [
       },
       {
         path: 'student-applications',
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./pages/admin-student-applications/admin-student-applications.component').then(
             (m) => m.AdminStudentApplicationsComponent,
@@ -1223,6 +1233,15 @@ const routes: Routes = [
         loadComponent: () =>
           import('./pages/admin-content-reviews/admin-content-reviews.component').then(
             (m) => m.AdminContentReviewsComponent,
+          ),
+      },
+      {
+        path: 'receiving-accounts',
+        data: { roles: ['admin', 'manager'] },
+        canActivate: [RoleGuard],
+        loadComponent: () =>
+          import('./pages/admin-receiving-accounts/admin-receiving-accounts.component').then(
+            (m) => m.AdminReceivingAccountsComponent,
           ),
       },
       {

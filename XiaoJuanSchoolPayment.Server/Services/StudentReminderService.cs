@@ -102,14 +102,16 @@ namespace XiaoJuanSchoolPayment.Server.Services
         var view = canRemindStudent ? published! : StudentApplicationsController.WorkingView(application);
         if (view.Status is CancelledStatus or OnHoldStatus) continue;
 
-        var fees = DueSoon(view, today)
-          .Where(fee => !sent.Contains((application.Id, FeeDueKind, FeeKey(fee))))
+        // The balance-week rule needs the start date; without one the fee due dates still drive reminders, as before.
+        var balance = BalanceDue(view, today);
+        var fees = (balance == null ? DueSoon(view, today) : balance.Concat(EarlierDueSoon(view, today, balance)))
+          .Where(fee => !sent.Contains((application.Id, FeeDueKind, FeeKey(fee, today))))
           .ToList();
         var departure = DepartureDue(view, today);
         if (departure != null && sent.Contains((application.Id, DepartureKind, DepartureKey(departure)))) departure = null;
         if (fees.Count == 0 && departure == null) continue;
 
-        foreach (var fee in fees) context.StudentReminderLogs.Add(Log(application.Id, FeeDueKind, FeeKey(fee)));
+        foreach (var fee in fees) context.StudentReminderLogs.Add(Log(application.Id, FeeDueKind, FeeKey(fee, today)));
         if (departure != null) context.StudentReminderLogs.Add(Log(application.Id, DepartureKind, DepartureKey(departure)));
 
         if (canRemindStudent)
@@ -150,6 +152,40 @@ namespace XiaoJuanSchoolPayment.Server.Services
         .ToList();
 
     /// <summary>
+    /// Balance reminders of the reminder week (BalanceDeadline.cs): every unpaid fee item, on each day from that Monday to Friday,
+    /// with the Friday as its due date. Empty outside the week, after the balance is paid, or once the student is at the school; null
+    /// when the start date is unknown, so the caller falls back to the fee due dates.
+    /// </summary>
+    public static IList<FeeReminder>? BalanceDue(StudentApplicationDTO view, DateTime today)
+    {
+      if (view.StartDate is not DateTime start) return null;
+      if (AlreadyThereStatuses.Contains(view.Status)) return [];
+      var (monday, friday) = BalanceDeadline.ReminderWeek(start, view.SchoolName);
+      if (today.Date < monday || today.Date > friday) return [];
+      return StudentApplicationsController.UnpaidFeeItems(view.FeeItems, view.Payments)
+        .Select(fee => new FeeReminder(CopyWithDueDate(fee.Item, friday), fee.Remaining, (friday - today.Date).Days, BalanceDeadline: true))
+        .ToList();
+    }
+
+    /// <summary>Fee items with their own due date before the balance week (a deposit, for example) keep their 7-day and 1-day reminders.</summary>
+    private static IEnumerable<FeeReminder> EarlierDueSoon(StudentApplicationDTO view, DateTime today, IList<FeeReminder> balance)
+    {
+      var monday = BalanceDeadline.ReminderWeek(view.StartDate!.Value, view.SchoolName).Monday;
+      var balanceKeys = balance.Select(fee => fee.Item.Key).ToHashSet();
+      return DueSoon(view, today).Where(fee => fee.Item.DueDate!.Value.Date < monday && !balanceKeys.Contains(fee.Item.Key));
+    }
+
+    private static StudentFeeItemDTO CopyWithDueDate(StudentFeeItemDTO item, DateTime dueDate) => new()
+    {
+      Key = item.Key,
+      Name = item.Name,
+      Amount = item.Amount,
+      CurrencyCode = item.CurrencyCode,
+      DueDate = dueDate,
+      Note = item.Note,
+    };
+
+    /// <summary>
     /// The course starts within <see cref="DepartureDays"/> days (not today or earlier) and requested documents
     /// are still missing or fees are unpaid; null otherwise, and for students who are already at the school.
     /// </summary>
@@ -173,8 +209,10 @@ namespace XiaoJuanSchoolPayment.Server.Services
 
     // Each key ends with its stage, so the first and the last reminder are recorded separately, and a changed
     // due date or start date is reminded again.
-    private static string FeeKey(FeeReminder fee) =>
-      Limit($"{fee.Item.DueDate:yyyy-MM-dd}:{Stage(fee.DaysLeft, FeeFinalDays)}:{fee.Item.Key}");
+    // A balance-week reminder is sent once a day, so its key holds the day.
+    private static string FeeKey(FeeReminder fee, DateTime today) => fee.BalanceDeadline
+      ? Limit($"balance:{today:yyyy-MM-dd}:{fee.Item.Key}")
+      : Limit($"{fee.Item.DueDate:yyyy-MM-dd}:{Stage(fee.DaysLeft, FeeFinalDays)}:{fee.Item.Key}");
 
     private static string DepartureKey(DepartureReminder departure) =>
       $"{departure.StartDate:yyyy-MM-dd}:{Stage(departure.DaysLeft, DepartureFinalDays)}";

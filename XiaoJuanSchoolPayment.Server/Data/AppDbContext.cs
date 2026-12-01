@@ -27,10 +27,19 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<SchoolCommissionPolicy> SchoolCommissionPolicies { get; set; }
     public DbSet<SchoolCommissionRoomBasis> SchoolCommissionRoomBases { get; set; }
     public DbSet<SchoolQuoteAccess> SchoolQuoteAccess { get; set; }
+    public DbSet<ChangeLogEntry> ChangeLogEntries { get; set; }
+    public DbSet<ReceivingAccount> ReceivingAccounts { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
       base.OnModelCreating(builder);
+
+      builder.Entity<ReceivingAccount>().HasIndex(x => x.Name).IsUnique();
+      builder.Entity<ChangeLogEntry>().HasIndex(x => new { x.EntityType, x.EntityId, x.ChangedAt });
+      builder.Entity<ChangeLogEntry>().HasIndex(x => new { x.StudentApplicationId, x.ChangedAt });
+
+      builder.Entity<StudentApplication>().HasIndex(x => x.ConsultantUserId);
+      builder.Entity<StudentApplication>().HasIndex(x => x.AssistantUserId);
 
       builder.Entity<SchoolQuoteAccess>(entity =>
       {

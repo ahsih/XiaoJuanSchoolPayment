@@ -29,3 +29,14 @@ Migrate the existing student records, and import the finance spreadsheet, only a
 ## Still open
 
 - The six open questions at the end of the requirement document.
+
+## Phase 0 built (2026-12-01, branch admin-phase0)
+
+- Employee types: `SchoolUser.IsAssistantConsultant` marks a 助理顾问 (Identity role stays Staff). `/admin/staff-permissions` switches 顾问 / 助理顾问 / 管理 and lets Admin deactivate or restore an employee (`SchoolUser.DeactivatedAt`): login is refused, the security stamp rotates and `JwtSecurityStamp.ValidateAsync` also rejects deactivated users. Admin accounts cannot be deactivated there.
+- Own students: `StudentApplication.ConsultantUserId` (主顾问) and `AssistantUserId` (助理顾问). `StudentOwnership` filters the list and every per-record endpoint for Staff; records linked to nobody stay visible to every employee until the data migration. A Staff create with no links links the creator; a Staff update cannot unlink. `/staff-permissions/directory` feeds the pickers. `ConsultantName` stays the student-facing consultant card.
+- Change log: `ChangeLogEntry` rows (who, when, field, old, new, reason) for record fields (school, statuses, dates, links, fees), payments (submit, edit, confirm, return, delete), employee type and status, quote switch and receiving accounts. Changing fee amounts requires a reason (`ChangeReason`). `GET /student-applications/{id}/change-log`; the record card has 修改记录.
+- Receiving accounts: `/admin/receiving-accounts` (管理), API `/finance/receiving-accounts` (new `/finance` proxy prefix). Once any active account exists, payments must pick one; a rename also renames the payments that use it.
+- Balance reminders: `Services/BalanceDeadline.cs` (rule above) drives the student reminder service when a start date is known: every unpaid fee item each day of the reminder week, Friday final warning about cancellation and the prepaid deposit; fee items due before that week keep their 7-day / 1-day reminders. The 4-week schools are CIA and names matching `OverseasMarkers`; extend that list when an overseas school is added to the database. `admin-home/admin-todo.ts` mirrors the rule for the to-do page and must change with it.
+- `/admin` is now 我的待办 (balance week and overdue, 14-day departures, returned payments, unsubmitted drafts, and for 管理 the review counts); the school list moved to `/admin/schools`.
+- Also: login errors stay on the login page, Chinese paginator labels (`config/zh-paginator-intl.ts`), 25 schools per page, and `guard/unsaved-changes.guard.ts` plus beforeunload on the school content editor, quote-image editor and student workbench.
+- Not done: native date inputs still follow the browser's language (a Chinese browser shows 2026/12/01); phase 1 (students and orders split, course and room pickers, quote to order).

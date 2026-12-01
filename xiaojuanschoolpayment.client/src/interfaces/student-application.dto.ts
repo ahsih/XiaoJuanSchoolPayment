@@ -176,6 +176,9 @@ export interface StudentApplicationDTO {
   feeSummaries?: StudentFeeSummaryDTO[];
   requestedDocuments?: StudentRequestedDocumentDTO[];
   consultantName?: string;
+  /** Employee accounts linked to the record (主顾问 and 助理顾问); never sent to students. */
+  consultantUserId?: string;
+  assistantUserId?: string;
   submissions?: StudentSubmissionDTO[];
 }
 
@@ -201,9 +204,23 @@ export interface CreateStudentApplicationDTO {
   feeItems: StudentFeeItemDTO[];
   requestedDocuments: StudentRequestedDocumentDTO[];
   consultantName?: string;
+  consultantUserId?: string;
+  assistantUserId?: string;
+}
+
+/** One row of a student record history (user decision 2026-11-30): who changed what, when, before and after, and why. */
+export interface ChangeLogEntryDTO {
+  field: string;
+  oldValue?: string;
+  newValue?: string;
+  reason?: string;
+  changedByName?: string;
+  changedAt: string;
 }
 
 export interface UpdateStudentApplicationDTO {
+  /** Required by the server when any fee amount changes. */
+  changeReason?: string;
   email?: string;
   phoneNumber?: string;
   enrollmentType: StudentEnrollmentType;
@@ -225,6 +242,8 @@ export interface UpdateStudentApplicationDTO {
   feeItems: StudentFeeItemDTO[];
   requestedDocuments: StudentRequestedDocumentDTO[];
   consultantName?: string;
+  consultantUserId?: string;
+  assistantUserId?: string;
 }
 
 export const STUDENT_APPLICATION_STATUSES = [

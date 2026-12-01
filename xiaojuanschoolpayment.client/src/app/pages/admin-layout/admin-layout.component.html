@@ -11,11 +11,11 @@
     <nav class="sidebar-navigation" aria-label="员工后台导航">
       <section class="nav-section">
         <p class="nav-label">学校管理</p>
-        <a
-          routerLink="/admin"
-          routerLinkActive="active"
-          [routerLinkActiveOptions]="{ exact: true }"
-        >
+        <a routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+          <mat-icon>checklist</mat-icon>
+          <span>我的待办</span>
+        </a>
+        <a routerLink="/admin/schools" routerLinkActive="active">
           <mat-icon>space_dashboard</mat-icon>
           <span>学校工作台</span>
         </a>
@@ -30,6 +30,14 @@
         <a *ngIf="isPublisher" routerLink="/admin/commission-policies" routerLinkActive="active">
           <mat-icon>lock</mat-icon>
           <span>内部佣金政策</span>
+        </a>
+      </section>
+
+      <section class="nav-section" *ngIf="isPublisher">
+        <p class="nav-label">财务</p>
+        <a routerLink="/admin/receiving-accounts" routerLinkActive="active">
+          <mat-icon>account_balance_wallet</mat-icon>
+          <span>收款账户</span>
         </a>
       </section>
 

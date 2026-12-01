@@ -1,0 +1,101 @@
+<div class="home-page">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">员工后台</span>
+      <h1>我的待办</h1>
+      <p>{{ today | date: 'yyyy-MM-dd' }} · {{ isPublisher ? '全部学生和待审核内容' : '只显示你负责或参与的学生' }}</p>
+    </div>
+    <a class="secondary-link" routerLink="/admin/schools"><mat-icon>apartment</mat-icon>学校工作台</a>
+  </header>
+
+  <p class="state" *ngIf="isLoading">正在整理待办…</p>
+  <p class="state error" *ngIf="loadError">学生档案读取失败，下面的待办可能不完整，请稍后刷新。</p>
+
+  <section class="summary" *ngIf="!isLoading" aria-label="待办概览">
+    <a class="tile" [class.alert]="overdueCount" routerLink="/admin/student-applications">
+      <mat-icon>payments</mat-icon>
+      <strong>{{ balance.length }}</strong><span>尾款提醒中<small *ngIf="overdueCount">其中 {{ overdueCount }} 个已逾期</small></span>
+    </a>
+    <a class="tile" routerLink="/admin/student-applications">
+      <mat-icon>flight_takeoff</mat-icon>
+      <strong>{{ departures.length }}</strong><span>14 天内出发，资料或费用未齐</span>
+    </a>
+    <a class="tile" *ngIf="!isPublisher" routerLink="/admin/student-applications">
+      <mat-icon>undo</mat-icon>
+      <strong>{{ returned.length + drafts.length }}</strong><span>被退回或未提交审核</span>
+    </a>
+    <a class="tile" *ngIf="isPublisher" routerLink="/admin/reviews">
+      <mat-icon>fact_check</mat-icon>
+      <strong>{{ reviewCount }}</strong><span>等待审核或确认到账</span>
+    </a>
+  </section>
+
+  <section class="empty" *ngIf="!isLoading && nothingToDo">
+    <mat-icon>task_alt</mat-icon>
+    <h2>今天没有待办</h2>
+    <p>尾款、出发前资料和待审核内容出现时会显示在这里。</p>
+  </section>
+
+  <section class="panel" *ngIf="isPublisher && reviewCount">
+    <h2><mat-icon>fact_check</mat-icon>等待你审核</h2>
+    <ul class="review-counts">
+      <li *ngIf="paymentReviews.length"><a routerLink="/admin/reviews">待确认到账的收款 <b>{{ paymentReviews.length }}</b></a></li>
+      <li *ngIf="studentReviews.length"><a routerLink="/admin/reviews">待发布的学生档案 <b>{{ studentReviews.length }}</b></a></li>
+      <li *ngIf="schoolReviews.length"><a routerLink="/admin/reviews">待发布的学校内容 <b>{{ schoolReviews.length }}</b></a></li>
+    </ul>
+  </section>
+
+  <section class="panel" *ngIf="balance.length">
+    <h2><mat-icon>payments</mat-icon>尾款提醒</h2>
+    <p class="rule">CIA 和菲律宾以外的学校开课前 4 周、其他菲律宾学校开课前 3 周，那一周周一到周五每天提醒学员；周五截止，逾期学校会取消学位并不退预付定金。</p>
+    <ol class="items">
+      <li *ngFor="let item of balance" [class.overdue]="item.overdue" [class.today]="item.daysLeft === 0">
+        <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: item.application.id }">
+          <span class="who"><strong>{{ item.application.studentName || '未填姓名' }}</strong><small>{{ item.application.schoolName }} · {{ item.application.startDate | date: 'yyyy-MM-dd' }} 入学</small></span>
+          <span class="amount"><ng-container *ngFor="let r of item.remaining; let last = last">{{ money(r.amount, r.currencyCode) }}<ng-container *ngIf="!last">；</ng-container></ng-container></span>
+          <span class="due"><b>{{ dueText(item) }}</b><small>截止 {{ item.deadline }}</small></span>
+        </a>
+      </li>
+    </ol>
+  </section>
+
+  <section class="panel" *ngIf="departures.length">
+    <h2><mat-icon>flight_takeoff</mat-icon>14 天内出发</h2>
+    <ol class="items">
+      <li *ngFor="let item of departures">
+        <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: item.application.id }">
+          <span class="who"><strong>{{ item.application.studentName || '未填姓名' }}</strong><small>{{ item.application.schoolName }} · {{ item.application.startDate | date: 'yyyy-MM-dd' }} 入学</small></span>
+          <span class="amount">{{ item.missingDocuments.length ? '缺：' + item.missingDocuments.join('、') : '' }}{{ item.missingDocuments.length && item.unpaid ? '；' : '' }}{{ item.unpaid ? '费用未付清' : '' }}</span>
+          <span class="due"><b>{{ item.daysLeft }} 天后开课</b></span>
+        </a>
+      </li>
+    </ol>
+  </section>
+
+  <section class="panel" *ngIf="returned.length">
+    <h2><mat-icon>undo</mat-icon>被退回的收款</h2>
+    <ol class="items">
+      <li *ngFor="let item of returned">
+        <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: item.application.id, paymentId: item.payment.id }">
+          <span class="who"><strong>{{ item.application.studentName || '未填姓名' }}</strong><small>{{ item.payment.paymentType }} · {{ money(item.payment.amount, item.payment.currencyCode) }}</small></span>
+          <span class="amount">{{ item.payment.reviewNote || '请按管理的说明修改后重新提交' }}</span>
+          <span class="due"><b>待修改</b></span>
+        </a>
+      </li>
+    </ol>
+  </section>
+
+  <section class="panel" *ngIf="drafts.length">
+    <h2><mat-icon>edit_note</mat-icon>还没提交审核的档案</h2>
+    <p class="rule">学员只能看到管理审核发布后的内容。</p>
+    <ol class="items">
+      <li *ngFor="let item of drafts">
+        <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: item.id }">
+          <span class="who"><strong>{{ item.studentName || '未填姓名' }}</strong><small>{{ item.schoolName }}</small></span>
+          <span class="amount">更新于 {{ item.lastUpdated | date: 'yyyy-MM-dd HH:mm' }}</span>
+          <span class="due"><b>草稿</b></span>
+        </a>
+      </li>
+    </ol>
+  </section>
+</div>

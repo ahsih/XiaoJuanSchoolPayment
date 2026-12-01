@@ -1493,3 +1493,15 @@ dd {
   .future-document-grid { grid-template-columns: 1fr 1fr; }
   .record-filter-panel { padding: 14px; }
 }
+
+/* Record history (user decision 2026-11-30). */
+.change-log-list { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.change-log-list li { padding: 10px 12px; border: 1px solid #e3e9e7; border-radius: 10px; background: #fafcfb; }
+.change-log-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; font-size: 13px; }
+.change-log-head span { color: #73817c; }
+.change-log-values { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; line-height: 1.55; }
+.change-log-values mat-icon { width: 16px; height: 16px; font-size: 16px; color: #8a9792; }
+.change-log-values .old { color: #8a5a4f; text-decoration: line-through; text-decoration-color: rgba(138, 90, 79, .45); }
+.change-log-values .new { color: #10233d; font-weight: 650; }
+.change-log-reason { margin: 6px 0 0; color: #5d6b66; font-size: 13px; }
+.change-reason { padding-top: 0; }

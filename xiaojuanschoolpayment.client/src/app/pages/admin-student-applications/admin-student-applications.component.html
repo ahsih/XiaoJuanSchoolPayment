@@ -210,7 +210,7 @@
       <div class="card-foot">
         <span><mat-icon>description</mat-icon>{{ application.documents.length }} 份资料</span>
         <span><mat-icon>payments</mat-icon>{{ paymentCount(application, 'Confirmed') }} 笔到账<span *ngIf="paymentCount(application, 'PendingReview')"> · {{ paymentCount(application, 'PendingReview') }} 笔待审核</span></span>
-        <span><mat-icon>support_agent</mat-icon>{{ application.consultantName || '未指定顾问' }}</span>
+        <span><mat-icon>support_agent</mat-icon>{{ employeeName(application.consultantUserId) || application.consultantName || '未指定顾问' }}<ng-container *ngIf="application.assistantUserId"> · 助理 {{ employeeName(application.assistantUserId) }}</ng-container></span>
         <span class="upload-alert" *ngIf="pendingUploads(application)"><mat-icon>upload_file</mat-icon>{{ pendingUploads(application) }} 份学员上传待确认</span>
         <span><mat-icon>schedule</mat-icon>更新于 {{ application.lastUpdated | date:'yyyy-MM-dd HH:mm' }}</span>
       </div>
@@ -219,6 +219,25 @@
         <summary>查看备注</summary>
         <p class="note" *ngIf="application.studentVisibleNotes"><strong>学生可见：</strong>{{ application.studentVisibleNotes }}</p>
         <p class="note internal" *ngIf="application.internalNotes"><strong>仅员工可见：</strong>{{ application.internalNotes }}</p>
+      </details>
+
+      <details class="notes-disclosure change-log" (toggle)="toggleChangeLog(application, $event)">
+        <summary>修改记录</summary>
+        <p class="note" *ngIf="changeLogs[application.id] === 'loading'">正在读取修改记录…</p>
+        <p class="note" *ngIf="changeLogs[application.id] === 'error'">修改记录读取失败，请稍后再试。</p>
+        <p class="note" *ngIf="changeLogOf(application.id).length === 0 && changeLogs[application.id] !== 'loading' && changeLogs[application.id] !== 'error'">还没有修改记录。</p>
+        <ol class="change-log-list" *ngIf="changeLogOf(application.id).length">
+          <li *ngFor="let entry of changeLogOf(application.id)">
+            <div class="change-log-head"><strong>{{ entry.field }}</strong><span>{{ entry.changedByName || '未知员工' }} · {{ entry.changedAt | date: 'yyyy-MM-dd HH:mm' }}</span></div>
+            <div class="change-log-values">
+              <span class="old" *ngIf="entry.oldValue">{{ entry.oldValue }}</span>
+              <mat-icon *ngIf="entry.oldValue && entry.newValue">arrow_forward</mat-icon>
+              <span class="new" *ngIf="entry.newValue">{{ entry.newValue }}</span>
+              <span class="old" *ngIf="!entry.newValue">（已删除）</span>
+            </div>
+            <p class="change-log-reason" *ngIf="entry.reason">原因：{{ entry.reason }}</p>
+          </li>
+        </ol>
       </details>
 
       <section class="review-panel" [class.pending]="application.reviewStatus === 'PendingReview'" [class.published]="application.reviewStatus === 'Published'">
@@ -447,10 +466,26 @@
       <section class="form-section">
         <div class="form-section-title"><b>3</b><span><strong>顾问、费用和学员资料</strong><small>发布后学员在学员中心看到负责顾问、应付费用和需要上传的资料</small></span></div>
         <div class="form-grid">
+          <mat-form-field appearance="outline">
+            <mat-label>负责顾问（员工账号）</mat-label>
+            <mat-select formControlName="consultantUserId">
+              <mat-option value="">{{ canPublish ? '暂不指定' : editingId ? '保持不变' : '我自己' }}</mat-option>
+              <mat-option *ngFor="let employee of leadEmployees" [value]="employee.userId">{{ employeeLabel(employee) }}</mat-option>
+            </mat-select>
+            <mat-hint>决定谁能看到这位学生；顾问只看自己负责的学生</mat-hint>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>助理顾问（员工账号）</mat-label>
+            <mat-select formControlName="assistantUserId">
+              <mat-option value="">无</mat-option>
+              <mat-option *ngFor="let employee of assistantEmployees" [value]="employee.userId">{{ employeeLabel(employee) }}</mat-option>
+            </mat-select>
+            <mat-hint>助理顾问只看自己参与的学生</mat-hint>
+          </mat-form-field>
           <mat-form-field appearance="outline" class="wide">
-            <mat-label>负责顾问</mat-label>
+            <mat-label>学员中心显示的顾问名片</mat-label>
             <mat-select formControlName="consultantName">
-              <mat-option value="">暂不指定</mat-option>
+              <mat-option value="">暂不显示</mat-option>
               <mat-option *ngFor="let name of consultantNames" [value]="name">{{ name }}</mat-option>
             </mat-select>
             <mat-hint>学员中心会显示这位顾问的头像和微信二维码</mat-hint>
@@ -542,6 +577,14 @@
           <span><mat-icon>flight</mat-icon>机票与行前资料</span>
         </div>
         <p>建立档案后，在学生卡片点击“资料与付款”即可按阶段上传；顾问提交、管理审核后，学生账号才能看到。</p>
+      </section>
+
+      <section class="form-section change-reason" *ngIf="editingId">
+        <mat-form-field appearance="outline" class="wide">
+          <mat-label>修改原因</mat-label>
+          <input matInput formControlName="changeReason" maxlength="500" placeholder="例如：学校调价、学生改为 12 周" />
+          <mat-hint>修改了应付费用时必须填写；会和修改前后的数值一起记入修改记录</mat-hint>
+        </mat-form-field>
       </section>
 
       <footer class="drawer-actions">
@@ -652,7 +695,16 @@
           <mat-form-field appearance="outline"><mat-label>币种</mat-label><mat-select formControlName="currencyCode"><mat-option *ngFor="let currency of paymentCurrencies" [value]="currency">{{ currency }}</mat-option></mat-select></mat-form-field>
           <mat-form-field appearance="outline"><mat-label>付款日期</mat-label><input matInput type="date" formControlName="paidAt" /></mat-form-field>
           <mat-form-field appearance="outline"><mat-label>付款方式</mat-label><mat-select formControlName="paymentMethod"><mat-option *ngFor="let method of paymentMethods" [value]="method">{{ method }}</mat-option></mat-select></mat-form-field>
-          <mat-form-field appearance="outline"><mat-label>收款账户（可选）</mat-label><input matInput formControlName="receivingAccount" placeholder="例如：公司对公账户／易娟支付宝" /></mat-form-field>
+          <mat-form-field appearance="outline" *ngIf="receivingAccountNames.length; else freeAccount">
+            <mat-label>收款账户</mat-label>
+            <mat-select formControlName="receivingAccount" required>
+              <mat-option *ngFor="let name of receivingAccountOptions" [value]="name">{{ name }}</mat-option>
+            </mat-select>
+            <mat-hint>账户列表由管理在“收款账户”里维护</mat-hint>
+          </mat-form-field>
+          <ng-template #freeAccount>
+            <mat-form-field appearance="outline"><mat-label>收款账户（可选）</mat-label><input matInput formControlName="receivingAccount" placeholder="管理设置收款账户后改为下拉选择" /></mat-form-field>
+          </ng-template>
           <mat-form-field appearance="outline"><mat-label>流水号／备注号（可选）</mat-label><input matInput formControlName="referenceNumber" /></mat-form-field>
           <mat-form-field appearance="outline" class="wide"><mat-label>顾问备注（可选）</mat-label><textarea matInput rows="2" formControlName="note" placeholder="例如：学生分两次支付，这是第一笔定金"></textarea></mat-form-field>
           <label class="file-picker payment-file">
