@@ -12,5 +12,14 @@
   ],
   "include": [
     "src/**/*.d.ts"
-  ]
+  ],
+  "angularCompilerOptions": {
+    // Angular's extended template checks (unneeded ?. and ??, uninvoked signals, *ngIf without its import, ...)
+    // only ever warn, reported nothing on this code, and took about 220 of the 280 seconds of type checking:
+    // the production server spent about 13 minutes of every deploy in `ng build` (2026-12-01). Template type
+    // errors (strictTemplates) are still checked and still stop the build.
+    "extendedDiagnostics": {
+      "defaultCategory": "suppress"
+    }
+  }
 }
