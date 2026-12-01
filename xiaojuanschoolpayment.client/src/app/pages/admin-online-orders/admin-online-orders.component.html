@@ -101,7 +101,7 @@
         </select>
       </label>
       <div class="wide splits">
-        <p class="hint">提成可以多人分，比例加起来要等于 100%。不填就按负责顾问一人计算。</p>
+        <p class="hint">提成可以多人分，比例加起来要等于 100%。没填提成比例的订单不进工资单，负责顾问自己拿也请填一行 100%。Jenny 不参与分配。</p>
         <div class="split" *ngFor="let split of draft.commissionSplits; let i = index">
           <select [(ngModel)]="split.userId" (ngModelChange)="changed()" [attr.aria-label]="'提成归属人 ' + (i + 1)">
             <option value="">选择员工</option>

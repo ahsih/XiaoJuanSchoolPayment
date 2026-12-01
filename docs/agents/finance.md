@@ -29,17 +29,20 @@ Migrate the existing student records, and import the finance spreadsheet, only a
 ## Phase 2 decisions (user decisions 2026-12-01)
 
 - Offline main-consultant commission = (student money received − school actual cost − referral fee − assistant commission) × the consultant's rate. Assistant commission and referral fee are deducted first for every consultant, Zoe included (her 60% applies to what is left). The final commission is settled only after the school balance has been paid, so recording school payments (original amount and actual yuan) moves into phase 2.
-- Staged payment (定金预发, 尾款补发, 不足冲回, 取消冲回) applies to Perrin and Lemon. Lemon's rate is 60% from November 2026 (was 50%). Zoe settles at irregular times: her commission accumulates until 管理 settles it.
-- Lisa's assistant amount rose from ¥300 to ¥400 per 4 weeks when she became a regular employee after 3 months; rates come from the rules table with effective dates.
-- Online partner courses: "student payment" (Lisa's 15%, the partner's 70% / 75%) is the yuan actually confirmed as received. 11 Talk orders record a course type, 固定课程 (70%) or 自由预约 (75%). Self-run course commission (deal price − purchased lessons × floor price) is split by the order's commission shares.
+- Staged payment (定金预发, 尾款补发, 不足冲回, 取消冲回) applies to Perrin and Lemon: prepayment = deposit received × rate, capped at the whole-order commission (Perrin ¥2,000 deposit → ¥1,020); after the school balance is paid, pay (whole-order commission − prepaid); a shortfall or a cancellation is taken back from later payroll, carried to the next month when one month is not enough. Lemon's rate is 60% from 2026-11 (was 50%).
+- Finance review 2026-12-01 (Jenny, in the shared doc): the rate is chosen by the deposit date, so prepayment and top-up use the same rate. Zoe gets no prepayment: her whole-order commission is computed once it is final and accumulates until she is settled, at irregular times. Referral fees count in the student's start month and are paid with the next month's payroll. Base pay: Jenny ¥16,000, Lisa and Iris ¥2,000 each, Lemon and Perrin none.
+- Assistant amounts per 4 weeks (rules table, effective dates): Lisa ¥300 from 2026-04-01, ¥400 from 2026-07-01 (regular after 3 months); Iris ¥300 from 2026-08-01, ¥400 from 2026-11-01.
+- Online partner courses: "student payment" (the partner's 70% / 75%) is the yuan actually confirmed as received. 11 Talk orders record a course type, 固定课程 (70%) or 自由预约 (75%). Self-run course commission = deal price − purchased lessons × floor price; bonus lessons do not reduce it. Commission shares must add up to 100%; an order without shares does not enter payroll; each share is rounded to 0.01 with the remainder to the first person; Jenny takes no share; refunds and cancellations are taken back in the same shares. Agency orders (e.g. 优启思达's renewals) carry no internal commission.
 - Reminders stay on the mini program and email; no SMS.
 - Only Admin (the owner) can unlock a paid payroll month; differences go into the next month's payroll.
 - Every person in the rules (Jenny, Lemon, Perrin, Zoe, Lisa, Iris) needs an employee account before phase 2 goes live; the owner invites Zoe.
+- Go-live (finance review): import the 2026-12-01 spreadsheet (285 offline orders including LX-0218 and LX-0219, 129 online, 559 ledger rows, 14 balances) with original numbers, so new numbers continue at LX-0220, OL-0130 and LS-00561; also import the 629 open items of 问题明细 into the to-do list; stop today's daily balance reminder to the consultants' group so it is not sent twice.
 
 ## Still open
 
-- Which date decides the rate of an order when a rate changes (Lemon 60% from November, Lisa ¥400): the deposit date, the student's start date or the settlement month.
-- Whether Zoe's offline commission is also staged, or paid in one amount whenever she is settled.
+- Balance deadline and reminder cadence: finance (Jenny) asks for CIA 4 weeks, UK 1 month, every other school (Ireland, Malaysia included) 3 weeks, with a first reminder on the deadline week's Monday, another on Friday, then daily including weekends until paid, cancelled or started, late enrolments from the enrolment day, and red 已逾期 only from the next Monday. This differs from the owner's decision above (CIA and every school outside the Philippines 4 weeks, daily Monday to Friday, Friday the final warning); the owner decides.
+- Whether assistants earn on online partner courses (the requirement document's Lisa 15% / Iris none conflicts with what finance remembers).
+- Whether Lemon's 60% also applies to online partner courses (still 50% in the requirement document).
 - The 财务规则.md and 待办.md rule files mentioned in the requirement document were not received; phase 2 follows the requirement document until they are.
 
 ## Phase 0 built (2026-12-01, branch admin-phase0)
