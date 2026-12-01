@@ -132,7 +132,7 @@
     <ng-container *ngIf="sheet.plans.length > 6; else compareTable">
       <p class="scroll-hint"><mat-icon>format_list_numbered</mat-icon>共 {{ sheet.plans.length }} 所学校，按学校费用从低到高排列，点开可看各校费用明细</p>
       <div class="rank-list">
-        <div class="rank-head" aria-hidden="true"><span>学校</span><span>课程 · 课程安排 · 住宿</span><span>学校费用合计</span><span>到校学杂费</span></div>
+        <div class="rank-head" aria-hidden="true"><span>学校</span><span>课程 · 课程安排 · 住宿</span><span>学校费用合计</span><span>到校学杂费（预计）</span></div>
         <details class="rank-row" *ngFor="let entry of summaries; trackBy: trackSummary">
           <summary>
             <span class="rank-school">
@@ -154,7 +154,7 @@
                 <em *ngIf="entry.diff">{{ entry.diff }}</em>
               </ng-container>
             </span>
-            <span class="rank-local" [attr.data-label]="'到校学杂费'">
+            <span class="rank-local" [attr.data-label]="'到校学杂费（预计）'">
               <ng-container *ngIf="!entry.error; else rankMissing">
                 <strong>{{ entry.local.value }}</strong>
                 <small>{{ entry.local.sub }}</small>
