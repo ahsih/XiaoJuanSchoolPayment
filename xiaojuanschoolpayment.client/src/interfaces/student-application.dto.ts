@@ -268,7 +268,7 @@ export const STUDENT_APPLICATION_STATUSES = [
   '行前准备',
   '已入学',
   '已完成',
-  '保留/延期',
+  '保留',
   '已取消',
 ] as const;
 

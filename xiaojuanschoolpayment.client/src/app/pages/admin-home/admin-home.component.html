@@ -95,6 +95,19 @@
     </ol>
   </section>
 
+  <section class="panel" *ngIf="holds.length">
+    <h2><mat-icon>pause_circle</mat-icon>保留快到期</h2>
+    <ol class="items">
+      <li *ngFor="let item of holds">
+        <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: item.application.id }">
+          <span class="who"><strong>{{ item.application.studentName || '未填姓名' }}</strong><small>{{ item.application.schoolName }}{{ item.application.order?.orderNumber ? ' · ' + item.application.order?.orderNumber : '' }}</small></span>
+          <span class="amount">{{ item.holdUntil ? '保留至 ' + item.holdUntil : '还没有填保留到期日' }}</span>
+          <span class="due"><b>{{ item.daysLeft == null ? '请补日期' : item.daysLeft < 0 ? '已过期 ' + (-item.daysLeft) + ' 天' : item.daysLeft + ' 天后到期' }}</b></span>
+        </a>
+      </li>
+    </ol>
+  </section>
+
   <section class="panel" *ngIf="returned.length">
     <h2><mat-icon>undo</mat-icon>被退回的收款</h2>
     <ol class="items">

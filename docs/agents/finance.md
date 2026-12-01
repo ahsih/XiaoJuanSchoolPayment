@@ -123,3 +123,10 @@ Finance kept the spreadsheet with these rules; they are kept outside the reposit
 - Course and room rows: see the school library line above (courses and rooms from the school, Saturday end dates).
 - Owner-only 仅内部 files: 47 school-library checks include 管理, 主顾问 and 助理顾问 being unable to list, open, upload, approve or switch them.
 - Verified locally 2026-12-01: 30 API checks for this round (required fields, Saturday end dates, status mapping and the 合同已签 merge both ways, document permissions, referral code and automatic referrer, 推荐费 months, paid marking and the to-do count), plus the earlier school-library (40) and invoice/ledger (22) suites; desktop and 390 px layouts of the editor, the 推荐费 page and the 学生档案 button.
+
+## Order categories (user decisions 2026-12-01, branch order-categories)
+
+- **Status chips on 报名订单**, each order in exactly one: 已报名未入学 (every status before 已入学), 在读 (已入学), 已结课 (已完成), 保留, 已取消. The status 保留/延期 is renamed 保留 (migration `AddOrderHoldUntil`; the server still maps the old name).
+- **保留** has an expiry, `HoldUntil`: the deposit is kept at most one year, so an empty date means one year from today and a later date is refused. The home to-do list shows holds ending within 30 days, past their date, or without a date.
+- **改期 is not a status.** Moving an existing 入学日期 needs a reason (修改原因) and is a row in the change log; the order shows 改期过 and stays 已报名未入学.
+- **按月查看** (`GET /student-applications/monthly?month=yyyy-MM`, same visibility as the order list): 本月报名 = first confirmed student payment in the month (user decision: the deposit date, not 合同已签; same rule as the performance board), 本月入学 = start date, 本月已收款 = confirmed payments (CNY from the ledger row, or the amount when paid in CNY), 本月代收款 = 学校代收学生款 ledger rows, 本月改期 = start-date changes in the change log, 本月取消 = cancellation date. Rows marked 【日期待补】 count in no month, and an imported cancellation without a date counts in no month either.

@@ -39,7 +39,7 @@ import { SIDA_PHILIPPINES_CONSULTANTS } from '../../components/sida-consultants'
 import { StaffPermissionService } from '../../../services/staff-permission.service';
 import { ReceivingAccountService } from '../../../services/receiving-account.service';
 import { EMPLOYEE_TYPE_LABELS, EmployeeDirectoryEntryDTO } from '../../../interfaces/staff-permission.dto';
-import { ORDER_COUNTRIES, SaveStudentProfileDTO, StudentOrderFieldsDTO, StudentProfileDTO, profileDisplayName } from '../../../interfaces/student-order.dto';
+import { ORDER_COUNTRIES, OrderMonthCategoryDTO, OrderMonthSummaryDTO, SaveStudentProfileDTO, StudentOrderFieldsDTO, StudentProfileDTO, profileDisplayName } from '../../../interfaces/student-order.dto';
 import { CnyRates, FinanceService } from '../../../services/finance.service';
 import { SchoolContentService } from '../../../services/school-content.service';
 import { takeQuoteOrderDraft } from '../../../services/quote-order-draft';
@@ -150,7 +150,11 @@ export class AdminStudentApplicationsComponent implements OnInit {
   editingHasStudentAccount = false;
   activeFilter: StudentWorkbenchFilter = 'all';
   recordStateFilter: StudentRecordStateFilter = 'all';
-  registrationMonthFilter = '';
+  /** 订单按月查看: the month shown (yyyy-MM), its summary, and the monthly category picked as a filter. */
+  summaryMonth = new Date().toISOString().slice(0, 7);
+  monthSummary: OrderMonthSummaryDTO | null = null;
+  monthCategory: OrderMonthCategoryDTO['key'] | '' = '';
+  private rescheduledIds = new Set<string>();
   schoolFilter = '';
   visaFilter: StudentVisaFilter = 'all';
 
@@ -200,6 +204,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       referralFee: [null as number | null, Validators.min(0)],
       referralFeePaid: [false],
       cancelReason: [''],
+      holdUntil: [''],
     }),
   });
 
@@ -234,6 +239,17 @@ export class AdminStudentApplicationsComponent implements OnInit {
 
   get isCancelling(): boolean {
     return this.applicationForm.controls.status.value === '已取消';
+  }
+
+  get isHolding(): boolean {
+    return this.applicationForm.controls.status.value === '保留';
+  }
+
+  /** 保留 keeps the deposit at most one year: the latest allowed 保留到期日. */
+  get holdUntilMax(): string {
+    const date = new Date();
+    date.setFullYear(date.getFullYear() + 1);
+    return this.localDate(date);
   }
 
   get profilePrefill(): Partial<SaveStudentProfileDTO> {
@@ -350,6 +366,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       referralFee: hasFee ? Number(order.referralFee) : undefined,
       referralFeePaid: hasFee && !!order.referralFeePaid,
       cancelReason: this.isCancelling ? order.cancelReason?.trim() || undefined : undefined,
+      holdUntil: this.isHolding ? order.holdUntil || undefined : undefined,
     };
   }
 
@@ -816,6 +833,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.applicationService.getAll(this.search.trim()).subscribe({
       next: (applications) => {
         this.applications = applications ?? [];
+        this.loadMonthSummary();
         if (this.selectedApplication) {
           this.selectedApplication = this.applications.find((x) => x.id === this.selectedApplication?.id) ?? null;
         }
@@ -851,7 +869,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       if (this.activeFilter === 'due-soon' && !this.isDueSoon(application)) return false;
       if (this.activeFilter === 'departing' && !this.isDepartingUnready(application)) return false;
       if (!this.matchesRecordState(application, this.recordStateFilter)) return false;
-      if (this.registrationMonthFilter && this.registrationMonth(application) !== this.registrationMonthFilter) return false;
+      if (this.monthCategory && !this.monthCategoryIds.has(application.id)) return false;
       if (this.schoolFilter && application.schoolId !== this.schoolFilter) return false;
       if (!this.matchesVisaFilter(application, this.visaFilter)) return false;
       if (!query) return true;
@@ -870,9 +888,43 @@ export class AdminStudentApplicationsComponent implements OnInit {
     });
   }
 
-  get registrationMonthOptions(): string[] {
-    return [...new Set(this.applications.map((application) => this.registrationMonth(application)).filter(Boolean))]
-      .sort((a, b) => b.localeCompare(a));
+  loadMonthSummary(): void {
+    if (!/^\d{4}-\d{2}$/.test(this.summaryMonth)) return;
+    this.applicationService.getMonthlySummary(this.summaryMonth).subscribe({
+      next: (summary) => {
+        this.monthSummary = summary;
+        this.rescheduledIds = new Set(summary.rescheduledOrderIds);
+        this.monthCategoryIdsCache = null;
+      },
+      error: () => (this.monthSummary = null),
+    });
+  }
+
+  setMonthCategory(key: OrderMonthCategoryDTO['key']): void {
+    this.monthCategory = this.monthCategory === key ? '' : key;
+    this.monthCategoryIdsCache = null;
+  }
+
+  trackMonthCategory(_: number, category: OrderMonthCategoryDTO): string {
+    return category.key;
+  }
+
+  wasRescheduled(application: StudentApplicationDTO): boolean {
+    return this.rescheduledIds.has(application.id);
+  }
+
+  monthCategoryAmount(category: OrderMonthCategoryDTO): string {
+    const amount = `¥${(category.cnyAmount ?? 0).toLocaleString('zh-CN', { maximumFractionDigits: 2 })}`;
+    return category.missingCnyItems ? `${amount}（另有 ${category.missingCnyItems} 笔外币未折算）` : amount;
+  }
+
+  private monthCategoryIdsCache: Set<string> | null = null;
+  private get monthCategoryIds(): Set<string> {
+    if (!this.monthCategoryIdsCache) {
+      const category = this.monthSummary?.categories.find((item) => item.key === this.monthCategory);
+      this.monthCategoryIdsCache = new Set(category?.orderIds ?? []);
+    }
+    return this.monthCategoryIdsCache;
   }
 
   // Built once per loaded list: new option objects on every check make mat-select rebuild its options forever and freeze the page.
@@ -892,7 +944,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   private schoolOptionsCache: Array<{ id: string; name: string }> = [];
 
   get hasRecordFilters(): boolean {
-    return this.activeFilter !== 'all' || this.recordStateFilter !== 'all' || !!this.registrationMonthFilter || !!this.schoolFilter || this.visaFilter !== 'all' || !!this.search;
+    return this.activeFilter !== 'all' || this.recordStateFilter !== 'all' || !!this.monthCategory || !!this.schoolFilter || this.visaFilter !== 'all' || !!this.search;
   }
 
   get draftCount(): number {
@@ -943,7 +995,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   private feesDueSoon(application: StudentApplicationDTO): StudentFeeSummaryDTO[] {
-    if (['已取消', '保留/延期'].includes(application.status)) return [];
+    if (['已取消', '保留'].includes(application.status)) return [];
     const limit = this.daysFromToday(7);
     return this.feeSummaries(application)
       .filter((summary) => summary.remaining > 0 && !!summary.nextDueDate && summary.nextDueDate.slice(0, 10) <= limit);
@@ -951,7 +1003,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
 
   /** The course starts within 14 days and requested documents are missing or fees are unpaid. */
   isDepartingUnready(application: StudentApplicationDTO): boolean {
-    if (['已取消', '已入学', '已完成', '保留/延期'].includes(application.status)) return false;
+    if (['已取消', '已入学', '已完成', '保留'].includes(application.status)) return false;
     const start = application.startDate?.slice(0, 10);
     if (!start || start < this.todayInput() || start > this.daysFromToday(14)) return false;
     return this.missingRequests(application).length > 0 || this.feeSummaries(application).some((summary) => summary.remaining > 0);
@@ -1067,7 +1119,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
   resetFilters(): void {
     this.activeFilter = 'all';
     this.recordStateFilter = 'all';
-    this.registrationMonthFilter = '';
+    this.monthCategory = '';
+    this.monthCategoryIdsCache = null;
     this.schoolFilter = '';
     this.visaFilter = 'all';
     this.search = '';
@@ -1219,6 +1272,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       referralFee: order.referralFee ?? null,
       referralFeePaid: !!order.referralFeePaid,
       cancelReason: order.cancelReason ?? '',
+      holdUntil: order.holdUntil?.slice(0, 10) ?? '',
     }, { emitEvent: false });
     this.editingOrderNumber = order.orderNumber ?? '';
     this.profileLabel = order.studentProfileName ?? '';
@@ -1627,16 +1681,13 @@ export class AdminStudentApplicationsComponent implements OnInit {
     return this.localDate(new Date());
   }
 
-  private registrationMonth(application: StudentApplicationDTO): string {
-    return (application.enrollmentDate || application.createdAt || '').slice(0, 7);
-  }
-
   private matchesRecordState(application: StudentApplicationDTO, filter: StudentRecordStateFilter): boolean {
     if (filter === 'all') return true;
-    if (filter === 'enrolled') return ['已入学', '已完成'].includes(application.status);
-    if (filter === 'on-hold') return application.status === '保留/延期';
+    if (filter === 'studying') return application.status === '已入学';
+    if (filter === 'finished') return application.status === '已完成';
+    if (filter === 'on-hold') return application.status === '保留';
     if (filter === 'cancelled') return application.status === '已取消';
-    return !['已入学', '已完成', '保留/延期', '已取消'].includes(application.status);
+    return !['已入学', '已完成', '保留', '已取消'].includes(application.status);
   }
 
   private matchesVisaFilter(application: StudentApplicationDTO, filter: StudentVisaFilter): boolean {
@@ -1700,7 +1751,7 @@ type StudentRequestFormGroup = FormGroup<{
   documentType: FormControl<string>;
   note: FormControl<string>;
 }>;
-type StudentRecordStateFilter = 'all' | 'not-enrolled' | 'enrolled' | 'on-hold' | 'cancelled';
+type StudentRecordStateFilter = 'all' | 'not-enrolled' | 'studying' | 'finished' | 'on-hold' | 'cancelled';
 type StudentVisaFilter = 'all' | 'not-started' | 'in-progress' | 'approved' | 'not-required' | 'rework';
 
 type StudentMemberFormGroup = FormGroup<{

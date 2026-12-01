@@ -9,7 +9,7 @@ const OVERSEAS_MARKERS = [
   '英国', '爱尔兰', '新加坡', '加拿大', '美国', '澳大利亚', '新西兰', '马耳他',
   'burlington', 'st giles', 'atc', 'emerald', 'canadian education', 'singapore', 'dublin', 'london',
 ];
-const INACTIVE_STATUSES = ['已取消', '保留/延期'];
+const INACTIVE_STATUSES = ['已取消', '保留'];
 const AT_SCHOOL_STATUSES = ['已入学', '已完成'];
 
 /** Parses yyyy-MM-dd (or an ISO date-time) as a local calendar date. */
@@ -109,4 +109,31 @@ export function returnedPayments(applications: StudentApplicationDTO[]) {
 /** Drafts that were never submitted for review (a 顾问's work is not visible to the student until 管理 publishes it). */
 export function unsubmittedDrafts(applications: StudentApplicationDTO[]): StudentApplicationDTO[] {
   return applications.filter((application) => application.reviewStatus === 'Draft' && !INACTIVE_STATUSES.includes(application.status));
+}
+
+export interface HoldTodo {
+  application: StudentApplicationDTO;
+  /** Empty when the 保留 has no expiry date yet. */
+  holdUntil?: string;
+  daysLeft?: number;
+}
+
+/**
+ * 保留 orders that need a call (user decision 2026-12-01): the deposit is kept at most one year, so a hold ending within 30 days, one
+ * already past its date, or one without an expiry date comes up here.
+ */
+export function holdTodos(applications: StudentApplicationDTO[], today: Date): HoldTodo[] {
+  const day = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const result: HoldTodo[] = [];
+  for (const application of applications) {
+    if (application.status !== '保留') continue;
+    const holdUntil = application.order?.holdUntil?.slice(0, 10);
+    if (!holdUntil) {
+      result.push({ application });
+      continue;
+    }
+    const daysLeft = Math.round((parseDay(holdUntil).getTime() - day.getTime()) / 86_400_000);
+    if (daysLeft <= 30) result.push({ application, holdUntil, daysLeft });
+  }
+  return result.sort((a, b) => (a.daysLeft ?? -Infinity) - (b.daysLeft ?? -Infinity));
 }

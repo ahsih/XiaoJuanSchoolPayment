@@ -30,6 +30,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? CancelReason { get; set; }
     /// <summary>Read-only.</summary>
     public DateTime? CancelledAt { get; set; }
+    /// <summary>保留 until (status 保留 only); empty when saving 保留 means one year from today.</summary>
+    public DateTime? HoldUntil { get; set; }
     /// <summary>Read-only: date of the first confirmed student payment (the order counts as a deal in that month).</summary>
     public DateTime? DealDate { get; set; }
     /// <summary>Read-only here (set through /school-library/applications/{id}): 合同已签, who and when, and the order's campus.</summary>

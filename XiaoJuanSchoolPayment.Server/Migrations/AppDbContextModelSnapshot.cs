@@ -1848,6 +1848,9 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.Property<string>("FeeItemsJson")
                         .HasColumnType("longtext");
 
+                    b.Property<DateTime?>("HoldUntil")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("InternalNotes")
                         .HasMaxLength(2000)
                         .HasColumnType("varchar(2000)");

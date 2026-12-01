@@ -1,6 +1,7 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { OrderMonthSummaryDTO } from '../interfaces/student-order.dto';
 import {
   ChangeLogEntryDTO,
   CreateStudentApplicationDTO,
@@ -46,6 +47,11 @@ export class StudentApplicationService {
   }
 
   /** The record history, newest first. */
+  /** 订单按月查看: 本月报名 (first confirmed payment), 入学, 已收款, 代收款, 改期 and 取消, plus every order ever rescheduled. */
+  getMonthlySummary(month: string): Observable<OrderMonthSummaryDTO> {
+    return this.http.get<OrderMonthSummaryDTO>(`${this.apiUrl}/monthly`, { headers: this.authHeaders(), params: { month } });
+  }
+
   getChangeLog(id: string): Observable<ChangeLogEntryDTO[]> {
     return this.http.get<ChangeLogEntryDTO[]>(`${this.apiUrl}/${id}/change-log`, { headers: this.authHeaders() });
   }
