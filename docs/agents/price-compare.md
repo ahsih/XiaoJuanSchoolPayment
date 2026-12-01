@@ -2,6 +2,17 @@
 
 Moved verbatim from AGENTS.md on 2026-11-26 to keep that file small. Record new decisions about this topic here; AGENTS.md holds only rules that apply to every task.
 
+## Up to ten schools (user decision 2026-12-01)
+
+A student may compare up to ten schools (`maxSchools = 10`; unlimited was turned down because the list and image stop being readable and the image gets too long for WeChat). Two or three schools keep the side-by-side table and image unchanged. Seven to ten schools:
+- the web shows a ranked list instead of the table (`.rank-list` in the page template): one line per school (school, course and room, school fee total with its difference, local fees), cheapest school fee first, each line opening to all its rows; on phones each line becomes a small card. The data comes from `planCompareSummaries` in `plan-compare-sheet.ts`, which shares `planCompareRanking` with the image;
+- the image's 02 cards sit two per row (`PLAN_COMPARE_TWO_UP_FROM = 7` in the list renderer), so ten schools are about 3,650px long.
+
+From four schools on:
+- four to six: the web table keeps about 190px per school and scrolls sideways under a fixed label column (`.many-schools` in `school-compare-page.component.css`; the shared `plan-compare-table` component itself is unchanged, so the school pages' 方案对比 stay as they are);
+- the image is a long list instead of columns (`components/plan-compare/plan-compare-list-renderer.ts`): 01 费用一览 with one line per school ranked by school fee (`PlanCompareColumn.sortValue`, in the currency of the 学校费用差价 row), 02 one card per school with every row, 03 notes. `QuoteImageDownloadButtonComponent` picks it when a sheet has more than `PLAN_COMPARE_MAX_COLUMNS` (3) plans; the school pages' 方案对比 never exceed three, so their images are unaffected (checked pixel for pixel on 2026-12-01 when the title card moved into `drawPlanCompareTitleCard`).
+- Test: `school-compare-image.spec.ts` (ranking and the list image).
+
 ## Clark batch (2026-12-01)
 
 Added the Clark schools on the shared template: CIP (`cip.ts`), HELP Clark (`help-clark.ts`), HANA (`hana.ts`) and WE Academy (`we.ts`). HANA quotes only 2026 arrivals until its 2027 prices exist, and the comparison sets `bigPromoChosen = false` as HANA's own 方案对比 does (standard prices, not the 付4周读8周 offer). EG, Talk and AELC are not on the shared template and are not compared.

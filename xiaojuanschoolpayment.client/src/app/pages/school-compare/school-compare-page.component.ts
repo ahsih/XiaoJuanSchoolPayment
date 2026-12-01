@@ -13,7 +13,7 @@ import { connectQuoteRates } from '../../../services/quote-exchange-rates';
 import { SchoolContentService } from '../../../services/school-content.service';
 import { SchoolService } from '../../../services/school.service';
 import { PlanCompareTableComponent } from '../../components/plan-compare/plan-compare-table.component';
-import type { PlanCompareSheet } from '../../components/plan-compare/plan-compare-sheet';
+import { planCompareSummaries, type PlanCompareSheet, type PlanCompareSummary } from '../../components/plan-compare/plan-compare-sheet';
 import { buildPhilippinesDetailedQuote } from '../../components/philippines-quote-image-data';
 import { QuoteImageDownloadButtonComponent } from '../../components/quote-image-download-button.component';
 import type { QuoteImageCardData } from '../../components/quote-image-types';
@@ -77,6 +77,11 @@ export class SchoolComparePageComponent implements OnInit {
   }
 
   get sheet(): PlanCompareSheet { return this.comparison.sheet; }
+
+  /** The ranked list shown instead of the table for seven to ten schools. */
+  get summaries(): PlanCompareSummary[] { return planCompareSummaries(this.sheet); }
+
+  trackSummary(_index: number, summary: PlanCompareSummary): string { return summary.tag; }
 
   get cityGroups() { return this.comparison.schoolsByCity(this.activeCountry); }
 
