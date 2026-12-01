@@ -26,10 +26,18 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<SchoolContentRevision> SchoolContentRevisions { get; set; }
     public DbSet<SchoolCommissionPolicy> SchoolCommissionPolicies { get; set; }
     public DbSet<SchoolCommissionRoomBasis> SchoolCommissionRoomBases { get; set; }
+    public DbSet<SchoolQuoteAccess> SchoolQuoteAccess { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
       base.OnModelCreating(builder);
+
+      builder.Entity<SchoolQuoteAccess>(entity =>
+      {
+        entity.HasKey(x => x.PagePath);
+        entity.Property(x => x.PagePath).HasMaxLength(200);
+        entity.Property(x => x.UpdatedBy).HasMaxLength(256);
+      });
 
       builder.Entity<StudentApplication>()
         .HasOne(x => x.StudentUser)

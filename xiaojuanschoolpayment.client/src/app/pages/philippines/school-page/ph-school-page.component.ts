@@ -26,6 +26,7 @@ import { SchoolDTO } from '../../../../interfaces/school.dto';
 import { ExchangeRateService } from '../../../../services/exchange-rate.service';
 import { SchoolService } from '../../../../services/school.service';
 import { SchoolContentService } from '../../../../services/school-content.service';
+import { QuotePageAccess, SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 import { ExpandableImageComponent } from '../../../components/expandable-image.component';
 import { QuoteImageDownloadButtonComponent } from '../../../components/quote-image-download-button.component';
 import { SchoolQuotePlanComponent } from '../../../components/school-quote-plan.component';
@@ -159,6 +160,12 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   protected readonly schoolService = inject(SchoolService);
   private readonly schoolContentService = inject(SchoolContentService);
   private readonly route = inject(ActivatedRoute);
+  private readonly quoteAccessService = inject(SchoolQuoteAccessService);
+  /**
+   * The page's quote switch in /admin/school-quotes (user decision 2026-11-30). Public until the browser has read it,
+   * so prerendered pages and every page without a stored switch keep the calculator exactly as before.
+   */
+  quoteAccess: QuotePageAccess = { employeeOnly: false, visible: true };
   private readonly defaultContentConfig = this.profile.defaultContent();
   quoteImageSettings: CiaQuoteImageSettings = this.defaultContentConfig.quoteImageSettings;
 
@@ -738,6 +745,12 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
     this.applySessionPreview();
     this.loadPricingFromDatabase();
     this.loadGalleryFromDatabase();
+    this.loadQuoteAccess();
+  }
+
+  private loadQuoteAccess(): void {
+    if (typeof window === 'undefined' || this.isEditorPreview) return;
+    this.quoteAccessService.pageAccess(window.location.pathname).subscribe(access => (this.quoteAccess = access));
   }
 
   ngAfterViewInit(): void {

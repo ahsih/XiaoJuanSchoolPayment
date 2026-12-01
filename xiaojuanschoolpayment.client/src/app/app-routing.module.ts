@@ -1189,6 +1189,13 @@ const routes: Routes = [
           ),
       },
       {
+        path: 'school-quotes',
+        loadComponent: () =>
+          import('./pages/admin-school-quotes/admin-school-quotes.component').then(
+            (m) => m.AdminSchoolQuotesComponent,
+          ),
+      },
+      {
         path: 'school-quote-image',
         loadComponent: () =>
           import('./pages/admin-school-quote-image/admin-school-quote-image.component').then(
