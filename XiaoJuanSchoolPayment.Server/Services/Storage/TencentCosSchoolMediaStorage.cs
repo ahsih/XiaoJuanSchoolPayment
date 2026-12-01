@@ -48,6 +48,33 @@ public sealed class TencentCosSchoolMediaStorage : ISchoolMediaStorage
   public string BuildObjectKey(Guid schoolId, string storedFileName) =>
     $"{_normalizedPrefix}/schools/{schoolId:N}/{storedFileName}";
 
+  public string BuildLibraryObjectKey(Guid schoolId, string storedFileName)
+  {
+    var prefix = _options.LibraryKeyPrefix.Trim().Trim('/');
+    if (string.IsNullOrWhiteSpace(prefix)) prefix = $"{_normalizedPrefix}/library";
+    return $"{prefix}/schools/{schoolId:N}/{storedFileName}";
+  }
+
+  public async Task UploadPrivateAsync(
+    string objectKey,
+    Stream content,
+    long contentLength,
+    string contentType,
+    CancellationToken cancellationToken)
+  {
+    var client = GetClient();
+    var request = new PutObjectRequest(_options.Bucket, objectKey, content, 0, contentLength);
+    request.SetRequestHeader("Content-Type", contentType);
+    request.SetRequestHeader("Cache-Control", "private, no-store");
+    if (_options.UseServerSideEncryption)
+    {
+      request.SetCosServerSideEncryption();
+    }
+
+    using var cancellationRegistration = cancellationToken.Register(() => client.Cancel(request));
+    await client.ExecuteAsync<PutObjectResult>(request).WaitAsync(cancellationToken);
+  }
+
   public bool IsCosObjectKey(string path)
   {
     if (string.IsNullOrWhiteSpace(path)) return false;

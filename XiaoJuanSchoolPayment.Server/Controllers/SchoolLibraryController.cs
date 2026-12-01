@@ -1,0 +1,820 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Net.Http.Headers;
+using XiaoJuanSchoolPayment.Server.Data;
+using XiaoJuanSchoolPayment.Server.Data.DTO;
+using XiaoJuanSchoolPayment.Server.Data.Models;
+using XiaoJuanSchoolPayment.Server.Interface;
+using XiaoJuanSchoolPayment.Server.Services;
+
+namespace XiaoJuanSchoolPayment.Server.Controllers
+{
+  /// <summary>
+  /// School file library (user decisions 2026-12-01, docs/agents/school-library.md). Every employee uploads; each upload is
+  /// reviewed once by a 主顾问 or 管理; approved 学生可见 files reach a student through 合同已签 on the order or by hand.
+  /// </summary>
+  [ApiController]
+  [Authorize]
+  [Route("school-library")]
+  public class SchoolLibraryController : ControllerBase
+  {
+    private const string Employees = "Admin,Manager,Staff";
+
+    private readonly AppDbContext _context;
+    private readonly UserManager<SchoolUser> _userManager;
+    private readonly IStaffPermissionService _permissions;
+    private readonly SchoolLibraryService _library;
+    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IStudentNotifications _notifications;
+
+    public SchoolLibraryController(
+      AppDbContext context,
+      UserManager<SchoolUser> userManager,
+      IStaffPermissionService permissions,
+      SchoolLibraryService library,
+      IHttpClientFactory httpClientFactory,
+      IStudentNotifications notifications)
+    {
+      _context = context;
+      _userManager = userManager;
+      _permissions = permissions;
+      _library = library;
+      _httpClientFactory = httpClientFactory;
+      _notifications = notifications;
+    }
+
+    // ================= employees: the library =================
+
+    [Authorize(Roles = Employees)]
+    [HttpGet]
+    public async Task<ActionResult<SchoolLibraryListDTO>> List([FromQuery] Guid? schoolId, CancellationToken cancellationToken)
+    {
+      var me = await CurrentAsync();
+      var query = _context.SchoolLibraryDocuments.AsNoTracking()
+        .Include(d => d.School).Include(d => d.Versions)
+        .Where(d => d.ArchivedAt == null && (IsOwner || d.Visibility != SchoolLibraryService.Internal));
+      if (schoolId.HasValue) query = query.Where(d => d.SchoolId == schoolId.Value);
+      var documents = await query.AsSplitQuery().ToListAsync(cancellationToken);
+
+      var counts = await StudentCountsAsync(documents, cancellationToken);
+      var pendingCount = await _context.SchoolLibraryFileVersions.AsNoTracking()
+        .CountAsync(v => v.ReviewStatus == SchoolLibraryService.Pending && v.Document!.ArchivedAt == null
+          && (IsOwner || v.Document.Visibility != SchoolLibraryService.Internal), cancellationToken);
+
+      return Ok(new SchoolLibraryListDTO
+      {
+        CanReview = me.CanReview,
+        CanDelete = me.IsPublisher,
+        CanSeeInternal = IsOwner,
+        PendingCount = pendingCount,
+        Documents = documents
+          .OrderBy(d => d.School?.Name, StringComparer.Ordinal)
+          .ThenBy(d => SchoolLibraryService.CategoryOrder(d.Category))
+          .ThenBy(d => d.Title, StringComparer.Ordinal)
+          .Select(d => ToDocumentDto(d, me, counts.GetValueOrDefault(d.Id)))
+          .ToList(),
+      });
+    }
+
+    [Authorize(Roles = Employees)]
+    [HttpGet("{id:guid}/versions")]
+    public async Task<ActionResult<IList<SchoolLibraryVersionDTO>>> Versions(Guid id, CancellationToken cancellationToken)
+    {
+      var me = await CurrentAsync();
+      var document = await _context.SchoolLibraryDocuments.AsNoTracking().Include(d => d.Versions)
+        .FirstOrDefaultAsync(d => d.Id == id && d.ArchivedAt == null && (IsOwner || d.Visibility != SchoolLibraryService.Internal), cancellationToken);
+      if (document == null) return NotFound();
+      return Ok(document.Versions.OrderByDescending(v => v.VersionNumber).Select(v => ToVersionDto(v, me)).ToList());
+    }
+
+    [Authorize(Roles = Employees)]
+    [HttpPost]
+    [RequestSizeLimit(SchoolLibraryService.MaxFileBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = SchoolLibraryService.MaxFileBytes + 1024 * 1024)]
+    public async Task<ActionResult<SchoolLibraryDocumentDTO>> Create([FromForm] SchoolLibraryUploadDTO request, CancellationToken cancellationToken)
+    {
+      var me = await CurrentAsync();
+      var school = await _context.Schools.AsNoTracking().FirstOrDefaultAsync(s => s.Id == request.SchoolId, cancellationToken);
+      if (school == null) return BadRequest("请选择学校。");
+      var problem = ValidateFields(request.Category, request.Title, request.AppliesTo, request.Visibility);
+      if (problem == null && request.Visibility?.Trim() == SchoolLibraryService.Internal && !IsOwner) problem = InternalOwnerOnly;
+      if (problem != null) return BadRequest(problem);
+
+      var document = new SchoolLibraryDocument
+      {
+        Id = Guid.NewGuid(),
+        SchoolId = school.Id,
+        Campus = SchoolLibraryService.Limit(request.Campus, 100),
+        Category = request.Category!.Trim(),
+        Title = SchoolLibraryService.Limit(request.Title, 200)!,
+        AppliesTo = SchoolLibraryService.Limit(request.AppliesTo, 100)!,
+        Visibility = request.Visibility!.Trim(),
+        CreatedByUserId = me.UserId,
+        CreatedByName = me.Name,
+        CreatedAt = DateTime.UtcNow,
+      };
+      var versionId = Guid.NewGuid();
+      var saved = await _library.SaveAsync(school.Id, versionId, request.File, cancellationToken);
+      if (saved.Error != null) return BadRequest(saved.Error);
+      var version = NewVersion(versionId, document.Id, 1, saved, request.Note, me);
+      document.Versions.Add(version);
+
+      var log = new ChangeLog(_context, User);
+      log.Field("SchoolLibrary", document.Id.ToString(), null, "上传资料", null, $"{school.Name} · {document.Title} · 第 1 版（待审核）");
+      _context.SchoolLibraryDocuments.Add(document);
+      try
+      {
+        await _context.SaveChangesAsync(cancellationToken);
+      }
+      catch
+      {
+        await _library.DeleteStoredAsync(version, CancellationToken.None);
+        throw;
+      }
+      document.School = school;
+      return Ok(ToDocumentDto(document, me, 0));
+    }
+
+    [Authorize(Roles = Employees)]
+    [HttpPost("{id:guid}/versions")]
+    [RequestSizeLimit(SchoolLibraryService.MaxFileBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = SchoolLibraryService.MaxFileBytes + 1024 * 1024)]
+    public async Task<ActionResult<SchoolLibraryDocumentDTO>> UploadVersion(
+      Guid id, [FromForm] SchoolLibraryVersionUploadDTO request, CancellationToken cancellationToken)
+    {
+      var me = await CurrentAsync();
+      var document = await _context.SchoolLibraryDocuments.Include(d => d.School).Include(d => d.Versions)
+        .FirstOrDefaultAsync(d => d.Id == id && d.ArchivedAt == null && (IsOwner || d.Visibility != SchoolLibraryService.Internal), cancellationToken);
+      if (document == null) return NotFound();
+      if (document.Versions.Any(v => v.ReviewStatus == SchoolLibraryService.Pending))
+      {
+        return BadRequest("这份资料已有一个新版本在等待审核，审核完或撤回后再上传。");
+      }
+
+      var versionId = Guid.NewGuid();
+      var saved = await _library.SaveAsync(document.SchoolId, versionId, request.File, cancellationToken);
+      if (saved.Error != null) return BadRequest(saved.Error);
+      var number = document.Versions.Select(v => v.VersionNumber).DefaultIfEmpty(0).Max() + 1;
+      var version = NewVersion(versionId, document.Id, number, saved, request.Note, me);
+      _context.SchoolLibraryFileVersions.Add(version);
+      new ChangeLog(_context, User).Field("SchoolLibrary", document.Id.ToString(), null, "上传新版本", null, $"{document.Title} · 第 {number} 版（待审核）");
+      try
+      {
+        await _context.SaveChangesAsync(cancellationToken);
+      }
+      catch
+      {
+        await _library.DeleteStoredAsync(version, CancellationToken.None);
+        throw;
+      }
+      var counts = await StudentCountsAsync([document], cancellationToken);
+      return Ok(ToDocumentDto(document, me, counts.GetValueOrDefault(document.Id)));
+    }
+
+    [Authorize(Roles = Employees)]
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<SchoolLibraryDocumentDTO>> Update(Guid id, SchoolLibraryUpdateDTO request, CancellationToken cancellationToken)
+    {
+      var me = await CurrentAsync();
+      var document = await _context.SchoolLibraryDocuments.Include(d => d.School).Include(d => d.Versions)
+        .FirstOrDefaultAsync(d => d.Id == id && d.ArchivedAt == null && (IsOwner || d.Visibility != SchoolLibraryService.Internal), cancellationToken);
+      if (document == null) return NotFound();
+      var problem = ValidateFields(request.Category, request.Title, request.AppliesTo, request.Visibility);
+      if (problem == null && request.Visibility?.Trim() == SchoolLibraryService.Internal && !IsOwner) problem = InternalOwnerOnly;
+      if (problem != null) return BadRequest(problem);
+      var visibility = request.Visibility!.Trim();
+      // Making a file student-visible is a review decision; hiding one (仅内部) anyone may do.
+      if (document.Visibility != visibility && visibility == SchoolLibraryService.StudentVisible && !me.CanReview)
+      {
+        return BadRequest("改成“学生可见”需要主顾问或管理操作。");
+      }
+
+      var log = new ChangeLog(_context, User);
+      var entity = document.Id.ToString();
+      var campus = SchoolLibraryService.Limit(request.Campus, 100);
+      var title = SchoolLibraryService.Limit(request.Title, 200)!;
+      var appliesTo = SchoolLibraryService.Limit(request.AppliesTo, 100)!;
+      log.Field("SchoolLibrary", entity, null, "资料标题", document.Title, title);
+      log.Field("SchoolLibrary", entity, null, "资料分类", document.Category, request.Category!.Trim());
+      log.Field("SchoolLibrary", entity, null, "适用时间", document.AppliesTo, appliesTo);
+      log.Field("SchoolLibrary", entity, null, "校区", document.Campus, campus);
+      log.Field("SchoolLibrary", entity, null, "可见范围", VisibilityText(document.Visibility), VisibilityText(visibility));
+      document.Title = title;
+      document.Category = request.Category!.Trim();
+      document.AppliesTo = appliesTo;
+      var becameVisible = document.Visibility != SchoolLibraryService.StudentVisible && visibility == SchoolLibraryService.StudentVisible;
+      document.Campus = campus;
+      document.Visibility = visibility;
+      await _context.SaveChangesAsync(cancellationToken);
+      if (becameVisible) await NotifyDocumentAsync(document, "新增", cancellationToken);
+      var counts = await StudentCountsAsync([document], cancellationToken);
+      return Ok(ToDocumentDto(document, me, counts.GetValueOrDefault(document.Id)));
+    }
+
+    [Authorize(Roles = Employees)]
+    [HttpPost("versions/{versionId:guid}/approve")]
+    public async Task<ActionResult<SchoolLibraryDocumentDTO>> Approve(Guid versionId, CancellationToken cancellationToken)
+    {
+      var me = await CurrentAsync();
+      var (document, version) = await LoadVersionAsync(versionId, cancellationToken);
+      if (document == null || version == null) return NotFound();
+      if (!me.CanReview) return StatusCode(StatusCodes.Status403Forbidden, "只有主顾问或管理可以审核资料。");
+      if (version.ReviewStatus != SchoolLibraryService.Pending) return BadRequest("这个版本不在等待审核。");
+      if (version.UploadedByUserId == me.UserId && !me.IsPublisher)
+      {
+        return BadRequest("自己上传的文件需要另一位主顾问或管理审核。");
+      }
+      var hadApprovedVersion = SchoolLibraryService.CurrentVersion(document) != null;
+      version.ReviewStatus = SchoolLibraryService.Approved;
+      version.ReviewedByUserId = me.UserId;
+      version.ReviewedByName = me.Name;
+      version.ReviewedAt = DateTime.UtcNow;
+      version.ReturnReason = null;
+      new ChangeLog(_context, User).Field("SchoolLibrary", document.Id.ToString(), null, "审核资料", null, $"{document.Title} · 第 {version.VersionNumber} 版通过");
+      await _context.SaveChangesAsync(cancellationToken);
+      await NotifyDocumentAsync(document, hadApprovedVersion ? "有更新" : "新增", cancellationToken);
+      var counts = await StudentCountsAsync([document], cancellationToken);
+      return Ok(ToDocumentDto(document, me, counts.GetValueOrDefault(document.Id)));
+    }
+
+    [Authorize(Roles = Employees)]
+    [HttpPost("versions/{versionId:guid}/return")]
+    public async Task<ActionResult<SchoolLibraryDocumentDTO>> Return(Guid versionId, SchoolLibraryReasonDTO request, CancellationToken cancellationToken)
+    {
+      var me = await CurrentAsync();
+      var (document, version) = await LoadVersionAsync(versionId, cancellationToken);
+      if (document == null || version == null) return NotFound();
+      if (!me.CanReview) return StatusCode(StatusCodes.Status403Forbidden, "只有主顾问或管理可以审核资料。");
+      if (version.ReviewStatus != SchoolLibraryService.Pending) return BadRequest("这个版本不在等待审核。");
+      var reason = SchoolLibraryService.Limit(request.Reason, 300);
+      if (reason == null) return BadRequest("请写明退回原因。");
+      version.ReviewStatus = SchoolLibraryService.Returned;
+      version.ReviewedByUserId = me.UserId;
+      version.ReviewedByName = me.Name;
+      version.ReviewedAt = DateTime.UtcNow;
+      version.ReturnReason = reason;
+      var log = new ChangeLog(_context, User) { Reason = reason };
+      log.Field("SchoolLibrary", document.Id.ToString(), null, "审核资料", null, $"{document.Title} · 第 {version.VersionNumber} 版退回");
+      await _context.SaveChangesAsync(cancellationToken);
+      var counts = await StudentCountsAsync([document], cancellationToken);
+      return Ok(ToDocumentDto(document, me, counts.GetValueOrDefault(document.Id)));
+    }
+
+    /// <summary>Withdraws a version that was never approved (the uploader, or 管理); a document left with no version is removed.</summary>
+    [Authorize(Roles = Employees)]
+    [HttpDelete("versions/{versionId:guid}")]
+    public async Task<IActionResult> Withdraw(Guid versionId, CancellationToken cancellationToken)
+    {
+      var me = await CurrentAsync();
+      var (document, version) = await LoadVersionAsync(versionId, cancellationToken);
+      if (document == null || version == null) return NotFound();
+      if (version.ReviewStatus == SchoolLibraryService.Approved) return BadRequest("已审核通过的版本不能撤回，可以上传新版本替换。");
+      if (version.UploadedByUserId != me.UserId && !me.IsPublisher) return StatusCode(StatusCodes.Status403Forbidden, "只能撤回自己上传的版本。");
+
+      _context.SchoolLibraryFileVersions.Remove(version);
+      var removeDocument = document.Versions.All(v => v.Id == version.Id);
+      if (removeDocument) _context.SchoolLibraryDocuments.Remove(document);
+      new ChangeLog(_context, User).Field("SchoolLibrary", document.Id.ToString(), null, "撤回资料", $"{document.Title} · 第 {version.VersionNumber} 版", null);
+      await _context.SaveChangesAsync(cancellationToken);
+      await _library.DeleteStoredAsync(version, cancellationToken);
+      return NoContent();
+    }
+
+    /// <summary>Deletes a document from the library (管理 and the owner): it disappears for every student; files and history stay.</summary>
+    [Authorize(Roles = "Admin,Manager")]
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Archive(Guid id, CancellationToken cancellationToken)
+    {
+      var me = await CurrentAsync();
+      var document = await _context.SchoolLibraryDocuments.FirstOrDefaultAsync(d => d.Id == id && d.ArchivedAt == null && (IsOwner || d.Visibility != SchoolLibraryService.Internal), cancellationToken);
+      if (document == null) return NotFound();
+      document.ArchivedAt = DateTime.UtcNow;
+      document.ArchivedByName = me.Name;
+      new ChangeLog(_context, User).Field("SchoolLibrary", document.Id.ToString(), null, "删除资料", document.Title, null);
+      await _context.SaveChangesAsync(cancellationToken);
+      return NoContent();
+    }
+
+    /// <summary>A link to send a student (24 hours). Only approved 学生可见 files: 仅内部 files can never be given to a student.</summary>
+    [Authorize(Roles = Employees)]
+    [HttpPost("versions/{versionId:guid}/share-link")]
+    public async Task<ActionResult<SchoolLibraryLinkDTO>> ShareLink(Guid versionId, CancellationToken cancellationToken)
+    {
+      var (document, version) = await LoadVersionAsync(versionId, cancellationToken);
+      if (document == null || version == null) return NotFound();
+      if (document.Visibility != SchoolLibraryService.StudentVisible) return BadRequest("仅内部资料不能发给学生。");
+      if (version.ReviewStatus != SchoolLibraryService.Approved) return BadRequest("审核通过以后才能发给学生。");
+      var url = _library.CreateLink(version.Id, 's', SchoolLibraryService.ShareLinkLifetime, false, out var expiresAt);
+      return Ok(new SchoolLibraryLinkDTO { Url = url, ExpiresAt = expiresAt });
+    }
+
+    /// <summary>
+    /// The library's line on 我的待办: uploads this employee may review (主顾问, 管理, owner; never their own unless 管理), and their
+    /// own uploads that were returned and not replaced yet.
+    /// </summary>
+    [Authorize(Roles = Employees)]
+    [HttpGet("todo")]
+    public async Task<ActionResult<SchoolLibraryTodoDTO>> Todo(CancellationToken cancellationToken)
+    {
+      var me = await CurrentAsync();
+      var waiting = await _context.SchoolLibraryFileVersions.AsNoTracking()
+        .Where(v => v.ReviewStatus == SchoolLibraryService.Pending && v.Document!.ArchivedAt == null
+          && (IsOwner || v.Document.Visibility != SchoolLibraryService.Internal))
+        .Select(v => v.UploadedByUserId)
+        .ToListAsync(cancellationToken);
+      var newest = await _context.SchoolLibraryDocuments.AsNoTracking()
+        .Where(d => d.ArchivedAt == null && (IsOwner || d.Visibility != SchoolLibraryService.Internal))
+        .Select(d => d.Versions.OrderByDescending(v => v.VersionNumber).Select(v => new { v.ReviewStatus, v.UploadedByUserId }).FirstOrDefault())
+        .ToListAsync(cancellationToken);
+      return Ok(new SchoolLibraryTodoDTO
+      {
+        CanReview = me.CanReview,
+        ToReview = me.CanReview ? waiting.Count(uploader => me.IsPublisher || uploader != me.UserId) : 0,
+        MyReturned = newest.Count(v => v != null && v.ReviewStatus == SchoolLibraryService.Returned && v.UploadedByUserId == me.UserId),
+      });
+    }
+
+    // ================= signed file links =================
+
+    [AllowAnonymous]
+    [HttpGet("f/{versionId:guid}")]
+    [HttpHead("f/{versionId:guid}")]
+    public async Task<IActionResult> OpenLink(
+      Guid versionId, [FromQuery] long e, [FromQuery] string? p, [FromQuery] string? s, [FromQuery] int? dl,
+      CancellationToken cancellationToken)
+    {
+      var purpose = string.IsNullOrEmpty(p) ? ' ' : p[0];
+      if (purpose is not ('v' or 's' or 'm') || !_library.IsValidLink(versionId, e, purpose, s))
+      {
+        return LinkProblem("链接已过期或无效，请向顾问重新索取，或刷新页面后再打开。");
+      }
+      var version = await _context.SchoolLibraryFileVersions.AsNoTracking().Include(v => v.Document)
+        .FirstOrDefaultAsync(v => v.Id == versionId, cancellationToken);
+      if (version?.Document == null || version.Document.ArchivedAt != null) return LinkProblem("这份资料已经删除。");
+      if (purpose != 'v' && (version.Document.Visibility != SchoolLibraryService.StudentVisible || version.ReviewStatus != SchoolLibraryService.Approved))
+      {
+        return LinkProblem("这份资料暂时不能查看，请联系顾问。");
+      }
+      return await ServeAsync(version, download: dl == 1, cancellationToken);
+    }
+
+    // ================= students =================
+
+    /// <summary>The student's 学校资料: one group per order that shows files (website /student and the mini program 学员中心).</summary>
+    [Authorize(Roles = "Student")]
+    [HttpGet("me")]
+    public async Task<ActionResult<IList<StudentLibraryGroupDTO>>> Mine(CancellationToken cancellationToken)
+    {
+      var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+      if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+      var applications = await _context.StudentApplications.AsNoTracking().Include(a => a.School)
+        .Where(a => a.StudentUserId == userId)
+        .OrderByDescending(a => a.StartDate)
+        .ToListAsync(cancellationToken);
+      var files = await _library.FilesForApplicationsAsync(applications, false,
+        (_, version) => _library.CreateLink(version.Id, 'm', SchoolLibraryService.ViewLinkLifetime, false), cancellationToken);
+      return Ok(applications
+        .Where(a => files[a.Id].Count > 0)
+        .Select(a => new StudentLibraryGroupDTO
+        {
+          ApplicationId = a.Id,
+          SchoolName = a.School?.Name ?? "",
+          Campus = a.Campus,
+          StartDate = a.StartDate,
+          Files = files[a.Id],
+        })
+        .ToList());
+    }
+
+    /// <summary>Authenticated download of a file the student can see (the mini program opens it with wx.downloadFile).</summary>
+    [Authorize(Roles = "Student")]
+    [HttpGet("me/files/{documentId:guid}")]
+    public async Task<IActionResult> DownloadMine(Guid documentId, CancellationToken cancellationToken)
+    {
+      var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+      if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+      var applications = await _context.StudentApplications.AsNoTracking()
+        .Where(a => a.StudentUserId == userId).ToListAsync(cancellationToken);
+      var files = await _library.FilesForApplicationsAsync(applications, false, null, cancellationToken);
+      var file = files.Values.SelectMany(list => list).FirstOrDefault(f => f.DocumentId == documentId);
+      if (file == null) return NotFound();
+      var version = await _context.SchoolLibraryFileVersions.AsNoTracking().FirstOrDefaultAsync(v => v.Id == file.VersionId, cancellationToken);
+      if (version == null) return NotFound();
+      return await ServeAsync(version, download: true, cancellationToken);
+    }
+
+    // ================= an order's 学校资料 panel =================
+
+    [Authorize(Roles = Employees)]
+    [HttpGet("applications/{applicationId:guid}")]
+    public async Task<ActionResult<ApplicationLibraryDTO>> ForApplication(Guid applicationId, CancellationToken cancellationToken)
+    {
+      var application = await LoadApplicationAsync(applicationId, cancellationToken);
+      if (application == null) return NotFound();
+      if (!await CanAccessAsync(application, cancellationToken)) return Forbid();
+      return Ok(await ApplicationViewAsync(application, cancellationToken));
+    }
+
+    [Authorize(Roles = Employees)]
+    [HttpPost("applications/{applicationId:guid}/contract-signed")]
+    public async Task<ActionResult<ApplicationLibraryDTO>> ConfirmContract(
+      Guid applicationId, ContractSignedDTO request, CancellationToken cancellationToken)
+    {
+      var application = await LoadApplicationAsync(applicationId, cancellationToken, tracking: true);
+      if (application == null) return NotFound();
+      if (!await CanAccessAsync(application, cancellationToken)) return Forbid();
+      if (application.ContractSignedAt != null) return BadRequest("这个订单已经确认过合同已签。");
+      if (application.Status == SchoolLibraryService.CancelledStatus) return BadRequest("已取消的订单不能确认合同已签。");
+
+      var me = await CurrentAsync();
+      var campus = SchoolLibraryService.Limit(request.Campus, 100);
+      var log = new ChangeLog(_context, User);
+      var entity = application.Id.ToString();
+      log.Field("StudentApplication", entity, application.Id, "合同已签", null, $"已确认（{me.Name}）");
+      log.Field("StudentApplication", entity, application.Id, "校区", application.Campus, campus);
+      application.ContractSignedAt = DateTime.UtcNow;
+      application.ContractSignedByUserId = me.UserId;
+      application.ContractSignedByName = me.Name;
+      application.Campus = campus;
+      // The button and the status 已签合同 are one thing (user decision 2026-12-01): an earlier status moves on to 已签合同, in the
+      // student's published view too, since it is a confirmed fact rather than a draft change.
+      if (StudentApplicationsController.CurrentStatus(application.Status) is "已注册" or "等待学校审核")
+      {
+        log.Field("StudentApplication", entity, application.Id, "状态", application.Status, "已签合同");
+        application.Status = "已签合同";
+        application.PublishedSnapshotJson = StudentApplicationsController.WithSnapshotStatus(application.PublishedSnapshotJson, "已签合同");
+      }
+      await _context.SaveChangesAsync(cancellationToken);
+      var view = await ApplicationViewAsync(application, cancellationToken);
+      Notify(application, "已开放", view.Files.Where(f => f.Source == "auto").Select(FileLine).ToList());
+      return Ok(view);
+    }
+
+    /// <summary>Takes 合同已签 back (管理 and the owner, with a reason); the automatic files disappear from the student's account.</summary>
+    [Authorize(Roles = "Admin,Manager")]
+    [HttpPost("applications/{applicationId:guid}/contract-signed/undo")]
+    public async Task<ActionResult<ApplicationLibraryDTO>> UndoContract(
+      Guid applicationId, SchoolLibraryReasonDTO request, CancellationToken cancellationToken)
+    {
+      var application = await LoadApplicationAsync(applicationId, cancellationToken, tracking: true);
+      if (application == null) return NotFound();
+      if (application.ContractSignedAt == null) return BadRequest("这个订单还没有确认合同已签。");
+      var reason = SchoolLibraryService.Limit(request.Reason, 300);
+      if (reason == null) return BadRequest("请写明撤销原因。");
+      var log = new ChangeLog(_context, User) { Reason = reason };
+      log.Field("StudentApplication", application.Id.ToString(), application.Id, "合同已签", $"已确认（{application.ContractSignedByName}）", "已撤销");
+      application.ContractSignedAt = null;
+      application.ContractSignedByUserId = null;
+      application.ContractSignedByName = null;
+      if (application.Status == "已签合同")
+      {
+        log.Field("StudentApplication", application.Id.ToString(), application.Id, "状态", application.Status, "等待学校审核");
+        application.Status = "等待学校审核";
+        application.PublishedSnapshotJson = StudentApplicationsController.WithSnapshotStatus(application.PublishedSnapshotJson, "等待学校审核");
+      }
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(await ApplicationViewAsync(application, cancellationToken));
+    }
+
+    [Authorize(Roles = Employees)]
+    [HttpPut("applications/{applicationId:guid}/campus")]
+    public async Task<ActionResult<ApplicationLibraryDTO>> SetCampus(
+      Guid applicationId, ContractSignedDTO request, CancellationToken cancellationToken)
+    {
+      var application = await LoadApplicationAsync(applicationId, cancellationToken, tracking: true);
+      if (application == null) return NotFound();
+      if (!await CanAccessAsync(application, cancellationToken)) return Forbid();
+      var campus = SchoolLibraryService.Limit(request.Campus, 100);
+      var before = (await _library.FilesForApplicationsAsync([application], false, null, cancellationToken))[application.Id];
+      new ChangeLog(_context, User).Field("StudentApplication", application.Id.ToString(), application.Id, "校区", application.Campus, campus);
+      application.Campus = campus;
+      await _context.SaveChangesAsync(cancellationToken);
+      var view = await ApplicationViewAsync(application, cancellationToken);
+      // A campus picked after 合同已签 can open that campus's files: tell the student about the new ones only.
+      Notify(application, "新增", view.Files.Where(f => before.All(b => b.DocumentId != f.DocumentId)).Select(FileLine).ToList());
+      return Ok(view);
+    }
+
+    /// <summary>Adds an approved 学生可见 file to this order's student by hand. No review: the file was reviewed when it entered the library.</summary>
+    [Authorize(Roles = Employees)]
+    [HttpPost("applications/{applicationId:guid}/grants")]
+    public async Task<ActionResult<ApplicationLibraryDTO>> Grant(Guid applicationId, LibraryGrantDTO request, CancellationToken cancellationToken)
+    {
+      var application = await LoadApplicationAsync(applicationId, cancellationToken);
+      if (application == null) return NotFound();
+      if (!await CanAccessAsync(application, cancellationToken)) return Forbid();
+      var document = await _context.SchoolLibraryDocuments.AsNoTracking().Include(d => d.Versions)
+        .FirstOrDefaultAsync(d => d.Id == request.DocumentId, cancellationToken);
+      if (document == null || document.ArchivedAt != null) return NotFound("没有找到这份资料。");
+      if (document.Visibility != SchoolLibraryService.StudentVisible) return BadRequest("仅内部资料不能给学生。");
+      if (SchoolLibraryService.CurrentVersion(document) == null) return BadRequest("这份资料还没有审核通过，暂时不能给学生。");
+      if (await _context.StudentLibraryGrants.AnyAsync(g => g.StudentApplicationId == applicationId && g.DocumentId == document.Id, cancellationToken))
+      {
+        return BadRequest("这份资料已经添加给这位学生了。");
+      }
+
+      var me = await CurrentAsync();
+      _context.StudentLibraryGrants.Add(new StudentLibraryGrant
+      {
+        Id = Guid.NewGuid(),
+        StudentApplicationId = applicationId,
+        DocumentId = document.Id,
+        GrantedByUserId = me.UserId,
+        GrantedByName = me.Name,
+        GrantedAt = DateTime.UtcNow,
+      });
+      new ChangeLog(_context, User).Field("StudentApplication", applicationId.ToString(), applicationId, "学校资料", null, $"添加：{document.Title}");
+      await _context.SaveChangesAsync(cancellationToken);
+      var view = await ApplicationViewAsync(application, cancellationToken);
+      Notify(application, "新增", view.Files.Where(f => f.DocumentId == document.Id).Select(FileLine).ToList());
+      return Ok(view);
+    }
+
+    [Authorize(Roles = Employees)]
+    [HttpDelete("applications/{applicationId:guid}/grants/{documentId:guid}")]
+    public async Task<ActionResult<ApplicationLibraryDTO>> RemoveGrant(Guid applicationId, Guid documentId, CancellationToken cancellationToken)
+    {
+      var application = await LoadApplicationAsync(applicationId, cancellationToken);
+      if (application == null) return NotFound();
+      if (!await CanAccessAsync(application, cancellationToken)) return Forbid();
+      var grant = await _context.StudentLibraryGrants.Include(g => g.Document)
+        .FirstOrDefaultAsync(g => g.StudentApplicationId == applicationId && g.DocumentId == documentId, cancellationToken);
+      if (grant == null) return NotFound();
+      _context.StudentLibraryGrants.Remove(grant);
+      new ChangeLog(_context, User).Field("StudentApplication", applicationId.ToString(), applicationId, "学校资料", $"添加：{grant.Document?.Title}", "已移除");
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(await ApplicationViewAsync(application, cancellationToken));
+    }
+
+    // ================= helpers =================
+
+    private static string FileLine(StudentLibraryFileDTO file) => $"{file.Title}（{file.Category}，适用 {file.AppliesTo}）";
+
+    /// <summary>Emails (and, when bound, WeChat-messages) the order's student about library files; nothing without an account.</summary>
+    private void Notify(StudentApplication application, string headline, IList<string> lines)
+    {
+      if (application.StudentUser == null || lines.Count == 0) return;
+      _notifications.SchoolFilesShared(StudentApplicationsController.WorkingView(application), headline, lines, application.StudentUser);
+    }
+
+    /// <summary>
+    /// A 学生可见 document was approved (first version or a new one) or made 学生可见 again: tell every student who sees it, once per
+    /// student even with several orders.
+    /// </summary>
+    private async Task NotifyDocumentAsync(SchoolLibraryDocument document, string headline, CancellationToken cancellationToken)
+    {
+      var version = SchoolLibraryService.CurrentVersion(document);
+      if (document.ArchivedAt != null || document.Visibility != SchoolLibraryService.StudentVisible || version == null) return;
+      var granted = await _context.StudentLibraryGrants.AsNoTracking()
+        .Where(g => g.DocumentId == document.Id).Select(g => g.StudentApplicationId).ToListAsync(cancellationToken);
+      var applications = await _context.StudentApplications.AsNoTracking()
+        .Include(a => a.School).Include(a => a.StudentUser).Include(a => a.Payments)
+        .Where(a => a.StudentUserId != null && (granted.Contains(a.Id) ||
+          (a.ContractSignedAt != null && a.Status != SchoolLibraryService.CancelledStatus && a.SchoolId == document.SchoolId)))
+        .AsSplitQuery()
+        .ToListAsync(cancellationToken);
+      var line = $"{document.Title}（{document.Category}，适用 {document.AppliesTo}）";
+      foreach (var perStudent in applications
+        .Where(a => granted.Contains(a.Id) || SchoolLibraryService.MatchesOrder(document, a.SchoolId, a.Campus))
+        .GroupBy(a => a.StudentUserId))
+      {
+        Notify(perStudent.First(), headline, [line]);
+      }
+    }
+
+    /// <summary>
+    /// 仅内部 files (commission, agency rules, NET rates) are for the owner account only (user decision 2026-12-01: 只有总的管理账号可以看到):
+    /// 管理 and consultants neither see, upload nor change them, and no student ever does.
+    /// </summary>
+    private bool IsOwner => User.IsInRole("Admin");
+    private const string InternalOwnerOnly = "仅内部资料（佣金、代理规则、NET 价等）只有老板账号可以上传和查看；给学生看的资料请选“学生可见”。";
+
+    private sealed record Me(string? UserId, string Name, bool IsPublisher, bool CanReview);
+
+    /// <summary>Reviewers: 管理, the owner, and 主顾问 (Staff who are not 助理顾问).</summary>
+    private async Task<Me> CurrentAsync()
+    {
+      var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+      var name = User.Identity?.Name ?? User.FindFirstValue(ClaimTypes.Email) ?? "";
+      var isPublisher = User.IsInRole("Admin") || User.IsInRole("Manager");
+      var canReview = isPublisher;
+      if (!canReview && User.IsInRole("Staff") && userId != null)
+      {
+        var user = await _userManager.FindByIdAsync(userId);
+        canReview = user != null && !user.IsAssistantConsultant && user.DeactivatedAt == null;
+      }
+      return new Me(userId, name.Length > 256 ? name[..256] : name, isPublisher, canReview);
+    }
+
+    private static string? ValidateFields(string? category, string? title, string? appliesTo, string? visibility)
+    {
+      if (!SchoolLibraryService.Categories.Contains(category?.Trim() ?? "")) return "请选择资料分类。";
+      if (string.IsNullOrWhiteSpace(title)) return "请填写资料标题。";
+      if (string.IsNullOrWhiteSpace(appliesTo)) return "请填写适用的年份或日期，例如 2026年。";
+      var v = visibility?.Trim();
+      if (v != SchoolLibraryService.StudentVisible && v != SchoolLibraryService.Internal) return "请选择“学生可见”或“仅内部”。";
+      return null;
+    }
+
+    private static string VisibilityText(string visibility) =>
+      visibility == SchoolLibraryService.StudentVisible ? "学生可见" : "仅内部";
+
+    private static SchoolLibraryFileVersion NewVersion(
+      Guid id, Guid documentId, int number, SchoolLibraryService.SavedFile saved, string? note, Me me) => new()
+    {
+      Id = id,
+      DocumentId = documentId,
+      VersionNumber = number,
+      OriginalFileName = saved.FileName,
+      ContentType = saved.ContentType,
+      SizeBytes = saved.SizeBytes,
+      StorageKind = saved.StorageKind,
+      StoragePath = saved.StoragePath,
+      Note = SchoolLibraryService.Limit(note, 300),
+      ReviewStatus = SchoolLibraryService.Pending,
+      UploadedByUserId = me.UserId,
+      UploadedByName = me.Name,
+      UploadedAt = DateTime.UtcNow,
+    };
+
+    private async Task<(SchoolLibraryDocument? Document, SchoolLibraryFileVersion? Version)> LoadVersionAsync(
+      Guid versionId, CancellationToken cancellationToken)
+    {
+      var version = await _context.SchoolLibraryFileVersions.FirstOrDefaultAsync(v => v.Id == versionId, cancellationToken);
+      if (version == null) return (null, null);
+      var document = await _context.SchoolLibraryDocuments.Include(d => d.School).Include(d => d.Versions)
+        .FirstOrDefaultAsync(d => d.Id == version.DocumentId && d.ArchivedAt == null && (IsOwner || d.Visibility != SchoolLibraryService.Internal), cancellationToken);
+      return (document, document == null ? null : version);
+    }
+
+    /// <summary>How many orders show each givable document to their student now.</summary>
+    private async Task<Dictionary<Guid, int>> StudentCountsAsync(IReadOnlyCollection<SchoolLibraryDocument> documents, CancellationToken cancellationToken)
+    {
+      var givable = documents.Where(SchoolLibraryService.IsGivable).ToList();
+      if (givable.Count == 0) return new Dictionary<Guid, int>();
+      var schoolIds = givable.Select(d => d.SchoolId).Distinct().ToList();
+      var documentIds = givable.Select(d => d.Id).ToList();
+      var signed = await _context.StudentApplications.AsNoTracking()
+        .Where(a => a.ContractSignedAt != null && a.Status != SchoolLibraryService.CancelledStatus && schoolIds.Contains(a.SchoolId))
+        .Select(a => new { a.Id, a.SchoolId, a.Campus })
+        .ToListAsync(cancellationToken);
+      var grants = await _context.StudentLibraryGrants.AsNoTracking()
+        .Where(g => documentIds.Contains(g.DocumentId))
+        .Select(g => new { g.DocumentId, g.StudentApplicationId })
+        .ToListAsync(cancellationToken);
+      return givable.ToDictionary(d => d.Id, d => signed
+        .Where(a => SchoolLibraryService.MatchesOrder(d, a.SchoolId, a.Campus)).Select(a => a.Id)
+        .Union(grants.Where(g => g.DocumentId == d.Id).Select(g => g.StudentApplicationId))
+        .Count());
+    }
+
+    private SchoolLibraryDocumentDTO ToDocumentDto(SchoolLibraryDocument document, Me me, int studentCount)
+    {
+      var ordered = document.Versions.OrderByDescending(v => v.VersionNumber).ToList();
+      var current = SchoolLibraryService.CurrentVersion(document);
+      var pending = ordered.FirstOrDefault(v => v.ReviewStatus == SchoolLibraryService.Pending);
+      var newest = ordered.FirstOrDefault();
+      var returned = pending == null && newest?.ReviewStatus == SchoolLibraryService.Returned ? newest : null;
+      return new SchoolLibraryDocumentDTO
+      {
+        Id = document.Id,
+        SchoolId = document.SchoolId,
+        SchoolName = document.School?.Name ?? "",
+        Campus = document.Campus,
+        Category = document.Category,
+        Title = document.Title,
+        AppliesTo = document.AppliesTo,
+        Visibility = document.Visibility,
+        CreatedByName = document.CreatedByName,
+        CreatedAt = document.CreatedAt,
+        Current = current == null ? null : ToVersionDto(current, me),
+        Pending = pending == null ? null : ToVersionDto(pending, me),
+        Returned = returned == null ? null : ToVersionDto(returned, me),
+        VersionCount = ordered.Count,
+        StudentCount = studentCount,
+      };
+    }
+
+    private SchoolLibraryVersionDTO ToVersionDto(SchoolLibraryFileVersion version, Me me) => new()
+    {
+      Id = version.Id,
+      VersionNumber = version.VersionNumber,
+      OriginalFileName = version.OriginalFileName,
+      ContentType = version.ContentType,
+      SizeBytes = version.SizeBytes,
+      Note = version.Note,
+      ReviewStatus = version.ReviewStatus,
+      UploadedByName = version.UploadedByName,
+      UploadedAt = version.UploadedAt,
+      ReviewedByName = version.ReviewedByName,
+      ReviewedAt = version.ReviewedAt,
+      ReturnReason = version.ReturnReason,
+      ViewUrl = _library.CreateLink(version.Id, 'v', SchoolLibraryService.ViewLinkLifetime, false),
+      DownloadUrl = _library.CreateLink(version.Id, 'v', SchoolLibraryService.ViewLinkLifetime, true),
+      CanReview = version.ReviewStatus == SchoolLibraryService.Pending && me.CanReview &&
+        (me.IsPublisher || version.UploadedByUserId != me.UserId),
+      CanWithdraw = version.ReviewStatus != SchoolLibraryService.Approved && (me.IsPublisher || version.UploadedByUserId == me.UserId),
+    };
+
+    private Task<StudentApplication?> LoadApplicationAsync(Guid id, CancellationToken cancellationToken, bool tracking = false)
+    {
+      var query = _context.StudentApplications.Include(a => a.School).Include(a => a.StudentUser).Include(a => a.Payments).AsQueryable();
+      if (!tracking) query = query.AsNoTracking();
+      return query.FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
+    }
+
+    /// <summary>The same rule as the order workbench: 管理 and the owner see all orders, 顾问 and 助理顾问 their own.</summary>
+    private async Task<bool> CanAccessAsync(StudentApplication application, CancellationToken cancellationToken)
+    {
+      if (!await _permissions.HasAsync(User, application.SchoolId, StaffPermissionScopes.Students, cancellationToken)) return false;
+      if (User.IsInRole("Admin") || User.IsInRole("Manager")) return true;
+      return StudentOwnership.CanSee(application.ConsultantUserId, application.AssistantUserId, User.FindFirstValue(ClaimTypes.NameIdentifier));
+    }
+
+    private async Task<ApplicationLibraryDTO> ApplicationViewAsync(StudentApplication application, CancellationToken cancellationToken)
+    {
+      Func<SchoolLibraryDocument, SchoolLibraryFileVersion, string> view =
+        (_, version) => _library.CreateLink(version.Id, 'v', SchoolLibraryService.ViewLinkLifetime, false);
+      var now = await _library.FilesForApplicationsAsync([application], false, view, cancellationToken);
+      var files = now[application.Id];
+      var after = new List<StudentLibraryFileDTO>();
+      if (application.ContractSignedAt == null && application.Status != SchoolLibraryService.CancelledStatus)
+      {
+        var preview = await _library.FilesForApplicationsAsync([application], true, view, cancellationToken);
+        after = preview[application.Id].Where(f => files.All(x => x.DocumentId != f.DocumentId)).ToList();
+      }
+      var campuses = await _context.SchoolLibraryDocuments.AsNoTracking()
+        .Where(d => d.SchoolId == application.SchoolId && d.ArchivedAt == null && d.Campus != null)
+        .Select(d => d.Campus!).Distinct().ToListAsync(cancellationToken);
+      return new ApplicationLibraryDTO
+      {
+        ApplicationId = application.Id,
+        SchoolId = application.SchoolId,
+        SchoolName = application.School?.Name ?? "",
+        Campus = application.Campus,
+        CampusOptions = campuses.OrderBy(c => c, StringComparer.Ordinal).ToList(),
+        ContractSignedAt = application.ContractSignedAt,
+        ContractSignedByName = application.ContractSignedByName,
+        StudentLinked = application.StudentUserId != null,
+        Cancelled = application.Status == SchoolLibraryService.CancelledStatus,
+        HasConfirmedPayment = application.Payments.Any(p => p.ReviewStatus == "Confirmed"),
+        CanUndoContract = User.IsInRole("Admin") || User.IsInRole("Manager"),
+        Files = files,
+        AfterContract = after,
+      };
+    }
+
+    private IActionResult LinkProblem(string message)
+    {
+      Response.Headers.CacheControl = "no-store";
+      return new ContentResult
+      {
+        StatusCode = StatusCodes.Status404NotFound,
+        ContentType = "text/html; charset=utf-8",
+        Content = $"<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>思达启航</title><p style=\"font:16px/1.6 sans-serif;padding:24px\">{System.Net.WebUtility.HtmlEncode(message)}</p>",
+      };
+    }
+
+    /// <summary>Streams a library file: never cached, never indexed; inline unless a download was asked for.</summary>
+    private async Task<IActionResult> ServeAsync(SchoolLibraryFileVersion version, bool download, CancellationToken cancellationToken)
+    {
+      var disposition = new ContentDispositionHeaderValue(download ? "attachment" : "inline");
+      disposition.SetHttpFileName(version.OriginalFileName);
+      Response.Headers.ContentDisposition = disposition.ToString();
+      Response.Headers.CacheControl = "private, no-store";
+      Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+      Response.Headers["X-Content-Type-Options"] = "nosniff";
+
+      if (version.StorageKind == "local")
+      {
+        var path = _library.ResolveLocalPath(version.StoragePath);
+        if (!System.IO.File.Exists(path)) return NotFound();
+        return PhysicalFile(path, version.ContentType, enableRangeProcessing: true);
+      }
+
+      var method = HttpMethods.IsHead(Request.Method) ? HttpMethod.Head : HttpMethod.Get;
+      using var cosRequest = new HttpRequestMessage(method, _library.CreateCosReadUrl(version, method.Method));
+      if (Request.Headers.TryGetValue("Range", out var range)) cosRequest.Headers.TryAddWithoutValidation("Range", range.ToString());
+      var client = _httpClientFactory.CreateClient("TencentCosMedia");
+      using var cosResponse = await client.SendAsync(cosRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+      if (!cosResponse.IsSuccessStatusCode && (int)cosResponse.StatusCode != StatusCodes.Status206PartialContent)
+      {
+        Response.Headers.Remove("Content-Disposition");
+        return StatusCode((int)cosResponse.StatusCode == 404 ? 404 : 502);
+      }
+      Response.StatusCode = (int)cosResponse.StatusCode;
+      Response.ContentType = version.ContentType;
+      Response.ContentLength = cosResponse.Content.Headers.ContentLength;
+      if (cosResponse.Content.Headers.TryGetValues("Content-Range", out var contentRange)) Response.Headers["Content-Range"] = contentRange.ToArray();
+      Response.Headers["Accept-Ranges"] = "bytes";
+      if (!HttpMethods.IsHead(Request.Method))
+      {
+        await cosResponse.Content.CopyToAsync(Response.Body, cancellationToken);
+      }
+      return new EmptyResult();
+    }
+  }
+}

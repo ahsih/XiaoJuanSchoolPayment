@@ -10,5 +10,22 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     /// <summary>The student's openid in the WeChat mini program, set when they turn on WeChat reminders.</summary>
     [System.ComponentModel.DataAnnotations.MaxLength(64)]
     public string? WeChatOpenId { get; set; }
+
+    /// <summary>
+    /// A Staff employee who is a 助理顾问 (user decision 2026-11-30): same rights as a 顾问, sees only the students they assist,
+    /// and is paid by the assistant commission rules. False for 顾问, 管理 and Admin.
+    /// </summary>
+    public bool IsAssistantConsultant { get; set; }
+
+    /// <summary>
+    /// Set when Admin deactivates an employee who has left (user decision 2026-11-30). A deactivated account cannot sign in, its
+    /// tokens stop working at once, and everything it created or changed stays on record.
+    /// </summary>
+    public DateTime? DeactivatedAt { get; set; }
+
+    /// <summary>The student record whose 推荐链接 this Student account registered through (user decision 2026-12-01).</summary>
+    public Guid? ReferredByProfileId { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(256)]
+    public string? DeactivatedBy { get; set; }
   }
 }

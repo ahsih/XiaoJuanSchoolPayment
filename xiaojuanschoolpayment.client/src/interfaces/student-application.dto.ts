@@ -1,3 +1,5 @@
+import type { StudentOrderFieldsDTO } from './student-order.dto';
+
 export interface StudentApplicationDocumentDTO {
   id: string;
   documentType: string;
@@ -107,6 +109,7 @@ export const STUDENT_CURRENCY_NAMES: Record<string, string> = {
   EUR: '欧元',
   GBP: '英镑',
   MYR: '马来西亚林吉特',
+  SGD: '新加坡元',
 };
 
 export function studentCurrencyName(code: string | undefined | null): string {
@@ -176,6 +179,11 @@ export interface StudentApplicationDTO {
   feeSummaries?: StudentFeeSummaryDTO[];
   requestedDocuments?: StudentRequestedDocumentDTO[];
   consultantName?: string;
+  /** Employee accounts linked to the record (主顾问 and 助理顾问); never sent to students. */
+  consultantUserId?: string;
+  assistantUserId?: string;
+  /** Order fields (finance phase 1); employees only. */
+  order?: StudentOrderFieldsDTO;
   submissions?: StudentSubmissionDTO[];
 }
 
@@ -201,9 +209,25 @@ export interface CreateStudentApplicationDTO {
   feeItems: StudentFeeItemDTO[];
   requestedDocuments: StudentRequestedDocumentDTO[];
   consultantName?: string;
+  consultantUserId?: string;
+  assistantUserId?: string;
+  /** Order fields (finance phase 1); employees only. */
+  order?: StudentOrderFieldsDTO;
+}
+
+/** One row of a student record history (user decision 2026-11-30): who changed what, when, before and after, and why. */
+export interface ChangeLogEntryDTO {
+  field: string;
+  oldValue?: string;
+  newValue?: string;
+  reason?: string;
+  changedByName?: string;
+  changedAt: string;
 }
 
 export interface UpdateStudentApplicationDTO {
+  /** Required by the server when any fee amount changes. */
+  changeReason?: string;
   email?: string;
   phoneNumber?: string;
   enrollmentType: StudentEnrollmentType;
@@ -225,18 +249,26 @@ export interface UpdateStudentApplicationDTO {
   feeItems: StudentFeeItemDTO[];
   requestedDocuments: StudentRequestedDocumentDTO[];
   consultantName?: string;
+  consultantUserId?: string;
+  assistantUserId?: string;
+  /** Order fields (finance phase 1); employees only. */
+  order?: StudentOrderFieldsDTO;
 }
 
+/**
+ * Order statuses (user decision 2026-12-01). 已签合同 is the same as the order's 合同已签 confirmation. Older names (资料准备,
+ * 已提交学校, 已收到录取通知书) are renamed by migration RenameApplicationStatuses and by the server when it reads old snapshots.
+ */
 export const STUDENT_APPLICATION_STATUSES = [
-  '资料准备',
-  '已提交学校',
+  '已注册',
   '等待学校审核',
-  '已收到录取通知书',
+  '已签合同',
+  '已发入学通知',
   '签证办理中',
   '行前准备',
   '已入学',
   '已完成',
-  '保留/延期',
+  '保留',
   '已取消',
 ] as const;
 

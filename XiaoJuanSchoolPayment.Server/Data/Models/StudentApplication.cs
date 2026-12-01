@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace XiaoJuanSchoolPayment.Server.Data.Models
 {
@@ -91,6 +92,80 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     /// <summary>The 思达启航 consultant in charge (Jenny, Lemon, Perrin, Iris or Lisa); the clients add the avatar and QR code.</summary>
     [MaxLength(50)]
     public string? ConsultantName { get; set; }
+
+    /// <summary>
+    /// The employee accounts on this record (user decision 2026-11-30): the 主顾问 in charge and the 助理顾问. A 顾问 or 助理顾问 sees
+    /// only records they are linked to; 管理 and Admin see all. A record linked to neither (created before this) stays visible to
+    /// every employee until the data migration links it.
+    /// </summary>
+    [MaxLength(255)]
+    public string? ConsultantUserId { get; set; }
+    [MaxLength(255)]
+    public string? AssistantUserId { get; set; }
+
+    /// <summary>Order number LX-0001, generated on creation (finance requirement). Older records get theirs at the data migration.</summary>
+    [MaxLength(20)]
+    public string? OrderNumber { get; set; }
+
+    /// <summary>The student (one record per person) this order belongs to.</summary>
+    public Guid? StudentProfileId { get; set; }
+    public StudentProfile? StudentProfile { get; set; }
+
+    /// <summary>报名国家, e.g. 菲律宾 or 爱尔兰.</summary>
+    [MaxLength(30)]
+    public string? Country { get; set; }
+
+    /// <summary>The earlier order this one renews (续费关联上一单).</summary>
+    public Guid? PreviousApplicationId { get; set; }
+
+    /// <summary>The price quoted to the student, in the school's currency and in yuan at the rate of QuoteRateDate.</summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? QuoteAmount { get; set; }
+    [MaxLength(10)]
+    public string? QuoteCurrencyCode { get; set; }
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? QuoteCnyAmount { get; set; }
+    public DateTime? QuoteRateDate { get; set; }
+
+    /// <summary>Who recommended the student (a student record when possible) and the referral fee in yuan.</summary>
+    public Guid? ReferrerProfileId { get; set; }
+    [MaxLength(100)]
+    public string? ReferrerName { get; set; }
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? ReferralFee { get; set; }
+    public bool ReferralFeePaid { get; set; }
+    /// <summary>When and by whom the referral fee was marked paid (推荐费 page, user request 2026-12-01).</summary>
+    public DateTime? ReferralFeePaidAt { get; set; }
+    [MaxLength(256)]
+    public string? ReferralFeePaidByName { get; set; }
+
+    /// <summary>Required when the order is cancelled: why, and how the money is handled (refund or deposit kept).</summary>
+    [MaxLength(500)]
+    public string? CancelReason { get; set; }
+    public DateTime? CancelledAt { get; set; }
+
+    /// <summary>保留 until this date (the 2,000-yuan deposit is kept at most one year); reminders come before it ends.</summary>
+    public DateTime? HoldUntil { get; set; }
+
+    /// <summary>What the school's own bill says we owe it, in its currency (学校账单); compared with what was paid (finance phase 3).</summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? SchoolInvoiceAmount { get; set; }
+    [MaxLength(10)]
+    public string? SchoolInvoiceCurrency { get; set; }
+
+    /// <summary>
+    /// 合同已签 (user decision 2026-12-01): the consultant confirms the deposit is in and the contract is signed. From then on the
+    /// student's account shows the approved 学生可见 library files of this order's school (and campus).
+    /// </summary>
+    public DateTime? ContractSignedAt { get; set; }
+    [MaxLength(255)]
+    public string? ContractSignedByUserId { get; set; }
+    [MaxLength(256)]
+    public string? ContractSignedByName { get; set; }
+
+    /// <summary>The campus of this order's school, used to pick campus-only library files; empty means school-wide files only.</summary>
+    [MaxLength(100)]
+    public string? Campus { get; set; }
 
     public ICollection<StudentApplicationDocument> Documents { get; set; } = new List<StudentApplicationDocument>();
     public ICollection<StudentPayment> Payments { get; set; } = new List<StudentPayment>();

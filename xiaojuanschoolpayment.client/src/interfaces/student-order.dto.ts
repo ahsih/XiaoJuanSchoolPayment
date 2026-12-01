@@ -1,0 +1,413 @@
+/** Finance phase 1: order fields on a student record, student records (one per person), ledger rows and the performance board. */
+
+export interface StudentOrderFieldsDTO {
+  /** Read-only: LX-0001. */
+  orderNumber?: string;
+  studentProfileId?: string;
+  /** Read-only. */
+  studentProfileName?: string;
+  country?: string;
+  previousApplicationId?: string;
+  quoteAmount?: number;
+  quoteCurrencyCode?: string;
+  quoteCnyAmount?: number;
+  quoteRateDate?: string;
+  referrerProfileId?: string;
+  referrerName?: string;
+  referralFee?: number;
+  referralFeePaid?: boolean;
+  cancelReason?: string;
+  /** Read-only. */
+  cancelledAt?: string;
+  /** 保留 until (status 保留 only); empty when saving 保留 means one year from today. */
+  holdUntil?: string;
+  /** Read-only: first confirmed student payment; the order is a deal of that month. */
+  dealDate?: string;
+  /** Read-only: 合同已签 (set in the order's 学校资料 panel) and the order's campus. */
+  contractSignedAt?: string;
+  contractSignedByName?: string;
+  campus?: string;
+}
+
+export const ORDER_COUNTRIES = ['菲律宾', '爱尔兰', '英国', '新加坡', '马来西亚', '加拿大', '美国', '澳大利亚', '新西兰', '马耳他', '其他'] as const;
+
+export interface StudentProfileOrderDTO {
+  id: string;
+  orderNumber?: string;
+  schoolName: string;
+  startDate?: string;
+  status: string;
+  /** An online (OL) order, opened on the online orders page. */
+  online?: boolean;
+}
+
+export interface StudentProfileDTO {
+  id: string;
+  chineseName?: string;
+  passportName: string;
+  gender?: string;
+  birthDate?: string;
+  age?: number;
+  phone?: string;
+  email?: string;
+  weChat?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  guardianName?: string;
+  guardianPhone?: string;
+  referrerProfileId?: string;
+  referrerName?: string;
+  /** Fixed referral fee (yuan) this student earns per referred friend who enrolls. */
+  referralFeeAmount?: number | null;
+  note?: string;
+  createdByName?: string;
+  createdAt: string;
+  lastUpdated: string;
+  orders: StudentProfileOrderDTO[];
+}
+
+export interface SaveStudentProfileDTO {
+  chineseName?: string;
+  passportName: string;
+  gender?: string;
+  birthDate?: string;
+  phone?: string;
+  email?: string;
+  weChat?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  guardianName?: string;
+  guardianPhone?: string;
+  referrerProfileId?: string;
+  referralFeeAmount?: number | null;
+  note?: string;
+  confirmSameName?: boolean;
+}
+
+/** A 409 from saving a student record: `duplicate` (same passport name and phone) or `same-name` (confirm it is another person). */
+export interface StudentProfileConflict {
+  code: 'duplicate' | 'same-name';
+  message: string;
+  profileId?: string;
+}
+
+export function profileDisplayName(profile: Pick<StudentProfileDTO, 'chineseName' | 'passportName'>): string {
+  return profile.chineseName ? `${profile.chineseName} ${profile.passportName}` : profile.passportName;
+}
+
+export interface LedgerEntryDTO {
+  id: string;
+  number: string;
+  date: string;
+  studentApplicationId?: string;
+  onlineOrderId?: string;
+  orderNumber?: string;
+  studentName?: string;
+  schoolName?: string;
+  businessType: string;
+  entryType: string;
+  stage?: string;
+  amount: number;
+  currencyCode: string;
+  cnyAmount: number;
+  isEstimate?: boolean;
+  rate: number;
+  rateDate?: string;
+  rateSource?: string;
+  account?: string;
+  counterparty?: string;
+  note?: string;
+  createdByName?: string;
+  createdAt: string;
+}
+
+export interface PerformanceRowDTO {
+  userId?: string;
+  name: string;
+  deals: number;
+  people: number;
+  weeks: number;
+  rank: number;
+}
+
+export interface PerformanceBoardDTO {
+  month: string;
+  consultants: PerformanceRowDTO[];
+  assistants: PerformanceRowDTO[];
+  /** 本月入学: orders whose course starts in the month. */
+  entryConsultants: PerformanceRowDTO[];
+  entryAssistants: PerformanceRowDTO[];
+}
+
+export const ONLINE_PARTNERS = ['思达启航', '11 Talk', 'CPILS'] as const;
+export const ONLINE_STATUSES = ['进行中', '已结束', '已取消'] as const;
+export const TALK11_COURSE_TYPES = ['固定课程', '自由预约'] as const;
+export const ONLINE_PAYMENT_STAGES = ['定金', '尾款', '全款', '其他'] as const;
+
+export interface CommissionSplitDTO {
+  userId: string;
+  name?: string;
+  percent: number;
+}
+
+export interface OnlineOrderPaymentDTO {
+  id: string;
+  onlineOrderId: string;
+  orderNumber?: string;
+  studentName?: string;
+  payerName: string;
+  stage: string;
+  amount: number;
+  currencyCode: string;
+  paidAt: string;
+  receivingAccount?: string;
+  note?: string;
+  reviewStatus: 'PendingReview' | 'Confirmed' | 'Returned';
+  reviewNote?: string;
+  submittedByName?: string;
+  submittedAt: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  originalFileName: string;
+}
+
+export interface OnlineOrderDTO {
+  id: string;
+  orderNumber: string;
+  studentProfileId: string;
+  studentName?: string;
+  studentPhone?: string;
+  partner: string;
+  packageName: string;
+  /** 11 Talk only: 固定课程 or 自由预约. */
+  courseType?: string;
+  lessonMinutes: number;
+  months: number;
+  lessonsPerMonth: number;
+  lessonsPurchased: number;
+  bonusLessons: number;
+  enrollmentDate: string;
+  startDate?: string;
+  expiryDate?: string;
+  dealAmount: number;
+  status: string;
+  cancelReason?: string;
+  cancelledAt?: string;
+  accountOpened: boolean;
+  accountOpenedAt?: string;
+  consultantUserId?: string;
+  consultantName?: string;
+  assistantUserId?: string;
+  assistantName?: string;
+  isAgency: boolean;
+  commissionSplits: CommissionSplitDTO[];
+  note?: string;
+  paidCny: number;
+  remainingCny: number;
+  fullyPaidDate?: string;
+  createdByName?: string;
+  createdAt: string;
+  lastUpdated: string;
+  payments: OnlineOrderPaymentDTO[];
+}
+
+export interface SaveOnlineOrderDTO {
+  studentProfileId: string;
+  partner: string;
+  packageName: string;
+  courseType?: string;
+  lessonMinutes: number;
+  months: number;
+  lessonsPerMonth: number;
+  lessonsPurchased: number;
+  bonusLessons: number;
+  enrollmentDate?: string;
+  startDate?: string;
+  expiryDate?: string;
+  dealAmount: number;
+  status: string;
+  cancelReason?: string;
+  accountOpened: boolean;
+  consultantUserId?: string;
+  assistantUserId?: string;
+  isAgency: boolean;
+  commissionSplits: CommissionSplitDTO[];
+  note?: string;
+  changeReason?: string;
+}
+
+/** Finance phase 2: rules table, school payments and payroll. */
+export interface FinanceRuleDTO {
+  id: string;
+  kind: string;
+  employeeUserId?: string;
+  employeeName?: string;
+  key?: string;
+  value: number;
+  effectiveFrom: string;
+  note?: string;
+  createdByName?: string;
+  createdAt: string;
+}
+
+export interface FinanceRuleKindInfo {
+  kind: string;
+  label: string;
+  scope: 'employee' | 'key' | 'global';
+  unit: 'percent' | 'yuan' | 'switch' | 'factor' | 'date';
+  keys?: string[];
+  hint: string;
+}
+
+export const FINANCE_RULE_KINDS: FinanceRuleKindInfo[] = [
+  { kind: 'OfflineRate', label: '线下主顾问提成比例', scope: 'employee', unit: 'percent', hint: '可分配净利润 × 比例，按定金到账日选' },
+  { kind: 'Staged', label: '线下按阶段发', scope: 'employee', unit: 'switch', hint: '定金预发、学校尾款付清后补发（Perrin、Lemon）' },
+  { kind: 'OnlinePartnerRate', label: '线上合作课提成比例', scope: 'employee', unit: 'percent', hint: '（实收 − 合作方成本 − 助理提成）× 比例' },
+  { kind: 'AssistantPer4Weeks', label: '线下助理每 4 周金额', scope: 'employee', unit: 'yuan', hint: '按课程周数折算，学生入学当月计' },
+  { kind: 'AssistantOnlineRate', label: '助理线上合作课比例', scope: 'employee', unit: 'percent', hint: '学生实收 × 比例（Lisa 15%）' },
+  { kind: 'AssistantOnlineFactor', label: '主顾问的助理线上系数', scope: 'employee', unit: 'factor', hint: '选主顾问；Zoe 的单助理拿一半填 0.5' },
+  { kind: 'BaseSalary', label: '底薪（每月）', scope: 'employee', unit: 'yuan', hint: '每月计入工资单' },
+  { kind: 'NoCommission', label: '不参与提成', scope: 'employee', unit: 'switch', hint: '例如 Jenny；不能出现在提成比例里' },
+  { kind: 'PartnerCostRate', label: '合作方成本比例', scope: 'key', unit: 'percent', keys: ['11 Talk/固定课程', '11 Talk/自由预约', 'CPILS'], hint: '学生实收 × 比例' },
+  { kind: 'FloorPrice', label: '自营课底价（每节）', scope: 'key', unit: 'yuan', keys: ['25', '50'], hint: '按每节分钟数' },
+  { kind: 'PayrollStart', label: '后台开始算工资的月份', scope: 'global', unit: 'date', hint: '之前的月份已在财务总表发过，不再计算' },
+];
+
+export interface SchoolPaymentDTO {
+  id: string;
+  studentApplicationId: string;
+  date: string;
+  stage: string;
+  amount: number;
+  currencyCode: string;
+  cnyEstimate: number;
+  rateDate?: string;
+  cnyActual?: number;
+  account?: string;
+  note?: string;
+  ledgerNumber?: string;
+  financeBalanceId?: string;
+  balanceNumber?: string;
+  createdByName?: string;
+  createdAt: string;
+}
+
+export interface PayrollLineDTO {
+  key: string;
+  category: string;
+  label: string;
+  detail?: string;
+  month: string;
+  amount: number;
+  orderId?: string;
+  orderNumber?: string;
+  online: boolean;
+  adjustmentId?: string;
+}
+
+export interface PayrollSummaryDTO {
+  userId: string;
+  name: string;
+  status: '已发' | '待发';
+  baseSalary: number;
+  offlineMain: number;
+  offlineAssistant: number;
+  online: number;
+  adjustments: number;
+  total: number;
+  paidAmount?: number;
+  paidAt?: string;
+  paidByName?: string;
+  lines: PayrollLineDTO[];
+}
+
+export interface PayrollMonthDTO {
+  month: string;
+  startMonth: string;
+  employees: PayrollSummaryDTO[];
+  issues: { orderId?: string; orderNumber?: string; online: boolean; message: string }[];
+  referralFees: { orderId: string; orderNumber?: string; studentName: string; referrerName?: string; fee: number; paid: boolean; startDate?: string }[];
+}
+
+/** Finance phase 3: balances, expenses, anomalies and the monthly overview. */
+export const BALANCE_KINDS = ['学校可抵扣余额', '在校佣金', '待结算佣金', '个人代付余额', '员工借款'] as const;
+export const EXPENSE_CATEGORIES = ['房租', '工资社保', '软件订阅', '广告推广', '办公', '差旅', '教师工资', '退款损失', '其他'] as const;
+
+export interface FinanceBalanceDTO {
+  id: string;
+  number: string;
+  kind: string;
+  holder: string;
+  studentApplicationId?: string;
+  orderNumber?: string;
+  currencyCode: string;
+  originalAmount: number;
+  used: number;
+  remaining: number;
+  date: string;
+  closed: boolean;
+  note?: string;
+  createdByName?: string;
+  uses: { id: string; date: string; amount: number; studentApplicationId?: string; orderNumber?: string; schoolPaymentId?: string; note?: string }[];
+}
+
+export interface CompanyExpenseDTO {
+  id: string;
+  date: string;
+  category: string;
+  amount: number;
+  currencyCode: string;
+  cnyAmount: number;
+  account?: string;
+  payee?: string;
+  countsInProfit: boolean;
+  profitMonth: string;
+  paid: boolean;
+  paidDate?: string;
+  note?: string;
+  createdByName?: string;
+}
+
+export interface AnomalyDTO {
+  type: string;
+  orderId?: string;
+  orderNumber?: string;
+  studentName?: string;
+  online: boolean;
+  message: string;
+  importedIssueId?: string;
+}
+
+export interface FinanceOverviewDTO {
+  month: string;
+  cashIn: number;
+  cashOut: number;
+  cashByType: { label: string; amount: number }[];
+  orders: { orderId: string; orderNumber?: string; studentName?: string; online: boolean; received: number; cost: number; commission: number; referral: number; profit: number; realized: boolean; note?: string }[];
+  orderProfit: number;
+  baseSalaries: number;
+  expenses: number;
+  operatingProfit: number;
+}
+
+/** 订单按月查看 (GET /student-applications/monthly?month=2026-12). */
+export interface OrderMonthCategoryDTO {
+  key: 'registered' | 'entered' | 'paid' | 'collected' | 'rescheduled' | 'cancelled';
+  label: string;
+  orderIds: string[];
+  orders: number;
+  people: number;
+  weeks: number;
+  /** 本月已收款 / 本月代收款 only. */
+  cnyAmount?: number;
+  items?: number;
+  /** 本月已收款: payments in another currency without a CNY ledger row, left out of the sum. */
+  missingCnyItems: number;
+}
+
+export interface OrderMonthSummaryDTO {
+  month: string;
+  categories: OrderMonthCategoryDTO[];
+  /** Every visible order whose start date was ever moved (改期过). */
+  rescheduledOrderIds: string[];
+}

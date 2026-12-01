@@ -25,4 +25,8 @@ public sealed class ContactFormRequestDTO
   [Required]
   [StringLength(2000)]
   public string Message { get; set; } = string.Empty;
+
+  /// <summary>Optional 推荐链接 code the visitor arrived with (sidaqihang.com/?ref=CODE).</summary>
+  [StringLength(16)]
+  public string? ReferralCode { get; set; }
 }

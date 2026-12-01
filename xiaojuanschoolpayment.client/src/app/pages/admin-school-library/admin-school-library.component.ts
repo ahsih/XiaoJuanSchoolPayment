@@ -1,0 +1,416 @@
+import { CommonModule } from '@angular/common';
+import { Component, HostListener, OnInit, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { ActivatedRoute } from '@angular/router';
+import { MatIconModule } from '@angular/material/icon';
+import { Observable } from 'rxjs';
+import { SchoolDTO } from '../../../interfaces/school.dto';
+import { SchoolService } from '../../../services/school.service';
+import {
+  LIBRARY_ACCEPT,
+  LIBRARY_CATEGORIES,
+  LIBRARY_MAX_BYTES,
+  LibraryVisibility,
+  SchoolLibraryDocumentDTO,
+  SchoolLibraryFields,
+  SchoolLibraryService,
+  SchoolLibraryVersionDTO,
+  libraryErrorText,
+  libraryFileSize,
+  libraryPreviewable,
+} from '../../../services/school-library.service';
+
+type StatusFilter = 'all' | 'pending' | 'returned' | 'internal';
+
+interface CompareItem {
+  key: string;
+  label: string;
+  fileName: string;
+  viewUrl: string;
+  downloadUrl: string;
+  frameUrl?: SafeResourceUrl;
+}
+
+interface EditDraft extends SchoolLibraryFields {
+  documentId: string;
+}
+
+/**
+ * 学校资料库 (user decisions 2026-12-01, docs/agents/school-library.md): every employee uploads a school's rules, handbook, holiday
+ * calendar and offers; a 主顾问 or 管理 reviews each upload once; approved 学生可见 files reach students through 合同已签 or by hand.
+ * Staff open files online, compare two side by side and copy a 24-hour link for a student.
+ */
+@Component({
+  selector: 'app-admin-school-library',
+  standalone: true,
+  imports: [CommonModule, FormsModule, MatIconModule],
+  templateUrl: './admin-school-library.component.html',
+  styleUrl: './admin-school-library.component.css',
+})
+export class AdminSchoolLibraryComponent implements OnInit {
+  private readonly library = inject(SchoolLibraryService);
+  private readonly schoolsApi = inject(SchoolService);
+  private readonly sanitizer = inject(DomSanitizer);
+  private readonly route = inject(ActivatedRoute);
+
+  readonly categories = LIBRARY_CATEGORIES;
+  readonly accept = LIBRARY_ACCEPT;
+  readonly fileSize = libraryFileSize;
+
+  schools: SchoolDTO[] = [];
+  documents: SchoolLibraryDocumentDTO[] = [];
+  canReview = false;
+  canDelete = false;
+  canSeeInternal = false;
+  pendingCount = 0;
+  loading = true;
+  busy = false;
+  message = '';
+  messageKind: 'success' | 'error' | '' = '';
+
+  schoolFilter = '';
+  categoryFilter = '';
+  statusFilter: StatusFilter = 'all';
+  search = '';
+
+  showUpload = false;
+  upload = this.emptyUpload();
+  uploadFile: File | null = null;
+
+  editing: EditDraft | null = null;
+  historyOpen: Record<string, SchoolLibraryVersionDTO[] | 'loading'> = {};
+  versionNotes: Record<string, string> = {};
+
+  compare: CompareItem[] = [];
+  comparing = false;
+
+  ngOnInit(): void {
+    const status = this.route.snapshot.queryParamMap.get('status');
+    if (status === 'pending' || status === 'returned') this.statusFilter = status;
+    this.schoolFilter = this.route.snapshot.queryParamMap.get('schoolId') ?? '';
+    this.schoolsApi.getSchools().subscribe({
+      next: list => this.schools = [...list].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN')),
+      error: () => this.show('error', '学校列表读取失败，请刷新页面。'),
+    });
+    this.load();
+  }
+
+  load(): void {
+    this.loading = true;
+    this.library.list().subscribe({
+      next: result => {
+        this.documents = result.documents;
+        this.canReview = result.canReview;
+        this.canDelete = result.canDelete;
+        this.canSeeInternal = result.canSeeInternal;
+        this.pendingCount = result.pendingCount;
+        this.loading = false;
+      },
+      error: error => {
+        this.loading = false;
+        this.show('error', libraryErrorText(error, '资料库读取失败，请稍后刷新。'));
+      },
+    });
+  }
+
+  get visibleDocuments(): SchoolLibraryDocumentDTO[] {
+    const term = this.search.trim().toLowerCase();
+    return this.documents.filter(doc =>
+      (!this.schoolFilter || doc.schoolId === this.schoolFilter) &&
+      (!this.categoryFilter || doc.category === this.categoryFilter) &&
+      (this.statusFilter !== 'pending' || !!doc.pending) &&
+      (this.statusFilter !== 'returned' || !!doc.returned) &&
+      (this.statusFilter !== 'internal' || doc.visibility === 'Internal') &&
+      (!term || `${doc.title} ${doc.schoolName} ${doc.campus ?? ''} ${doc.appliesTo}`.toLowerCase().includes(term)));
+  }
+
+  get returnedCount(): number {
+    return this.documents.filter(doc => !!doc.returned).length;
+  }
+
+  campusOptions(schoolId: string): string[] {
+    return [...new Set(this.documents.filter(doc => doc.schoolId === schoolId && doc.campus).map(doc => doc.campus!))].sort();
+  }
+
+  // ---------- upload ----------
+
+  toggleUpload(): void {
+    this.showUpload = !this.showUpload;
+    if (this.showUpload && this.schoolFilter && !this.upload.schoolId) this.upload.schoolId = this.schoolFilter;
+  }
+
+  onUploadFile(event: Event): void {
+    this.uploadFile = this.pickFile(event);
+  }
+
+  submitUpload(): void {
+    const u = this.upload;
+    if (!u.schoolId || !u.title.trim() || !u.appliesTo.trim() || !this.uploadFile) {
+      this.show('error', '请选择学校，填写标题和适用时间，并选择文件。');
+      return;
+    }
+    if (u.visibility === 'Student' && !window.confirm('确认这份资料可以给学生看？佣金、代理规则、NET 价等中介资料必须选“仅内部”。')) return;
+    this.busy = true;
+    this.library.create(u.schoolId, {
+      campus: u.campus.trim() || undefined,
+      category: u.category,
+      title: u.title.trim(),
+      appliesTo: u.appliesTo.trim(),
+      visibility: u.visibility,
+    }, u.note.trim(), this.uploadFile).subscribe({
+      next: created => {
+        this.busy = false;
+        this.documents = [created, ...this.documents];
+        this.pendingCount++;
+        this.upload = this.emptyUpload();
+        this.uploadFile = null;
+        this.showUpload = false;
+        this.show('success', `已上传“${created.title}”，等待主顾问或管理审核；审核通过前不会给学生。`);
+      },
+      error: error => {
+        this.busy = false;
+        this.show('error', libraryErrorText(error, '上传失败，请稍后再试。'));
+      },
+    });
+  }
+
+  uploadVersion(doc: SchoolLibraryDocumentDTO, event: Event): void {
+    const file = this.pickFile(event);
+    if (!file) return;
+    this.busy = true;
+    this.library.uploadVersion(doc.id, (this.versionNotes[doc.id] ?? '').trim(), file).subscribe({
+      next: updated => {
+        this.busy = false;
+        this.versionNotes[doc.id] = '';
+        this.replace(updated);
+        delete this.historyOpen[doc.id];
+        this.pendingCount++;
+        this.show('success', `“${doc.title}”的新版本已上传，审核通过后学生看到的才会换成新版本。`);
+      },
+      error: error => {
+        this.busy = false;
+        this.show('error', libraryErrorText(error, '上传失败，请稍后再试。'));
+      },
+    });
+  }
+
+  // ---------- review ----------
+
+  approve(doc: SchoolLibraryDocumentDTO, version: SchoolLibraryVersionDTO): void {
+    const audience = doc.visibility === 'Student' ? '审核通过后可以给学生（合同已签的订单会自动显示）。' : '这份是仅内部资料，只有员工能看到。';
+    if (!window.confirm(`审核通过“${doc.title}”第 ${version.versionNumber} 版？${audience}`)) return;
+    this.run(this.library.approve(version.id), updated => {
+      this.replace(updated);
+      this.pendingCount = Math.max(0, this.pendingCount - 1);
+      delete this.historyOpen[doc.id];
+      this.show('success', `已通过“${doc.title}”第 ${version.versionNumber} 版。`);
+    }, '审核失败，请稍后再试。');
+  }
+
+  returnVersion(doc: SchoolLibraryDocumentDTO, version: SchoolLibraryVersionDTO): void {
+    const reason = window.prompt(`退回“${doc.title}”第 ${version.versionNumber} 版的原因（上传人会看到）：`)?.trim();
+    if (!reason) return;
+    this.run(this.library.returnVersion(version.id, reason), updated => {
+      this.replace(updated);
+      this.pendingCount = Math.max(0, this.pendingCount - 1);
+      delete this.historyOpen[doc.id];
+      this.show('success', `已退回“${doc.title}”第 ${version.versionNumber} 版。`);
+    }, '退回失败，请稍后再试。');
+  }
+
+  withdraw(doc: SchoolLibraryDocumentDTO, version: SchoolLibraryVersionDTO): void {
+    const last = doc.versionCount <= 1;
+    if (!window.confirm(last ? `撤回并删除“${doc.title}”？这份资料只有这一个版本。` : `撤回“${doc.title}”第 ${version.versionNumber} 版？`)) return;
+    this.run(this.library.withdraw(version.id), () => {
+      if (version.reviewStatus === 'PendingReview') this.pendingCount = Math.max(0, this.pendingCount - 1);
+      this.dropCompare(version.id);
+      this.load();
+      this.show('success', '已撤回。');
+    }, '撤回失败，请稍后再试。');
+  }
+
+  archive(doc: SchoolLibraryDocumentDTO): void {
+    const students = doc.studentCount ? `现在有 ${doc.studentCount} 个订单的学生能看到它，删除后会一起消失。` : '';
+    if (!window.confirm(`从资料库删除“${doc.title}”？${students}历史记录会保留。`)) return;
+    this.run(this.library.archive(doc.id), () => {
+      this.documents = this.documents.filter(item => item.id !== doc.id);
+      if (doc.pending) this.pendingCount = Math.max(0, this.pendingCount - 1);
+      this.show('success', `已删除“${doc.title}”。`);
+    }, '删除失败，请稍后再试。');
+  }
+
+  // ---------- edit ----------
+
+  startEdit(doc: SchoolLibraryDocumentDTO): void {
+    this.editing = {
+      documentId: doc.id,
+      campus: doc.campus ?? '',
+      category: doc.category,
+      title: doc.title,
+      appliesTo: doc.appliesTo,
+      visibility: doc.visibility,
+    };
+  }
+
+  saveEdit(doc: SchoolLibraryDocumentDTO): void {
+    const draft = this.editing;
+    if (!draft) return;
+    if (draft.visibility === 'Student' && doc.visibility === 'Internal' &&
+      !window.confirm('改成“学生可见”后，合同已签的订单会自动显示这份资料。确认这不是佣金、代理规则或 NET 价等中介资料？')) return;
+    this.run(this.library.update(doc.id, {
+      campus: draft.campus?.trim() || undefined,
+      category: draft.category,
+      title: draft.title.trim(),
+      appliesTo: draft.appliesTo.trim(),
+      visibility: draft.visibility,
+    }), updated => {
+      this.replace(updated);
+      this.editing = null;
+      this.show('success', '已保存。');
+    }, '保存失败，请稍后再试。');
+  }
+
+  // ---------- history ----------
+
+  toggleHistory(doc: SchoolLibraryDocumentDTO): void {
+    if (this.historyOpen[doc.id]) {
+      delete this.historyOpen[doc.id];
+      return;
+    }
+    this.historyOpen[doc.id] = 'loading';
+    this.library.versions(doc.id).subscribe({
+      next: versions => this.historyOpen[doc.id] = versions,
+      error: error => {
+        delete this.historyOpen[doc.id];
+        this.show('error', libraryErrorText(error, '历史版本读取失败。'));
+      },
+    });
+  }
+
+  historyOf(doc: SchoolLibraryDocumentDTO): SchoolLibraryVersionDTO[] | null {
+    const value = this.historyOpen[doc.id];
+    return Array.isArray(value) ? value : null;
+  }
+
+  // ---------- share link ----------
+
+  copyLink(doc: SchoolLibraryDocumentDTO): void {
+    if (!doc.current) return;
+    this.run(this.library.shareLink(doc.current.id), async link => {
+      const url = `${window.location.origin}${link.url}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        this.show('success', `已复制“${doc.title}”的链接，24 小时内有效，可以直接发给学生。`);
+      } catch {
+        window.prompt('复制下面的链接发给学生（24 小时内有效）：', url);
+      }
+    }, '链接生成失败。');
+  }
+
+  // ---------- compare ----------
+
+  isCompared(version: SchoolLibraryVersionDTO): boolean {
+    return this.compare.some(item => item.key === version.id);
+  }
+
+  toggleCompare(doc: SchoolLibraryDocumentDTO, version: SchoolLibraryVersionDTO): void {
+    if (this.isCompared(version)) {
+      this.dropCompare(version.id);
+      return;
+    }
+    if (this.compare.length >= 2) this.compare.shift();
+    this.compare.push({
+      key: version.id,
+      label: `${doc.schoolName}${doc.campus ? ' · ' + doc.campus : ''} · ${doc.title} · 第 ${version.versionNumber} 版`,
+      fileName: version.originalFileName,
+      viewUrl: version.viewUrl,
+      downloadUrl: version.downloadUrl,
+    });
+  }
+
+  startCompare(): void {
+    this.compare = this.compare.map(item => ({
+      ...item,
+      frameUrl: libraryPreviewable(item.fileName) ? this.sanitizer.bypassSecurityTrustResourceUrl(item.viewUrl) : undefined,
+    }));
+    this.comparing = true;
+  }
+
+  isImage(fileName: string): boolean {
+    return /\.(png|jpe?g|webp)$/i.test(fileName);
+  }
+
+  @HostListener('document:keydown.escape')
+  closeCompare(): void {
+    this.comparing = false;
+  }
+
+  clearCompare(): void {
+    this.compare = [];
+    this.comparing = false;
+  }
+
+  // ---------- display helpers ----------
+
+  statusText(doc: SchoolLibraryDocumentDTO): string {
+    if (doc.current) return `已通过 · 第 ${doc.current.versionNumber} 版`;
+    if (doc.pending) return '待审核';
+    if (doc.returned) return '已退回';
+    return '';
+  }
+
+  // ---------- internals ----------
+
+  private dropCompare(versionId: string): void {
+    this.compare = this.compare.filter(item => item.key !== versionId);
+    if (this.compare.length < 2) this.comparing = false;
+  }
+
+  private replace(updated: SchoolLibraryDocumentDTO): void {
+    this.documents = this.documents.map(doc => doc.id === updated.id ? updated : doc);
+  }
+
+  private pickFile(event: Event): File | null {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    if (file && file.size > LIBRARY_MAX_BYTES) {
+      this.show('error', '文件不能超过 30MB，请压缩后再上传。');
+      return null;
+    }
+    return file;
+  }
+
+  private run<T>(call: Observable<T>, done: (value: T) => void, fallback: string): void {
+    if (this.busy) return;
+    this.busy = true;
+    call.subscribe({
+      next: value => {
+        this.busy = false;
+        done(value);
+      },
+      error: error => {
+        this.busy = false;
+        this.show('error', libraryErrorText(error, fallback));
+      },
+    });
+  }
+
+  private emptyUpload() {
+    return {
+      schoolId: '',
+      campus: '',
+      category: '新生手册',
+      title: '',
+      appliesTo: '',
+      visibility: 'Student' as LibraryVisibility,
+      note: '',
+    };
+  }
+
+  private show(kind: 'success' | 'error', text: string): void {
+    this.messageKind = kind;
+    this.message = text;
+  }
+}

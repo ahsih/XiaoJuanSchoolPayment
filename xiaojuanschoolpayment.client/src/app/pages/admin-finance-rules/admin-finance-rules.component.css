@@ -1,0 +1,11 @@
+.rule-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; align-items: end; }
+.rule-form label { display: grid; gap: 5px; color: #4b5b66; font-size: 13px; font-weight: 700; }
+.rule-form label.check { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.rule-form label.note { grid-column: span 2; }
+.rule-form input, .rule-form select { width: 100%; }
+.rule-form label.check input { width: auto; }
+.hint { margin: 8px 0 0; color: #697782; font-size: 13px; }
+.card h2 + .hint { margin: -6px 0 10px; }
+.save-error { margin: 8px 0 0; color: #b42318; }
+button.small { padding: 5px 10px; font-size: 13px; }
+@media (max-width: 760px) { .rule-form label.note { grid-column: auto; } }

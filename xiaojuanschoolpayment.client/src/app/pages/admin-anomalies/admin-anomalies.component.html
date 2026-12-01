@@ -1,0 +1,36 @@
+<div class="fin-page">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">财务</span>
+      <h1>异常待办</h1>
+      <p>按问题类型计数，点开是具体订单。资料补齐或处理好以后，这一条会自动消失。</p>
+    </div>
+    <div class="toolbar">
+      <button type="button" class="secondary" [disabled]="!items.length" (click)="export()"><mat-icon>download</mat-icon>导出 Excel</button>
+    </div>
+  </header>
+
+  <p class="state" *ngIf="loading">正在检查…</p>
+  <p class="state error" *ngIf="error" role="alert">{{ error }}</p>
+  <section class="card" *ngIf="!loading && !error && !items.length"><p class="empty">现在没有需要处理的问题。</p></section>
+
+  <div class="types" *ngIf="groups.length">
+    <button type="button" *ngFor="let group of groups" [class.active]="open === group.type" (click)="open = group.type">
+      {{ group.type }}<b>{{ group.items.length }}</b>
+    </button>
+  </div>
+
+  <ng-container *ngFor="let group of groups">
+    <section class="card" *ngIf="open === group.type">
+      <h2>{{ group.type }} <small>{{ group.items.length }} 条</small></h2>
+      <ul class="items">
+        <li *ngFor="let item of group.items">
+          <a *ngIf="item.orderId && !item.online" routerLink="/admin/student-applications" [queryParams]="{ applicationId: item.orderId }">{{ item.orderNumber || '未编号' }}</a>
+          <a *ngIf="item.orderId && item.online" routerLink="/admin/online-orders" [queryParams]="{ orderId: item.orderId }">{{ item.orderNumber }}</a>
+          <span><strong *ngIf="item.studentName">{{ item.studentName }}</strong>{{ item.message }}
+            <button *ngIf="item.importedIssueId" type="button" class="secondary small" (click)="resolve(item)">标记已处理</button></span>
+        </li>
+      </ul>
+    </section>
+  </ng-container>
+</div>

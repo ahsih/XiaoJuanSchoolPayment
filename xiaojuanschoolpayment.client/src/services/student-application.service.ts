@@ -1,7 +1,9 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { OrderMonthSummaryDTO } from '../interfaces/student-order.dto';
 import {
+  ChangeLogEntryDTO,
   CreateStudentApplicationDTO,
   StudentApplicationDTO,
   StudentApplicationDocumentDTO,
@@ -42,6 +44,16 @@ export class StudentApplicationService {
 
   update(id: string, request: UpdateStudentApplicationDTO): Observable<StudentApplicationDTO> {
     return this.http.put<StudentApplicationDTO>(`${this.apiUrl}/${id}`, request, { headers: this.authHeaders() });
+  }
+
+  /** The record history, newest first. */
+  /** 订单按月查看: 本月报名 (first confirmed payment), 入学, 已收款, 代收款, 改期 and 取消, plus every order ever rescheduled. */
+  getMonthlySummary(month: string): Observable<OrderMonthSummaryDTO> {
+    return this.http.get<OrderMonthSummaryDTO>(`${this.apiUrl}/monthly`, { headers: this.authHeaders(), params: { month } });
+  }
+
+  getChangeLog(id: string): Observable<ChangeLogEntryDTO[]> {
+    return this.http.get<ChangeLogEntryDTO[]>(`${this.apiUrl}/${id}/change-log`, { headers: this.authHeaders() });
   }
 
   submitForReview(id: string, changeSummary: string): Observable<StudentApplicationDTO> {
@@ -116,10 +128,15 @@ export class StudentApplicationService {
     );
   }
 
-  confirmPayment(applicationId: string, paymentId: string, note = ''): Observable<StudentPaymentDTO> {
+  confirmPayment(
+    applicationId: string,
+    paymentId: string,
+    note = '',
+    cny?: { cnyAmount: number; rateDate?: string; rateSource?: string },
+  ): Observable<StudentPaymentDTO> {
     return this.http.post<StudentPaymentDTO>(
       `${this.apiUrl}/${applicationId}/payments/${paymentId}/confirm`,
-      { note },
+      { note, ...cny },
       { headers: this.authHeaders() },
     );
   }

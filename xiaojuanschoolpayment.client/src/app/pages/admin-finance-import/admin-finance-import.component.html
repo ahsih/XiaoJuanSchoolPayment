@@ -1,0 +1,102 @@
+<div class="fin-page">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">财务 · 只有 Admin 能用</span>
+      <h1>导入财务总表</h1>
+      <p>上传财务总表 .xlsx，先看预览，再把每个学校、人名和收款账户写法对应好，最后一次导入。订单、流水和余额保留原来的 LX、OL、LS、BAL 编号；系统里已有相同编号时不会导入。导入前请先备份数据库。</p>
+    </div>
+  </header>
+
+  <section class="card">
+    <h2><mat-icon>upload_file</mat-icon>第一步：选择文件并预览</h2>
+    <div class="row">
+      <input type="file" accept=".xlsx" (change)="onFile($event)" aria-label="财务总表文件" />
+      <button type="button" class="primary" [disabled]="!file || busy" (click)="runPreview()">{{ busy && !preview ? '正在读取…' : '预览' }}</button>
+    </div>
+    <p class="save-error" *ngIf="error" role="alert">{{ error }}</p>
+  </section>
+
+  <ng-container *ngIf="preview && !result">
+    <section class="card">
+      <h2><mat-icon>fact_check</mat-icon>表里有什么</h2>
+      <div class="totals">
+        <span *ngFor="let key of keys(preview.counts)">{{ key }} <b>{{ preview.counts[key] }}</b></span>
+      </div>
+      <p class="sub">流水金额合计（人民币）：<ng-container *ngFor="let key of keys(preview.ledgerTotals); let last = last">{{ key }} {{ money(preview.ledgerTotals[key]) }}{{ last ? '' : '，' }}</ng-container></p>
+      <ul class="warnings" *ngIf="preview.warnings.length"><li *ngFor="let warning of preview.warnings">{{ warning }}</li></ul>
+      <p class="conflict" *ngIf="preview.conflicts.length" role="alert">这些编号系统里已经有了，不能导入：{{ preview.conflicts.slice(0, 20).join('、') }}{{ preview.conflicts.length > 20 ? ' 等 ' + preview.conflicts.length + ' 个' : '' }}</p>
+    </section>
+
+    <section class="card">
+      <h2><mat-icon>apartment</mat-icon>第二步：学校对应 <small>{{ preview.schools.length }} 种写法</small></h2>
+      <p class="sub">系统先按名称猜了一个，请逐个确认。系统里没有的学校（例如英国、爱尔兰的学校）选“新建”，只在后台出现。</p>
+      <table class="map">
+        <thead><tr><th>表里的写法</th><th class="num">订单数</th><th>对应到</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let school of preview.schools">
+            <td>{{ school.text }}</td>
+            <td class="num">{{ school.count }}</td>
+            <td>
+              <select [(ngModel)]="school.choice" [attr.aria-label]="school.text + ' 对应的学校'">
+                <option [value]="'new:' + school.text">新建：{{ school.text }}</option>
+                <option *ngFor="let option of schools" [value]="option.id">{{ option.name }}</option>
+              </select>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2><mat-icon>badge</mat-icon>第三步：人名对应员工账号 <small>{{ preview.employees.length }} 个名字</small></h2>
+      <p class="sub">对应上的订单才会按这个人算提成、出现在他自己的订单里。没有账号的先选“不关联”，以后在订单里补。</p>
+      <table class="map">
+        <thead><tr><th>表里的名字</th><th class="num">出现次数</th><th>员工账号</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let employee of preview.employees">
+            <td>{{ employee.text }}</td>
+            <td class="num">{{ employee.count }}</td>
+            <td>
+              <select [(ngModel)]="employee.choice" [attr.aria-label]="employee.text + ' 对应的员工'">
+                <option value="">不关联</option>
+                <option *ngFor="let option of employees" [value]="option.userId">{{ option.name || '未填姓名' }}{{ option.active ? '' : '（已停用）' }}</option>
+              </select>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2><mat-icon>account_balance_wallet</mat-icon>第四步：收款账户统一写法 <small>{{ preview.accounts.length }} 种写法</small></h2>
+      <p class="sub">把同一个账户的不同写法对应到<a routerLink="/admin/receiving-accounts">收款账户</a>里的标准名称；不确定的保持原文字，“待补”会进异常待办。</p>
+      <table class="map">
+        <thead><tr><th>表里的写法</th><th class="num">流水条数</th><th>标准名称</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let account of preview.accounts">
+            <td>{{ account.text }}</td>
+            <td class="num">{{ account.count }}</td>
+            <td>
+              <select [(ngModel)]="account.choice" [attr.aria-label]="account.text + ' 对应的账户'">
+                <option value="">保持原文字</option>
+                <option *ngFor="let name of accounts" [value]="name">{{ name }}</option>
+              </select>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2><mat-icon>done_all</mat-icon>第五步：导入</h2>
+      <button type="button" class="primary" [disabled]="busy || preview.conflicts.length > 0" (click)="commit()">{{ busy ? '正在导入…' : '确认导入' }}</button>
+      <p class="sub" *ngIf="preview.conflicts.length">有编号冲突，不能导入。</p>
+    </section>
+  </ng-container>
+
+  <section class="card" *ngIf="result">
+    <h2><mat-icon>task_alt</mat-icon>导入完成</h2>
+    <div class="totals"><span *ngFor="let key of keys(result)">{{ key }} <b>{{ result[key] }}</b></span></div>
+    <p class="sub">接下来到<a routerLink="/admin/anomalies">异常待办</a>补资料，到<a routerLink="/admin/finance-overview">财务总览</a>和<a routerLink="/admin/ledger">收付款流水</a>按月和财务总表对数。</p>
+  </section>
+</div>

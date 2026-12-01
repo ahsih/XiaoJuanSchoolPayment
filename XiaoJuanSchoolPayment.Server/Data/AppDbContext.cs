@@ -27,10 +27,123 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<SchoolCommissionPolicy> SchoolCommissionPolicies { get; set; }
     public DbSet<SchoolCommissionRoomBasis> SchoolCommissionRoomBases { get; set; }
     public DbSet<SchoolQuoteAccess> SchoolQuoteAccess { get; set; }
+    public DbSet<ChangeLogEntry> ChangeLogEntries { get; set; }
+    public DbSet<ReceivingAccount> ReceivingAccounts { get; set; }
+    public DbSet<StudentProfile> StudentProfiles { get; set; }
+    public DbSet<LedgerEntry> LedgerEntries { get; set; }
+    public DbSet<OnlineOrder> OnlineOrders { get; set; }
+    public DbSet<OnlineOrderPayment> OnlineOrderPayments { get; set; }
+    public DbSet<FinanceRule> FinanceRules { get; set; }
+    public DbSet<SchoolPayment> SchoolPayments { get; set; }
+    public DbSet<PayrollAdjustment> PayrollAdjustments { get; set; }
+    public DbSet<PayrollRun> PayrollRuns { get; set; }
+    public DbSet<FinanceBalance> FinanceBalances { get; set; }
+    public DbSet<FinanceBalanceUse> FinanceBalanceUses { get; set; }
+    public DbSet<CompanyExpense> CompanyExpenses { get; set; }
+    public DbSet<ImportedIssue> ImportedIssues { get; set; }
+    public DbSet<SchoolLibraryDocument> SchoolLibraryDocuments { get; set; }
+    public DbSet<SchoolLibraryFileVersion> SchoolLibraryFileVersions { get; set; }
+    public DbSet<StudentLibraryGrant> StudentLibraryGrants { get; set; }
+    public DbSet<SchoolInvoiceFile> SchoolInvoiceFiles { get; set; }
+    public DbSet<ReferralLead> ReferralLeads { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
       base.OnModelCreating(builder);
+
+      builder.Entity<SchoolLibraryDocument>().HasIndex(x => new { x.SchoolId, x.ArchivedAt });
+      builder.Entity<SchoolLibraryDocument>()
+        .HasOne(x => x.School)
+        .WithMany()
+        .HasForeignKey(x => x.SchoolId)
+        .OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<SchoolLibraryFileVersion>().HasIndex(x => new { x.DocumentId, x.VersionNumber }).IsUnique();
+      builder.Entity<SchoolLibraryFileVersion>().HasIndex(x => x.ReviewStatus);
+      builder.Entity<SchoolLibraryFileVersion>()
+        .HasOne(x => x.Document)
+        .WithMany(x => x.Versions)
+        .HasForeignKey(x => x.DocumentId)
+        .OnDelete(DeleteBehavior.Cascade);
+      builder.Entity<StudentLibraryGrant>().HasIndex(x => new { x.StudentApplicationId, x.DocumentId }).IsUnique();
+      builder.Entity<StudentLibraryGrant>()
+        .HasOne(x => x.StudentApplication)
+        .WithMany()
+        .HasForeignKey(x => x.StudentApplicationId)
+        .OnDelete(DeleteBehavior.Cascade);
+      builder.Entity<StudentLibraryGrant>()
+        .HasOne(x => x.Document)
+        .WithMany()
+        .HasForeignKey(x => x.DocumentId)
+        .OnDelete(DeleteBehavior.Cascade);
+      builder.Entity<SchoolInvoiceFile>().HasIndex(x => x.StudentApplicationId);
+      builder.Entity<SchoolInvoiceFile>()
+        .HasOne(x => x.StudentApplication)
+        .WithMany()
+        .HasForeignKey(x => x.StudentApplicationId)
+        .OnDelete(DeleteBehavior.Cascade);
+      builder.Entity<StudentProfile>().HasIndex(x => x.NameKey);
+      builder.Entity<StudentProfile>().HasIndex(x => x.Phone);
+      builder.Entity<StudentProfile>().HasIndex(x => x.ReferralCode).IsUnique();
+      builder.Entity<StudentProfile>().Property(x => x.ReferralFeeAmount).HasPrecision(18, 2);
+      builder.Entity<ReferralLead>().HasIndex(x => x.OpenId).IsUnique();
+      builder.Entity<ReferralLead>().HasIndex(x => x.ReferrerProfileId);
+      builder.Entity<ReferralLead>().HasIndex(x => x.StudentProfileId);
+      builder.Entity<StudentApplication>().HasIndex(x => x.OrderNumber).IsUnique();
+      builder.Entity<StudentApplication>().HasIndex(x => x.StudentProfileId);
+      builder.Entity<StudentApplication>()
+        .HasOne(x => x.StudentProfile)
+        .WithMany()
+        .HasForeignKey(x => x.StudentProfileId)
+        .OnDelete(DeleteBehavior.SetNull);
+      builder.Entity<LedgerEntry>().HasIndex(x => x.Number).IsUnique();
+      builder.Entity<LedgerEntry>().HasIndex(x => x.StudentPaymentId).IsUnique();
+      builder.Entity<LedgerEntry>().HasIndex(x => x.Date);
+      builder.Entity<LedgerEntry>()
+        .HasOne(x => x.StudentApplication)
+        .WithMany()
+        .HasForeignKey(x => x.StudentApplicationId)
+        .OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<LedgerEntry>().HasIndex(x => x.OnlineOrderPaymentId).IsUnique();
+      builder.Entity<LedgerEntry>()
+        .HasOne(x => x.OnlineOrder)
+        .WithMany()
+        .HasForeignKey(x => x.OnlineOrderId)
+        .OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<OnlineOrder>().HasIndex(x => x.OrderNumber).IsUnique();
+      builder.Entity<OnlineOrder>().HasIndex(x => x.ConsultantUserId);
+      builder.Entity<OnlineOrder>()
+        .HasOne(x => x.StudentProfile)
+        .WithMany()
+        .HasForeignKey(x => x.StudentProfileId)
+        .OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<OnlineOrderPayment>()
+        .HasOne(x => x.OnlineOrder)
+        .WithMany(x => x.Payments)
+        .HasForeignKey(x => x.OnlineOrderId)
+        .OnDelete(DeleteBehavior.Cascade);
+      builder.Entity<OnlineOrderPayment>().HasIndex(x => new { x.ReviewStatus, x.SubmittedAt });
+      builder.Entity<FinanceRule>().HasIndex(x => new { x.Kind, x.EmployeeUserId, x.Key, x.EffectiveFrom });
+      builder.Entity<SchoolPayment>()
+        .HasOne(x => x.StudentApplication)
+        .WithMany()
+        .HasForeignKey(x => x.StudentApplicationId)
+        .OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<PayrollAdjustment>().HasIndex(x => new { x.EmployeeUserId, x.Month });
+      builder.Entity<PayrollRun>().HasIndex(x => new { x.EmployeeUserId, x.Month }).IsUnique();
+      builder.Entity<FinanceBalance>().HasIndex(x => x.Number).IsUnique();
+      builder.Entity<FinanceBalanceUse>()
+        .HasOne(x => x.FinanceBalance)
+        .WithMany(x => x.Uses)
+        .HasForeignKey(x => x.FinanceBalanceId)
+        .OnDelete(DeleteBehavior.Cascade);
+      builder.Entity<CompanyExpense>().HasIndex(x => x.ProfitMonth);
+
+      builder.Entity<ReceivingAccount>().HasIndex(x => x.Name).IsUnique();
+      builder.Entity<ChangeLogEntry>().HasIndex(x => new { x.EntityType, x.EntityId, x.ChangedAt });
+      builder.Entity<ChangeLogEntry>().HasIndex(x => new { x.StudentApplicationId, x.ChangedAt });
+
+      builder.Entity<StudentApplication>().HasIndex(x => x.ConsultantUserId);
+      builder.Entity<StudentApplication>().HasIndex(x => x.AssistantUserId);
 
       builder.Entity<SchoolQuoteAccess>(entity =>
       {

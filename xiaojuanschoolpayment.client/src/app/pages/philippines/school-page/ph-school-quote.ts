@@ -248,6 +248,10 @@ export class PhSchoolQuote<S extends PhQuoteStudent> {
     return `${this.formatUsd(this.quoteUsd)} 美元`;
   }
 
+  /** Yuan at the quote's live rate (NaN while rates are unavailable), and the rate's date; used for quote-to-order. */
+  get quoteCny(): number { return Math.round(this.quoteUsd * this.pricing.usdToCny); }
+  get quoteRateDate(): string { return this.pricing.usingLiveExchangeRates ? this.pricing.exchangeRateDate : ''; }
+
   get quoteCnyText(): string {
     const rounded = Math.round(this.quoteUsd * this.pricing.usdToCny);
     return `人民币预计金额：约 ${rounded.toLocaleString('zh-CN')} 元`;

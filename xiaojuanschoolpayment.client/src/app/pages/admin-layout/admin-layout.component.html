@@ -11,17 +11,21 @@
     <nav class="sidebar-navigation" aria-label="员工后台导航">
       <section class="nav-section">
         <p class="nav-label">学校管理</p>
-        <a
-          routerLink="/admin"
-          routerLinkActive="active"
-          [routerLinkActiveOptions]="{ exact: true }"
-        >
+        <a routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+          <mat-icon>checklist</mat-icon>
+          <span>我的待办</span>
+        </a>
+        <a routerLink="/admin/schools" routerLinkActive="active">
           <mat-icon>space_dashboard</mat-icon>
           <span>学校工作台</span>
         </a>
         <a routerLink="/admin/school-quotes" routerLinkActive="active">
           <mat-icon>calculate</mat-icon>
           <span>学校报价</span>
+        </a>
+        <a routerLink="/admin/school-library" routerLinkActive="active">
+          <mat-icon>folder_copy</mat-icon>
+          <span>学校资料库</span>
         </a>
         <a *ngIf="isPublisher" routerLink="/admin/reviews" routerLinkActive="active">
           <mat-icon>fact_check</mat-icon>
@@ -34,10 +38,62 @@
       </section>
 
       <section class="nav-section">
-        <p class="nav-label">学生管理</p>
+        <p class="nav-label">学生与订单</p>
         <a *ngIf="canUse('students')" routerLink="/admin/student-applications" routerLinkActive="active">
           <mat-icon>folder_shared</mat-icon>
-          <span>学生申请与档案</span>
+          <span>报名订单</span>
+        </a>
+        <a *ngIf="canUse('students')" routerLink="/admin/online-orders" routerLinkActive="active">
+          <mat-icon>laptop_chromebook</mat-icon>
+          <span>线上订单</span>
+        </a>
+        <a *ngIf="canUse('students')" routerLink="/admin/students" routerLinkActive="active">
+          <mat-icon>badge</mat-icon>
+          <span>学生档案</span>
+        </a>
+      </section>
+
+      <section class="nav-section" *ngIf="canUse('students')">
+        <p class="nav-label">财务</p>
+        <a *ngIf="isPublisher" routerLink="/admin/finance-overview" routerLinkActive="active">
+          <mat-icon>insights</mat-icon>
+          <span>财务总览</span>
+        </a>
+        <a routerLink="/admin/anomalies" routerLinkActive="active">
+          <mat-icon>report</mat-icon>
+          <span>异常待办</span>
+        </a>
+        <a routerLink="/admin/ledger" routerLinkActive="active">
+          <mat-icon>receipt_long</mat-icon>
+          <span>收付款流水</span>
+        </a>
+        <a routerLink="/admin/referrals" routerLinkActive="active">
+          <mat-icon>volunteer_activism</mat-icon>
+          <span>推荐费</span>
+        </a>
+        <a routerLink="/admin/performance" routerLinkActive="active">
+          <mat-icon>leaderboard</mat-icon>
+          <span>本月业绩榜</span>
+        </a>
+        <a routerLink="/admin/payroll" routerLinkActive="active">
+          <mat-icon>request_quote</mat-icon>
+          <span>{{ isPublisher ? '工资单' : '我的工资' }}</span>
+        </a>
+        <a *ngIf="isPublisher" routerLink="/admin/balances" routerLinkActive="active">
+          <mat-icon>savings</mat-icon>
+          <span>余额与支出</span>
+        </a>
+        <a *ngIf="isAdmin" routerLink="/admin/finance-import" routerLinkActive="active">
+          <mat-icon>upload_file</mat-icon>
+          <span>导入财务总表</span>
+        </a>
+        <a *ngIf="isPublisher" routerLink="/admin/finance-rules" routerLinkActive="active">
+          <mat-icon>rule</mat-icon>
+          <span>规则表</span>
+        </a>
+        <a *ngIf="isPublisher" routerLink="/admin/receiving-accounts" routerLinkActive="active">
+          <mat-icon>account_balance_wallet</mat-icon>
+          <span>收款账户</span>
         </a>
       </section>
 

@@ -4,6 +4,7 @@ import { RegisterComponent } from './pages/register/register.component';
 import { HomeComponent } from './pages/home/home.component';
 import { AdminComponent } from './pages/admin/admin.component';
 import { RoleGuard } from '../guard/role.guard';
+import { unsavedChangesGuard } from '../guard/unsaved-changes.guard';
 import { LoginComponent } from './pages/login/login.component';
 import { AdminLayoutComponent } from './pages/admin-layout/admin-layout.component';
 import { AdminSchoolLessonsComponent } from './pages/admin-school-lessons/admin-school-lessons.component';
@@ -1187,13 +1188,20 @@ const routes: Routes = [
     data: { roles: ['admin', 'manager', 'staff'] },
     canActivate: [RoleGuard],
     children: [
-      { path: '', component: AdminComponent },
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./pages/admin-home/admin-home.component').then((m) => m.AdminHomeComponent),
+      },
+      { path: 'schools', component: AdminComponent },
       { path: 'school-lessons', component: AdminSchoolLessonsComponent },
       { path: 'school-rooms', component: AdminSchoolRoomsComponent },
       { path: 'school-fees', component: AdminSchoolFeesComponent },
       { path: 'school-notes', component: AdminSchoolNotesComponent },
       {
         path: 'school-content',
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./pages/admin-school-content/admin-school-content.component').then(
             (m) => m.AdminSchoolContentComponent,
@@ -1208,9 +1216,17 @@ const routes: Routes = [
       },
       {
         path: 'school-quote-image',
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./pages/admin-school-quote-image/admin-school-quote-image.component').then(
             (m) => m.AdminSchoolQuoteImageComponent,
+          ),
+      },
+      {
+        path: 'school-library',
+        loadComponent: () =>
+          import('./pages/admin-school-library/admin-school-library.component').then(
+            (m) => m.AdminSchoolLibraryComponent,
           ),
       },
       {
@@ -1222,6 +1238,7 @@ const routes: Routes = [
       },
       {
         path: 'student-applications',
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./pages/admin-student-applications/admin-student-applications.component').then(
             (m) => m.AdminStudentApplicationsComponent,
@@ -1234,6 +1251,79 @@ const routes: Routes = [
         loadComponent: () =>
           import('./pages/admin-content-reviews/admin-content-reviews.component').then(
             (m) => m.AdminContentReviewsComponent,
+          ),
+      },
+      {
+        path: 'finance-import',
+        data: { roles: ['admin'] },
+        canActivate: [RoleGuard],
+        loadComponent: () =>
+          import('./pages/admin-finance-import/admin-finance-import.component').then((m) => m.AdminFinanceImportComponent),
+      },
+      {
+        path: 'anomalies',
+        loadComponent: () =>
+          import('./pages/admin-anomalies/admin-anomalies.component').then((m) => m.AdminAnomaliesComponent),
+      },
+      {
+        path: 'finance-overview',
+        data: { roles: ['admin', 'manager'] },
+        canActivate: [RoleGuard],
+        loadComponent: () =>
+          import('./pages/admin-finance-overview/admin-finance-overview.component').then((m) => m.AdminFinanceOverviewComponent),
+      },
+      {
+        path: 'balances',
+        data: { roles: ['admin', 'manager'] },
+        canActivate: [RoleGuard],
+        loadComponent: () =>
+          import('./pages/admin-balances/admin-balances.component').then((m) => m.AdminBalancesComponent),
+      },
+      {
+        path: 'payroll',
+        loadComponent: () =>
+          import('./pages/admin-payroll/admin-payroll.component').then((m) => m.AdminPayrollComponent),
+      },
+      {
+        path: 'finance-rules',
+        data: { roles: ['admin', 'manager'] },
+        canActivate: [RoleGuard],
+        loadComponent: () =>
+          import('./pages/admin-finance-rules/admin-finance-rules.component').then((m) => m.AdminFinanceRulesComponent),
+      },
+      {
+        path: 'online-orders',
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/admin-online-orders/admin-online-orders.component').then((m) => m.AdminOnlineOrdersComponent),
+      },
+      {
+        path: 'students',
+        loadComponent: () =>
+          import('./pages/admin-students/admin-students.component').then((m) => m.AdminStudentsComponent),
+      },
+      {
+        path: 'ledger',
+        loadComponent: () =>
+          import('./pages/admin-ledger/admin-ledger.component').then((m) => m.AdminLedgerComponent),
+      },
+      {
+        path: 'referrals',
+        loadComponent: () =>
+          import('./pages/admin-referrals/admin-referrals.component').then((m) => m.AdminReferralsComponent),
+      },
+      {
+        path: 'performance',
+        loadComponent: () =>
+          import('./pages/admin-performance/admin-performance.component').then((m) => m.AdminPerformanceComponent),
+      },
+      {
+        path: 'receiving-accounts',
+        data: { roles: ['admin', 'manager'] },
+        canActivate: [RoleGuard],
+        loadComponent: () =>
+          import('./pages/admin-receiving-accounts/admin-receiving-accounts.component').then(
+            (m) => m.AdminReceivingAccountsComponent,
           ),
       },
       {

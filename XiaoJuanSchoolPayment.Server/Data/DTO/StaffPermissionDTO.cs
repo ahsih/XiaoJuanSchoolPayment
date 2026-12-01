@@ -18,12 +18,29 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string Account { get; set; } = string.Empty;
     public string EmployeeType { get; set; } = "Consultant";
     public bool CanPublish { get; set; }
+    public bool Active { get; set; } = true;
+    public DateTime? DeactivatedAt { get; set; }
+    public string? DeactivatedBy { get; set; }
     public IList<StaffSchoolPermissionDTO> Schools { get; set; } = [];
   }
 
   public class UpdateStaffPermissionsDTO
   {
     public IList<StaffSchoolPermissionDTO> Schools { get; set; } = [];
+  }
+
+  /// <summary>One employee account in the student-record pickers. EmployeeType: Admin, Manager, Consultant or Assistant.</summary>
+  public class EmployeeDirectoryEntryDTO
+  {
+    public string UserId { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string EmployeeType { get; set; } = "Consultant";
+    public bool Active { get; set; } = true;
+  }
+
+  public class UpdateEmployeeActiveDTO
+  {
+    public bool Active { get; set; }
   }
 
   public class UpdateEmployeeTypeDTO

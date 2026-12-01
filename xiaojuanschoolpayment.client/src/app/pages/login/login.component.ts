@@ -42,6 +42,7 @@ export class LoginComponent {
 
     const value = this.loginForm.getRawValue();
     this.loading = true;
+    this.loginError = '';
     this.authService.login({
       account: value.account.trim(),
       password: value.password,
@@ -53,10 +54,13 @@ export class LoginComponent {
       },
       error: (error) => {
         this.loading = false;
-        this.showError(error, '登录失败，请检查邮箱、手机号码或密码');
+        this.loginError = this.showError(error, '登录失败，请检查邮箱、手机号码或密码');
       },
     });
   }
+
+  /** The last sign-in failure, shown under the button until the next attempt. */
+  loginError = '';
 
   openPasswordRecovery(): void {
     this.recoveryMode = true;
@@ -105,7 +109,7 @@ export class LoginComponent {
     return /^\+[1-9]\d{7,14}$/.test(phone) ? null : { account: true };
   }
 
-  private showError(error: any, fallback: string): void {
+  private showError(error: any, fallback: string): string {
     const body = error?.error;
     const message = typeof body === 'string'
       ? body
@@ -113,5 +117,6 @@ export class LoginComponent {
         ? body.join('；')
         : body?.message || fallback;
     this.snackBar.open(message, '关闭', { duration: 5000 });
+    return message;
   }
 }

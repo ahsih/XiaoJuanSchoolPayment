@@ -7,7 +7,7 @@
   <div class="heading-actions">
     <span class="role-badge"><mat-icon>{{ canPublish ? 'verified_user' : 'support_agent' }}</mat-icon>{{ canPublish ? '管理账号' : '顾问账号' }}</span>
     <button mat-flat-button color="primary" type="button" (click)="openCreate()">
-      <mat-icon>person_add</mat-icon>新建学生档案
+      <mat-icon>person_add</mat-icon>新建报名订单
     </button>
   </div>
 </div>
@@ -87,26 +87,35 @@
   <section class="record-filter-panel" aria-label="报名记录筛选">
     <div class="record-filter-heading">
       <span><mat-icon>filter_alt</mat-icon></span>
-      <div><strong>报名记录筛选</strong><small>可组合选择报名月份、学生状态、学校和签证进度</small></div>
+      <div><strong>报名记录筛选</strong><small>可组合选择订单状态、本月类目、学校和签证进度</small></div>
       <button *ngIf="hasRecordFilters" mat-button type="button" (click)="resetFilters()"><mat-icon>restart_alt</mat-icon>清空全部</button>
     </div>
 
     <nav class="record-state-chips" aria-label="学生入学状态">
       <button type="button" [class.active]="recordStateFilter === 'all'" (click)="setRecordStateFilter('all')">全部 <b>{{ recordStateCount('all') }}</b></button>
-      <button type="button" [class.active]="recordStateFilter === 'not-enrolled'" (click)="setRecordStateFilter('not-enrolled')">未入学 <b>{{ recordStateCount('not-enrolled') }}</b></button>
-      <button type="button" [class.active]="recordStateFilter === 'enrolled'" (click)="setRecordStateFilter('enrolled')">已入学 <b>{{ recordStateCount('enrolled') }}</b></button>
-      <button type="button" [class.active]="recordStateFilter === 'on-hold'" (click)="setRecordStateFilter('on-hold')">保留／延期 <b>{{ recordStateCount('on-hold') }}</b></button>
+      <button type="button" [class.active]="recordStateFilter === 'not-enrolled'" (click)="setRecordStateFilter('not-enrolled')">已报名未入学 <b>{{ recordStateCount('not-enrolled') }}</b></button>
+      <button type="button" [class.active]="recordStateFilter === 'studying'" (click)="setRecordStateFilter('studying')">在读 <b>{{ recordStateCount('studying') }}</b></button>
+      <button type="button" [class.active]="recordStateFilter === 'finished'" (click)="setRecordStateFilter('finished')">已结课 <b>{{ recordStateCount('finished') }}</b></button>
+      <button type="button" [class.active]="recordStateFilter === 'on-hold'" (click)="setRecordStateFilter('on-hold')">保留 <b>{{ recordStateCount('on-hold') }}</b></button>
       <button type="button" [class.active]="recordStateFilter === 'cancelled'" (click)="setRecordStateFilter('cancelled')">已取消 <b>{{ recordStateCount('cancelled') }}</b></button>
     </nav>
 
+    <div class="month-view" aria-label="本月类目">
+      <label class="month-picker">按月查看
+        <input type="month" [(ngModel)]="summaryMonth" [ngModelOptions]="{ standalone: true }" (change)="monthCategory = ''; loadMonthSummary()" />
+      </label>
+      <div class="month-chips" *ngIf="monthSummary">
+        <button type="button" *ngFor="let category of monthSummary.categories; trackBy: trackMonthCategory"
+                [class.active]="monthCategory === category.key" (click)="setMonthCategory(category.key)">
+          <span>{{ category.label }}</span>
+          <b>{{ category.orders }} 单</b>
+          <small *ngIf="category.key === 'registered' || category.key === 'entered'">{{ category.people }} 人 · {{ category.weeks }} 周</small>
+          <small *ngIf="category.cnyAmount != null">{{ category.items }} 笔 · {{ monthCategoryAmount(category) }}</small>
+        </button>
+      </div>
+    </div>
+
     <div class="filter-controls">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>报名月份</mat-label>
-        <mat-select [(ngModel)]="registrationMonthFilter" [ngModelOptions]="{ standalone: true }">
-          <mat-option value="">全部月份</mat-option>
-          <mat-option *ngFor="let month of registrationMonthOptions" [value]="month">{{ monthLabel(month) }}</mat-option>
-        </mat-select>
-      </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>报名学校</mat-label>
         <mat-select [(ngModel)]="schoolFilter" [ngModelOptions]="{ standalone: true }">
@@ -140,7 +149,7 @@
     <span><mat-icon>{{ applications.length === 0 ? 'person_add' : 'filter_alt_off' }}</mat-icon></span>
     <h3>{{ applications.length === 0 ? '先建立第一位学生档案' : '这个筛选条件暂时没有记录' }}</h3>
     <p>{{ applications.length === 0 ? '先登记姓名和报名学校，联系方式、课程和日期都可以后面再补充。' : '可以切换上方分类，或者清空全部筛选条件。' }}</p>
-    <button *ngIf="applications.length === 0" mat-flat-button color="primary" type="button" (click)="openCreate()">新建学生档案</button>
+    <button *ngIf="applications.length === 0" mat-flat-button color="primary" type="button" (click)="openCreate()">新建报名订单</button>
     <button *ngIf="applications.length > 0" mat-stroked-button type="button" (click)="resetFilters()">查看全部记录</button>
   </div>
 
@@ -163,7 +172,7 @@
               </span>
               <span class="account-status" [class.active]="application.hasStudentAccount">{{ application.hasStudentAccount ? '学生账号已开通' : '学生账号未开通' }}</span>
             </div>
-            <h3>{{ application.studentName }}</h3>
+            <h3>{{ application.studentName }}<small class="order-no" *ngIf="application.order?.orderNumber">{{ application.order?.orderNumber }}</small><small class="contract-tag" *ngIf="application.order?.contractSignedAt">合同已签</small><small class="contract-tag resched-tag" *ngIf="wasRescheduled(application)">改期过</small><small class="contract-tag hold-tag" *ngIf="application.status === '保留'">{{ application.order?.holdUntil ? '保留至 ' + (application.order?.holdUntil | date: 'yyyy-MM-dd') : '保留缺到期日' }}</small></h3>
             <p>{{ application.studentEmail || application.studentPhone || '联系方式待补充' }}</p>
           </div>
         </div>
@@ -210,7 +219,7 @@
       <div class="card-foot">
         <span><mat-icon>description</mat-icon>{{ application.documents.length }} 份资料</span>
         <span><mat-icon>payments</mat-icon>{{ paymentCount(application, 'Confirmed') }} 笔到账<span *ngIf="paymentCount(application, 'PendingReview')"> · {{ paymentCount(application, 'PendingReview') }} 笔待审核</span></span>
-        <span><mat-icon>support_agent</mat-icon>{{ application.consultantName || '未指定顾问' }}</span>
+        <span><mat-icon>support_agent</mat-icon>{{ employeeName(application.consultantUserId) || application.consultantName || '未指定顾问' }}<ng-container *ngIf="application.assistantUserId"> · 助理 {{ employeeName(application.assistantUserId) }}</ng-container></span>
         <span class="upload-alert" *ngIf="pendingUploads(application)"><mat-icon>upload_file</mat-icon>{{ pendingUploads(application) }} 份学员上传待确认</span>
         <span><mat-icon>schedule</mat-icon>更新于 {{ application.lastUpdated | date:'yyyy-MM-dd HH:mm' }}</span>
       </div>
@@ -219,6 +228,25 @@
         <summary>查看备注</summary>
         <p class="note" *ngIf="application.studentVisibleNotes"><strong>学生可见：</strong>{{ application.studentVisibleNotes }}</p>
         <p class="note internal" *ngIf="application.internalNotes"><strong>仅员工可见：</strong>{{ application.internalNotes }}</p>
+      </details>
+
+      <details class="notes-disclosure change-log" (toggle)="toggleChangeLog(application, $event)">
+        <summary>修改记录</summary>
+        <p class="note" *ngIf="changeLogs[application.id] === 'loading'">正在读取修改记录…</p>
+        <p class="note" *ngIf="changeLogs[application.id] === 'error'">修改记录读取失败，请稍后再试。</p>
+        <p class="note" *ngIf="changeLogOf(application.id).length === 0 && changeLogs[application.id] !== 'loading' && changeLogs[application.id] !== 'error'">还没有修改记录。</p>
+        <ol class="change-log-list" *ngIf="changeLogOf(application.id).length">
+          <li *ngFor="let entry of changeLogOf(application.id)">
+            <div class="change-log-head"><strong>{{ entry.field }}</strong><span>{{ entry.changedByName || '未知员工' }} · {{ entry.changedAt | date: 'yyyy-MM-dd HH:mm' }}</span></div>
+            <div class="change-log-values">
+              <span class="old" *ngIf="entry.oldValue">{{ entry.oldValue }}</span>
+              <mat-icon *ngIf="entry.oldValue && entry.newValue">arrow_forward</mat-icon>
+              <span class="new" *ngIf="entry.newValue">{{ entry.newValue }}</span>
+              <span class="old" *ngIf="!entry.newValue">（已删除）</span>
+            </div>
+            <p class="change-log-reason" *ngIf="entry.reason">原因：{{ entry.reason }}</p>
+          </li>
+        </ol>
       </details>
 
       <section class="review-panel" [class.pending]="application.reviewStatus === 'PendingReview'" [class.published]="application.reviewStatus === 'Published'">
@@ -271,20 +299,26 @@
   <aside class="editor-drawer" (click)="$event.stopPropagation()">
     <header>
       <div>
-        <p class="section-label">{{ editingId ? '补充和更新资料' : '先快速建立学生档案' }}</p>
-        <h2>{{ editingId ? '编辑学生报名' : '新建学生档案' }}</h2>
+        <p class="section-label">{{ editingId ? '补充和更新资料' : '先快速建立报名订单' }}</p>
+        <h2>{{ editingId ? '编辑报名订单' : '新建报名订单' }}<small class="order-no" *ngIf="editingOrderNumber">{{ editingOrderNumber }}</small></h2>
       </div>
       <button type="button" class="icon-button" aria-label="关闭" (click)="closeEditor()"><mat-icon>close</mat-icon></button>
     </header>
 
     <div class="quick-tip" *ngIf="!editingId">
       <mat-icon>tips_and_updates</mat-icon>
-      <span><strong>不用一次填完所有资料</strong><small>只需要学生姓名和报名学校即可建档，联系方式、课程、住宿和日期都可以以后补充。</small></span>
+      <span><strong>不用一次填完所有资料</strong><small>建档必须填学生姓名、护照姓名、联系电话和报名学校；课程、住宿和日期可以以后补充。</small></span>
     </div>
 
     <form [formGroup]="applicationForm" (ngSubmit)="submitApplication()">
       <section class="form-section">
-        <div class="form-section-title"><b>1</b><span><strong>报名人员</strong><small>支持单人、亲子家庭和多人同行，主联系人以后可关联学生账号</small></span></div>
+        <div class="form-section-title"><b>1</b><span><strong>报名人员</strong><small>先选学生档案（一人一份，续报直接选用），再填这次报名的学生和同行人</small></span></div>
+        <div class="order-profile">
+          <span class="field-caption">学生档案</span>
+          <app-student-profile-picker [selectedId]="orderGroup.controls.studentProfileId.value || undefined" [selectedLabel]="profileLabel"
+            [prefill]="profilePrefill" (picked)="onProfilePicked($event)"></app-student-profile-picker>
+          <small class="field-note" *ngIf="!orderGroup.controls.studentProfileId.value">护照姓名和手机号相同的学生不能重复建档；老档案可以以后再关联。</small>
+        </div>
         <div class="form-grid">
           <mat-form-field appearance="outline" class="wide">
             <mat-label>报名形式</mat-label>
@@ -293,15 +327,16 @@
             </mat-select>
           </mat-form-field>
           <mat-form-field appearance="outline" class="wide">
-            <mat-label>主联系人／第一位学员姓名</mat-label>
-            <input matInput formControlName="firstName" />
+            <mat-label>学生姓名</mat-label>
+            <input matInput formControlName="firstName" placeholder="例如：张小明" />
+            <mat-hint>这张订单的学生本人；亲子家庭填家长，孩子在下面“同行人”里添加</mat-hint>
           </mat-form-field>
           <mat-form-field appearance="outline">
-            <mat-label>护照姓氏（可后补）</mat-label>
-            <input matInput formControlName="lastName" />
+            <mat-label>护照姓名（拼音，与护照一致）</mat-label>
+            <input matInput formControlName="lastName" placeholder="例如：ZHANG XIAOMING" />
           </mat-form-field>
           <mat-form-field appearance="outline">
-            <mat-label>联系电话（可后补）</mat-label>
+            <mat-label>联系电话</mat-label>
             <input matInput type="tel" formControlName="phoneNumber" />
           </mat-form-field>
           <mat-form-field appearance="outline" class="wide" *ngIf="!editingId">
@@ -328,7 +363,7 @@
               <input matInput formControlName="name" />
             </mat-form-field>
             <mat-form-field appearance="outline">
-              <mat-label>与主联系人关系</mat-label>
+              <mat-label>和学生的关系</mat-label>
               <input matInput formControlName="relationship" placeholder="孩子、家长或同行朋友" />
             </mat-form-field>
             <mat-form-field appearance="outline">
@@ -345,14 +380,10 @@
       </section>
 
       <section class="form-section">
-        <div class="form-section-title"><b>2</b><span><strong>报名与分段学习方案</strong><small>每个人可以有多段课程和多段住宿，周期按开始日期和周数自动计算</small></span></div>
+        <div class="form-section-title"><b>2</b><span><strong>报名与分段学习方案</strong><small>每个人可以有多段课程和多段住宿，选好学校后从学校课程和房型里选；一般周日到校、最后一周周六离校，结束日期自动计算</small></span></div>
         <div class="form-grid">
-          <mat-form-field appearance="outline" class="wide">
-            <mat-label>报名学校</mat-label>
-            <mat-select formControlName="schoolId">
-              <mat-option *ngFor="let school of schools" [value]="school.id">{{ school.name }}</mat-option>
-            </mat-select>
-          </mat-form-field>
+          <app-search-select class="wide" formControlName="schoolId" label="报名学校" [required]="true" [options]="schoolOptions"
+            placeholder="输入学校名搜索，例如 CPILS、碧瑶" hint="可输入中文或英文名搜索"></app-search-select>
           <mat-form-field appearance="outline">
             <mat-label>报名日期</mat-label>
             <input matInput type="date" formControlName="enrollmentDate" />
@@ -362,14 +393,37 @@
             <mat-select formControlName="status">
               <mat-option *ngFor="let status of statuses" [value]="status">{{ status }}</mat-option>
             </mat-select>
+            <mat-hint>选“已签合同”保存后，学生账号自动显示学校资料</mat-hint>
           </mat-form-field>
-          <mat-form-field appearance="outline" class="wide">
+          <ng-container formGroupName="order">
+            <app-search-select formControlName="country" label="报名国家" [options]="countryOptions" [allowEmpty]="true"
+              placeholder="输入国家搜索" hint="选学校后自动填写"></app-search-select>
+          </ng-container>
+          <mat-form-field appearance="outline">
             <mat-label>签证办理状态</mat-label>
             <mat-select formControlName="visaStatus">
               <mat-option *ngFor="let status of visaStatuses" [value]="status">{{ status }}</mat-option>
             </mat-select>
-            <mat-hint>签证进度和是否入学分开记录，方便单独筛选</mat-hint>
+            <mat-hint>和入学状态分开记录</mat-hint>
           </mat-form-field>
+          <ng-container formGroupName="order">
+            <mat-form-field appearance="outline" class="wide" *ngIf="previousOrderOptions.length || orderGroup.controls.previousApplicationId.value">
+              <mat-label>续费：关联上一张订单</mat-label>
+              <mat-select formControlName="previousApplicationId">
+                <mat-option value="">不是续费</mat-option>
+                <mat-option *ngFor="let option of previousOrderOptions" [value]="option.id">{{ orderLabel(option) }}</mat-option>
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" *ngIf="isHolding">
+              <mat-label>保留到期日</mat-label>
+              <input matInput type="date" formControlName="holdUntil" [max]="holdUntilMax" />
+              <mat-hint>定金最长保留一年；不填就是一年后的今天，到期前会提醒</mat-hint>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="wide" *ngIf="isCancelling">
+              <mat-label>取消原因和退款处理（必填）</mat-label>
+              <textarea matInput rows="2" formControlName="cancelReason" maxlength="500" placeholder="例如：签证被拒，学校退学费 800 美元；或：学生个人原因，定金不退"></textarea>
+            </mat-form-field>
+          </ng-container>
         </div>
 
         <div class="plan-block">
@@ -380,28 +434,58 @@
           <div class="repeater-list" formArrayName="coursePlans">
             <div class="repeater-card plan-card" *ngFor="let plan of coursePlansArray.controls; let i = index" [formGroupName]="i">
               <div class="repeater-index">{{ i + 1 }}</div>
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" class="plan-person" *ngIf="membersArray.length">
                 <mat-label>对应学员</mat-label>
                 <mat-select formControlName="participantKey">
                   <mat-option *ngFor="let person of participantOptions; trackBy: trackParticipant" [value]="person.key">{{ person.name }}</mat-option>
                 </mat-select>
               </mat-form-field>
-              <mat-form-field appearance="outline" class="plan-name">
-                <mat-label>课程名称（可后补）</mat-label>
-                <input matInput formControlName="name" />
+              <mat-form-field appearance="outline" class="plan-name" [class.plan-name-full]="!membersArray.length" *ngIf="libraryCourses.length; else freeCourse">
+                <mat-label>课程</mat-label>
+                <mat-select [value]="planChoice(plan, 'course')" (selectionChange)="pickPlan(plan, 'course', $event.value)" placeholder="选择这所学校的课程">
+                  <ng-container *ngIf="courseGroups.length > 1; else flatCourses">
+                    <mat-optgroup *ngFor="let group of courseGroups" [label]="group.label">
+                      <mat-option *ngFor="let course of group.items" [value]="course.name">{{ course.name }}</mat-option>
+                    </mat-optgroup>
+                  </ng-container>
+                  <ng-template #flatCourses>
+                    <mat-option *ngFor="let course of libraryCourses" [value]="course.name">{{ course.name }}</mat-option>
+                  </ng-template>
+                  <mat-option [value]="customChoice">其他课程（手动填写）</mat-option>
+                </mat-select>
               </mat-form-field>
-              <mat-form-field appearance="outline">
-                <mat-label>开始日期</mat-label>
-                <input matInput type="date" formControlName="startDate" (change)="syncPlanEnd(plan)" />
+              <ng-template #freeCourse>
+                <mat-form-field appearance="outline" class="plan-name" [class.plan-name-full]="!membersArray.length">
+                  <mat-label>课程名称（可后补）</mat-label>
+                  <input matInput formControlName="name" />
+                  <mat-hint>{{ !applicationForm.controls.schoolId.value ? '先选报名学校，就能从学校课程里选' : libraryLoading ? '正在读取这所学校的课程…' : '这所学校还没有课程表，请直接填写' }}</mat-hint>
+                </mat-form-field>
+              </ng-template>
+              <mat-form-field appearance="outline" class="plan-name-full" *ngIf="libraryCourses.length && planChoice(plan, 'course') === customChoice">
+                <mat-label>课程名称（手动填写）</mat-label>
+                <input matInput formControlName="name" placeholder="例如：学校特别安排的课程" />
               </mat-form-field>
-              <mat-form-field appearance="outline">
-                <mat-label>学习周期（周）</mat-label>
-                <input matInput type="number" min="1" max="104" formControlName="weeks" (input)="syncPlanEnd(plan)" />
+              <mat-form-field appearance="outline" class="plan-date">
+                <mat-label>开始日期（到校）</mat-label>
+                <input matInput type="date" formControlName="startDate" (change)="onCourseDates(plan)" />
+                <mat-hint [class.plan-warn]="startNotSunday(plan)">{{ startHint(plan, 'course') }}</mat-hint>
               </mat-form-field>
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" class="plan-date">
+                <mat-label>学习周数</mat-label>
+                <input matInput type="number" min="1" max="104" formControlName="weeks" (input)="onCourseDates(plan)" />
+                <mat-hint [class.plan-warn]="weeksInvalid(plan)">{{ weeksHint(plan) }}</mat-hint>
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="plan-date">
                 <mat-label>结束日期（自动）</mat-label>
-                <input matInput type="date" formControlName="endDate" readonly />
+                <input matInput type="date" formControlName="endDate" readonly tabindex="-1" />
+                <mat-hint>{{ plan.controls.endDate.value ? chineseDate(plan.controls.endDate.value) + ' 离校' : '最后一周周六离校' }}</mat-hint>
               </mat-form-field>
+              <div class="plan-info" *ngIf="courseOf(plan) as course">
+                <span *ngIf="course.schedule"><b>课程安排</b>{{ course.schedule }}</span>
+                <span *ngIf="course.suitable"><b>适合</b>{{ course.suitable }}</span>
+                <span *ngIf="course.note"><b>说明</b>{{ course.note }}</span>
+                <small>以学校实际安排为准</small>
+              </div>
               <button class="remove-row" type="button" aria-label="删除课程" (click)="removePlan('course', i)"><mat-icon>delete</mat-icon></button>
             </div>
           </div>
@@ -415,27 +499,52 @@
           <div class="repeater-list" formArrayName="accommodationPlans">
             <div class="repeater-card plan-card" *ngFor="let plan of accommodationPlansArray.controls; let i = index" [formGroupName]="i">
               <div class="repeater-index">{{ i + 1 }}</div>
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" class="plan-person" *ngIf="membersArray.length">
                 <mat-label>对应入住人</mat-label>
                 <mat-select formControlName="participantKey">
                   <mat-option *ngFor="let person of participantOptions; trackBy: trackParticipant" [value]="person.key">{{ person.name }}</mat-option>
                 </mat-select>
               </mat-form-field>
-              <mat-form-field appearance="outline" class="plan-name">
-                <mat-label>住宿名称（可后补）</mat-label>
-                <input matInput formControlName="name" />
+              <mat-form-field appearance="outline" class="plan-name" [class.plan-name-full]="!membersArray.length" *ngIf="libraryRooms.length; else freeRoom">
+                <mat-label>房型</mat-label>
+                <mat-select [value]="planChoice(plan, 'accommodation')" (selectionChange)="pickPlan(plan, 'accommodation', $event.value)" placeholder="选择这所学校的房型">
+                  <ng-container *ngFor="let group of roomGroupsFor(plan); let single = count">
+                    <mat-optgroup *ngIf="single > 1; else flatRooms" [label]="group.label">
+                      <mat-option *ngFor="let room of group.items" [value]="room.name">{{ room.name }}</mat-option>
+                    </mat-optgroup>
+                    <ng-template #flatRooms>
+                      <mat-option *ngFor="let room of group.items" [value]="room.name">{{ room.name }}</mat-option>
+                    </ng-template>
+                  </ng-container>
+                  <mat-option [value]="customChoice">其他住宿（手动填写）</mat-option>
+                </mat-select>
+                <mat-hint *ngIf="roomNote(plan)">{{ roomNote(plan) }}</mat-hint>
               </mat-form-field>
-              <mat-form-field appearance="outline">
+              <ng-template #freeRoom>
+                <mat-form-field appearance="outline" class="plan-name" [class.plan-name-full]="!membersArray.length">
+                  <mat-label>住宿名称（可后补）</mat-label>
+                  <input matInput formControlName="name" />
+                  <mat-hint>{{ !applicationForm.controls.schoolId.value ? '先选报名学校，就能从学校房型里选' : libraryLoading ? '正在读取这所学校的房型…' : '这所学校还没有房型表，请直接填写' }}</mat-hint>
+                </mat-form-field>
+              </ng-template>
+              <mat-form-field appearance="outline" class="plan-name-full" *ngIf="libraryRooms.length && planChoice(plan, 'accommodation') === customChoice">
+                <mat-label>住宿名称（手动填写）</mat-label>
+                <input matInput formControlName="name" placeholder="例如：自订酒店、寄宿家庭" />
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="plan-date">
                 <mat-label>入住日期</mat-label>
                 <input matInput type="date" formControlName="startDate" (change)="syncPlanEnd(plan)" />
+                <mat-hint [class.plan-warn]="startNotSunday(plan)">{{ startHint(plan, 'accommodation') }}</mat-hint>
               </mat-form-field>
-              <mat-form-field appearance="outline">
-                <mat-label>住宿周期（周）</mat-label>
+              <mat-form-field appearance="outline" class="plan-date">
+                <mat-label>住宿周数</mat-label>
                 <input matInput type="number" min="1" max="104" formControlName="weeks" (input)="syncPlanEnd(plan)" />
+                <mat-hint>默认和课程相同</mat-hint>
               </mat-form-field>
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" class="plan-date">
                 <mat-label>退房日期（自动）</mat-label>
-                <input matInput type="date" formControlName="endDate" readonly />
+                <input matInput type="date" formControlName="endDate" readonly tabindex="-1" />
+                <mat-hint>{{ plan.controls.endDate.value ? chineseDate(plan.controls.endDate.value) + ' 退房' : '最后一周周六退房' }}</mat-hint>
               </mat-form-field>
               <button class="remove-row" type="button" aria-label="删除住宿" (click)="removePlan('accommodation', i)"><mat-icon>delete</mat-icon></button>
             </div>
@@ -447,10 +556,26 @@
       <section class="form-section">
         <div class="form-section-title"><b>3</b><span><strong>顾问、费用和学员资料</strong><small>发布后学员在学员中心看到负责顾问、应付费用和需要上传的资料</small></span></div>
         <div class="form-grid">
+          <mat-form-field appearance="outline">
+            <mat-label>负责顾问（员工账号）</mat-label>
+            <mat-select formControlName="consultantUserId">
+              <mat-option value="">{{ canPublish ? '暂不指定' : editingId ? '保持不变' : '我自己' }}</mat-option>
+              <mat-option *ngFor="let employee of leadEmployees" [value]="employee.userId">{{ employeeLabel(employee) }}</mat-option>
+            </mat-select>
+            <mat-hint>决定谁能看到这位学生；顾问只看自己负责的学生</mat-hint>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>助理顾问（员工账号）</mat-label>
+            <mat-select formControlName="assistantUserId">
+              <mat-option value="">无</mat-option>
+              <mat-option *ngFor="let employee of assistantEmployees" [value]="employee.userId">{{ employeeLabel(employee) }}</mat-option>
+            </mat-select>
+            <mat-hint>助理顾问只看自己参与的学生</mat-hint>
+          </mat-form-field>
           <mat-form-field appearance="outline" class="wide">
-            <mat-label>负责顾问</mat-label>
+            <mat-label>学员中心显示的顾问名片</mat-label>
             <mat-select formControlName="consultantName">
-              <mat-option value="">暂不指定</mat-option>
+              <mat-option value="">暂不显示</mat-option>
               <mat-option *ngFor="let name of consultantNames" [value]="name">{{ name }}</mat-option>
             </mat-select>
             <mat-hint>学员中心会显示这位顾问的头像和微信二维码</mat-hint>
@@ -459,10 +584,60 @@
 
         <div class="plan-block">
           <div class="subsection-heading compact">
-            <div><strong>应付费用</strong><small>每笔一行；学员中心按币种显示应付、已确认付款和还需支付</small></div>
-            <button mat-stroked-button type="button" (click)="addFee()"><mat-icon>add</mat-icon>添加费用</button>
+            <div><strong>学生报价和应付费用</strong><small>上传报价单，填报价总额，再拆成定金和尾款；学员中心按这两笔显示应付、已付和还需支付。到校学杂费在学校当地交，不填在这里</small></div>
           </div>
-          <p class="extras-empty" *ngIf="!feeItemsArray.length">还没有登记费用。学校费用和到校学杂费请分开写，不要相加。</p>
+          <div class="fee-plan" formGroupName="order">
+            <mat-form-field appearance="outline">
+              <mat-label>学生报价（应付总额）</mat-label>
+              <input matInput type="number" min="0" formControlName="quoteAmount" />
+              <mat-hint>和报价单上学校费用合计一致</mat-hint>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>币种</mat-label>
+              <mat-select formControlName="quoteCurrencyCode">
+                <mat-option *ngFor="let code of quoteCurrencies" [value]="code">{{ currencyName(code) }}</mat-option>
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" *ngIf="orderGroup.controls.quoteCurrencyCode.value !== 'CNY'">
+              <mat-label>折合人民币</mat-label>
+              <input matInput type="number" min="0" formControlName="quoteCnyAmount" />
+              <mat-hint>{{ orderGroup.controls.quoteRateDate.value ? '按 ' + orderGroup.controls.quoteRateDate.value + ' 实时汇率，可改' : '按当天实时汇率自动换算' }}</mat-hint>
+            </mat-form-field>
+          </div>
+          <div class="fee-plan fee-split" formGroupName="feePlan">
+            <mat-form-field appearance="outline">
+              <mat-label>定金</mat-label>
+              <input matInput type="number" min="0" formControlName="deposit" />
+              <mat-hint [class.plan-warn]="depositTooLarge">{{ depositTooLarge ? '定金不能大于报价' : '不收定金就留空，按全款一笔记' }}</mat-hint>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>定金截止日期</mat-label>
+              <input matInput type="date" formControlName="depositDue" />
+              <mat-hint>一般报名时支付</mat-hint>
+            </mat-form-field>
+            <div class="fee-balance">
+              <span>{{ applicationForm.controls.feePlan.controls.deposit.value ? '尾款（自动）' : '全款' }}</span>
+              <strong>{{ balanceAmount != null ? (balanceAmount | number: '1.0-2') + ' ' + currencyName(orderGroup.controls.quoteCurrencyCode.value || 'USD') : '先填学生报价' }}</strong>
+            </div>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ applicationForm.controls.feePlan.controls.deposit.value ? '尾款截止日期' : '付款截止日期' }}</mat-label>
+              <input matInput type="date" formControlName="balanceDue" />
+              <mat-hint>{{ defaultBalanceDue ? '留空 = ' + chineseDate(defaultBalanceDue) + '（尾款提醒周的周五）' : '填了课程开始日期后自动算' }}</mat-hint>
+            </mat-form-field>
+          </div>
+          <div class="fee-quote-file">
+            <span><mat-icon>request_quote</mat-icon>报价单</span>
+            <small *ngIf="editingQuoteFiles.length">已上传：{{ editingQuoteFiles.join('、') }}</small>
+            <small *ngIf="pendingQuoteFile">保存后上传：{{ pendingQuoteFile.name }}</small>
+            <label class="fee-file-button">{{ pendingQuoteFile || editingQuoteFiles.length ? '换一份' : '选择报价单' }}（PDF／图片）
+              <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" (change)="onQuoteFilePicked($event)" />
+            </label>
+          </div>
+          <p class="plan-warn fee-warn" *ngIf="quoteTotal != null && itemisedFeesInQuoteCurrency">下面还有逐项登记的{{ currencyName(orderGroup.controls.quoteCurrencyCode.value || 'USD') }}费用，为了不重复计算，这次不按定金/尾款拆分。改用拆分时，请删掉下面同币种的逐项费用。</p>
+          <div class="subsection-heading compact fee-extra-heading">
+            <div><strong>其他费用（可选）</strong><small>报价以外另收的钱，例如签证费、服务费；学校费用和到校学杂费不要相加</small></div>
+            <button mat-stroked-button type="button" (click)="addFee()"><mat-icon>add</mat-icon>添加其他费用</button>
+          </div>
           <div class="repeater-list" formArrayName="feeItems" *ngIf="feeItemsArray.length">
             <div class="repeater-card fee-card" *ngFor="let fee of feeItemsArray.controls; let i = index" [formGroupName]="i">
               <div class="repeater-index">{{ i + 1 }}</div>
@@ -518,8 +693,30 @@
         </div>
       </section>
 
+      <section class="form-section order-money" formGroupName="order">
+        <div class="form-section-title"><b>4</b><span><strong>推荐人与推荐费</strong><small>推荐费按学生入学月份计，下个月结算；在“推荐费”页面按月查看待付和已付</small></span></div>
+        <div class="order-profile">
+          <span class="field-caption">推荐人（从学生档案里选；不是学员时直接填名字）</span>
+          <app-student-profile-picker [allowCreate]="false" placeholder="搜索推荐人：姓名或手机号"
+            [selectedId]="orderGroup.controls.referrerProfileId.value || undefined" [selectedLabel]="referrerLabel"
+            (picked)="onReferrerPicked($event)"></app-student-profile-picker>
+        </div>
+        <div class="form-grid quote-grid">
+          <mat-form-field appearance="outline" *ngIf="!orderGroup.controls.referrerProfileId.value">
+            <mat-label>推荐人姓名（非学员）</mat-label>
+            <input matInput formControlName="referrerName" maxlength="100" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>推荐费（人民币）</mat-label>
+            <input matInput type="number" min="0" formControlName="referralFee" />
+          </mat-form-field>
+          <label class="check-field" *ngIf="canPublish; else referralPaidNote"><input type="checkbox" formControlName="referralFeePaid" />推荐费已付</label>
+          <ng-template #referralPaidNote><span class="check-field">{{ orderGroup.controls.referralFeePaid.value ? "推荐费已付" : "推荐费由管理付款后确认" }}</span></ng-template>
+        </div>
+      </section>
+
       <section class="form-section notes-section">
-        <div class="form-section-title"><b>4</b><span><strong>跟进与学生通知</strong><small>内部信息和学生可见内容分开填写</small></span></div>
+        <div class="form-section-title"><b>5</b><span><strong>跟进与学生通知</strong><small>内部信息和学生可见内容分开填写</small></span></div>
         <mat-form-field appearance="outline" class="block-field">
           <mat-label>内部跟进备注（学生看不到）</mat-label>
           <textarea matInput rows="4" formControlName="internalNotes" placeholder="例如：待确认护照姓名；已微信提醒补交材料"></textarea>
@@ -532,7 +729,7 @@
       </section>
 
       <section class="form-section future-documents">
-        <div class="form-section-title"><b>5</b><span><strong>后续办理资料</strong><small>先建档即可，不需要现在全部上传</small></span></div>
+        <div class="form-section-title"><b>6</b><span><strong>后续办理资料</strong><small>先建档即可，不需要现在全部上传</small></span></div>
         <div class="future-document-grid">
           <span><mat-icon>request_quote</mat-icon>学生报价单</span>
           <span><mat-icon>receipt_long</mat-icon>账单／学生发票</span>
@@ -544,10 +741,18 @@
         <p>建立档案后，在学生卡片点击“资料与付款”即可按阶段上传；顾问提交、管理审核后，学生账号才能看到。</p>
       </section>
 
+      <section class="form-section change-reason" *ngIf="editingId">
+        <mat-form-field appearance="outline" class="wide">
+          <mat-label>修改原因</mat-label>
+          <input matInput formControlName="changeReason" maxlength="500" placeholder="例如：学校调价、学生改为 12 周、学生签证延误改期" />
+          <mat-hint>修改了应付费用或改了入学日期（改期）时必须填写；会和修改前后的数值一起记入修改记录</mat-hint>
+        </mat-form-field>
+      </section>
+
       <footer class="drawer-actions">
         <button mat-stroked-button type="button" (click)="closeEditor()">取消</button>
         <button mat-flat-button color="primary" type="submit" [disabled]="saving">
-          <mat-icon>save</mat-icon>{{ saving ? '保存中…' : editingId ? '保存为草稿' : '建立学生档案' }}
+          <mat-icon>save</mat-icon>{{ saving ? '保存中…' : editingId ? '保存为草稿' : '建立报名订单' }}
         </button>
       </footer>
     </form>
@@ -652,7 +857,16 @@
           <mat-form-field appearance="outline"><mat-label>币种</mat-label><mat-select formControlName="currencyCode"><mat-option *ngFor="let currency of paymentCurrencies" [value]="currency">{{ currency }}</mat-option></mat-select></mat-form-field>
           <mat-form-field appearance="outline"><mat-label>付款日期</mat-label><input matInput type="date" formControlName="paidAt" /></mat-form-field>
           <mat-form-field appearance="outline"><mat-label>付款方式</mat-label><mat-select formControlName="paymentMethod"><mat-option *ngFor="let method of paymentMethods" [value]="method">{{ method }}</mat-option></mat-select></mat-form-field>
-          <mat-form-field appearance="outline"><mat-label>收款账户（可选）</mat-label><input matInput formControlName="receivingAccount" placeholder="例如：公司对公账户／易娟支付宝" /></mat-form-field>
+          <mat-form-field appearance="outline" *ngIf="receivingAccountNames.length; else freeAccount">
+            <mat-label>收款账户</mat-label>
+            <mat-select formControlName="receivingAccount" required>
+              <mat-option *ngFor="let name of receivingAccountOptions" [value]="name">{{ name }}</mat-option>
+            </mat-select>
+            <mat-hint>账户列表由管理在“收款账户”里维护</mat-hint>
+          </mat-form-field>
+          <ng-template #freeAccount>
+            <mat-form-field appearance="outline"><mat-label>收款账户（可选）</mat-label><input matInput formControlName="receivingAccount" placeholder="管理设置收款账户后改为下拉选择" /></mat-form-field>
+          </ng-template>
           <mat-form-field appearance="outline"><mat-label>流水号／备注号（可选）</mat-label><input matInput formControlName="referenceNumber" /></mat-form-field>
           <mat-form-field appearance="outline" class="wide"><mat-label>顾问备注（可选）</mat-label><textarea matInput rows="2" formControlName="note" placeholder="例如：学生分两次支付，这是第一笔定金"></textarea></mat-form-field>
           <label class="file-picker payment-file">
@@ -667,6 +881,12 @@
           </div>
         </form>
       </section>
+
+      <app-school-payments-panel *ngIf="canPublish" [applicationId]="selectedApplication.id"></app-school-payments-panel>
+
+      <app-school-invoice-panel [applicationId]="selectedApplication.id"></app-school-invoice-panel>
+
+      <app-student-library-panel [applicationId]="selectedApplication.id" (changed)="onLibraryChanged($event)"></app-student-library-panel>
 
       <section class="student-uploads">
         <div class="checklist-heading"><strong>学员上传的资料</strong><small>学员在官网或小程序上传；确认收到或退回后，学员中心会更新状态，退回时学员会收到邮件</small></div>
@@ -726,7 +946,7 @@
           </div>
           <div class="document-actions">
             <button mat-button (click)="download(selectedApplication, document)">下载</button>
-            <button mat-button color="warn" (click)="deleteDocument(selectedApplication, document)">删除</button>
+            <button mat-button color="warn" *ngIf="!isAssistant || !mainConsultantDocumentTypes.includes(document.documentType)" (click)="deleteDocument(selectedApplication, document)">删除</button>
           </div>
         </div>
       </div>
@@ -737,8 +957,9 @@
         <mat-form-field appearance="outline">
           <mat-label>文件类型</mat-label>
           <mat-select formControlName="documentType">
-            <mat-option *ngFor="let type of documentTypes" [value]="type">{{ type }}</mat-option>
+            <mat-option *ngFor="let type of uploadableDocumentTypes" [value]="type">{{ type }}</mat-option>
           </mat-select>
+          <mat-hint *ngIf="isAssistant">入学通知书和学生发票由主顾问上传，你可以查看和下载</mat-hint>
         </mat-form-field>
         <mat-form-field appearance="outline">
           <mat-label>显示名称</mat-label>

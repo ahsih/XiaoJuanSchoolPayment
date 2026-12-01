@@ -1,0 +1,231 @@
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+
+/** School file library (user decisions 2026-12-01, docs/agents/school-library.md). Mirrors Data/DTO/SchoolLibraryDTO.cs. */
+export const LIBRARY_CATEGORIES = ['规章制度', '新生手册', '假期表', '优惠信息', '其他'] as const;
+export const LIBRARY_ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx';
+export const LIBRARY_MAX_BYTES = 30 * 1024 * 1024;
+export type LibraryVisibility = 'Student' | 'Internal';
+
+export interface SchoolLibraryVersionDTO {
+  id: string;
+  versionNumber: number;
+  originalFileName: string;
+  contentType: string;
+  sizeBytes: number;
+  note?: string;
+  reviewStatus: 'PendingReview' | 'Approved' | 'Returned';
+  uploadedByName?: string;
+  uploadedAt: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  returnReason?: string;
+  viewUrl: string;
+  downloadUrl: string;
+  canReview: boolean;
+  canWithdraw: boolean;
+}
+
+export interface SchoolLibraryDocumentDTO {
+  id: string;
+  schoolId: string;
+  schoolName: string;
+  campus?: string;
+  category: string;
+  title: string;
+  appliesTo: string;
+  visibility: LibraryVisibility;
+  createdByName?: string;
+  createdAt: string;
+  current?: SchoolLibraryVersionDTO;
+  pending?: SchoolLibraryVersionDTO;
+  returned?: SchoolLibraryVersionDTO;
+  versionCount: number;
+  studentCount: number;
+}
+
+export interface SchoolLibraryTodoDTO {
+  canReview: boolean;
+  toReview: number;
+  myReturned: number;
+}
+
+export interface SchoolLibraryListDTO {
+  canReview: boolean;
+  canDelete: boolean;
+  /** Only the owner account sees, uploads and changes 仅内部 files. */
+  canSeeInternal: boolean;
+  pendingCount: number;
+  documents: SchoolLibraryDocumentDTO[];
+}
+
+export interface SchoolLibraryFields {
+  campus?: string;
+  category: string;
+  title: string;
+  appliesTo: string;
+  visibility: LibraryVisibility;
+}
+
+export interface StudentLibraryFileDTO {
+  documentId: string;
+  versionId: string;
+  schoolName: string;
+  campus?: string;
+  category: string;
+  title: string;
+  appliesTo: string;
+  fileName: string;
+  sizeBytes: number;
+  updatedAt: string;
+  source: 'auto' | 'manual';
+  downloadPath: string;
+  viewUrl: string;
+}
+
+export interface StudentLibraryGroupDTO {
+  applicationId: string;
+  schoolName: string;
+  campus?: string;
+  startDate?: string;
+  files: StudentLibraryFileDTO[];
+}
+
+export interface ApplicationLibraryDTO {
+  applicationId: string;
+  schoolId: string;
+  schoolName: string;
+  campus?: string;
+  campusOptions: string[];
+  contractSignedAt?: string;
+  contractSignedByName?: string;
+  studentLinked: boolean;
+  cancelled: boolean;
+  hasConfirmedPayment: boolean;
+  canUndoContract: boolean;
+  files: StudentLibraryFileDTO[];
+  afterContract: StudentLibraryFileDTO[];
+}
+
+@Injectable({ providedIn: 'root' })
+export class SchoolLibraryService {
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = '/school-library';
+
+  list(schoolId?: string): Observable<SchoolLibraryListDTO> {
+    const query = schoolId ? `?schoolId=${encodeURIComponent(schoolId)}` : '';
+    return this.http.get<SchoolLibraryListDTO>(`${this.apiUrl}${query}`, { headers: this.headers() });
+  }
+
+  /** 我的待办: uploads waiting for this employee's review and their own returned uploads. */
+  todo(): Observable<SchoolLibraryTodoDTO> {
+    return this.http.get<SchoolLibraryTodoDTO>(`${this.apiUrl}/todo`, { headers: this.headers() });
+  }
+
+  versions(documentId: string): Observable<SchoolLibraryVersionDTO[]> {
+    return this.http.get<SchoolLibraryVersionDTO[]>(`${this.apiUrl}/${documentId}/versions`, { headers: this.headers() });
+  }
+
+  create(schoolId: string, fields: SchoolLibraryFields, note: string, file: File): Observable<SchoolLibraryDocumentDTO> {
+    const form = new FormData();
+    form.append('schoolId', schoolId);
+    form.append('campus', fields.campus ?? '');
+    form.append('category', fields.category);
+    form.append('title', fields.title);
+    form.append('appliesTo', fields.appliesTo);
+    form.append('visibility', fields.visibility);
+    form.append('note', note);
+    form.append('file', file, file.name);
+    return this.http.post<SchoolLibraryDocumentDTO>(this.apiUrl, form, { headers: this.headers() });
+  }
+
+  uploadVersion(documentId: string, note: string, file: File): Observable<SchoolLibraryDocumentDTO> {
+    const form = new FormData();
+    form.append('note', note);
+    form.append('file', file, file.name);
+    return this.http.post<SchoolLibraryDocumentDTO>(`${this.apiUrl}/${documentId}/versions`, form, { headers: this.headers() });
+  }
+
+  update(documentId: string, fields: SchoolLibraryFields): Observable<SchoolLibraryDocumentDTO> {
+    return this.http.put<SchoolLibraryDocumentDTO>(`${this.apiUrl}/${documentId}`, fields, { headers: this.headers() });
+  }
+
+  approve(versionId: string): Observable<SchoolLibraryDocumentDTO> {
+    return this.http.post<SchoolLibraryDocumentDTO>(`${this.apiUrl}/versions/${versionId}/approve`, {}, { headers: this.headers() });
+  }
+
+  returnVersion(versionId: string, reason: string): Observable<SchoolLibraryDocumentDTO> {
+    return this.http.post<SchoolLibraryDocumentDTO>(`${this.apiUrl}/versions/${versionId}/return`, { reason }, { headers: this.headers() });
+  }
+
+  withdraw(versionId: string): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/versions/${versionId}`, { headers: this.headers() });
+  }
+
+  archive(documentId: string): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${documentId}`, { headers: this.headers() });
+  }
+
+  shareLink(versionId: string): Observable<{ url: string; expiresAt: string }> {
+    return this.http.post<{ url: string; expiresAt: string }>(`${this.apiUrl}/versions/${versionId}/share-link`, {}, { headers: this.headers() });
+  }
+
+  // ----- an order's 学校资料 -----
+
+  forApplication(applicationId: string): Observable<ApplicationLibraryDTO> {
+    return this.http.get<ApplicationLibraryDTO>(`${this.apiUrl}/applications/${applicationId}`, { headers: this.headers() });
+  }
+
+  confirmContract(applicationId: string, campus: string): Observable<ApplicationLibraryDTO> {
+    return this.http.post<ApplicationLibraryDTO>(`${this.apiUrl}/applications/${applicationId}/contract-signed`, { campus }, { headers: this.headers() });
+  }
+
+  undoContract(applicationId: string, reason: string): Observable<ApplicationLibraryDTO> {
+    return this.http.post<ApplicationLibraryDTO>(`${this.apiUrl}/applications/${applicationId}/contract-signed/undo`, { reason }, { headers: this.headers() });
+  }
+
+  setCampus(applicationId: string, campus: string): Observable<ApplicationLibraryDTO> {
+    return this.http.put<ApplicationLibraryDTO>(`${this.apiUrl}/applications/${applicationId}/campus`, { campus }, { headers: this.headers() });
+  }
+
+  grant(applicationId: string, documentId: string): Observable<ApplicationLibraryDTO> {
+    return this.http.post<ApplicationLibraryDTO>(`${this.apiUrl}/applications/${applicationId}/grants`, { documentId }, { headers: this.headers() });
+  }
+
+  removeGrant(applicationId: string, documentId: string): Observable<ApplicationLibraryDTO> {
+    return this.http.delete<ApplicationLibraryDTO>(`${this.apiUrl}/applications/${applicationId}/grants/${documentId}`, { headers: this.headers() });
+  }
+
+  // ----- students -----
+
+  mine(): Observable<StudentLibraryGroupDTO[]> {
+    return this.http.get<StudentLibraryGroupDTO[]>(`${this.apiUrl}/me`, { headers: this.headers() });
+  }
+
+  private headers(): HttpHeaders {
+    const token = typeof localStorage === 'undefined' ? null : localStorage.getItem('token');
+    return new HttpHeaders(token ? { Authorization: `Bearer ${token}` } : {});
+  }
+}
+
+/** 1.2 MB style sizes for file lists. */
+export function libraryFileSize(bytes: number): string {
+  if (!bytes) return '';
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** Whether a browser can show the file inline (PDF and images); Word and Excel are downloaded instead. */
+export function libraryPreviewable(fileName: string): boolean {
+  return /\.(pdf|png|jpe?g|webp)$/i.test(fileName || '');
+}
+
+export function libraryErrorText(error: unknown, fallback: string): string {
+  const body = (error as { error?: unknown })?.error;
+  if (typeof body === 'string' && body && !body.trimStart().startsWith('<')) return body;
+  const status = (error as { status?: number })?.status;
+  if (status === 403) return '没有权限做这个操作。';
+  if (status === 413) return '文件太大，请压缩到 30MB 以内再上传。';
+  return fallback;
+}

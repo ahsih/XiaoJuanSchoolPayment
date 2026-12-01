@@ -1,0 +1,80 @@
+<div class="fin-page">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">学生与订单</span>
+      <h1>学生档案</h1>
+      <p>一人一份档案，续报时在报名订单里直接选用。护照姓名和手机号相同的学生不能重复建档。电话、生日等个人信息只有负责顾问和管理能看到。</p>
+    </div>
+    <div class="toolbar">
+      <input type="search" [ngModel]="search" (ngModelChange)="onSearch($event)" placeholder="搜索姓名或手机号" aria-label="搜索学生档案" />
+      <button type="button" class="primary" (click)="creating = !creating; selected = null"><mat-icon>person_add</mat-icon>新建学生档案</button>
+    </div>
+  </header>
+
+  <section class="card" *ngIf="creating">
+    <h2><mat-icon>person_add</mat-icon>新建学生档案</h2>
+    <app-student-profile-picker placeholder="先搜索，确认没有这个学生再新建" (picked)="created($event)"></app-student-profile-picker>
+  </section>
+
+  <p class="state" *ngIf="loading">正在读取…</p>
+  <p class="state error" *ngIf="error" role="alert">{{ error }}</p>
+
+  <div class="students-layout" *ngIf="!loading && !error">
+    <section class="card student-list">
+      <p class="empty" *ngIf="!profiles.length">{{ search ? '没有找到这个学生。' : '还没有学生档案。新建报名订单时也可以顺手建档。' }}</p>
+      <button type="button" *ngFor="let profile of profiles" [class.active]="selected?.id === profile.id" (click)="open(profile)">
+        <strong>{{ name(profile) }}</strong>
+        <span>{{ profile.phone || '未填手机' }}<ng-container *ngIf="profile.age != null"> · {{ profile.age }} 岁</ng-container> · {{ profile.orders.length }} 张订单</span>
+      </button>
+    </section>
+
+    <section class="card student-detail" *ngIf="selected; else pick">
+      <h2><mat-icon>badge</mat-icon>{{ name(selected) }}<button type="button" class="secondary referral-link" (click)="copyReferralLink(selected)" [disabled]="copyingLink"><mat-icon>share</mat-icon>复制推荐链接</button></h2>
+      <p class="referral-note" *ngIf="referralMessage">{{ referralMessage }}</p>
+      <form class="profile-form" (submit)="$event.preventDefault(); save()">
+        <label>护照姓名（拼音）*<input name="passportName" [(ngModel)]="draft.passportName" required maxlength="100" /></label>
+        <label>中文姓名<input name="chineseName" [(ngModel)]="draft.chineseName" maxlength="100" /></label>
+        <label>手机号 *<input name="phone" [(ngModel)]="draft.phone" required maxlength="32" /></label>
+        <label>性别
+          <select name="gender" [(ngModel)]="draft.gender"><option [ngValue]="undefined">未填</option><option value="男">男</option><option value="女">女</option></select>
+        </label>
+        <label>生日<input name="birthDate" type="date" [(ngModel)]="draft.birthDate" /></label>
+        <label>邮箱<input name="email" type="email" [(ngModel)]="draft.email" maxlength="256" /></label>
+        <label>微信<input name="weChat" [(ngModel)]="draft.weChat" maxlength="64" /></label>
+        <label>紧急联系人<input name="emergencyContactName" [(ngModel)]="draft.emergencyContactName" maxlength="100" /></label>
+        <label>紧急联系人电话<input name="emergencyContactPhone" [(ngModel)]="draft.emergencyContactPhone" maxlength="32" /></label>
+        <label>监护人姓名{{ underEighteen ? ' *' : '' }}<input name="guardianName" [(ngModel)]="draft.guardianName" maxlength="100" /></label>
+        <label>监护人电话{{ underEighteen ? ' *' : '' }}<input name="guardianPhone" [(ngModel)]="draft.guardianPhone" maxlength="32" /></label>
+        <div class="wide">
+          <span class="caption">推荐人</span>
+          <app-student-profile-picker [allowCreate]="false" placeholder="搜索推荐人" [selectedId]="draft.referrerProfileId" [selectedLabel]="referrerLabel"
+            (picked)="onReferrerPicked($event)"></app-student-profile-picker>
+        </div>
+        <label>固定推荐费（元）<input name="referralFeeAmount" type="number" min="0" step="1" [(ngModel)]="draft.referralFeeAmount"
+          placeholder="这位学员每推荐一位朋友报名的推荐费" /></label>
+        <label class="wide">备注<textarea name="note" rows="2" [(ngModel)]="draft.note" maxlength="1000"></textarea></label>
+        <div class="conflict wide" *ngIf="conflict" role="alert">
+          <p>{{ conflict.message }}</p>
+          <button *ngIf="conflict.code === 'same-name'" type="button" class="secondary" (click)="save(true)">确认是不同的人，继续保存</button>
+        </div>
+        <p class="save-error wide" *ngIf="saveError" role="alert">{{ saveError }}</p>
+        <div class="wide actions">
+          <span class="meta">{{ selected.createdByName || '员工' }} 建档于 {{ selected.createdAt | date: 'yyyy-MM-dd' }}</span>
+          <button type="submit" class="primary" [disabled]="saving">{{ saving ? '正在保存…' : '保存修改' }}</button>
+        </div>
+      </form>
+
+      <h3>报名订单</h3>
+      <p class="empty" *ngIf="!selected.orders.length">还没有关联订单。新建报名订单或线上订单时选这位学生即可。</p>
+      <ul class="orders" *ngIf="selected.orders.length">
+        <li *ngFor="let order of selected.orders">
+          <a *ngIf="!order.online" routerLink="/admin/student-applications" [queryParams]="{ applicationId: order.id }">{{ order.orderNumber || '未编号' }}</a>
+          <a *ngIf="order.online" routerLink="/admin/online-orders" [queryParams]="{ orderId: order.id }">{{ order.orderNumber }}</a>
+          <span>{{ order.schoolName }} · {{ order.startDate ? (order.startDate | date: 'yyyy-MM-dd') + ' 入学' : '日期待定' }}</span>
+          <b>{{ order.status }}</b>
+        </li>
+      </ul>
+    </section>
+    <ng-template #pick><section class="card student-detail"><p class="empty">选一位学生查看和修改档案。</p></section></ng-template>
+  </div>
+</div>

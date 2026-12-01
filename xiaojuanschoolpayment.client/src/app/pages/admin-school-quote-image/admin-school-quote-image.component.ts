@@ -3,7 +3,7 @@ import { connectQuoteRates } from '../../../services/quote-exchange-rates';
 import { cloneLaMerContentConfig, createDefaultLaMerContentConfig, isLaMerSchool, LA_MER_PATH } from '../philippines/la-mer-school/la-mer-content-config';
 import { buildLaMerPreviewQuote } from '../philippines/la-mer-school/la-mer-page-quote';
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit , inject} from '@angular/core';
+import { Component, OnDestroy, OnInit , inject, HostListener } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -137,6 +137,12 @@ export class AdminSchoolQuoteImageComponent implements OnInit, OnDestroy {
   isPublishing = false;
   isSubmitting = false;
   hasUnsavedChanges = false;
+  /** Closing or reloading the tab with unsaved edits asks first (the router guard covers in-app navigation). */
+  @HostListener('window:beforeunload', ['$event'])
+  warnBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges) event.preventDefault();
+  }
+
   beciCampus: BeciCampus = 'eop';
   jicCampus: JicCampus = 'challenger';
   fellaCampus: 'campus1' | 'campus2' = 'campus1';

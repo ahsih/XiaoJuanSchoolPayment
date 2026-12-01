@@ -25,6 +25,27 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return result == null ? Unauthorized() : Ok(result);
     }
 
+    /// <summary>Deactivate (active: false) or restore an employee who has left; Admin only (user decision 2026-11-30).</summary>
+    [Authorize(Roles = "Admin")]
+    [HttpPut("{userId}/active")]
+    public async Task<ActionResult<StaffPermissionUserDTO>> SetActive(string userId, UpdateEmployeeActiveDTO request, CancellationToken cancellationToken)
+    {
+      try
+      {
+        var result = await _permissions.SetActiveAsync(userId, request.Active, User, cancellationToken);
+        return result == null ? NotFound("没有找到该员工账号。") : Ok(result);
+      }
+      catch (ArgumentException ex)
+      {
+        return BadRequest(ex.Message);
+      }
+    }
+
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    [HttpGet("directory")]
+    public async Task<ActionResult<IList<EmployeeDirectoryEntryDTO>>> GetDirectory(CancellationToken cancellationToken) =>
+      Ok(await _permissions.GetDirectoryAsync(cancellationToken));
+
     [Authorize(Roles = "Admin")]
     [HttpPut("{userId}")]
     public async Task<ActionResult<StaffPermissionUserDTO>> Update(string userId, UpdateStaffPermissionsDTO request, CancellationToken cancellationToken)
@@ -42,7 +63,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     {
       try
       {
-        var result = await _permissions.UpdateEmployeeTypeAsync(userId, request.EmployeeType, cancellationToken);
+        var result = await _permissions.UpdateEmployeeTypeAsync(userId, request.EmployeeType, User, cancellationToken);
         return result == null ? NotFound("没有找到该员工账号。") : Ok(result);
       }
       catch (ArgumentException ex)

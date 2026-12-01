@@ -1,0 +1,108 @@
+<div class="fin-page">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">财务</span>
+      <h1>工资单</h1>
+      <p>选的月份显示到这个月为止还没发的项目：底薪、线下提成、助理提成、线上提成和手工项目，每一项都能点到订单。发出后这个月锁定，以后订单有变化，差额自动进下一个还没发的月份。{{ data ? data.startMonth + ' 之前的工资已在财务总表发过，不再计算。' : '' }}</p>
+    </div>
+    <div class="toolbar">
+      <label>月份<input type="month" [(ngModel)]="month" (change)="openId = null; load()" /></label>
+      <button type="button" class="secondary" [disabled]="!data?.employees?.length" (click)="export()"><mat-icon>download</mat-icon>导出 Excel</button>
+    </div>
+  </header>
+
+  <p class="state" *ngIf="loading">正在计算…</p>
+  <p class="state error" *ngIf="error" role="alert">{{ error }}</p>
+
+  <ng-container *ngIf="!loading && data">
+    <section class="card issues" *ngIf="canManage && data.issues.length">
+      <h2><mat-icon>report</mat-icon>算不出来或要注意的订单 <small>{{ data.issues.length }}</small></h2>
+      <ul>
+        <li *ngFor="let issue of data.issues">
+          <a *ngIf="issue.orderId && !issue.online" routerLink="/admin/student-applications" [queryParams]="{ applicationId: issue.orderId }">{{ issue.orderNumber || '未编号' }}</a>
+          <a *ngIf="issue.orderId && issue.online" routerLink="/admin/online-orders" [queryParams]="{ orderId: issue.orderId }">{{ issue.orderNumber }}</a>
+          {{ issue.message }}
+        </li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2><mat-icon>payments</mat-icon>{{ data.month }} 工资 <small *ngIf="canManage">合计 {{ money(totals) }}</small></h2>
+      <p class="empty" *ngIf="!data.employees.length">这个月没有待发的工资。</p>
+      <table class="payroll" *ngIf="data.employees.length">
+        <thead>
+          <tr><th>员工</th><th class="num">底薪</th><th class="num">线下提成</th><th class="num">助理提成</th><th class="num">线上提成</th><th class="num">调整</th><th class="num">合计</th><th>状态</th></tr>
+        </thead>
+        <tbody>
+          <ng-container *ngFor="let row of data.employees">
+            <tr class="clickable" [class.open]="openId === row.userId" (click)="toggle(row)">
+              <td><strong>{{ row.name }}</strong></td>
+              <td class="num">{{ money(row.baseSalary) }}</td>
+              <td class="num">{{ money(row.offlineMain) }}</td>
+              <td class="num">{{ money(row.offlineAssistant) }}</td>
+              <td class="num">{{ money(row.online) }}</td>
+              <td class="num">{{ money(row.adjustments) }}</td>
+              <td class="num" [class.negative]="row.total < 0"><strong>{{ money(row.total) }}</strong></td>
+              <td><span class="tag" [class.on]="row.status === '已发'">{{ row.status }}</span></td>
+            </tr>
+            <tr class="detail" *ngIf="openId === row.userId">
+              <td colspan="8">
+                <div class="detail-head">
+                  <span *ngIf="row.status === '已发'">{{ row.paidByName }} {{ row.paidAt | date: 'yyyy-MM-dd HH:mm' }} 记为已发，实发 {{ money(row.paidAmount ?? 0) }}</span>
+                  <span *ngIf="row.status === '待发'">还没发</span>
+                  <span class="actions">
+                    <select *ngIf="canManage && row.status === '待发' && row.lines.length && accounts.length" [(ngModel)]="payAccount" (click)="$event.stopPropagation()" aria-label="发工资的账户">
+                      <option value="">发放账户</option>
+                      <option *ngFor="let name of accounts" [value]="name">{{ name }}</option>
+                    </select>
+                    <button *ngIf="canManage && row.status === '待发' && row.lines.length" type="button" class="primary" [disabled]="busy" (click)="pay(row)">记为已发</button>
+                    <button *ngIf="isAdmin && row.status === '已发'" type="button" class="secondary" [disabled]="busy" (click)="unlock(row)">解锁</button>
+                  </span>
+                </div>
+                <div class="group" *ngFor="let group of categories(row)">
+                  <h3>{{ group.name }} <small>{{ money(group.total) }}</small></h3>
+                  <ul>
+                    <li *ngFor="let line of group.lines">
+                      <span class="label">
+                        <a *ngIf="line.orderId && !line.online" routerLink="/admin/student-applications" [queryParams]="{ applicationId: line.orderId }">{{ line.label }}</a>
+                        <a *ngIf="line.orderId && line.online" routerLink="/admin/online-orders" [queryParams]="{ orderId: line.orderId }">{{ line.label }}</a>
+                        <ng-container *ngIf="!line.orderId">{{ line.label }}</ng-container>
+                        <small>{{ line.month }}{{ line.detail ? ' · ' + line.detail : '' }}</small>
+                      </span>
+                      <b [class.negative]="line.amount < 0">{{ money(line.amount) }}</b>
+                      <button *ngIf="canManage && line.adjustmentId && row.status === '待发' && line.label !== '上月结转'" type="button" class="icon" aria-label="删除这个项目" (click)="removeAdjustment(line)"><mat-icon>delete</mat-icon></button>
+                    </li>
+                  </ul>
+                </div>
+                <div class="adjust" *ngIf="canManage && row.status === '待发'">
+                  <select [(ngModel)]="adjustment.kind" aria-label="项目类型"><option *ngFor="let kind of adjustmentKinds" [value]="kind">{{ kind }}</option></select>
+                  <input type="number" [(ngModel)]="adjustment.amount" placeholder="金额（元）" aria-label="金额" />
+                  <input [(ngModel)]="adjustment.note" maxlength="300" placeholder="说明，例如凭证号" aria-label="说明" />
+                  <button type="button" class="secondary" [disabled]="busy || !adjustment.amount" (click)="addAdjustment(row)">加到这个月</button>
+                  <small>代扣和借款扣回按扣款计。</small>
+                </div>
+              </td>
+            </tr>
+          </ng-container>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card" *ngIf="canManage && data.referralFees.length">
+      <h2><mat-icon>redeem</mat-icon>{{ data.month }} 入学学生的推荐费 <small>随这个月工资一起发</small></h2>
+      <table>
+        <thead><tr><th>订单</th><th>学生</th><th>推荐人</th><th class="num">推荐费</th><th>状态</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let fee of data.referralFees">
+            <td><a routerLink="/admin/student-applications" [queryParams]="{ applicationId: fee.orderId }">{{ fee.orderNumber || '未编号' }}</a></td>
+            <td>{{ fee.studentName }}<small>{{ fee.startDate | date: 'yyyy-MM-dd' }} 入学</small></td>
+            <td>{{ fee.referrerName }}</td>
+            <td class="num">{{ money(fee.fee) }}</td>
+            <td><span class="tag" [class.on]="fee.paid">{{ fee.paid ? '已付' : '未付' }}</span></td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="hint">付了以后在订单里勾“推荐费已付”。</p>
+    </section>
+  </ng-container>
+</div>

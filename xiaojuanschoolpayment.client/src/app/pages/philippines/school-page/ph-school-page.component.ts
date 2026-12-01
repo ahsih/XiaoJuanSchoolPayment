@@ -27,6 +27,8 @@ import { ExchangeRateService } from '../../../../services/exchange-rate.service'
 import { SchoolService } from '../../../../services/school.service';
 import { SchoolContentService } from '../../../../services/school-content.service';
 import { QuotePageAccess, SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
+import { QUOTE_PAGES, quotePageKey } from '../../../config/quote-pages';
+import { saveQuoteOrderDraft } from '../../../../services/quote-order-draft';
 import { ExpandableImageComponent } from '../../../components/expandable-image.component';
 import { QuoteImageDownloadButtonComponent } from '../../../components/quote-image-download-button.component';
 import { SchoolQuotePlanComponent } from '../../../components/school-quote-plan.component';
@@ -816,6 +818,34 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
     this.loadPricingFromDatabase();
     this.loadGalleryFromDatabase();
     this.loadQuoteAccess();
+  }
+
+  /**
+   * Quote to order (finance phase 1): employees open a new order prefilled with this quote. Not on the locked CIA page, so its
+   * page stays exactly as published (AGENTS.md).
+   */
+  get canCreateOrder(): boolean {
+    if (typeof window === 'undefined' || this.isEditorPreview || !this.quoteAccessService.isEmployee()) return false;
+    return !QUOTE_PAGES.some(page => page.locked && page.path === quotePageKey(window.location.pathname));
+  }
+
+  createOrderFromQuote(): void {
+    if (!this.canCreateOrder || this.quoteError) return;
+    const people = this.activeStudents.length;
+    saveQuoteOrderDraft({
+      schoolName: this.profile.pricingSchoolName,
+      course: this.selectedCourse?.name ?? '',
+      room: this.selectedRoom?.name ?? '',
+      weeks: this.selectedWeeks,
+      startDate: this.selectedStartDate,
+      people,
+      quoteAmount: Math.round(this.quoteUsd * 100) / 100,
+      quoteCurrencyCode: 'USD',
+      quoteCnyAmount: Number.isFinite(this.quote.quoteCny) ? this.quote.quoteCny : undefined,
+      quoteRateDate: this.quote.quoteRateDate || undefined,
+      source: `${this.schoolName} 网页报价${people > 1 ? `（${people}人）` : ''}`,
+    });
+    window.open('/admin/student-applications?fromQuote=1', '_blank');
   }
 
   private loadQuoteAccess(): void {

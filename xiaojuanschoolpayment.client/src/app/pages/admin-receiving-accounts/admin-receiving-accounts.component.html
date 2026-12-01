@@ -1,0 +1,43 @@
+<div class="accounts-page">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">财务 · 仅管理</span>
+      <h1>收款账户</h1>
+      <p>每个公司收款账户只保留一个标准名称。顾问登记收款时只能从这里选择，避免同一个账户出现“支付宝对公 / 对公支付宝 / 公司支付宝”几种写法。</p>
+    </div>
+    <button type="button" (click)="load()" [disabled]="isLoading"><mat-icon>refresh</mat-icon>刷新</button>
+  </header>
+
+  <p *ngIf="message" class="message" [class.success]="messageKind === 'success'" [class.error]="messageKind === 'error'">{{ message }}</p>
+
+  <section class="add-card">
+    <h2>添加账户</h2>
+    <form (ngSubmit)="add()">
+      <label>账户名称<input name="newName" [(ngModel)]="newName" maxlength="100" placeholder="例如：公司对公支付宝" required /></label>
+      <label>备注（可选）<input name="newNote" [(ngModel)]="newNote" maxlength="200" placeholder="例如：尾号 1234，财务专用" /></label>
+      <button type="submit" [disabled]="!newName.trim() || adding"><mat-icon>add</mat-icon>添加</button>
+    </form>
+    <p class="hint" *ngIf="!rows.length && !isLoading">还没有设置收款账户。设置第一个账户之后，登记收款时就必须从列表中选择。</p>
+  </section>
+
+  <section class="list-card" *ngIf="rows.length">
+    <div class="list-head"><h2>全部账户</h2><span>使用中 {{ activeCount }} 个 · 共 {{ rows.length }} 个</span></div>
+    <ol>
+      <li *ngFor="let row of rows; let first = first; let last = last" [class.inactive]="!row.active">
+        <div class="order">
+          <button type="button" (click)="move(row, -1)" [disabled]="first || row.saving" aria-label="上移"><mat-icon>arrow_upward</mat-icon></button>
+          <button type="button" (click)="move(row, 1)" [disabled]="last || row.saving" aria-label="下移"><mat-icon>arrow_downward</mat-icon></button>
+        </div>
+        <div class="fields">
+          <input [(ngModel)]="row.editName" maxlength="100" [attr.aria-label]="row.name + ' 名称'" />
+          <input [(ngModel)]="row.editNote" maxlength="200" placeholder="备注" [attr.aria-label]="row.name + ' 备注'" />
+        </div>
+        <span class="state" [class.off]="!row.active">{{ row.active ? '使用中' : '已停用' }}</span>
+        <div class="actions">
+          <button type="button" class="primary" *ngIf="isDirty(row)" (click)="save(row)" [disabled]="row.saving"><mat-icon>save</mat-icon>保存</button>
+          <button type="button" (click)="toggleActive(row)" [disabled]="row.saving">{{ row.active ? '停用' : '启用' }}</button>
+        </div>
+      </li>
+    </ol>
+  </section>
+</div>

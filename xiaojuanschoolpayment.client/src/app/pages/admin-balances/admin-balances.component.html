@@ -1,0 +1,94 @@
+<div class="fin-page">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">财务</span>
+      <h1>余额与支出</h1>
+      <p>余额（BAL）记学校留给我们的钱、在校佣金、个人代付和员工借款，不算现金收入；用余额付学校款在订单的“付学校款”里选，抵扣部分不算现金支出。公司支出记为已付时自动生成流水。</p>
+    </div>
+  </header>
+  <p class="state error" *ngIf="error" role="alert">{{ error }}</p>
+
+  <section class="card">
+    <h2><mat-icon>savings</mat-icon>余额与待收佣金
+      <span class="head-actions">
+        <label class="check"><input type="checkbox" [(ngModel)]="showClosed" />显示已关闭</label>
+        <button type="button" class="secondary" (click)="exportBalances()"><mat-icon>download</mat-icon>导出 Excel</button>
+      </span>
+    </h2>
+    <div class="form" (keydown.enter)="$event.preventDefault()">
+      <label>类型<select [(ngModel)]="balanceDraft.kind"><option *ngFor="let kind of kinds" [value]="kind">{{ kind }}</option></select></label>
+      <label>持有方<input [(ngModel)]="balanceDraft.holder" maxlength="150" placeholder="学校或个人" /></label>
+      <label>币种<select [(ngModel)]="balanceDraft.currencyCode"><option *ngFor="let code of currencies" [value]="code">{{ currencyName(code) }}</option></select></label>
+      <label>金额<input type="number" min="0" [(ngModel)]="balanceDraft.originalAmount" /></label>
+      <label>日期<input type="date" [(ngModel)]="balanceDraft.date" /></label>
+      <label class="wide">备注<input [(ngModel)]="balanceDraft.note" maxlength="500" /></label>
+      <button type="button" class="primary" [disabled]="busy" (click)="addBalance()">新增余额</button>
+    </div>
+    <p class="empty" *ngIf="!visibleBalances.length">还没有余额。</p>
+    <div class="scroll" *ngIf="visibleBalances.length">
+      <table>
+        <thead><tr><th>编号</th><th>类型 · 持有方</th><th class="num">原始</th><th class="num">已用</th><th class="num">剩余</th><th>使用记录</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let balance of visibleBalances" [class.closed]="balance.closed">
+            <td class="nowrap"><strong>{{ balance.number }}</strong><small>{{ balance.date | date: 'yyyy-MM-dd' }}</small></td>
+            <td>{{ balance.kind }}<small>{{ balance.holder }}{{ balance.note ? ' · ' + balance.note : '' }}</small></td>
+            <td class="num">{{ money(balance.originalAmount, balance.currencyCode) }}</td>
+            <td class="num">{{ money(balance.used, balance.currencyCode) }}</td>
+            <td class="num"><strong>{{ money(balance.remaining, balance.currencyCode) }}</strong></td>
+            <td><small *ngFor="let use of balance.uses">{{ use.date | date: 'MM-dd' }} {{ money(use.amount, balance.currencyCode) }} {{ use.orderNumber ? '· ' + use.orderNumber : '' }} {{ use.note }}</small></td>
+            <td class="actions">
+              <button type="button" class="secondary small" *ngIf="!balance.closed && balance.remaining > 0" (click)="use(balance)">使用</button>
+              <button type="button" class="secondary small" (click)="toggleClosed(balance)">{{ balance.closed ? '重新打开' : '关闭' }}</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><mat-icon>shopping_bag</mat-icon>公司支出
+      <span class="head-actions">
+        <label>月份<input type="month" [(ngModel)]="month" (change)="loadExpenses()" /></label>
+        <button type="button" class="secondary" (click)="exportExpenses()"><mat-icon>download</mat-icon>导出 Excel</button>
+      </span>
+    </h2>
+    <div class="form" (keydown.enter)="$event.preventDefault()">
+      <label>日期<input type="date" [(ngModel)]="expenseDraft.date" /></label>
+      <label>分类<select [(ngModel)]="expenseDraft.category"><option *ngFor="let category of categories" [value]="category">{{ category }}</option></select></label>
+      <label>金额<input type="number" min="0" [(ngModel)]="expenseDraft.amount" /></label>
+      <label>币种<select [(ngModel)]="expenseDraft.currencyCode"><option *ngFor="let code of currencies" [value]="code">{{ currencyName(code) }}</option></select></label>
+      <label *ngIf="expenseDraft.currencyCode !== 'CNY'">折合人民币<input type="number" min="0" [(ngModel)]="expenseDraft.cnyAmount" /></label>
+      <label>付款账户
+        <select *ngIf="accounts.length; else freeAccount" [(ngModel)]="expenseDraft.account"><option value="">请选择</option><option *ngFor="let name of accounts" [value]="name">{{ name }}</option></select>
+        <ng-template #freeAccount><input [(ngModel)]="expenseDraft.account" maxlength="150" /></ng-template>
+      </label>
+      <label>对象<input [(ngModel)]="expenseDraft.payee" maxlength="150" /></label>
+      <label>利润归属月<input type="month" [(ngModel)]="expenseDraft.profitMonth" /></label>
+      <label class="check"><input type="checkbox" [(ngModel)]="expenseDraft.countsInProfit" />计入利润</label>
+      <label class="check"><input type="checkbox" [(ngModel)]="expenseDraft.paid" />已付</label>
+      <label class="wide">备注<input [(ngModel)]="expenseDraft.note" maxlength="500" /></label>
+      <button type="button" class="primary" [disabled]="busy" (click)="addExpense()">登记支出</button>
+    </div>
+    <p class="empty" *ngIf="!expenses.length">这个月没有支出，也没有待付的支出。</p>
+    <div class="scroll" *ngIf="expenses.length">
+      <table>
+        <thead><tr><th>日期</th><th>分类 · 对象</th><th class="num">金额</th><th class="num">人民币</th><th>利润</th><th>状态</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let expense of expenses">
+            <td class="nowrap">{{ expense.date | date: 'yyyy-MM-dd' }}</td>
+            <td>{{ expense.category }}<small>{{ expense.payee }}{{ expense.note ? ' · ' + expense.note : '' }}</small></td>
+            <td class="num">{{ money(expense.amount, expense.currencyCode) }}</td>
+            <td class="num">{{ money(expense.cnyAmount, 'CNY') }}</td>
+            <td>{{ expense.countsInProfit ? expense.profitMonth : '不计入' }}</td>
+            <td><span class="tag" [class.on]="expense.paid">{{ expense.paid ? '已付' : '待付' }}</span><small *ngIf="expense.paidDate">{{ expense.paidDate | date: 'yyyy-MM-dd' }}</small></td>
+            <td class="actions">
+              <button type="button" class="secondary small" *ngIf="!expense.paid" (click)="payExpense(expense)">记为已付</button>
+              <button type="button" class="secondary small" *ngIf="!expense.paid" (click)="deleteExpense(expense)">删除</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

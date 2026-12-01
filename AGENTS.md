@@ -58,6 +58,7 @@ Topics in `docs/agents/`:
 - `employee-backend.md`: `/admin`, the visual school editors and their preview handshake. `api.md`: endpoint groups and roles.
 - `student-portal.md`: student applications, documents, payments, uploads, emails and reminders.
 - `mini-program.md`, `seo-and-brand.md` (SEO tags, prerendering, brand facts, `llms.txt`), `deployment.md`, `local-setup.md`, `study60.md`, `price-compare.md`, `school-knowledge-pack.md`, `finance.md` (planned back-office finance: orders, payments, commissions, payroll; 管理 is also finance).
+- `school-library.md`: the per-school file library (学校资料库): upload, one review by a 主顾问 or 管理, 合同已签 on the order, and the 学校资料 section of the student portal and mini program.
 - `pages/`: one record per non-school page: `service-process.md`, `baguio-airport-pickup.md`, `phone-top-up.md`, `mid-autumn-story.md`, `video-share.md` (sending one school video on its own, website and mini program).
 
 Rules from `quote-rules.md` that apply to every Philippine quote: returning students waive registration unless the school's file says otherwise; ACR I-Card is charged once with the first tourist-visa extension (week 5 on a 30-day visa, week 9 on a 59-day visa); arrival is a Sunday and leaving a Saturday, and next-year dates keep the weekday; the price tier comes from each student's own total course weeks; the BESA/CALA 2027 peak is 60 dollars per unique week outside every discount; exchange rates come only from Frankfurter/ECB with no fixed fallback.
