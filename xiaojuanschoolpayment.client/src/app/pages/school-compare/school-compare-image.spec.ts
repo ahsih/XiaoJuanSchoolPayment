@@ -40,8 +40,7 @@ describe('Cross-school comparison image', () => {
   const assets = { logo: picture(), hero: picture(), contactQr: picture() };
 
   type Renderer = { height: typeof planCompareImageHeight; draw: typeof drawPlanCompareImage };
-  const render = (page: SchoolComparePageComponent, renderer: Renderer) => {
-    const quote = page.compareImageData;
+  const render = (page: SchoolComparePageComponent, renderer: Renderer, quote = page.compareImageData) => {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d')!;
     const height = renderer.height(context as never, quote.planCompare!, quote);
@@ -93,5 +92,38 @@ describe('Cross-school comparison image', () => {
     const sixImage = render(createPage(ten.slice(0, 6)), list);
     expect(tenImage.pixels.some(value => value !== 255)).toBeTrue();
     expect(tenImage.height).toBeLessThan(sixImage.height * 1.35);
+  });
+
+  it('saves four or more schools as an overview image and a details image', () => {
+    const ten = ['cia', 'ev', 'cpils', 'cpi', 'cg-banilad', 'ibreeze', 'cg-sparta', 'la-mer', 'pines', 'monol'];
+    const page = createPage(ten);
+    expect(page.splitCompareImage).toBeTrue();
+    const overviewData = page.compareOverviewImageData;
+    const detailsData = page.compareDetailsImageData;
+    expect(overviewData.planCompareListPart).toBe('overview');
+    expect(detailsData.planCompareListPart).toBe('details');
+    expect(overviewData.fileName).toContain('费用一览');
+    expect(detailsData.fileName).toContain('各校明细');
+
+    const whole = render(page, list);
+    const overview = render(page, list, overviewData);
+    const details = render(page, list, detailsData);
+    // The overview stays short enough to read in WeChat; the two parts together cover the whole image.
+    expect(overview.height).toBeLessThan(2300);
+    expect(details.height).toBeLessThan(whole.height);
+    expect(overview.height + details.height).toBeGreaterThan(whole.height);
+    expect(overview.pixels.some(value => value !== 255)).toBeTrue();
+    expect(details.pixels.some(value => value !== 255)).toBeTrue();
+
+    // Both images carry the chosen consultant (name, phone and WeChat QR code in the title card).
+    page.consultantName = page.consultants[1].name;
+    for (const data of [page.compareImageData, page.compareOverviewImageData, page.compareDetailsImageData]) {
+      expect(data.layoutVersion).toBe(2);
+      expect(data.contactCard?.consultant.name).toBe(page.consultants[1].name);
+      expect(data.contactCard?.consultant.qrSrc).toBeTruthy();
+    }
+
+    // Two or three schools keep one side-by-side image.
+    expect(createPage(['cia', 'ev', 'cpils']).splitCompareImage).toBeFalse();
   });
 });

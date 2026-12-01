@@ -78,6 +78,11 @@ export interface QuoteImageCardData {
   /** `plan-compare` draws `planCompare` with plan-compare/plan-compare-image-renderer.ts; it reuses only the header fields. `uk-package` draws `ukSheet` with uk-quote/uk-quote-image-renderer.ts; other fields are then unused. */
   layout?: 'standard' | 'cia-detailed' | 'plan-compare' | 'uk-package';
   planCompare?: PlanCompareSheet;
+  /**
+   * For a plan comparison drawn as a list (more than three plans): only the overview or only the per-school details,
+   * each with the title card and notes. Absent: both in one image.
+   */
+  planCompareListPart?: 'overview' | 'details';
   ukSheet?: UkQuoteSheet;
   /** St Giles: the newer sheet (uk-quote-v2: up to three plans, several consultants), also drawn for `uk-package`. */
   ukSheetV2?: UkQuoteSheetV2;

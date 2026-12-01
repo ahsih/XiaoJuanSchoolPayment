@@ -2,11 +2,20 @@
 
 Moved verbatim from AGENTS.md on 2026-11-26 to keep that file small. Record new decisions about this topic here; AGENTS.md holds only rules that apply to every task.
 
+## Readable for students (user decision 2026-12-01)
+
+Consultants send the image to students, who read it in WeChat on a phone, so:
+- Local fees are an estimate: the row is 到校学杂费（预计）, each value reads 预计 … 比索, and the first note says they are only a reference, paid in cash (pesos) to the school on arrival at the actual amount, without pickup and refundable deposits. This holds for the table, the web list and both images.
+- The long image's 01 overview has one line of amounts per school in columns (学校费用合计 with its renminbi estimate, 比最低价多 with 最低价 for the cheapest, 到校学杂费（预计）), then 课程, 课程安排 and 住宿 with their labels across the full width; its text is larger than the column image's (amounts 20–25px, details 15px), because the 1032px image shows at about a third of its width on a phone. Ten schools are about 4,500px long.
+- The 课程安排 row (formerly 每日课程: classes are not held every day) is shown without opening anything.
+- Four or more schools save as two images instead of one long one (two buttons, 保存费用一览图 and 保存明细图; automatic double downloads are unreliable in WeChat): the overview (title card, 01 费用一览, notes; ten schools about 1,900px), which is usually all a student needs, and the details (heading …对比明细, per-school cards, notes). `QuoteImageCardData.planCompareListPart` picks the part; both parts keep the title card, the consultant and the estimate note so either can be sent alone. Two or three schools keep one image.
+- Every comparison image carries a consultant, as the school pages' quotes do (`layoutVersion: 2` with `contactCard`): the page has a 图片上的咨询顾问 picker, today's first consultant by default (`consultantsInTodaysOrder`), and the title card shows their name, phone and WeChat QR code. Before 2026-12-01 the comparison images showed only the company phone.
+
 ## Up to ten schools (user decision 2026-12-01)
 
 A student may compare up to ten schools (`maxSchools = 10`; unlimited was turned down because the list and image stop being readable and the image gets too long for WeChat). Two or three schools keep the side-by-side table and image unchanged. Seven to ten schools:
 - the web shows a ranked list instead of the table (`.rank-list` in the page template): one line per school (school, course and room, school fee total with its difference, local fees), cheapest school fee first, each line opening to all its rows; on phones each line becomes a small card. The data comes from `planCompareSummaries` in `plan-compare-sheet.ts`, which shares `planCompareRanking` with the image;
-- the image's 02 cards sit two per row (`PLAN_COMPARE_TWO_UP_FROM = 7` in the list renderer), so ten schools are about 3,650px long.
+- the image's 02 cards sit two per row (`PLAN_COMPARE_TWO_UP_FROM = 7` in the list renderer), so ten schools stay readable in one long image.
 
 From four schools on:
 - four to six: the web table keeps about 190px per school and scrolls sideways under a fixed label column (`.many-schools` in `school-compare-page.component.css`; the shared `plan-compare-table` component itself is unchanged, so the school pages' 方案对比 stay as they are);

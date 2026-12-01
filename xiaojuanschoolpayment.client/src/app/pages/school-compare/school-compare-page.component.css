@@ -649,6 +649,47 @@ input {
   color: #ffffff;
 }
 
+.image-consultant {
+  display: grid;
+  gap: 6px;
+  max-width: 420px;
+  margin-top: 18px;
+}
+
+.image-consultant span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  color: #06422e;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.image-consultant small {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.image-consultant select {
+  height: 44px;
+  padding: 0 10px;
+  border: 1px solid #ccd9d1;
+  border-radius: 8px;
+  background: #fff;
+  color: #14233e;
+  font: inherit;
+  font-size: 15px;
+}
+
+/* The details image is the second, optional one: outlined so the overview stays the obvious first choice. */
+.compare-actions ::ng-deep .primary-action.secondary-image {
+  background: #ffffff;
+  border-color: #ff5a1f;
+  color: #ff5a1f;
+}
+
 .compare-actions ::ng-deep .primary-action:disabled {
   cursor: not-allowed;
   opacity: 0.55;

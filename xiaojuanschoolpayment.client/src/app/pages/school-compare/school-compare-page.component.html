@@ -132,7 +132,7 @@
     <ng-container *ngIf="sheet.plans.length > 6; else compareTable">
       <p class="scroll-hint"><mat-icon>format_list_numbered</mat-icon>共 {{ sheet.plans.length }} 所学校，按学校费用从低到高排列，点开可看各校费用明细</p>
       <div class="rank-list">
-        <div class="rank-head" aria-hidden="true"><span>学校</span><span>课程 · 课程安排 · 住宿</span><span>学校费用合计</span><span>到校学杂费</span></div>
+        <div class="rank-head" aria-hidden="true"><span>学校</span><span>课程 · 课程安排 · 住宿</span><span>学校费用合计</span><span>到校学杂费（预计）</span></div>
         <details class="rank-row" *ngFor="let entry of summaries; trackBy: trackSummary">
           <summary>
             <span class="rank-school">
@@ -154,7 +154,7 @@
                 <em *ngIf="entry.diff">{{ entry.diff }}</em>
               </ng-container>
             </span>
-            <span class="rank-local" [attr.data-label]="'到校学杂费'">
+            <span class="rank-local" [attr.data-label]="'到校学杂费（预计）'">
               <ng-container *ngIf="!entry.error; else rankMissing">
                 <strong>{{ entry.local.value }}</strong>
                 <small>{{ entry.local.sub }}</small>
@@ -178,8 +178,22 @@
       <p class="scroll-hint" *ngIf="sheet.plans.length > 3"><mat-icon>swipe</mat-icon>共 {{ sheet.plans.length }} 所学校，表格可左右滑动查看</p>
       <app-plan-compare-table [sheet]="sheet" [class.many-schools]="sheet.plans.length > 3" [style.--school-count]="sheet.plans.length"></app-plan-compare-table>
     </ng-template>
+    <!-- 咨询顾问 on the images (as on the school pages): their name, phone and WeChat QR code in the title card. -->
+    <label class="image-consultant">
+      <span>图片上的咨询顾问<small>显示该顾问的电话和微信二维码</small></span>
+      <select [(ngModel)]="consultantName" aria-label="对比图片上的咨询顾问">
+        <option *ngFor="let consultant of consultants" [value]="consultant.name">{{ consultant.name }} · {{ consultant.title }}</option>
+      </select>
+    </label>
     <div class="compare-actions">
-      <app-quote-image-download-button [quote]="compareImageData" [disabled]="!comparison.ready" label="保存对比图片" buttonClass="primary-action"></app-quote-image-download-button>
+      <ng-container *ngIf="!splitCompareImage; else twoImages">
+        <app-quote-image-download-button [quote]="compareImageData" [disabled]="!comparison.ready" label="保存对比图片" buttonClass="primary-action"></app-quote-image-download-button>
+      </ng-container>
+      <!-- Four or more schools: the overview (usually enough for a student) and the per-school details, saved separately. -->
+      <ng-template #twoImages>
+        <app-quote-image-download-button [quote]="compareOverviewImageData" [disabled]="!comparison.ready" label="保存费用一览图" buttonClass="primary-action"></app-quote-image-download-button>
+        <app-quote-image-download-button [quote]="compareDetailsImageData" [disabled]="!comparison.ready" label="保存明细图" buttonClass="primary-action secondary-image"></app-quote-image-download-button>
+      </ng-template>
       <a class="secondary-action" routerLink="/about-sida/contact"><mat-icon>headset_mic</mat-icon>请顾问核对报价</a>
     </div>
   </section>

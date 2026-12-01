@@ -368,8 +368,9 @@ export class SchoolPriceComparison {
       },
       { label: '学校费用差价', style: 'diff', values: this.differences(results, schools, sameCurrency) },
       {
-        label: '到校学杂费', style: 'subtotal',
-        values: results.map((result, index) => money(Math.round(result.localTotal), schools[index].localCurrency)),
+        label: '到校学杂费（预计）', style: 'subtotal',
+        // Local fees are an estimate: the school collects the actual amounts in cash on arrival.
+        values: results.map((result, index) => `预计 ${money(Math.round(result.localTotal), schools[index].localCurrency)}`),
         subValues: results.map((result, index) => cny(this.toCny(result.localTotal, schools[index].localCurrency))),
       },
     ];
@@ -378,7 +379,7 @@ export class SchoolPriceComparison {
     const countries = [...new Set(schools.map(school => school.country))];
     const region = cities.length === 1 ? cities[0] : countries.length === 1 ? countries[0] : '';
     const notes = [
-      '学校费用与到校学杂费分开支付；到校学杂费在到校后当地缴纳，不含接机和可退押金。',
+      '学校费用与到校学杂费分开支付。到校学杂费为预计金额，仅供参考：到校后按学校实际收费，以现金（比索）付给学校；不含接机和可退押金。',
       '各校课程、优惠和学杂费按各自学校的最新规则计算；各校课程安排和班型不同，请结合课程内容比较。',
       ...(results.some(result => result.surcharge > 0) ? ['旺季附加费按各校规定按周计收，课程与住宿重叠周只计一次，不参与折扣。'] : []),
       ...[...new Set(results.flatMap(result => result.notes))],

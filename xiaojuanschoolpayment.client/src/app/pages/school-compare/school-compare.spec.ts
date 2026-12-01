@@ -248,7 +248,7 @@ describe('Cross-school price comparison', () => {
     expect(comparison.ready).toBeTrue();
     const row = (label: string) => sheet.rows.find(item => item.label === label);
     expect(row('学校费用合计')?.values.every(value => value.endsWith('美元'))).toBeTrue();
-    expect(row('到校学杂费')?.values.every(value => value.endsWith('比索'))).toBeTrue();
+    expect(row('到校学杂费（预计）')?.values.every(value => value.startsWith('预计 ') && value.endsWith('比索'))).toBeTrue();
     const totals = comparison.results.map(result => result.schoolTotal);
     const lowest = Math.min(...totals);
     expect(row('学校费用差价')?.values).toEqual(totals.map(total => total === lowest ? '最低' : `多 ${(total - lowest).toLocaleString('en-US', { maximumFractionDigits: 2 })} 美元`));
