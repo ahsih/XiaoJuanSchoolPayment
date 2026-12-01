@@ -9,6 +9,7 @@ import {
   ONLINE_PARTNERS,
   ONLINE_PAYMENT_STAGES,
   ONLINE_STATUSES,
+  TALK11_COURSE_TYPES,
   OnlineOrderDTO,
   OnlineOrderPaymentDTO,
   SaveOnlineOrderDTO,
@@ -44,6 +45,7 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
   readonly canPublish = inject(AuthService).getRoles().some((role) => ['admin', 'manager'].includes(role.toLowerCase()));
   readonly partners = ONLINE_PARTNERS;
   readonly statuses = ONLINE_STATUSES;
+  readonly courseTypes = TALK11_COURSE_TYPES;
   readonly stages = ONLINE_PAYMENT_STAGES;
   readonly money = studentMoney;
   readonly filters: { key: OnlineFilter; label: string }[] = [
@@ -178,6 +180,7 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
       studentProfileId: order.studentProfileId,
       partner: order.partner,
       packageName: order.packageName,
+      courseType: order.courseType ?? '',
       lessonMinutes: order.lessonMinutes,
       months: order.months,
       lessonsPerMonth: order.lessonsPerMonth,
@@ -262,6 +265,7 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
     const splits = this.draft.commissionSplits.filter((split) => split.userId);
     const request: SaveOnlineOrderDTO = {
       ...this.draft,
+      courseType: this.draft.partner === '11 Talk' ? this.draft.courseType || undefined : undefined,
       lessonMinutes: Number(this.draft.lessonMinutes),
       months: Number(this.draft.months),
       lessonsPerMonth: Number(this.draft.lessonsPerMonth) || 0,
@@ -413,6 +417,7 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
       studentProfileId: '',
       partner: '思达启航',
       packageName: '',
+      courseType: '',
       lessonMinutes: 25,
       months: 1,
       lessonsPerMonth: 20,

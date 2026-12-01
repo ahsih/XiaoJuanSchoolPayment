@@ -328,6 +328,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (partner == null || !Partners.Contains(partner)) return "请选择合作方。";
       var package = Clean(request.PackageName);
       if (package == null) return "请填写套餐名称。";
+      var courseType = partner == "11 Talk" ? Clean(request.CourseType) : null;
+      if (partner == "11 Talk" && courseType is not ("固定课程" or "自由预约")) return "11 Talk 订单请选择课程类型：固定课程或自由预约。";
       if (request.LessonMinutes is not (25 or 50)) return "课时长度只能是 25 或 50 分钟。";
       if (request.Months < 1) return "购买月数至少 1 个月。";
       if (request.LessonsPurchased < 1) return "请填写购买节数。";
@@ -369,6 +371,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       order.StudentProfileId = request.StudentProfileId;
       order.Partner = partner;
       order.PackageName = package.Length > 100 ? package[..100] : package;
+      order.CourseType = courseType;
       order.LessonMinutes = request.LessonMinutes;
       order.Months = request.Months;
       order.LessonsPerMonth = request.LessonsPerMonth;
@@ -397,7 +400,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       {
         ["学生档案"] = await _context.StudentProfiles.AsNoTracking().Where(x => x.Id == order.StudentProfileId)
           .Select(x => (x.ChineseName ?? "") + " " + x.PassportName).FirstOrDefaultAsync(),
-        ["合作方与套餐"] = $"{order.Partner} · {order.PackageName}",
+        ["合作方与套餐"] = $"{order.Partner} · {order.PackageName}{(order.CourseType == null ? "" : " · " + order.CourseType)}",
         ["课时"] = $"{order.LessonMinutes} 分钟 · {order.Months} 个月 · 每月 {order.LessonsPerMonth} 节 · 购买 {order.LessonsPurchased} 节 · 赠送 {order.BonusLessons} 节",
         ["开课与有效期"] = $"{ChangeLog.Date(order.StartDate) ?? "未定"} 至 {ChangeLog.Date(order.ExpiryDate) ?? "未定"}",
         ["成交金额"] = ChangeLog.Money(order.DealAmount, "CNY"),
@@ -435,6 +438,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         StudentPhone = order.StudentProfile?.Phone,
         Partner = order.Partner,
         PackageName = order.PackageName,
+        CourseType = order.CourseType,
         LessonMinutes = order.LessonMinutes,
         Months = order.Months,
         LessonsPerMonth = order.LessonsPerMonth,

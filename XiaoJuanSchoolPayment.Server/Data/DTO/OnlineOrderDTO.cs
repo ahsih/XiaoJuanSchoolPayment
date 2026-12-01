@@ -21,6 +21,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? StudentPhone { get; set; }
     public required string Partner { get; set; }
     public required string PackageName { get; set; }
+    public string? CourseType { get; set; }
     public int LessonMinutes { get; set; }
     public int Months { get; set; }
     public int LessonsPerMonth { get; set; }
@@ -57,6 +58,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public required string Partner { get; set; }
     [Required, MaxLength(100)]
     public required string PackageName { get; set; }
+    [MaxLength(20)]
+    public string? CourseType { get; set; }
     public int LessonMinutes { get; set; }
     [Range(0, 120)]
     public int Months { get; set; }

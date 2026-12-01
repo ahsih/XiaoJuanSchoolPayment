@@ -25,6 +25,10 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [MaxLength(100)]
     public required string PackageName { get; set; }
 
+    /// <summary>11 Talk only: 固定课程 or 自由预约 (the partner keeps 70% or 75% of what the student pays; user decision 2026-12-01).</summary>
+    [MaxLength(20)]
+    public string? CourseType { get; set; }
+
     /// <summary>25 or 50.</summary>
     public int LessonMinutes { get; set; }
     public int Months { get; set; }

@@ -128,6 +128,7 @@ export interface PerformanceBoardDTO {
 
 export const ONLINE_PARTNERS = ['思达启航', '11 Talk', 'CPILS'] as const;
 export const ONLINE_STATUSES = ['进行中', '已结束', '已取消'] as const;
+export const TALK11_COURSE_TYPES = ['固定课程', '自由预约'] as const;
 export const ONLINE_PAYMENT_STAGES = ['定金', '尾款', '全款', '其他'] as const;
 
 export interface CommissionSplitDTO {
@@ -165,6 +166,8 @@ export interface OnlineOrderDTO {
   studentPhone?: string;
   partner: string;
   packageName: string;
+  /** 11 Talk only: 固定课程 or 自由预约. */
+  courseType?: string;
   lessonMinutes: number;
   months: number;
   lessonsPerMonth: number;
@@ -196,6 +199,7 @@ export interface SaveOnlineOrderDTO {
   studentProfileId: string;
   partner: string;
   packageName: string;
+  courseType?: string;
   lessonMinutes: number;
   months: number;
   lessonsPerMonth: number;

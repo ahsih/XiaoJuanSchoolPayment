@@ -26,9 +26,21 @@ Accounting uses the same live Frankfurter/ECB rates as quotes; there is no separ
 
 Migrate the existing student records, and import the finance spreadsheet, only after the new structure is built and tested. Until then staff keep using the current student workbench. Before migrating: back up the database, run the migration on a copy first and compare record counts and amounts.
 
+## Phase 2 decisions (user decisions 2026-12-01)
+
+- Offline main-consultant commission = (student money received − school actual cost − referral fee − assistant commission) × the consultant's rate. Assistant commission and referral fee are deducted first for every consultant, Zoe included (her 60% applies to what is left). The final commission is settled only after the school balance has been paid, so recording school payments (original amount and actual yuan) moves into phase 2.
+- Staged payment (定金预发, 尾款补发, 不足冲回, 取消冲回) applies to Perrin and Lemon. Lemon's rate is 60% from November 2026 (was 50%). Zoe settles at irregular times: her commission accumulates until 管理 settles it.
+- Lisa's assistant amount rose from ¥300 to ¥400 per 4 weeks when she became a regular employee after 3 months; rates come from the rules table with effective dates.
+- Online partner courses: "student payment" (Lisa's 15%, the partner's 70% / 75%) is the yuan actually confirmed as received. 11 Talk orders record a course type, 固定课程 (70%) or 自由预约 (75%). Self-run course commission (deal price − purchased lessons × floor price) is split by the order's commission shares.
+- Reminders stay on the mini program and email; no SMS.
+- Only Admin (the owner) can unlock a paid payroll month; differences go into the next month's payroll.
+- Every person in the rules (Jenny, Lemon, Perrin, Zoe, Lisa, Iris) needs an employee account before phase 2 goes live; the owner invites Zoe.
+
 ## Still open
 
-- The six open questions at the end of the requirement document.
+- Which date decides the rate of an order when a rate changes (Lemon 60% from November, Lisa ¥400): the deposit date, the student's start date or the settlement month.
+- Whether Zoe's offline commission is also staged, or paid in one amount whenever she is settled.
+- The 财务规则.md and 待办.md rule files mentioned in the requirement document were not received; phase 2 follows the requirement document until they are.
 
 ## Phase 0 built (2026-12-01, branch admin-phase0)
 
