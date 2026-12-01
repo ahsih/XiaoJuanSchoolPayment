@@ -54,7 +54,8 @@ describe('new unified employee school content configs', () => {
   });
 
   it('provides independent promotion fields for every remaining school', () => {
-    const configs = [createDefaultBtesContentConfig(), createDefaultBlueOceanContentConfig(), createDefaultTargetContentConfig(), createDefaultWalesContentConfig()];
+    // BTES moved onto the shared template (2026-11-30): its offer lines carry dynamic notes, so it keeps no fixed promotion notes.
+    const configs = [createDefaultBlueOceanContentConfig(), createDefaultTargetContentConfig(), createDefaultWalesContentConfig()];
     for (const config of configs) {
       for (const promotion of config.quoteSettings.promotions) {
         expect(Object.prototype.hasOwnProperty.call(config.quoteImageSettings.promotionNotes, promotion.id)).toBeTrue();

@@ -309,5 +309,6 @@ export const HANA_PAGE_PROFILE: PhSchoolProfile = {
   faqs: () => HANA_FAQS.map(item => ({ ...item })),
   shows2026Prices: () => false,
   defaultContent: createDefaultHanaContentConfig,
+  schoolCompareId: 'hana',
   cloneContent: cloneHanaContentConfig,
 };

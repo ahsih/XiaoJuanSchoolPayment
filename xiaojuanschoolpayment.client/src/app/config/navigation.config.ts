@@ -115,6 +115,11 @@ export const mainNavigation: NavigationItem[] = [
             route: '/ireland-study/schools/mic',
             keywords: ['Mary Immaculate College'],
           },
+          {
+            id: 'ireland-schools-babel',
+            label: 'Babel Academy of English 都柏林语言学校',
+            route: '/overseas-study-tour/ireland/babel-academy-of-english',
+          },
         ],
       },
       {
@@ -794,6 +799,35 @@ export const mainNavigation: NavigationItem[] = [
         id: 'exclusive-offers',
         label: '思达启航独家最新优惠',
         route: '/overseas-study-tour/offers',
+        type: '活动页',
+      },
+      {
+        id: 'ireland-tour',
+        label: '爱尔兰游学',
+        route: '/overseas-study-tour/ireland',
+        type: '国家页',
+        children: [
+          {
+            id: 'ireland-tour-overview',
+            label: '爱尔兰游学总览',
+            route: '/overseas-study-tour/ireland',
+          },
+          {
+            id: 'babel-academy-of-english',
+            label: 'Babel Academy of English（都柏林）',
+            route: '/overseas-study-tour/ireland/babel-academy-of-english',
+          },
+          {
+            id: 'atc-language-schools',
+            label: 'ATC Language Schools（布雷／都柏林）',
+            route: '/overseas-study-tour/ireland/atc-language-schools',
+          },
+          {
+            id: 'emerald-cultural-institute',
+            label: 'Emerald Cultural Institute（都柏林）',
+            route: '/overseas-study-tour/ireland/emerald-cultural-institute',
+          },
+        ],
       },
       {
         id: 'uk-tour',
@@ -839,28 +873,6 @@ export const mainNavigation: NavigationItem[] = [
             id: 'st-giles-eastbourne',
             label: 'St Giles 伊斯特本校区',
             route: '/overseas-study-tour/uk/st-giles/eastbourne',
-          },
-        ],
-      },
-      {
-        id: 'ireland-tour',
-        label: '爱尔兰游学',
-        route: '/overseas-study-tour/ireland',
-        children: [
-          {
-            id: 'ireland-tour-overview',
-            label: '爱尔兰游学总览',
-            route: '/overseas-study-tour/ireland',
-          },
-          {
-            id: 'atc-language-schools',
-            label: 'ATC Language Schools（布雷／都柏林）',
-            route: '/overseas-study-tour/ireland/atc-language-schools',
-          },
-          {
-            id: 'emerald-cultural-institute',
-            label: 'Emerald Cultural Institute（都柏林）',
-            route: '/overseas-study-tour/ireland/emerald-cultural-institute',
           },
         ],
       },

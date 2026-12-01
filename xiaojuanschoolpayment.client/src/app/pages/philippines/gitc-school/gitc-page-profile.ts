@@ -232,6 +232,7 @@ export function gitcPageProfile(campus: GitcCampus): PhSchoolProfile {
     faqs: () => [...page.faqs, ...GITC_SHARED_FAQS].map(item => ({ ...item })),
     shows2026Prices: gitcListsTwoPriceYears,
     defaultContent,
+    schoolCompareId: campus === 'cebu' ? 'gitc-cebu' : undefined,
     cloneContent: value => gitcCampusContent(value, campus),
   };
 }

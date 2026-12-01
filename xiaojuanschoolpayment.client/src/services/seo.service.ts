@@ -23,7 +23,17 @@ export interface SeoPage {
   keywords: string;
   image?: string;
   type?: 'article';
+  /** Kept out of search results (the /video/ pages, which repeat school-page videos). */
+  noindex?: boolean;
 }
+
+/** /video/:code, one school video sent on its own; the title never names a school. */
+const VIDEO_SHARE_SEO: SeoPage = {
+  title: '视频分享',
+  description: '思达启航分享的菲律宾游学视频，可添加顾问微信免费咨询。',
+  keywords: '思达启航,菲律宾游学,视频',
+  noindex: true,
+};
 
 export const SITE_NAME = '思达启航游学';
 export const DEFAULT_IMAGE = '/assets/sida-qihang-education-logo-rectangle.webp';
@@ -104,6 +114,12 @@ export const SEO_PAGES: Record<string, SeoPage> = {
     description: '伦敦Burlington School介绍：青少年春夏秋冬季全包项目、成人英语课程、成人暑期公寓套餐、校内宿舍与寄宿家庭价格和巴斯城堡体验，可在线计算2027年费用并保存报价图片；思达启航提供英国游学选校与报名咨询。',
     keywords: 'Burlington School, 伦敦语言学校, 英国游学, 英国暑期游学, 伦敦青少年夏校, 英国语言学校费用, Burlington报价',
     image: '/assets/burlington/campus-courtyard.jpg',
+  },
+  '/overseas-study-tour/ireland/babel-academy-of-english': {
+    title: '爱尔兰都柏林Babel Academy of English语言学校｜课程、半工半读与在线报价',
+    description: '都柏林市中心Babel Academy of English介绍：成人短期英语课程（每周一开课，最短1周）、18岁以上25周半工半读、寄宿家庭与学生公寓价格，可在线计算费用并保存报价图片；思达启航提供爱尔兰游学选校与报名咨询。',
+    keywords: 'Babel Academy of English, 都柏林语言学校, 爱尔兰游学, 爱尔兰半工半读, 爱尔兰语言学校费用, Babel报价',
+    image: '/assets/babel/school-entrance.webp',
   },
   '/overseas-study-tour/singapore/canadian-education-college': {
     title: '新加坡加拿大教育学院Canadian Education College｜课程学费与开课日期',
@@ -295,11 +311,11 @@ export const SEO_PAGES: Record<string, SeoPage> = {
     image: '/assets/philippines/eg-facility-001.webp',
   },
   '/philippines-study/clark/clark-we-academy': {
-    title: '菲律宾克拉克WE Academy语言学校 | 亲子Native Mix与活动费用咨询',
+    title: '菲律宾克拉克WE Academy语言学校 | 2027课程住宿费用与在线报价',
     description:
-      '菲律宾克拉克WE Academy语言学校页面，整理Clark WE Academy的ESL、Native Mix、Junior ESL、Junior Native、Guardian ESL、WE Kindergarten、solo junior high support、Golf、Swimming、校内宿舍和公开PHP活动费用说明。',
-    keywords: '菲律宾克拉克WE Academy语言学校, Clark WE Academy, WE Academy Clark, WE English Clark, 克拉克亲子游学, Native Mix, WE Kindergarten, Clark golf English',
-    image: '/assets/philippines/we-hero.webp',
+      '菲律宾克拉克WE Academy语言学校介绍：ESL、Native Mix外教课、雅思托业托福商务、青少年和幼儿园、高尔夫英语、家长陪读课程，宿舍、家庭房和WE公寓，2027淡季优惠，可在线计算报价并保存报价图片；思达启航提供克拉克亲子游学选校与申请咨询。',
+    keywords: '菲律宾克拉克WE Academy语言学校, Clark WE Academy, WE Academy Clark, 克拉克亲子游学, 菲律宾亲子游学, Native Mix, WE Kindergarten, 高尔夫英语, WE公寓',
+    image: '/assets/we/campus/building-1.webp',
   },
   '/philippines-study/clark/help-english-clark': {
     title: '菲律宾克拉克HELP English语言学校 | 斯巴达课程、住宿与在线报价',
@@ -387,12 +403,12 @@ export const SEO_PAGES: Record<string, SeoPage> = {
     image: '/assets/philippines/baguio-study-hero.webp',
   },
   '/philippines-study/iloilo/mk-language-training-center': {
-    title: '菲律宾伊洛伊洛MK Language Training Center | ESL雅思亲子课程费用',
+    title: '菲律宾伊洛伊洛MK语言学校 | 课程住宿费用与报价',
     description:
-      '菲律宾伊洛伊洛MK Language Training Center页面，整理MK Iloilo的ESL Basic至Intensive、IELTS、TESOL、Business、Working Holiday、Junior、Internship课程、短期与4周USD课程住宿费、PHP当地费用和报名注意事项。',
+      '菲律宾伊洛伊洛MK Language Training Center介绍：综合英语、雅思保分班、实习和亲子课程，单人间到四人间住宿费与2026、2027年优惠，可在线计算报价并保存报价图片；思达启航提供伊洛伊洛游学选校与申请咨询。',
     keywords:
-      '菲律宾伊洛伊洛MK Language Training Center, MK Iloilo, MK Education Iloilo, 伊洛伊洛语言学校, 菲律宾ESL学校, 菲律宾亲子游学, 菲律宾IELTS学校',
-    image: '/assets/philippines/baguio-study-hero.webp',
+      '菲律宾伊洛伊洛MK Language Training Center, MK Iloilo, MK Education Iloilo, MK报价, MK费用, 伊洛伊洛语言学校, 菲律宾亲子游学, 菲律宾雅思保分班',
+    image: '/assets/mk/campus/main-building.webp',
   },
   '/philippines-study/davao': {
     title: '达沃菲律宾留学与英语游学 | Davao语言学校',
@@ -615,6 +631,7 @@ for (const school of SCHOOL_DETAIL_SEO) {
 
 /** City-level fallbacks for detail pages without their own entry, checked in order. */
 export const SECTION_SEO: Array<{ prefix: string; page: SeoPage }> = [
+  { prefix: '/video/', page: VIDEO_SHARE_SEO },
   {
     prefix: '/philippines-study/cebu/cia-cebu-international-academy/student-reviews/',
     page: {
@@ -863,7 +880,7 @@ export class SeoService {
     this.title.setTitle(title);
     this.upsertTag('name', 'description', page.description);
     this.upsertTag('name', 'keywords', page.keywords);
-    this.upsertTag('name', 'robots', 'index, follow, max-image-preview:large');
+    this.upsertTag('name', 'robots', page.noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large');
     this.upsertTag('property', 'og:site_name', SITE_NAME);
     this.upsertTag('property', 'og:type', page.type ?? 'website');
     this.upsertTag('property', 'og:title', title);

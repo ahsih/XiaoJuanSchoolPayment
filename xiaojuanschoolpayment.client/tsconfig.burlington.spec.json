@@ -3,6 +3,7 @@
   "include": [
     "src/app/pages/overseas-study-tour/uk-schools/burlington-school/*.spec.ts",
     "src/app/components/uk-quote/*.spec.ts",
+    "src/app/components/uk-quote-v2/*.spec.ts",
     "src/**/*.d.ts"
   ]
 }

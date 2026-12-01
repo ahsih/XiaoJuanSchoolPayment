@@ -1,14 +1,9 @@
 import { CiaContentConfig, CiaLocalFeeRule, CiaPromotionRule, CiaQuoteImageSettings } from './cia-school/cia-content-config';
-import { BTES_COURSES, BTES_LOW_SEASON_PERIODS, BTES_REGISTRATION_FEE, BTES_ROOMS } from './btes-school/btes-pricing';
-import { upgradeAcrNotes } from './acr-first-extension';
 import { ASSOCIATION_PEAK_POLICY_VERSION } from './association-peak-surcharge';
 
-type SchoolCode = Extract<CiaContentConfig['schoolCode'], 'BTES' | 'BLUE-OCEAN' | 'TARGET' | 'WALES'>;
+type SchoolCode = Extract<CiaContentConfig['schoolCode'], 'BLUE-OCEAN' | 'TARGET' | 'WALES'>;
 type CourseSeed = { id: string; name: string; price: number; schedule: string; note: string };
 type RoomSeed = { id: string; name: string; price: number; note: string; location?: '校内' | '校外' };
-
-/** ACR I-Card comes with the first visa extension (user rule 2026-11-24, every Philippine school). */
-const ACR_FIRST_EXTENSION_NOTE = '第一次签证续签时预估办理（30天签证第5周起，59天签证第9周起）。';
 
 const fee = (id: string, name: string, amount: number, rule: CiaLocalFeeRule['billingRule'], note: string, sortOrder: number, includeInTotal = true): CiaLocalFeeRule => ({
   id, name, amount, billingRule: rule, note, sortOrder, includeInTotal, currency: 'PHP', enabled: true,
@@ -72,35 +67,8 @@ const clone = (value: CiaContentConfig, defaults: CiaContentConfig): CiaContentC
   return result;
 };
 
-export const createDefaultBtesContentConfig = (): CiaContentConfig => base(
-  'BTES',
-  BTES_COURSES.map(item => ({ id: item.id, name: `${item.name} ${item.chineseName}`, price: item.fee4w, schedule: item.lessons, note: item.suitable })),
-  BTES_ROOMS.map(item => ({ id: item.id, name: item.name, price: item.fee4w, schedule: '', note: item.note } as RoomSeed)),
-  [
-    fee('ssp', 'SSP特殊学习许可证', 7800, 'once', '更换学校或超过许可期限时可能需要重新办理。', 0), fee('ssp-e-card', 'SSP E-Card', 4500, 'once', '入学时与SSP同时办理。', 1),
-    fee('acr', 'ACR I-Card外国人身份证', 4000, 'first-visa-extension', ACR_FIRST_EXTENSION_NOTE, 2), fee('visa', '签证延期', 5130, 'visa-extension-schedule', '按签证类型和完整停留时间预估。', 3),
-    fee('student-id', '学生证', 300, 'once', '一次性费用。', 4), fee('books', '教材费', 2000, 'per-course-period', '按课程周数和实际购买教材结算。', 5), fee('water', '水费', 300, 'per-accommodation-period', '按住宿周数计算。', 6),
-    fee('management', '宿舍管理费', 500, 'per-accommodation-period', '按住宿周数计算。', 7), fee('electricity', '宿舍电费', 200, 'per-accommodation-period', '按房型和住宿周数计算，超额用电另计。', 8), fee('pickup', '宿务机场接机', 1200, 'optional', '按所选接机时段计算。', 9), fee('ecc', 'ECC费用', 700, 'long-term-or-first-extension', '超过6个月时按规定办理。', 10),
-  ],
-  [promo('btes-group-low-season', 'BTES多人淡季优惠', '3人或以上符合活动条件时按学校规则计算。', 0, 'btes-group-low-season'), promo('btes-individual-low-season', 'BTES个人淡季优惠', '个人3周或4周以上符合活动条件时计算。', 1, 'btes-individual-low-season'), promo('sida', '思达启航95折', '学校优惠后对普通课程与住宿计算95折。', 2, 'btes-sida-95', { discountType: 'percentage', discountValue: 5, appliesTo: 'tuition-and-accommodation' })],
-  BTES_REGISTRATION_FEE, { '1': .4, '2': .65, '3': .85 }, 60,
-  [{ id: 'btes-peak-2027', label: '2027暑期旺季', start: '2027-07-04', end: '2027-08-28', enabled: true }],
-  image('BTES', { 'btes-group-low-season': '符合多人活动条件时按学校规则自动计算。', 'btes-individual-low-season': '符合个人淡季活动条件时按学校规则自动计算。', sida: '普通方案先扣学校活动，再对剩余课程与住宿计算思达启航95折。' }, { 'payment:未成年人管理费': '按学生年龄和实际课程周数自动计算。', 'payment:旺季附加费': '2027/07/04–08/28按每名学生实际重叠学习周收取60美元／周；同一周课程与住宿只计一次，不参与优惠。' }),
-);
-export const cloneBtesContentConfig = (value: CiaContentConfig) => {
-  const defaults = createDefaultBtesContentConfig();
-  const result = clone(value, defaults);
-  upgradeAcrNotes(result, defaults, { acr: ['完整停留超过59天时预估办理。'] });
-  if ((result.quoteSettings.peakSeasonPolicyVersion ?? 0) < ASSOCIATION_PEAK_POLICY_VERSION) {
-    const confirmed = defaults.quoteSettings.peakSeasonRanges[0];
-    const saved = result.quoteSettings.peakSeasonRanges?.find(range => range.id === confirmed.id || range.label.includes('2027'));
-    if (saved) Object.assign(saved, confirmed);
-    else (result.quoteSettings.peakSeasonRanges ??= []).push(structuredClone(confirmed));
-    result.quoteSettings.peakSeasonFeePerWeek = 60;
-    result.quoteSettings.peakSeasonPolicyVersion = ASSOCIATION_PEAK_POLICY_VERSION;
-  }
-  return result;
-};
+// BTES has its own document on the shared template; see btes-school/btes-content-config.ts.
+export { cloneBtesContentConfig, createDefaultBtesContentConfig } from './btes-school/btes-content-config';
 
 // Cebu Blue Ocean has its own dated document (2026 and 2027 prices); see cebu-blue-ocean-school/cboa-content-config.ts.
 export { cloneBlueOceanContentConfig, createDefaultBlueOceanContentConfig } from './cebu-blue-ocean-school/cboa-content-config';

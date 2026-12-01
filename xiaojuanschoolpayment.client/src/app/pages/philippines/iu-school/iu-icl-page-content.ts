@@ -579,7 +579,7 @@ const IU_CONTENT: IuIclPageContent = {
   courseDetailGuides: IU_COURSE_GUIDES,
   practicalGuides: IU_PRACTICAL_GUIDES,
   practicalGuideHint: '第一天安排、用餐与开放时间、洗衣打扫、夜间运动课、门禁与旅行',
-  practicalGuideIntro: '以下按IU新生手册整理，具体安排以学校最新通知为准。',
+  practicalGuideIntro: '出发前和到校后最常问到的安排，具体以学校最新通知为准。',
   faqs: [
     {
       question: 'IU和ICL是什么关系？',

@@ -227,5 +227,6 @@ export const GENIUS_PAGE_PROFILE: PhSchoolProfile = {
   faqs: () => GENIUS_FAQS.map(item => ({ ...item })),
   shows2026Prices: () => false,
   defaultContent: createDefaultGeniusContentConfig,
+  schoolCompareId: 'genius',
   cloneContent: cloneGeniusContentConfig,
 };

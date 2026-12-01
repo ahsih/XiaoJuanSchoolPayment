@@ -33,6 +33,12 @@ const routes: Routes = [
           import('./pages/reset-password/reset-password.component').then((m) => m.ResetPasswordComponent),
       },
       {
+        // One school video sent on its own (components/video-share.ts); not indexed and not in the sitemap.
+        path: 'video/:code',
+        loadComponent: () =>
+          import('./pages/video-share/video-share.component').then((m) => m.VideoShareComponent),
+      },
+      {
         path: 'ireland-study/experience-ireland',
         component: IrelandInfoPageComponent,
         data: { infoKey: 'experience' },
@@ -562,7 +568,7 @@ const routes: Routes = [
       {
         path: 'philippines-study/clark/clark-we-academy',
         loadComponent: () =>
-          import('./pages/philippines/we-school/we-school-detail.component').then((m) => m.WeSchoolDetailComponent),
+          import('./pages/philippines/we-school/we-school-page.component').then((m) => m.WeSchoolPageComponent),
       },
       {
         path: 'philippines-study/clark/talk-academy',
@@ -692,7 +698,7 @@ const routes: Routes = [
       {
         path: 'philippines-study/iloilo/mk-language-training-center',
         loadComponent: () =>
-          import('./pages/philippines/mk-school/mk-school.component').then((m) => m.MkSchoolComponent),
+          import('./pages/philippines/mk-school/mk-school-page.component').then((m) => m.MkSchoolPageComponent),
       },
       {
         path: 'philippines-study/iloilo',
@@ -846,6 +852,13 @@ const routes: Routes = [
         loadComponent: () =>
           import('./pages/overseas-study-tour/ireland-tour/ireland-tour.component').then(
             (m) => m.IrelandTourComponent,
+          ),
+      },
+      {
+        path: 'overseas-study-tour/ireland/babel-academy-of-english',
+        loadComponent: () =>
+          import('./pages/overseas-study-tour/ireland-schools/babel-academy/babel-academy.component').then(
+            (m) => m.BabelAcademyComponent,
           ),
       },
       {

@@ -89,6 +89,8 @@ export interface PhPageCopy {
   };
   /** School-only: heading of the offers section above the quote (profile.offers; CPILS). */
   offers?: { eyebrow: string; title: string; intro: string; note?: string };
+  /** School-only: heading of the group camps section after the quote (profile.camps; BTES). */
+  camps?: { eyebrow: string; title: string; intro: string; note?: string };
   sida: CiaCopy['sida'];
   faq: CiaCopy['faq'];
   finalCta: CiaCopy['finalCta'];
@@ -110,6 +112,24 @@ export interface PhOfferCard {
   /** Local date (YYYY-MM-DD) from which the card is hidden. */
   until?: string;
   promotionIds?: readonly string[];
+}
+
+/**
+ * One group camp of the optional camps section after the quote (BTES's winter and summer camps, user decision
+ * 2026-11-30): fixed dates and an all-in price the quote does not calculate. It hides itself from `until`.
+ */
+export interface PhCampCard {
+  title: string;
+  /** A short tag beside the title, e.g. 10–17岁. */
+  badge?: string;
+  dates: string;
+  price: string;
+  /** Classes, inclusions, exclusions …, one short line each. */
+  facts: ReadonlyArray<{ label: string; value: string }>;
+  image?: string;
+  imageAlt?: string;
+  /** Local date (YYYY-MM-DD) from which the card is hidden. */
+  until?: string;
 }
 
 /** One column of the daily timetable, e.g. 周一至周四 / 周五, or 半斯巴达 / 斯巴达. */
@@ -277,6 +297,8 @@ export interface PhSchoolProfile {
   reviewPath: string;
   /** School-only: current offers shown above the quote with copy.offers (CPILS; styles in ph-school-page-options.css). CIA leaves it out. */
   offers?: readonly PhOfferCard[];
+  /** School-only: group camps shown after the quote with copy.camps (BTES; styles in ph-school-page-options.css). CIA leaves it out. */
+  camps?: readonly PhCampCard[];
   holidayCalendars: readonly HolidayCalendar[];
   ieltsComputerExamDates2027: ReadonlyArray<{ month: number; days: number[] }>;
   studentCareServices: readonly StudentCareService[];

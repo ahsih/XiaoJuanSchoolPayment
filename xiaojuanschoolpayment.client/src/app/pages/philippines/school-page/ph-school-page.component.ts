@@ -35,6 +35,8 @@ import type { PlanCompareSheet } from '../../../components/plan-compare/plan-com
 import type { QuoteImageCardData } from '../../../components/quote-image-types';
 import type { CtaConsultant } from '../cia-school/cia-page-content';
 import { consultantsInTodaysOrder, quoteContactCard } from '../../../components/sida-consultants';
+import { canShareVideo, videoShareLabel, videoSharePath, videoShareTitle, VideoShareShape } from '../../../components/video-share';
+import { inMiniProgramWebView, markVideoShareHint, openMiniProgramVideoPage } from '../../../components/video-share-hint';
 import {
   CiaContentConfig,
   CiaExtraNightRate,
@@ -69,6 +71,7 @@ import type { PhCompareFocus, PhPlanComparison } from './ph-plan-compare';
 import type { PhSchoolQuote } from './ph-school-quote';
 import type {
   PhAlbumCategory,
+  PhCampCard,
   PhOfferCard,
   PhPageStudent,
   PhRoomProfile,
@@ -320,6 +323,14 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     return this.offerCards.filter(card => (!card.until || today < card.until)
       && (!card.promotionIds?.length || card.promotionIds.some(id => this.promotions.some(rule => rule.id === id && rule.enabled))));
+  }
+  private readonly campCards = this.profile.camps ?? [];
+  /** Group camps after the quote that have not started yet (profile.camps; BTES). */
+  get visibleCamps(): readonly PhCampCard[] {
+    if (!this.campCards.length) return this.campCards;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return this.campCards.filter(card => !card.until || today < card.until);
   }
   readonly ieltsComputerExamDates2027 = this.profile.ieltsComputerExamDates2027;
   readonly courseDetailGuides = this.profile.courseDetailGuides;
@@ -574,6 +585,74 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
     return [...this.videoCards, ...this.uploadedVideoCards];
   }
 
+  /** Every video can be sent on its own (user decision 2026-11-30); see components/video-share.ts. */
+  readonly canShareVideo = canShareVideo;
+  /** The short note after a share button is used (链接已复制 …), shown for a few seconds. */
+  videoShareNotice = '';
+  private videoShareNoticeTimer?: ReturnType<typeof setTimeout>;
+
+  /**
+   * Sends one video on its own. The shared page shows only the video and our consultants, never the school's name.
+   * - Inside WeChat (its browser and the mini program's web-view) a page can neither open WeChat's share sheet nor
+   *   rely on navigator.share, which iPhone WeChat exposes but never answers (the button did nothing, user report
+   *   2026-11-30). So the video page opens with a full page load, which makes it the page WeChat's own ··· menu
+   *   forwards, and shows a one-time hint pointing there.
+   * - Elsewhere: the phone's share menu where the browser has one, otherwise the link is copied; a copy that never
+   *   answers falls back to showing the link.
+   */
+  async shareVideo(video: { src: string; poster?: string | null; title?: string; shape?: VideoShareShape }, event?: Event): Promise<void> {
+    event?.stopPropagation();
+    const label = videoShareLabel(this.schoolName, this.videoShareNumber(video.src));
+    const path = videoSharePath({ src: video.src, poster: video.poster ?? undefined, shape: video.shape, label });
+    if (!path) return;
+    const brandPrefix = /^[A-Za-z&'.]+/.exec(this.schoolName)?.[0];
+    const title = videoShareTitle(video.title, [this.schoolName, brandPrefix]);
+    if (/MicroMessenger/i.test(navigator.userAgent)) {
+      // In the mini program: its own video page, whose 转发给朋友 sends a mini program card (no website link).
+      if (inMiniProgramWebView() && (await openMiniProgramVideoPage(path.slice('/video/'.length), title))) return;
+      markVideoShareHint(path);
+      window.location.assign(path);
+      return;
+    }
+    const url = `${window.location.origin}${path}`;
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title, url });
+        return;
+      } catch (error) {
+        if ((error as DOMException)?.name === 'AbortError') return;
+      }
+    }
+    let copied = false;
+    try {
+      copied = await Promise.race([
+        navigator.clipboard.writeText(url).then(() => true),
+        new Promise<boolean>(resolve => setTimeout(() => resolve(false), 1500)),
+      ]);
+    } catch { /* no clipboard access: show the link to copy by hand */ }
+    this.showVideoShareNotice(copied ? '视频链接已复制，粘贴发给好友即可' : `长按复制链接：${url}`);
+  }
+
+  /** The video's 1-based number on this page: hero album first, then room, course-card and short-clip videos. */
+  private videoShareNumber(src: string): number {
+    const sources: string[] = [];
+    const add = (item: string | undefined) => {
+      if (item && sources.indexOf(item) < 0) sources.push(item);
+    };
+    this.videoTabs.forEach(tab => tab.items.forEach(item => add(item.src)));
+    Object.values(this.roomVideos).forEach(item => add(item.src));
+    this.displayedVideoCards.forEach(item => add(item.videoSrc));
+    [...this.campusLifeVideos, ...this.interviewVideos].forEach(item => add(item.src));
+    add(src);
+    return sources.indexOf(src) + 1;
+  }
+
+  private showVideoShareNotice(text: string): void {
+    clearTimeout(this.videoShareNoticeTimer);
+    this.videoShareNotice = text;
+    this.videoShareNoticeTimer = setTimeout(() => (this.videoShareNotice = ''), 6000);
+  }
+
   /**
    * Plays a short clip fullscreen. Narrow players hide the browser's own fullscreen control in the "⋮" menu,
    * so each short-clip card has this button; iPhone Safari and WeChat only offer the video's webkit fullscreen.
@@ -753,6 +832,7 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
 
   ngOnDestroy(): void {
     clearTimeout(this.previewFocusTimer);
+    clearTimeout(this.videoShareNoticeTimer);
   }
 
   @HostListener('window:message', ['$event'])

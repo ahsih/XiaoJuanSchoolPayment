@@ -103,6 +103,7 @@
               [attr.aria-label]="heroAlbumItem.title"
             ></video>
             <button type="button" class="video-fullscreen-button" (click)="playFullscreen(heroPlayer)" [attr.aria-label]="'全屏播放：' + heroAlbumItem.title"><mat-icon>fullscreen</mat-icon>全屏</button>
+            <button *ngIf="canShareVideo(heroAlbumItem.src)" type="button" class="video-share-button video-share-button--hero" (click)="shareVideo({ src: heroAlbumItem.src, poster: heroAlbumItem.poster, title: heroAlbumItem.title, shape: heroAlbumItem.shape }, $event)" [attr.aria-label]="'转发视频：' + heroAlbumItem.title"><mat-icon>share</mat-icon>转发</button>
           </ng-container>
           <app-expandable-image
             *ngIf="heroAlbumItem.kind === 'photo'"
@@ -840,6 +841,7 @@
                 [attr.aria-label]="video.title"
               ></video>
               <button type="button" class="video-fullscreen-button" (click)="playFullscreen(roomClip)" [attr.aria-label]="'全屏播放：' + video.title"><mat-icon>fullscreen</mat-icon>全屏</button>
+              <button *ngIf="canShareVideo(video.src)" type="button" class="video-share-button video-share-button--room" (click)="shareVideo(video, $event)" [attr.aria-label]="'转发视频：' + video.title"><mat-icon>share</mat-icon>转发</button>
               <b class="room-album-video-label"><mat-icon>videocam</mat-icon>房型视频 · {{ roomAlbumPosition }} / {{ roomAlbumLength }}</b>
             </ng-container>
             <app-expandable-image
@@ -1306,6 +1308,33 @@
           </div>
         </div>
       </section>
+      <p class="section-reference-note" *ngIf="copy.referenceNote"><mat-icon>info</mat-icon>{{ copy.referenceNote }}</p>
+    </section>
+
+    <!-- School-only (profile.camps, BTES): group camps with fixed dates and an all-in price, outside the quote; a camp hides itself from its first day. -->
+    <section class="cia-section school-camps" id="camps" *ngIf="copy.camps && visibleCamps.length" aria-labelledby="school-camps-title">
+      <div class="section-heading">
+        <span class="section-eyebrow">{{ copy.camps.eyebrow }}</span>
+        <h2 id="school-camps-title">{{ copy.camps.title }}</h2>
+        <p>{{ copy.camps.intro }}</p>
+      </div>
+      <div class="camp-grid">
+        <article class="camp-card" *ngFor="let camp of visibleCamps">
+          <img *ngIf="camp.image" [src]="camp.image" [alt]="camp.imageAlt || camp.title" loading="lazy" decoding="async" />
+          <div class="camp-body">
+            <div class="camp-head">
+              <h3>{{ camp.title }}</h3>
+              <span class="camp-badge" *ngIf="camp.badge">{{ camp.badge }}</span>
+            </div>
+            <p class="camp-dates"><mat-icon>event</mat-icon>{{ camp.dates }}</p>
+            <strong class="camp-price">{{ camp.price }}</strong>
+            <dl class="camp-facts">
+              <div *ngFor="let fact of camp.facts"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
+            </dl>
+          </div>
+        </article>
+      </div>
+      <p class="offer-note" *ngIf="copy.camps.note"><mat-icon>info</mat-icon>{{ copy.camps.note }}</p>
       <p class="section-reference-note" *ngIf="copy.referenceNote"><mat-icon>info</mat-icon>{{ copy.referenceNote }}</p>
     </section>
 
@@ -1784,6 +1813,7 @@
               <source [src]="item.videoSrc" [attr.type]="item.contentType" />
               您的浏览器暂不支持播放此视频。
             </video>
+            <button *ngIf="canShareVideo(item.videoSrc)" type="button" class="video-share-button" (click)="shareVideo({ src: item.videoSrc, poster: item.poster, title: item.title, shape: 'wide' }, $event)" [attr.aria-label]="'转发视频：' + item.title"><mat-icon>share</mat-icon>转发</button>
           </div>
           <div class="video-card-body">
             <h3>{{ item.title }}</h3>
@@ -1817,6 +1847,7 @@
                 <source [src]="video.src" type="video/mp4" />
               </video>
               <button type="button" class="video-fullscreen-button" (click)="playFullscreen(clip)" [attr.aria-label]="'全屏播放：' + video.title"><mat-icon>fullscreen</mat-icon>全屏</button>
+              <button *ngIf="canShareVideo(video.src)" type="button" class="video-share-button" (click)="shareVideo({ src: video.src, poster: video.poster, title: video.title, shape: video.shape ?? 'tall' }, $event)" [attr.aria-label]="'转发视频：' + video.title"><mat-icon>share</mat-icon>转发</button>
             </div>
             <figcaption>
               <strong>{{ video.title }}</strong>
@@ -1842,6 +1873,8 @@
     <!-- Free consultation: a small button fixed on the right edge. It opens every consultant as a row of avatars,
          Philippine ones first (a random one of them picked first, so enquiries spread across the team), and the picked
          one's WeChat QR code. -->
+    <p class="video-share-notice" *ngIf="videoShareNotice" role="status">{{ videoShareNotice }}</p>
+
     <div class="float-consult" *ngIf="floatConsultant as consultant">
       <div class="float-consult-panel" id="float-consult-panel" *ngIf="floatConsultOpen" role="dialog" aria-label="免费咨询">
         <button type="button" class="float-consult-close" aria-label="关闭" (click)="floatConsultOpen = false"><mat-icon>close</mat-icon></button>

@@ -226,6 +226,7 @@ export function jicPageProfile(campus: JicCampus): PhSchoolProfile {
     faqs: () => page.faqs.map(item => ({ ...item })),
     shows2026Prices: () => false,
     defaultContent,
+    schoolCompareId: `jic-${campus}`,
     cloneContent: value => jicCampusContent(value, campus),
   };
 }

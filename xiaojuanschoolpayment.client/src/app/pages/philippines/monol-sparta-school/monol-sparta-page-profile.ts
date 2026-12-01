@@ -249,5 +249,6 @@ export const MONOL_SPARTA_PAGE_PROFILE: PhSchoolProfile = {
   faqs: () => MONOL_SPARTA_FAQS.map(item => ({ ...item })),
   shows2026Prices: () => false,
   defaultContent: createDefaultMonolSpartaContentConfig,
+  schoolCompareId: 'monol-sparta',
   cloneContent: cloneMonolSpartaContentConfig,
 };

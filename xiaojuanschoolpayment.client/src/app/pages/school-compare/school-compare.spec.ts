@@ -7,10 +7,14 @@ import { SchoolContentService } from '../../../services/school-content.service';
 import { SchoolService } from '../../../services/school.service';
 import { planCompareReady } from '../../components/plan-compare/plan-compare-sheet';
 import { cloneEvContentConfig, createDefaultEvContentConfig } from '../philippines/ev-school/ev-content-config';
+import { CgBaniladSchoolPageComponent } from '../philippines/cg-banilad-school/cg-banilad-school-page.component';
 import { CiaSchoolComponent } from '../philippines/cia-school/cia-school.component';
 import { CpiSchoolPageComponent } from '../philippines/cpi-school/cpi-school-page.component';
 import { EvSchoolPageComponent } from '../philippines/ev-school/ev-school-page.component';
 import { CpilsSchoolPageComponent } from '../philippines/cpils-school/cpils-school-page.component';
+import { IbreezeSchoolPageComponent } from '../philippines/ibreeze-school/ibreeze-school-page.component';
+import { MonolSchoolPageComponent } from '../philippines/monol-school/monol-school-page.component';
+import { PinesSchoolPageComponent } from '../philippines/pines-school/pines-school-page.component';
 import type { PhSchoolPageComponent } from '../philippines/school-page/ph-school-page.component';
 import { createCompareSchools, createEvCompareSource } from './compare-schools';
 import { compareRoomFacts, SchoolPriceComparison, type CompareConditions } from './school-compare';
@@ -20,7 +24,7 @@ import { SchoolQuoteAccessService } from '../../../services/school-quote-access.
 // same plan; it never prices anything itself.
 describe('Cross-school price comparison', () => {
   const rates = { usdToCny: 7, phpPerCny: 8.2, date: '2026-11-20', live: true };
-  const setup = (schoolIds: readonly string[] = []) => {
+  const setup = (schoolIds: readonly string[] = ['cia', 'ev']) => {
     const sources = createCompareSchools();
     const comparison = new SchoolPriceComparison(() => sources.map(source => source.school), () => rates);
     comparison.start(schoolIds);
@@ -39,6 +43,17 @@ describe('Cross-school price comparison', () => {
     { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
   ] });
 
+  const createPages = (): Record<string, PhSchoolPageComponent> => ({
+    cia: TestBed.runInInjectionContext(() => new CiaSchoolComponent()),
+    ev: TestBed.runInInjectionContext(() => new EvSchoolPageComponent()),
+    cpils: TestBed.runInInjectionContext(() => new CpilsSchoolPageComponent()),
+    cpi: TestBed.runInInjectionContext(() => new CpiSchoolPageComponent()),
+    'cg-banilad': TestBed.runInInjectionContext(() => new CgBaniladSchoolPageComponent()),
+    ibreeze: TestBed.runInInjectionContext(() => new IbreezeSchoolPageComponent()),
+    pines: TestBed.runInInjectionContext(() => new PinesSchoolPageComponent()),
+    monol: TestBed.runInInjectionContext(() => new MonolSchoolPageComponent()),
+  });
+
   /** Sets the page's single quote to the same plan and conditions. */
   const quoteOnPage = (page: PhSchoolPageComponent, courseId: string, roomId: string, conditions: CompareConditions) => {
     const student = page.students[0];
@@ -47,6 +62,8 @@ describe('Cross-school price comparison', () => {
     student.selectedAgeGroup = conditions.ageGroup;
     student.visaType = conditions.visaType;
     if (student.selectedRegistrationDate !== undefined) student.selectedRegistrationDate = conditions.registrationDate;
+    // The comparison leaves pickup out of every school's local fees (MONOL's page starts with a group pickup).
+    if ('pickup' in student) (student as { pickup: string }).pickup = 'none';
     return page.quote;
   };
 
@@ -59,12 +76,7 @@ describe('Cross-school price comparison', () => {
 
   it('equals each school page’s own quote for the same plan', () => {
     pageProviders();
-    const pages: Record<string, PhSchoolPageComponent> = {
-      cia: TestBed.runInInjectionContext(() => new CiaSchoolComponent()),
-      ev: TestBed.runInInjectionContext(() => new EvSchoolPageComponent()),
-      cpils: TestBed.runInInjectionContext(() => new CpilsSchoolPageComponent()),
-      cpi: TestBed.runInInjectionContext(() => new CpiSchoolPageComponent()),
-    };
+    const pages = createPages();
     for (const scenario of scenarios) for (const schoolIds of [['cia', 'ev', 'cpils'], ['cpi', 'cia']]) {
       const { comparison } = setup(schoolIds);
       expect(comparison.selections.length).toBe(schoolIds.length);
@@ -93,16 +105,78 @@ describe('Cross-school price comparison', () => {
     }
   });
 
+  // The four schools added on 2026-11-30. A plan a school cannot quote (a course only for adults, a room not sold
+  // for that length) must show that school's own message; every plan it can quote must equal its page.
+  it('equals the pages of CG Banilad, I.BREEZE, PINES and MONOL for the same plan', () => {
+    pageProviders();
+    const pages = createPages();
+    const quoted: Record<string, number> = {};
+    for (const scenario of scenarios) for (const schoolIds of [['cg-banilad', 'ibreeze', 'pines'], ['monol', 'pines', 'cia']]) {
+      const { comparison } = setup(schoolIds);
+      expect(comparison.selections.length).toBe(schoolIds.length);
+      comparison.setGoal(scenario.goal);
+      comparison.setBeds(scenario.beds);
+      comparison.setWeeks(scenario.weeks);
+      comparison.setStartDate(scenario.start);
+      comparison.conditions.visaType = scenario.visa;
+      comparison.conditions.ageGroup = scenario.age;
+      const results = comparison.results;
+      comparison.selections.forEach((selection, index) => {
+        const page = pages[selection.school.id];
+        const quote = quoteOnPage(page, selection.plan.courseId, selection.plan.roomId, comparison.conditions);
+        const result = results[index];
+        const label = `${selection.school.tag} ${JSON.stringify(scenario)}`;
+        expect(result.error).withContext(label).toBe(quote.quoteError);
+        if (result.error) return;
+        quoted[selection.school.id] = (quoted[selection.school.id] ?? 0) + 1;
+        expect(result.schoolTotal).withContext(label).toBeGreaterThan(0);
+        expect(result.localTotal).withContext(label).toBeGreaterThan(0);
+        expect(result.schoolTotal).withContext(label).toBe(quote.quoteUsd);
+        expect(result.tuition).withContext(label).toBe(quote.tuitionForSelectedWeeks);
+        expect(result.accommodation).withContext(label).toBe(quote.roomFeeForSelectedWeeks);
+        expect(result.surcharge).withContext(label).toBe(quote.seasonalSurcharge);
+        expect(result.localTotal).withContext(label).toBe(quote.estimatedLocalFeeTotal);
+      });
+    }
+    for (const id of ['cg-banilad', 'ibreeze', 'pines', 'monol']) expect(quoted[id] ?? 0).withContext(id).toBeGreaterThanOrEqual(2);
+  });
+
+  it('lists schools by country and city and selects none until the student picks', () => {
+    const { comparison } = setup([]);
+    expect(comparison.selections.length).toBe(0);
+    expect(comparison.ready).toBeFalse();
+    expect(comparison.countries).toEqual(['菲律宾']);
+    expect(comparison.schoolsByCity('菲律宾').map(group => `${group.city}:${group.schools.map(school => school.id).join(',')}`))
+      .toEqual([
+        '宿务:cia,ev,cpils,cpi,cg-banilad,ibreeze,la-mer,cg-sparta,bcebu,btes,cboa,cella-uni,cella-premium,elsa,fella-first,'
+          + 'fella-second,genius,gitc-cebu,glc,icl,ims,iu,philinter,qq-it-park,qq-beachfront,smeag-capital,smeag-encanto,'
+          + 'target,winning-ayala,winning-ocean',
+        '碧瑶:pines,monol,monol-sparta,anj,beci-eop,beci-sparta,beci-city,jic-challenger,jic-premium',
+        '克拉克:cip,help-clark,hana,we',
+      ]);
+    expect(new Set(createCompareSchools().map(source => source.school.id)).size).toBe(createCompareSchools().length);
+    comparison.toggleSchool('pines');
+    comparison.toggleSchool('monol');
+    expect(comparison.selections.map(selection => selection.school.id)).toEqual(['pines', 'monol']);
+    expect(comparison.selections.map(selection => selection.plan.courseId)).toEqual(['intensive-esl', 'general-esl']);
+    expect(comparison.sheet.heading).toBe('碧瑶学校对比报价');
+    comparison.toggleSchool('cg-banilad');
+    expect(comparison.sheet.heading).toBe('菲律宾学校对比报价');
+    expect(comparison.canToggle('ev')).toBeFalse();
+    comparison.setGoal('toeic');
+    expect(comparison.selections[1].courseNote).toContain('MONOL主校区没有单独的托业课程，已选最接近的');
+    comparison.toggleSchool('pines');
+    comparison.toggleSchool('monol');
+    expect(comparison.selections.map(selection => selection.school.id)).toEqual(['cg-banilad']);
+  });
+
   it('starts from the same prices as each page without a published revision', () => {
     pageProviders();
-    const pages: Record<string, PhSchoolPageComponent> = {
-      cia: TestBed.runInInjectionContext(() => new CiaSchoolComponent()),
-      ev: TestBed.runInInjectionContext(() => new EvSchoolPageComponent()),
-      cpils: TestBed.runInInjectionContext(() => new CpilsSchoolPageComponent()),
-      cpi: TestBed.runInInjectionContext(() => new CpiSchoolPageComponent()),
-    };
-    expect(createCompareSchools().map(source => source.school.id)).toEqual(['cia', 'ev', 'cpils', 'cpi']);
-    for (const source of createCompareSchools()) {
+    const pages = createPages();
+    expect(createCompareSchools().map(source => source.school.id).slice(0, 8))
+      .toEqual(['cia', 'ev', 'cpils', 'cpi', 'cg-banilad', 'ibreeze', 'pines', 'monol']);
+    // The schools added later check this in their own spec under sources/.
+    for (const source of createCompareSchools().filter(item => pages[item.school.id])) {
       const page = pages[source.school.id];
       expect(source.school.rooms.map(room => `${room.id}:${room.fee}`).sort())
         .toEqual(page.roomFees.map(room => `${room.id}:${room.fee}`).sort());
@@ -180,7 +254,9 @@ describe('Cross-school price comparison', () => {
   it('opens with the plan a school page links with', () => {
     const { comparison } = setup();
     comparison.applyLink({ from: 'ev', course: 'sparta-ielts-regular', room: 'triple', weeks: '8', start: '2027-01-10' });
-    expect(comparison.selections.map(selection => selection.school.id)).toEqual(['ev', 'cia']);
+    // Only the school the link came from is selected; the student picks the others.
+    expect(comparison.selections.map(selection => selection.school.id)).toEqual(['ev']);
+    comparison.toggleSchool('cia');
     expect(comparison.goal).toBe('ielts');
     expect(comparison.beds).toBe(3);
     expect(comparison.conditions.weeks).toBe(8);
@@ -193,7 +269,7 @@ describe('Cross-school price comparison', () => {
   it('applies a published revision and keeps the comparison valid', () => {
     const source = createEvCompareSource();
     const comparison = new SchoolPriceComparison(() => [source.school, ...createCompareSchools().map(item => item.school).filter(school => school.id !== 'ev')], () => rates);
-    comparison.start();
+    comparison.start(['ev', 'cia']);
     const content = cloneEvContentConfig(createDefaultEvContentConfig());
     const double = content.rooms.find(room => room.id === 'double')!;
     double.fee = 1234;
@@ -215,7 +291,9 @@ describe('Cross-school price comparison', () => {
     expect(comparison.endDate).toBe('2027-04-03');
     comparison.setWeeks(40);
     expect(comparison.conditions.weeks).toBe(24);
+    // A picked school can always be removed; the page asks for another one below two.
     comparison.toggleSchool('cia');
-    expect(comparison.selections.length).toBe(2);
+    expect(comparison.selections.map(selection => selection.school.id)).toEqual(['ev']);
+    expect(comparison.ready).toBeFalse();
   });
 });

@@ -7,6 +7,7 @@
 export const CONTENT_ONLY_PRICE_SCHOOL_CODES: readonly string[] = [
   'ANJ',
   'BECI',
+  'BTES',
   'BLUE-OCEAN',
   'CELLA-UNI',
   'CELLA-PREMIUM',

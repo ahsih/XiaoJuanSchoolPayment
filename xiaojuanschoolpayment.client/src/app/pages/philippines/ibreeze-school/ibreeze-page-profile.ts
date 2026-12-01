@@ -278,5 +278,6 @@ export const IBREEZE_PAGE_PROFILE: PhSchoolProfile = {
   faqs: () => IBREEZE_FAQS.filter(item => !item.until || localToday() < item.until).map(item => ({ ...item })),
   shows2026Prices: () => ibreezeShows2026Prices(),
   defaultContent: createDefaultIbreezeContentConfig,
+  schoolCompareId: 'ibreeze',
   cloneContent: cloneIbreezeContentConfig,
 };
