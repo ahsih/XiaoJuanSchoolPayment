@@ -7,7 +7,7 @@
   <div class="heading-actions">
     <span class="role-badge"><mat-icon>{{ canPublish ? 'verified_user' : 'support_agent' }}</mat-icon>{{ canPublish ? '管理账号' : '顾问账号' }}</span>
     <button mat-flat-button color="primary" type="button" (click)="openCreate()">
-      <mat-icon>person_add</mat-icon>新建学生档案
+      <mat-icon>person_add</mat-icon>新建报名订单
     </button>
   </div>
 </div>
@@ -140,7 +140,7 @@
     <span><mat-icon>{{ applications.length === 0 ? 'person_add' : 'filter_alt_off' }}</mat-icon></span>
     <h3>{{ applications.length === 0 ? '先建立第一位学生档案' : '这个筛选条件暂时没有记录' }}</h3>
     <p>{{ applications.length === 0 ? '先登记姓名和报名学校，联系方式、课程和日期都可以后面再补充。' : '可以切换上方分类，或者清空全部筛选条件。' }}</p>
-    <button *ngIf="applications.length === 0" mat-flat-button color="primary" type="button" (click)="openCreate()">新建学生档案</button>
+    <button *ngIf="applications.length === 0" mat-flat-button color="primary" type="button" (click)="openCreate()">新建报名订单</button>
     <button *ngIf="applications.length > 0" mat-stroked-button type="button" (click)="resetFilters()">查看全部记录</button>
   </div>
 
@@ -163,7 +163,7 @@
               </span>
               <span class="account-status" [class.active]="application.hasStudentAccount">{{ application.hasStudentAccount ? '学生账号已开通' : '学生账号未开通' }}</span>
             </div>
-            <h3>{{ application.studentName }}</h3>
+            <h3>{{ application.studentName }}<small class="order-no" *ngIf="application.order?.orderNumber">{{ application.order?.orderNumber }}</small></h3>
             <p>{{ application.studentEmail || application.studentPhone || '联系方式待补充' }}</p>
           </div>
         </div>
@@ -290,8 +290,8 @@
   <aside class="editor-drawer" (click)="$event.stopPropagation()">
     <header>
       <div>
-        <p class="section-label">{{ editingId ? '补充和更新资料' : '先快速建立学生档案' }}</p>
-        <h2>{{ editingId ? '编辑学生报名' : '新建学生档案' }}</h2>
+        <p class="section-label">{{ editingId ? '补充和更新资料' : '先快速建立报名订单' }}</p>
+        <h2>{{ editingId ? '编辑报名订单' : '新建报名订单' }}<small class="order-no" *ngIf="editingOrderNumber">{{ editingOrderNumber }}</small></h2>
       </div>
       <button type="button" class="icon-button" aria-label="关闭" (click)="closeEditor()"><mat-icon>close</mat-icon></button>
     </header>
@@ -301,9 +301,17 @@
       <span><strong>不用一次填完所有资料</strong><small>只需要学生姓名和报名学校即可建档，联系方式、课程、住宿和日期都可以以后补充。</small></span>
     </div>
 
+    <datalist id="order-course-library"><option *ngFor="let name of libraryCourses" [value]="name"></option></datalist>
+    <datalist id="order-room-library"><option *ngFor="let name of libraryRooms" [value]="name"></option></datalist>
     <form [formGroup]="applicationForm" (ngSubmit)="submitApplication()">
       <section class="form-section">
-        <div class="form-section-title"><b>1</b><span><strong>报名人员</strong><small>支持单人、亲子家庭和多人同行，主联系人以后可关联学生账号</small></span></div>
+        <div class="form-section-title"><b>1</b><span><strong>报名人员</strong><small>先选学生档案（一人一份，续报直接选用），再填这次报名的联系人和同行人</small></span></div>
+        <div class="order-profile">
+          <span class="field-caption">学生档案</span>
+          <app-student-profile-picker [selectedId]="orderGroup.controls.studentProfileId.value || undefined" [selectedLabel]="profileLabel"
+            [prefill]="profilePrefill" (picked)="onProfilePicked($event)"></app-student-profile-picker>
+          <small class="field-note" *ngIf="!orderGroup.controls.studentProfileId.value">护照姓名和手机号相同的学生不能重复建档；老档案可以以后再关联。</small>
+        </div>
         <div class="form-grid">
           <mat-form-field appearance="outline" class="wide">
             <mat-label>报名形式</mat-label>
@@ -382,6 +390,26 @@
               <mat-option *ngFor="let status of statuses" [value]="status">{{ status }}</mat-option>
             </mat-select>
           </mat-form-field>
+          <ng-container formGroupName="order">
+            <mat-form-field appearance="outline">
+              <mat-label>报名国家</mat-label>
+              <mat-select formControlName="country">
+                <mat-option value="">未选择</mat-option>
+                <mat-option *ngFor="let country of countries" [value]="country">{{ country }}</mat-option>
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" *ngIf="previousOrderOptions.length || orderGroup.controls.previousApplicationId.value">
+              <mat-label>续费：关联上一张订单</mat-label>
+              <mat-select formControlName="previousApplicationId">
+                <mat-option value="">不是续费</mat-option>
+                <mat-option *ngFor="let option of previousOrderOptions" [value]="option.id">{{ orderLabel(option) }}</mat-option>
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="wide" *ngIf="isCancelling">
+              <mat-label>取消原因和退款处理（必填）</mat-label>
+              <textarea matInput rows="2" formControlName="cancelReason" maxlength="500" placeholder="例如：签证被拒，学校退学费 800 美元；或：学生个人原因，定金不退"></textarea>
+            </mat-form-field>
+          </ng-container>
           <mat-form-field appearance="outline" class="wide">
             <mat-label>签证办理状态</mat-label>
             <mat-select formControlName="visaStatus">
@@ -407,7 +435,8 @@
               </mat-form-field>
               <mat-form-field appearance="outline" class="plan-name">
                 <mat-label>课程名称（可后补）</mat-label>
-                <input matInput formControlName="name" />
+                <input matInput formControlName="name" list="order-course-library" />
+                <mat-hint *ngIf="libraryCourses.length">点输入框可从学校课程里选</mat-hint>
               </mat-form-field>
               <mat-form-field appearance="outline">
                 <mat-label>开始日期</mat-label>
@@ -442,7 +471,8 @@
               </mat-form-field>
               <mat-form-field appearance="outline" class="plan-name">
                 <mat-label>住宿名称（可后补）</mat-label>
-                <input matInput formControlName="name" />
+                <input matInput formControlName="name" list="order-room-library" />
+                <mat-hint *ngIf="libraryRooms.length">点输入框可从学校房型里选</mat-hint>
               </mat-form-field>
               <mat-form-field appearance="outline">
                 <mat-label>入住日期</mat-label>
@@ -553,6 +583,44 @@
         </div>
       </section>
 
+      <section class="form-section order-money" formGroupName="order">
+        <div class="form-section-title"><b>¥</b><span><strong>学生报价与推荐人</strong><small>报价按学校币种填，人民币按当天实时汇率自动换算，可以改成实际报给学生的金额</small></span></div>
+        <div class="form-grid">
+          <mat-form-field appearance="outline">
+            <mat-label>学生报价</mat-label>
+            <input matInput type="number" min="0" formControlName="quoteAmount" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>币种</mat-label>
+            <mat-select formControlName="quoteCurrencyCode">
+              <mat-option *ngFor="let code of quoteCurrencies" [value]="code">{{ currencyName(code) }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" *ngIf="orderGroup.controls.quoteCurrencyCode.value !== 'CNY'">
+            <mat-label>折合人民币</mat-label>
+            <input matInput type="number" min="0" formControlName="quoteCnyAmount" />
+            <mat-hint *ngIf="orderGroup.controls.quoteRateDate.value">按 {{ orderGroup.controls.quoteRateDate.value }} 汇率</mat-hint>
+          </mat-form-field>
+        </div>
+        <div class="order-profile">
+          <span class="field-caption">推荐人（从学生档案里选；不是学员时直接填名字）</span>
+          <app-student-profile-picker [allowCreate]="false" placeholder="搜索推荐人：姓名或手机号"
+            [selectedId]="orderGroup.controls.referrerProfileId.value || undefined" [selectedLabel]="referrerLabel"
+            (picked)="onReferrerPicked($event)"></app-student-profile-picker>
+        </div>
+        <div class="form-grid">
+          <mat-form-field appearance="outline" *ngIf="!orderGroup.controls.referrerProfileId.value">
+            <mat-label>推荐人姓名（非学员）</mat-label>
+            <input matInput formControlName="referrerName" maxlength="100" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>推荐费（人民币）</mat-label>
+            <input matInput type="number" min="0" formControlName="referralFee" />
+          </mat-form-field>
+          <label class="check-field"><input type="checkbox" formControlName="referralFeePaid" />推荐费已付</label>
+        </div>
+      </section>
+
       <section class="form-section notes-section">
         <div class="form-section-title"><b>4</b><span><strong>跟进与学生通知</strong><small>内部信息和学生可见内容分开填写</small></span></div>
         <mat-form-field appearance="outline" class="block-field">
@@ -590,7 +658,7 @@
       <footer class="drawer-actions">
         <button mat-stroked-button type="button" (click)="closeEditor()">取消</button>
         <button mat-flat-button color="primary" type="submit" [disabled]="saving">
-          <mat-icon>save</mat-icon>{{ saving ? '保存中…' : editingId ? '保存为草稿' : '建立学生档案' }}
+          <mat-icon>save</mat-icon>{{ saving ? '保存中…' : editingId ? '保存为草稿' : '建立报名订单' }}
         </button>
       </footer>
     </form>

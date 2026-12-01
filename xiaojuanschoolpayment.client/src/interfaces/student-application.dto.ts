@@ -1,3 +1,5 @@
+import type { StudentOrderFieldsDTO } from './student-order.dto';
+
 export interface StudentApplicationDocumentDTO {
   id: string;
   documentType: string;
@@ -179,6 +181,8 @@ export interface StudentApplicationDTO {
   /** Employee accounts linked to the record (主顾问 and 助理顾问); never sent to students. */
   consultantUserId?: string;
   assistantUserId?: string;
+  /** Order fields (finance phase 1); employees only. */
+  order?: StudentOrderFieldsDTO;
   submissions?: StudentSubmissionDTO[];
 }
 
@@ -206,6 +210,8 @@ export interface CreateStudentApplicationDTO {
   consultantName?: string;
   consultantUserId?: string;
   assistantUserId?: string;
+  /** Order fields (finance phase 1); employees only. */
+  order?: StudentOrderFieldsDTO;
 }
 
 /** One row of a student record history (user decision 2026-11-30): who changed what, when, before and after, and why. */
@@ -244,6 +250,8 @@ export interface UpdateStudentApplicationDTO {
   consultantName?: string;
   consultantUserId?: string;
   assistantUserId?: string;
+  /** Order fields (finance phase 1); employees only. */
+  order?: StudentOrderFieldsDTO;
 }
 
 export const STUDENT_APPLICATION_STATUSES = [

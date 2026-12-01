@@ -1,0 +1,143 @@
+import { CommonModule } from '@angular/common';
+import { Component, OnInit, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
+import { Subject, debounceTime } from 'rxjs';
+import {
+  SaveStudentProfileDTO,
+  StudentProfileConflict,
+  StudentProfileDTO,
+  profileDisplayName,
+} from '../../../interfaces/student-order.dto';
+import { FinanceService } from '../../../services/finance.service';
+import { StudentProfilePickerComponent } from '../../components/student-profile-picker.component';
+
+/**
+ * 学生档案 (finance phase 1): one record per person with its orders. 顾问 see the students they created or whose orders they can
+ * see; personal details stay with the student's own 顾问 and 管理.
+ */
+@Component({
+  selector: 'app-admin-students',
+  standalone: true,
+  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, StudentProfilePickerComponent],
+  templateUrl: './admin-students.component.html',
+  styleUrls: ['../admin-finance.css', './admin-students.component.css'],
+})
+export class AdminStudentsComponent implements OnInit {
+  private readonly finance = inject(FinanceService);
+  private readonly search$ = new Subject<string>();
+  search = '';
+  profiles: StudentProfileDTO[] = [];
+  loading = true;
+  error = '';
+  selected: StudentProfileDTO | null = null;
+  draft: SaveStudentProfileDTO = { passportName: '' };
+  referrerLabel = '';
+  saving = false;
+  saveError = '';
+  conflict: StudentProfileConflict | null = null;
+  creating = false;
+  readonly name = profileDisplayName;
+
+  ngOnInit(): void {
+    this.search$.pipe(debounceTime(250)).subscribe(() => this.load());
+    this.load();
+  }
+
+  onSearch(value: string): void {
+    this.search = value;
+    this.search$.next(value);
+  }
+
+  load(): void {
+    this.loading = true;
+    this.error = '';
+    this.finance.searchProfiles(this.search.trim()).subscribe({
+      next: (profiles) => {
+        this.profiles = profiles;
+        this.loading = false;
+      },
+      error: () => {
+        this.loading = false;
+        this.error = '学生档案读取失败，请稍后刷新。';
+      },
+    });
+  }
+
+  open(profile: StudentProfileDTO): void {
+    this.creating = false;
+    this.selected = profile;
+    this.conflict = null;
+    this.saveError = '';
+    this.referrerLabel = profile.referrerName ?? '';
+    this.draft = {
+      chineseName: profile.chineseName,
+      passportName: profile.passportName,
+      gender: profile.gender,
+      birthDate: profile.birthDate?.slice(0, 10),
+      phone: profile.phone,
+      email: profile.email,
+      weChat: profile.weChat,
+      emergencyContactName: profile.emergencyContactName,
+      emergencyContactPhone: profile.emergencyContactPhone,
+      guardianName: profile.guardianName,
+      guardianPhone: profile.guardianPhone,
+      referrerProfileId: profile.referrerProfileId,
+      note: profile.note,
+    };
+  }
+
+  created(profile: StudentProfileDTO | null): void {
+    this.creating = false;
+    if (!profile) return;
+    this.load();
+    this.open(profile);
+  }
+
+  onReferrerPicked(profile: StudentProfileDTO | null): void {
+    this.draft.referrerProfileId = profile?.id;
+    this.referrerLabel = profile ? profileDisplayName(profile) : '';
+  }
+
+  get underEighteen(): boolean {
+    if (!this.draft.birthDate) return false;
+    const birth = new Date(`${this.draft.birthDate}T00:00:00`);
+    const today = new Date();
+    let age = today.getFullYear() - birth.getFullYear();
+    if (today.getMonth() < birth.getMonth() || (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate())) age--;
+    return age < 18;
+  }
+
+  save(confirmSameName = false): void {
+    if (!this.selected || this.saving) return;
+    this.saving = true;
+    this.saveError = '';
+    this.conflict = null;
+    const clean = (value?: string) => value?.trim() || undefined;
+    const request: SaveStudentProfileDTO = {
+      ...this.draft,
+      passportName: this.draft.passportName.trim(),
+      chineseName: clean(this.draft.chineseName),
+      phone: clean(this.draft.phone),
+      email: clean(this.draft.email),
+      birthDate: clean(this.draft.birthDate),
+      confirmSameName,
+    };
+    this.finance.updateProfile(this.selected.id, request).subscribe({
+      next: (profile) => {
+        this.saving = false;
+        this.profiles = this.profiles.map((item) => (item.id === profile.id ? profile : item));
+        this.open(profile);
+      },
+      error: (error) => {
+        this.saving = false;
+        if (error?.status === 409 && error.error?.code) {
+          this.conflict = error.error as StudentProfileConflict;
+          return;
+        }
+        this.saveError = typeof error?.error === 'string' ? error.error : '保存失败，请检查填写内容后重试。';
+      },
+    });
+  }
+}

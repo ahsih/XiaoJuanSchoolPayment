@@ -1236,6 +1236,21 @@ const routes: Routes = [
           ),
       },
       {
+        path: 'students',
+        loadComponent: () =>
+          import('./pages/admin-students/admin-students.component').then((m) => m.AdminStudentsComponent),
+      },
+      {
+        path: 'ledger',
+        loadComponent: () =>
+          import('./pages/admin-ledger/admin-ledger.component').then((m) => m.AdminLedgerComponent),
+      },
+      {
+        path: 'performance',
+        loadComponent: () =>
+          import('./pages/admin-performance/admin-performance.component').then((m) => m.AdminPerformanceComponent),
+      },
+      {
         path: 'receiving-accounts',
         data: { roles: ['admin', 'manager'] },
         canActivate: [RoleGuard],

@@ -1187,6 +1187,7 @@
         <ng-container *ngTemplateOutlet="quoteConsultantPicker"></ng-container>
         <div class="group-actions">
           <app-quote-image-download-button [quote]="quoteImageData" [disabled]="!!quoteError" label="保存报价单图片" buttonClass="primary-action"></app-quote-image-download-button>
+          <button *ngIf="canCreateOrder" type="button" class="secondary-action quote-create-order" [disabled]="!!quoteError" (click)="createOrderFromQuote()"><mat-icon>post_add</mat-icon>用这份报价新建订单</button>
           <a class="secondary-action" routerLink="/about-sida/contact"><mat-icon>headset_mic</mat-icon>获取顾问确认报价</a>
         </div>
         </ng-template>

@@ -435,13 +435,30 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         ReviewStatus = DraftReviewStatus,
       };
 
+      var orderError = await ApplyOrderAsync(application, request.Order, cancellationToken);
+      if (orderError != null) return BadRequest(orderError);
+      application.OrderNumber = await OrderNumbers.NextAsync(
+        _context.StudentApplications.Select(x => x.OrderNumber), OrderNumbers.OfflineOrderPrefix, 4, cancellationToken);
+
       _context.StudentApplications.Add(application);
-      new ChangeLog(_context, User).Field(LogApplication, application.Id.ToString(), application.Id, "建立档案", null,
-        $"{application.StudentFirstName} · {FeeItemsText(feeItems) ?? "未登记费用"}");
-      await _context.SaveChangesAsync(cancellationToken);
+      new ChangeLog(_context, User).Field(LogApplication, application.Id.ToString(), application.Id, "建立订单", null,
+        $"{application.OrderNumber} · {application.StudentFirstName} · {FeeItemsText(feeItems) ?? "未登记费用"}");
+      try
+      {
+        await _context.SaveChangesAsync(cancellationToken);
+      }
+      catch (DbUpdateException)
+      {
+        // Another order took the same number at the same moment: take the next one.
+        application.OrderNumber = await OrderNumbers.NextAsync(
+          _context.StudentApplications.AsNoTracking().Select(x => x.OrderNumber), OrderNumbers.OfflineOrderPrefix, 4, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
+      }
 
       application.StudentUser = student;
       application.School = await _context.Schools.AsNoTracking().FirstAsync(x => x.Id == application.SchoolId, cancellationToken);
+      application.StudentProfile = application.StudentProfileId == null ? null
+        : await _context.StudentProfiles.AsNoTracking().FirstOrDefaultAsync(x => x.Id == application.StudentProfileId, cancellationToken);
       return CreatedAtAction(nameof(GetAll), ToDto(application, includeInternalNotes: true));
     }
 
@@ -525,12 +542,17 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       application.AssistantUserId = links.AssistantUserId;
       application.LastUpdated = DateTime.UtcNow;
       MarkDraft(application);
+      var orderError = await ApplyOrderAsync(application, request.Order, cancellationToken);
+      if (orderError != null) return BadRequest(orderError);
 
       var after = await LoggedFieldsAsync(application);
       var reason = TrimToNull(request.ChangeReason);
-      if (before["应付费用"] != after["应付费用"] && reason == null)
+      // Every changed amount needs a reason (finance requirement); setting a quote or referral fee for the first time does not.
+      var changedAmount = new[] { "应付费用", "学生报价", "推荐费" }
+        .FirstOrDefault(field => before[field] != after[field] && (field == "应付费用" || before[field] != null));
+      if (changedAmount != null && reason == null)
       {
-        return BadRequest("修改了应付费用，请填写修改原因。");
+        return BadRequest($"修改了{changedAmount}，请填写修改原因。");
       }
       var log = new ChangeLog(_context, User) { Reason = reason };
       foreach (var (field, oldValue) in before)
@@ -540,6 +562,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
       await _context.SaveChangesAsync(cancellationToken);
       application.School = await _context.Schools.AsNoTracking().FirstAsync(x => x.Id == application.SchoolId, cancellationToken);
+      application.StudentProfile = application.StudentProfileId == null ? null
+        : await _context.StudentProfiles.AsNoTracking().FirstOrDefaultAsync(x => x.Id == application.StudentProfileId, cancellationToken);
       return Ok(ToDto(application, includeInternalNotes: true));
     }
 
@@ -763,8 +787,35 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var payment = application.Payments.FirstOrDefault(item => item.Id == paymentId);
       if (payment == null) return NotFound();
       if (payment.ReviewStatus != PendingPaymentStatus) return BadRequest("只有待审核付款可以确认到账。");
+      var currency = payment.CurrencyCode.ToUpperInvariant();
+      var cnyAmount = currency == "CNY" ? payment.Amount : request?.CnyAmount;
+      if (cnyAmount is not > 0) return BadRequest("外币收款请填写实际到账的人民币金额。");
 
       var now = DateTime.UtcNow;
+      // Finance requirement: a confirmed payment becomes a ledger row (LS-00001) that keeps the yuan amount and the rate it used.
+      _context.LedgerEntries.Add(new LedgerEntry
+      {
+        Id = Guid.NewGuid(),
+        Number = await OrderNumbers.NextAsync(_context.LedgerEntries.Select(x => (string?)x.Number), OrderNumbers.LedgerPrefix, 5, cancellationToken),
+        Date = payment.PaidAt.Date,
+        StudentApplicationId = application.Id,
+        StudentPaymentId = payment.Id,
+        BusinessType = "线下游学",
+        EntryType = "学生收款",
+        Stage = payment.PaymentType,
+        Amount = payment.Amount,
+        CurrencyCode = currency,
+        CnyAmount = cnyAmount.Value,
+        Rate = currency == "CNY" ? 1m : Math.Round(cnyAmount.Value / payment.Amount, 6),
+        RateDate = currency == "CNY" ? null : (request?.RateDate?.Date ?? now.Date),
+        RateSource = currency == "CNY" ? null : Limit(TrimToNull(request?.RateSource) ?? "实际到账", 50),
+        Account = payment.ReceivingAccount ?? payment.PaymentMethod,
+        Counterparty = payment.PayerName,
+        Note = Limit(TrimToNull(request?.Note), 500),
+        CreatedByUserId = await GetCurrentUserIdAsync(),
+        CreatedByName = CurrentUserName(),
+        CreatedAt = now,
+      });
       new ChangeLog(_context, User) { Reason = TrimToNull(request?.Note) }
         .Field(LogPayment, payment.Id.ToString(), application.Id, "收款状态", $"待确认 · {PaymentText(payment)}", $"已确认到账 · {PaymentText(payment)}");
       payment.ReviewStatus = ConfirmedPaymentStatus;
@@ -995,7 +1046,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     }
 
     private IQueryable<StudentApplication> BaseQuery() => _context.StudentApplications
-      .Include(x => x.StudentUser).Include(x => x.School).Include(x => x.Documents).Include(x => x.Payments)
+      .Include(x => x.StudentUser).Include(x => x.School).Include(x => x.StudentProfile).Include(x => x.Documents).Include(x => x.Payments)
       .Include(x => x.Submissions).AsSplitQuery();
 
     private async Task<string?> GetCurrentUserIdAsync()
@@ -1065,7 +1116,106 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         ["负责顾问"] = await EmployeeNameAsync(application.ConsultantUserId),
         ["助理顾问"] = await EmployeeNameAsync(application.AssistantUserId),
         ["应付费用"] = FeeItemsText(DeserializeDetails<StudentFeeItemDTO>(application.FeeItemsJson)),
+        ["学生档案"] = application.StudentProfileId == null ? null : await _context.StudentProfiles.AsNoTracking()
+          .Where(x => x.Id == application.StudentProfileId).Select(x => x.PassportName + " " + (x.ChineseName ?? "")).FirstOrDefaultAsync(),
+        ["报名国家"] = application.Country,
+        ["续费上一单"] = application.PreviousApplicationId == null ? null : await _context.StudentApplications.AsNoTracking()
+          .Where(x => x.Id == application.PreviousApplicationId).Select(x => x.OrderNumber ?? x.StudentFirstName).FirstOrDefaultAsync(),
+        ["学生报价"] = application.QuoteAmount == null ? null
+          : ChangeLog.Money(application.QuoteAmount.Value, application.QuoteCurrencyCode ?? "CNY")
+            + (application.QuoteCnyAmount == null || application.QuoteCurrencyCode == "CNY" ? "" : $"（约 {ChangeLog.Money(application.QuoteCnyAmount.Value, "CNY")}）"),
+        ["推荐人"] = application.ReferrerName,
+        ["推荐费"] = application.ReferralFee == null ? null
+          : $"{ChangeLog.Money(application.ReferralFee.Value, "CNY")} · {(application.ReferralFeePaid ? "已付" : "未付")}",
+        ["取消原因"] = application.CancelReason,
       };
+    }
+
+    private static readonly HashSet<string> AllowedCountries = new(StringComparer.Ordinal)
+    {
+      "菲律宾", "爱尔兰", "英国", "新加坡", "马来西亚", "加拿大", "美国", "澳大利亚", "新西兰", "马耳他", "其他",
+    };
+
+    /// <summary>
+    /// Applies and checks the order fields (finance phase 1): enrollment date not after the start date, a cancelled order needs a
+    /// reason, and linked students, earlier orders and referrers must exist and be visible to the employee.
+    /// </summary>
+    private async Task<string?> ApplyOrderAsync(StudentApplication application, StudentOrderFieldsDTO? order, CancellationToken cancellationToken)
+    {
+      order ??= new StudentOrderFieldsDTO();
+      if (application.EnrollmentDate.HasValue && application.StartDate.HasValue && application.EnrollmentDate.Value.Date > application.StartDate.Value.Date)
+      {
+        return "报名日期不能晚于入学日期。";
+      }
+      var userId = await GetCurrentUserIdAsync() ?? "";
+      if (order.StudentProfileId is Guid profileId && profileId != application.StudentProfileId)
+      {
+        var profiles = _context.StudentProfiles.Where(x => x.Id == profileId);
+        if (!SeesAllStudents()) profiles = profiles.Where(StudentOwnership.ProfileVisibleTo(_context.StudentApplications, userId));
+        if (!await profiles.AnyAsync(cancellationToken)) return "找不到这个学生档案，或者它属于其他顾问的学生，请联系管理关联。";
+      }
+      application.StudentProfileId = order.StudentProfileId;
+
+      var country = TrimToNull(order.Country);
+      if (country != null && !AllowedCountries.Contains(country)) return "报名国家无效。";
+      application.Country = country;
+
+      if (order.PreviousApplicationId is Guid previousId && previousId != application.PreviousApplicationId)
+      {
+        if (previousId == application.Id) return "续费订单不能关联它自己。";
+        var previous = _context.StudentApplications.Where(x => x.Id == previousId);
+        if (!SeesAllStudents()) previous = previous.Where(StudentOwnership.VisibleTo(userId));
+        if (!await previous.AnyAsync(cancellationToken)) return "找不到要续费的上一张订单。";
+      }
+      application.PreviousApplicationId = order.PreviousApplicationId;
+
+      if (order.QuoteAmount.HasValue)
+      {
+        var currency = TrimToNull(order.QuoteCurrencyCode)?.ToUpperInvariant() ?? "";
+        if (!AllowedPaymentCurrencies.Contains(currency)) return "请选择学生报价的币种。";
+        application.QuoteAmount = order.QuoteAmount;
+        application.QuoteCurrencyCode = currency;
+        application.QuoteCnyAmount = currency == "CNY" ? order.QuoteAmount : order.QuoteCnyAmount;
+        application.QuoteRateDate = currency == "CNY" ? null : order.QuoteRateDate?.Date;
+      }
+      else
+      {
+        application.QuoteAmount = null;
+        application.QuoteCurrencyCode = null;
+        application.QuoteCnyAmount = null;
+        application.QuoteRateDate = null;
+      }
+
+      if (order.ReferrerProfileId is Guid referrerId)
+      {
+        if (referrerId == application.StudentProfileId) return "推荐人不能是学生本人。";
+        var referrer = await _context.StudentProfiles.AsNoTracking().FirstOrDefaultAsync(x => x.Id == referrerId, cancellationToken);
+        if (referrer == null) return "找不到所选推荐人。";
+        application.ReferrerProfileId = referrerId;
+        application.ReferrerName = Limit(string.IsNullOrWhiteSpace(referrer.ChineseName) ? referrer.PassportName : referrer.ChineseName, 100);
+      }
+      else
+      {
+        application.ReferrerProfileId = null;
+        application.ReferrerName = Limit(TrimToNull(order.ReferrerName), 100);
+      }
+      if (order.ReferralFee.HasValue && application.ReferrerName == null) return "填写推荐费时请同时填写推荐人。";
+      application.ReferralFee = order.ReferralFee;
+      application.ReferralFeePaid = order.ReferralFee.HasValue && order.ReferralFeePaid;
+
+      if (application.Status == "已取消")
+      {
+        var cancelReason = TrimToNull(order.CancelReason);
+        if (cancelReason == null) return "取消订单请填写取消原因和退款处理（退款金额，或定金不退）。";
+        application.CancelReason = Limit(cancelReason, 500);
+        application.CancelledAt ??= DateTime.UtcNow;
+      }
+      else
+      {
+        application.CancelReason = null;
+        application.CancelledAt = null;
+      }
+      return null;
     }
 
     private async Task<string?> EmployeeNameAsync(string? userId)
@@ -1192,6 +1342,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         ConsultantName = application.ConsultantName,
         ConsultantUserId = includeInternalNotes ? application.ConsultantUserId : null,
         AssistantUserId = includeInternalNotes ? application.AssistantUserId : null,
+        Order = includeInternalNotes ? OrderDto(application) : null,
         Submissions = StudentSubmissions(application),
         StudentFirstName = application.StudentFirstName ?? application.StudentUser?.FirstName ?? "",
         StudentLastName = application.StudentLastName ?? application.StudentUser?.LastName ?? "",
@@ -1277,6 +1428,28 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         DownloadUrl = $"student-applications/{payment.StudentApplicationId}/payments/{payment.Id}/receipt",
       };
     }
+
+    private static StudentOrderFieldsDTO OrderDto(StudentApplication application) => new()
+    {
+      OrderNumber = application.OrderNumber,
+      StudentProfileId = application.StudentProfileId,
+      StudentProfileName = application.StudentProfile == null ? null
+        : $"{application.StudentProfile.ChineseName} {application.StudentProfile.PassportName}".Trim(),
+      Country = application.Country,
+      PreviousApplicationId = application.PreviousApplicationId,
+      QuoteAmount = application.QuoteAmount,
+      QuoteCurrencyCode = application.QuoteCurrencyCode,
+      QuoteCnyAmount = application.QuoteCnyAmount,
+      QuoteRateDate = application.QuoteRateDate,
+      ReferrerProfileId = application.ReferrerProfileId,
+      ReferrerName = application.ReferrerName,
+      ReferralFee = application.ReferralFee,
+      ReferralFeePaid = application.ReferralFeePaid,
+      CancelReason = application.CancelReason,
+      CancelledAt = application.CancelledAt,
+      DealDate = application.Payments.Where(payment => payment.ReviewStatus == ConfirmedPaymentStatus)
+        .Select(payment => (DateTime?)payment.PaidAt.Date).Min(),
+    };
 
     private static IList<StudentPaymentDTO> ConfirmedPayments(StudentApplication application) =>
       application.Payments

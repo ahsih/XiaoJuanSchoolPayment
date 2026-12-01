@@ -33,19 +33,31 @@
         </a>
       </section>
 
-      <section class="nav-section" *ngIf="isPublisher">
-        <p class="nav-label">财务</p>
-        <a routerLink="/admin/receiving-accounts" routerLinkActive="active">
-          <mat-icon>account_balance_wallet</mat-icon>
-          <span>收款账户</span>
+      <section class="nav-section">
+        <p class="nav-label">学生与订单</p>
+        <a *ngIf="canUse('students')" routerLink="/admin/student-applications" routerLinkActive="active">
+          <mat-icon>folder_shared</mat-icon>
+          <span>报名订单</span>
+        </a>
+        <a *ngIf="canUse('students')" routerLink="/admin/students" routerLinkActive="active">
+          <mat-icon>badge</mat-icon>
+          <span>学生档案</span>
         </a>
       </section>
 
-      <section class="nav-section">
-        <p class="nav-label">学生管理</p>
-        <a *ngIf="canUse('students')" routerLink="/admin/student-applications" routerLinkActive="active">
-          <mat-icon>folder_shared</mat-icon>
-          <span>学生申请与档案</span>
+      <section class="nav-section" *ngIf="canUse('students')">
+        <p class="nav-label">财务</p>
+        <a routerLink="/admin/ledger" routerLinkActive="active">
+          <mat-icon>receipt_long</mat-icon>
+          <span>收付款流水</span>
+        </a>
+        <a routerLink="/admin/performance" routerLinkActive="active">
+          <mat-icon>leaderboard</mat-icon>
+          <span>本月业绩榜</span>
+        </a>
+        <a *ngIf="isPublisher" routerLink="/admin/receiving-accounts" routerLinkActive="active">
+          <mat-icon>account_balance_wallet</mat-icon>
+          <span>收款账户</span>
         </a>
       </section>
 

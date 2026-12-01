@@ -29,10 +29,30 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<SchoolQuoteAccess> SchoolQuoteAccess { get; set; }
     public DbSet<ChangeLogEntry> ChangeLogEntries { get; set; }
     public DbSet<ReceivingAccount> ReceivingAccounts { get; set; }
+    public DbSet<StudentProfile> StudentProfiles { get; set; }
+    public DbSet<LedgerEntry> LedgerEntries { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
       base.OnModelCreating(builder);
+
+      builder.Entity<StudentProfile>().HasIndex(x => x.NameKey);
+      builder.Entity<StudentProfile>().HasIndex(x => x.Phone);
+      builder.Entity<StudentApplication>().HasIndex(x => x.OrderNumber).IsUnique();
+      builder.Entity<StudentApplication>().HasIndex(x => x.StudentProfileId);
+      builder.Entity<StudentApplication>()
+        .HasOne(x => x.StudentProfile)
+        .WithMany()
+        .HasForeignKey(x => x.StudentProfileId)
+        .OnDelete(DeleteBehavior.SetNull);
+      builder.Entity<LedgerEntry>().HasIndex(x => x.Number).IsUnique();
+      builder.Entity<LedgerEntry>().HasIndex(x => x.StudentPaymentId).IsUnique();
+      builder.Entity<LedgerEntry>().HasIndex(x => x.Date);
+      builder.Entity<LedgerEntry>()
+        .HasOne(x => x.StudentApplication)
+        .WithMany()
+        .HasForeignKey(x => x.StudentApplicationId)
+        .OnDelete(DeleteBehavior.Restrict);
 
       builder.Entity<ReceivingAccount>().HasIndex(x => x.Name).IsUnique();
       builder.Entity<ChangeLogEntry>().HasIndex(x => new { x.EntityType, x.EntityId, x.ChangedAt });

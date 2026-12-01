@@ -39,6 +39,12 @@ import { SIDA_PHILIPPINES_CONSULTANTS } from '../../components/sida-consultants'
 import { StaffPermissionService } from '../../../services/staff-permission.service';
 import { ReceivingAccountService } from '../../../services/receiving-account.service';
 import { EMPLOYEE_TYPE_LABELS, EmployeeDirectoryEntryDTO } from '../../../interfaces/staff-permission.dto';
+import { ORDER_COUNTRIES, SaveStudentProfileDTO, StudentOrderFieldsDTO, StudentProfileDTO, profileDisplayName } from '../../../interfaces/student-order.dto';
+import { CnyRates, FinanceService } from '../../../services/finance.service';
+import { SchoolContentService } from '../../../services/school-content.service';
+import { takeQuoteOrderDraft } from '../../../services/quote-order-draft';
+import { StudentProfilePickerComponent } from '../../components/student-profile-picker.component';
+import { catchError, forkJoin, of } from 'rxjs';
 
 @Component({
   selector: 'app-admin-student-applications',
@@ -54,6 +60,7 @@ import { EMPLOYEE_TYPE_LABELS, EmployeeDirectoryEntryDTO } from '../../../interf
     MatIconModule,
     MatSelectModule,
     MatSnackBarModule,
+    StudentProfilePickerComponent,
   ],
   templateUrl: './admin-student-applications.component.html',
   styleUrls: ['./admin-student-applications.component.css', './admin-student-extras.css'],
@@ -134,7 +141,183 @@ export class AdminStudentApplicationsComponent implements OnInit {
     changeReason: [''],
     feeItems: new FormArray<StudentFeeFormGroup>([]),
     requestedDocuments: new FormArray<StudentRequestFormGroup>([]),
+    /** Order fields (finance phase 1). */
+    order: this.fb.group({
+      studentProfileId: [''],
+      country: [''],
+      previousApplicationId: [''],
+      quoteAmount: [null as number | null, Validators.min(0)],
+      quoteCurrencyCode: ['USD'],
+      quoteCnyAmount: [null as number | null, Validators.min(0)],
+      quoteRateDate: [''],
+      referrerProfileId: [''],
+      referrerName: [''],
+      referralFee: [null as number | null, Validators.min(0)],
+      referralFeePaid: [false],
+      cancelReason: [''],
+    }),
   });
+
+  private readonly finance = inject(FinanceService);
+  private readonly schoolContent = inject(SchoolContentService);
+  readonly countries = ORDER_COUNTRIES;
+  readonly quoteCurrencies = ['USD', 'PHP', 'CNY', 'EUR', 'GBP', 'MYR'];
+  /** Read-only order facts of the record being edited. */
+  editingOrderNumber = '';
+  profileLabel = '';
+  referrerLabel = '';
+  /** Course and room names of the chosen school (published page content, else the price tables), offered as suggestions. */
+  libraryCourses: string[] = [];
+  libraryRooms: string[] = [];
+  private librarySchoolId = '';
+  private rates: CnyRates | null = null;
+
+  get orderGroup() {
+    return this.applicationForm.controls.order;
+  }
+
+  get isCancelling(): boolean {
+    return this.applicationForm.controls.status.value === '已取消';
+  }
+
+  get profilePrefill(): Partial<SaveStudentProfileDTO> {
+    const value = this.applicationForm.getRawValue();
+    const name = `${value.firstName ?? ''}`.trim();
+    return {
+      chineseName: /[\u4e00-\u9fff]/.test(name) ? name : undefined,
+      passportName: /^[A-Za-z\s]+$/.test(name) ? name.toUpperCase() : '',
+      phone: value.phoneNumber || undefined,
+      email: value.email || undefined,
+    };
+  }
+
+  /** Earlier orders of the same student, for 续费关联上一单. */
+  get previousOrderOptions(): StudentApplicationDTO[] {
+    const profileId = this.orderGroup.controls.studentProfileId.value;
+    if (!profileId) return [];
+    return this.applications.filter((application) => application.order?.studentProfileId === profileId && application.id !== this.editingId);
+  }
+
+  onProfilePicked(profile: StudentProfileDTO | null): void {
+    this.orderGroup.controls.studentProfileId.setValue(profile?.id ?? '');
+    this.profileLabel = profile ? profileDisplayName(profile) : '';
+    if (profile) {
+      const form = this.applicationForm.controls;
+      if (!form.firstName.value?.trim()) form.firstName.setValue(profile.chineseName || profile.passportName);
+      if (!form.phoneNumber.value?.trim() && profile.phone) form.phoneNumber.setValue(profile.phone);
+      if (!form.email.value?.trim() && profile.email && !this.editingHasStudentAccount) form.email.setValue(profile.email);
+      if (!this.previousOrderOptions.some((option) => option.id === this.orderGroup.controls.previousApplicationId.value)) {
+        this.orderGroup.controls.previousApplicationId.setValue('');
+      }
+    }
+    this.applicationForm.markAsDirty();
+  }
+
+  onReferrerPicked(profile: StudentProfileDTO | null): void {
+    this.orderGroup.controls.referrerProfileId.setValue(profile?.id ?? '');
+    this.referrerLabel = profile ? profileDisplayName(profile) : '';
+    if (profile) this.orderGroup.controls.referrerName.setValue('');
+    this.applicationForm.markAsDirty();
+  }
+
+  orderLabel(application: StudentApplicationDTO): string {
+    const start = application.startDate ? application.startDate.slice(0, 10) : '日期待定';
+    return `${application.order?.orderNumber ?? '未编号'} · ${application.schoolName} · ${start}`;
+  }
+
+  /** Loads the chosen school's course and room names once per school. */
+  private loadLibrary(schoolId: string): void {
+    if (!schoolId || schoolId === this.librarySchoolId) return;
+    this.librarySchoolId = schoolId;
+    this.libraryCourses = [];
+    this.libraryRooms = [];
+    const names = (items: unknown): string[] => Array.isArray(items)
+      ? [...new Set(items.map((item) => `${(item as { name?: string })?.name ?? ''}`.trim()).filter(Boolean))]
+      : [];
+    forkJoin({
+      published: this.schoolContent.getPublished<{ courses?: unknown; rooms?: unknown }>(schoolId).pipe(catchError(() => of(null))),
+      lessons: this.schoolService.getSchoolLessons({ schoolId }).pipe(catchError(() => of([]))),
+      rooms: this.schoolService.getSchoolRooms({ schoolId }).pipe(catchError(() => of([]))),
+    }).subscribe(({ published, lessons, rooms }) => {
+      if (schoolId !== this.librarySchoolId) return;
+      const content = published?.content;
+      this.libraryCourses = names(content?.courses).length ? names(content?.courses) : names(lessons);
+      this.libraryRooms = names(content?.rooms).length ? names(content?.rooms) : names(rooms);
+    });
+    const country = this.orderGroup.controls.country;
+    if (!country.value) country.setValue(this.guessCountry(this.schools.find((school) => school.id === schoolId)?.name ?? ''));
+  }
+
+  private guessCountry(schoolName: string): string {
+    const name = schoolName.toLowerCase();
+    if (/爱尔兰|dublin|emerald|atc/.test(name)) return '爱尔兰';
+    if (/英国|london|burlington|st giles/.test(name)) return '英国';
+    if (/新加坡|singapore|canadian education/.test(name)) return '新加坡';
+    return schoolName ? '菲律宾' : '';
+  }
+
+  /** Fills the quote's yuan amount at today's live rate (user decision 2026-11-30: accounting also uses live rates). */
+  private fillQuoteCny(): void {
+    const order = this.orderGroup.controls;
+    const amount = Number(order.quoteAmount.value);
+    const currency = order.quoteCurrencyCode.value || 'USD';
+    if (order.quoteAmount.value == null || !Number.isFinite(amount)) return;
+    if (currency === 'CNY') {
+      order.quoteCnyAmount.setValue(amount);
+      order.quoteRateDate.setValue('');
+      return;
+    }
+    const rate = this.rates?.cnyPer[currency];
+    if (!rate) return;
+    order.quoteCnyAmount.setValue(Math.round(amount * rate));
+    order.quoteRateDate.setValue(this.rates!.date);
+  }
+
+  private orderPayload(): StudentOrderFieldsDTO {
+    const order = this.orderGroup.getRawValue();
+    const hasQuote = order.quoteAmount != null && `${order.quoteAmount}` !== '';
+    const hasFee = order.referralFee != null && `${order.referralFee}` !== '';
+    return {
+      studentProfileId: order.studentProfileId || undefined,
+      country: order.country || undefined,
+      previousApplicationId: order.previousApplicationId || undefined,
+      quoteAmount: hasQuote ? Number(order.quoteAmount) : undefined,
+      quoteCurrencyCode: hasQuote ? order.quoteCurrencyCode || 'USD' : undefined,
+      quoteCnyAmount: hasQuote && order.quoteCnyAmount != null && `${order.quoteCnyAmount}` !== '' ? Number(order.quoteCnyAmount) : undefined,
+      quoteRateDate: hasQuote ? order.quoteRateDate || undefined : undefined,
+      referrerProfileId: order.referrerProfileId || undefined,
+      referrerName: order.referrerProfileId ? undefined : order.referrerName?.trim() || undefined,
+      referralFee: hasFee ? Number(order.referralFee) : undefined,
+      referralFeePaid: hasFee && !!order.referralFeePaid,
+      cancelReason: this.isCancelling ? order.cancelReason?.trim() || undefined : undefined,
+    };
+  }
+
+  /** A quote opened from a school page (quote to order): a new order prefilled with it. */
+  private openFromQuote(): void {
+    const draft = takeQuoteOrderDraft();
+    if (!draft) return;
+    const school = this.schools.find((item) => item.name === draft.schoolName);
+    this.openCreate();
+    const form = this.applicationForm.controls;
+    if (school) form.schoolId.setValue(school.id);
+    const course = this.coursePlansArray.at(0);
+    course.patchValue({ name: draft.course, startDate: draft.startDate, weeks: draft.weeks });
+    this.syncPlanEnd(course);
+    const room = this.accommodationPlansArray.at(0);
+    room.patchValue({ name: draft.room, startDate: draft.startDate, weeks: draft.weeks });
+    this.syncPlanEnd(room);
+    if (draft.people > 1) form.enrollmentType.setValue('多人同行');
+    this.orderGroup.patchValue({
+      quoteAmount: draft.quoteAmount,
+      quoteCurrencyCode: draft.quoteCurrencyCode,
+      quoteCnyAmount: draft.quoteCnyAmount ?? null,
+      quoteRateDate: draft.quoteRateDate ?? '',
+    });
+    form.internalNotes.setValue(`来自${draft.source}：${draft.course}；${draft.room}；${draft.weeks} 周；${draft.startDate} 入学。`);
+    this.applicationForm.markAsDirty();
+    this.notify(school ? '已带入网页报价，请选择学生档案后保存' : `已带入网页报价，但没有找到学校“${draft.schoolName}”，请手动选择`);
+  }
 
   readonly documentForm = this.fb.group({
     documentType: ['学生报价单', Validators.required],
@@ -327,10 +510,18 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.targetApplicationId = this.route.snapshot.queryParamMap.get('applicationId');
     this.targetPaymentId = this.route.snapshot.queryParamMap.get('paymentId');
     this.targetSubmissionId = this.route.snapshot.queryParamMap.get('submissionId');
+    const fromQuote = this.route.snapshot.queryParamMap.get('fromQuote') === '1';
     this.schoolService.getSchools().subscribe({
-      next: (schools) => (this.schools = [...(schools ?? [])].sort((a, b) => a.name.localeCompare(b.name))),
+      next: (schools) => {
+        this.schools = [...(schools ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+        if (fromQuote) this.openFromQuote();
+      },
       error: () => this.notify('学校列表加载失败'),
     });
+    this.finance.cnyRates().subscribe({ next: (rates) => (this.rates = rates), error: () => (this.rates = null) });
+    this.applicationForm.controls.schoolId.valueChanges.subscribe((schoolId) => this.loadLibrary(schoolId ?? ''));
+    this.orderGroup.controls.quoteAmount.valueChanges.subscribe(() => this.fillQuoteCny());
+    this.orderGroup.controls.quoteCurrencyCode.valueChanges.subscribe(() => setTimeout(() => this.fillQuoteCny()));
     this.receivingAccounts.list().subscribe({
       next: (accounts) => (this.receivingAccountNames = accounts.filter((account) => account.active).map((account) => account.name)),
       error: () => (this.receivingAccountNames = []),
@@ -387,6 +578,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       if (!this.matchesVisaFilter(application, this.visaFilter)) return false;
       if (!query) return true;
       return [
+        application.order?.orderNumber,
         application.studentName,
         application.studentEmail,
         application.schoolName,
@@ -678,6 +870,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       status: value.status!,
       studentVisibleNotes: value.studentVisibleNotes || undefined,
       internalNotes: value.internalNotes || undefined,
+      order: this.orderPayload(),
     };
 
     const request = this.editingId
@@ -690,7 +883,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       next: () => {
         this.notify(this.editingId
           ? `修改已保存为草稿，${this.canPublish ? '可填写说明后直接同步' : '尚未同步给学生'}`
-          : `学生档案草稿已建立，${this.canPublish ? '可填写说明后直接同步' : '提交审核后才会同步'}`);
+          : `报名订单草稿已建立，${this.canPublish ? '可填写说明后直接同步' : '提交审核后才会同步'}`);
         this.editorOpen = false;
         this.resetForm();
         this.loadApplications();
@@ -722,6 +915,24 @@ export class AdminStudentApplicationsComponent implements OnInit {
       consultantUserId: application.consultantUserId ?? '',
       assistantUserId: application.assistantUserId ?? '',
     });
+    const order = application.order ?? {};
+    this.orderGroup.patchValue({
+      studentProfileId: order.studentProfileId ?? '',
+      country: order.country ?? '',
+      previousApplicationId: order.previousApplicationId ?? '',
+      quoteAmount: order.quoteAmount ?? null,
+      quoteCurrencyCode: order.quoteCurrencyCode ?? 'USD',
+      quoteCnyAmount: order.quoteCnyAmount ?? null,
+      quoteRateDate: order.quoteRateDate?.slice(0, 10) ?? '',
+      referrerProfileId: order.referrerProfileId ?? '',
+      referrerName: order.referrerProfileId ? '' : order.referrerName ?? '',
+      referralFee: order.referralFee ?? null,
+      referralFeePaid: !!order.referralFeePaid,
+      cancelReason: order.cancelReason ?? '',
+    }, { emitEvent: false });
+    this.editingOrderNumber = order.orderNumber ?? '';
+    this.profileLabel = order.studentProfileName ?? '';
+    this.referrerLabel = order.referrerProfileId ? order.referrerName ?? '' : '';
     this.feeItemsArray.clear();
     (application.feeItems ?? []).forEach((fee) => this.addFee(fee));
     this.requestedDocumentsArray.clear();
@@ -748,7 +959,11 @@ export class AdminStudentApplicationsComponent implements OnInit {
       consultantName: '',
       consultantUserId: '',
       assistantUserId: '',
+      order: { quoteCurrencyCode: 'USD', referralFeePaid: false },
     });
+    this.editingOrderNumber = '';
+    this.profileLabel = '';
+    this.referrerLabel = '';
     this.feeItemsArray.clear();
     this.requestedDocumentsArray.clear();
     this.membersArray.clear();
@@ -880,9 +1095,27 @@ export class AdminStudentApplicationsComponent implements OnInit {
 
   confirmPayment(payment: StudentPaymentDTO): void {
     if (!this.canPublish || !this.selectedApplication || this.paymentBusyId) return;
-    if (!window.confirm(`确认已收到 ${payment.currencyCode} ${payment.amount.toFixed(2)}？确认后会计入学生已付款金额。`)) return;
+    const currency = payment.currencyCode.toUpperCase();
+    let cny: { cnyAmount: number; rateDate?: string; rateSource?: string } | undefined;
+    if (currency === 'CNY') {
+      if (!window.confirm(`确认已收到 ${studentMoney(payment.amount, currency)}？确认后会计入学生已付款金额，并生成一条收款流水。`)) return;
+    } else {
+      // Foreign-currency receipt: record the yuan actually received (prefilled at today's live rate) in the ledger.
+      const rate = this.rates?.cnyPer[currency];
+      const suggested = rate ? Math.round(payment.amount * rate * 100) / 100 : '';
+      const typed = window.prompt(`确认已收到 ${studentMoney(payment.amount, currency)}。请填写实际到账的人民币金额${rate ? `（按 ${this.rates!.date} 汇率约 ${suggested} 元）` : ''}：`, `${suggested}`);
+      if (typed == null) return;
+      const cnyAmount = Number(typed.replace(/[,，\s元]/g, ''));
+      if (!Number.isFinite(cnyAmount) || cnyAmount <= 0) {
+        this.notify('人民币金额无效');
+        return;
+      }
+      cny = rate && Math.abs(cnyAmount - Number(suggested)) < 0.01
+        ? { cnyAmount, rateDate: this.rates!.date, rateSource: this.rates!.source }
+        : { cnyAmount, rateSource: '实际到账' };
+    }
     this.paymentBusyId = payment.id;
-    this.applicationService.confirmPayment(this.selectedApplication.id, payment.id).subscribe({
+    this.applicationService.confirmPayment(this.selectedApplication.id, payment.id, '', cny).subscribe({
       next: () => {
         this.paymentBusyId = null;
         this.notify('已确认到账');

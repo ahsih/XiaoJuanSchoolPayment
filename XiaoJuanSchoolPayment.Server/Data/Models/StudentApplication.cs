@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace XiaoJuanSchoolPayment.Server.Data.Models
 {
@@ -101,6 +102,43 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public string? ConsultantUserId { get; set; }
     [MaxLength(255)]
     public string? AssistantUserId { get; set; }
+
+    /// <summary>Order number LX-0001, generated on creation (finance requirement). Older records get theirs at the data migration.</summary>
+    [MaxLength(20)]
+    public string? OrderNumber { get; set; }
+
+    /// <summary>The student (one record per person) this order belongs to.</summary>
+    public Guid? StudentProfileId { get; set; }
+    public StudentProfile? StudentProfile { get; set; }
+
+    /// <summary>报名国家, e.g. 菲律宾 or 爱尔兰.</summary>
+    [MaxLength(30)]
+    public string? Country { get; set; }
+
+    /// <summary>The earlier order this one renews (续费关联上一单).</summary>
+    public Guid? PreviousApplicationId { get; set; }
+
+    /// <summary>The price quoted to the student, in the school's currency and in yuan at the rate of QuoteRateDate.</summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? QuoteAmount { get; set; }
+    [MaxLength(10)]
+    public string? QuoteCurrencyCode { get; set; }
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? QuoteCnyAmount { get; set; }
+    public DateTime? QuoteRateDate { get; set; }
+
+    /// <summary>Who recommended the student (a student record when possible) and the referral fee in yuan.</summary>
+    public Guid? ReferrerProfileId { get; set; }
+    [MaxLength(100)]
+    public string? ReferrerName { get; set; }
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? ReferralFee { get; set; }
+    public bool ReferralFeePaid { get; set; }
+
+    /// <summary>Required when the order is cancelled: why, and how the money is handled (refund or deposit kept).</summary>
+    [MaxLength(500)]
+    public string? CancelReason { get; set; }
+    public DateTime? CancelledAt { get; set; }
 
     public ICollection<StudentApplicationDocument> Documents { get; set; } = new List<StudentApplicationDocument>();
     public ICollection<StudentPayment> Payments { get; set; } = new List<StudentPayment>();

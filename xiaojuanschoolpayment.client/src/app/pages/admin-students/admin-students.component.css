@@ -1,0 +1,25 @@
+.students-layout { display: grid; grid-template-columns: minmax(240px, 340px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.student-list { display: grid; gap: 6px; max-height: 72vh; overflow: auto; }
+.student-list button { display: grid; gap: 3px; padding: 10px 12px; border: 1px solid #e8ecee; border-radius: 10px; background: #fff; text-align: left; font: inherit; cursor: pointer; }
+.student-list button:hover { border-color: #b8dfd0; background: #f7fbf9; }
+.student-list button.active { border-color: #006b4f; background: #eef8f3; }
+.student-list span { color: #697782; font-size: 13px; }
+.profile-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.profile-form label, .profile-form .caption { display: grid; gap: 5px; color: #4b5b66; font-size: 13px; font-weight: 700; }
+.profile-form .wide { grid-column: 1 / -1; }
+.actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.meta { color: #73817c; font-size: 13px; }
+.conflict { display: grid; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #fff8e6; color: #7a4a00; }
+.conflict p, .save-error { margin: 0; }
+.save-error { color: #b42318; }
+h3 { margin: 22px 0 10px; font-size: 16px; }
+.orders { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.orders li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 12px; border: 1px solid #e8ecee; border-radius: 10px; }
+.orders a { color: #006b4f; font-weight: 800; text-decoration: none; }
+.orders span { color: #4b5b66; font-size: 14px; }
+.orders b { color: #344b43; font-size: 13px; }
+@media (max-width: 860px) {
+  .students-layout { grid-template-columns: 1fr; }
+  .student-list { max-height: 40vh; }
+  .orders li { grid-template-columns: 1fr; gap: 3px; }
+}

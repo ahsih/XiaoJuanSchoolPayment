@@ -328,6 +328,99 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.ToTable("InvitationCodes");
                 });
 
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.LedgerEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Account")
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("BusinessType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<decimal>("CnyAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Counterparty")
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CreatedByName")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("EntryType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<decimal>("Rate")
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<DateTime?>("RateDate")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("RateSource")
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("Stage")
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<Guid>("StudentApplicationId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("StudentPaymentId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("StudentApplicationId");
+
+                    b.HasIndex("StudentPaymentId")
+                        .IsUnique();
+
+                    b.ToTable("LedgerEntries");
+                });
+
             modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.ReceivingAccount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -858,6 +951,13 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
 
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("ChangeSummary")
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
@@ -869,6 +969,10 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.Property<string>("ConsultantUserId")
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
 
                     b.Property<string>("CourseName")
                         .HasMaxLength(200)
@@ -904,6 +1008,13 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.Property<string>("MembersJson")
                         .HasColumnType("longtext");
 
+                    b.Property<string>("OrderNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<Guid?>("PreviousApplicationId")
+                        .HasColumnType("char(36)");
+
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("datetime(6)");
 
@@ -917,6 +1028,32 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
 
                     b.Property<string>("PublishedSnapshotJson")
                         .HasColumnType("longtext");
+
+                    b.Property<decimal?>("QuoteAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("QuoteCnyAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("QuoteCurrencyCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<DateTime?>("QuoteRateDate")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<decimal?>("ReferralFee")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<bool>("ReferralFeePaid")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("ReferrerName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<Guid?>("ReferrerProfileId")
+                        .HasColumnType("char(36)");
 
                     b.Property<string>("RequestedDocumentsJson")
                         .HasColumnType("longtext");
@@ -953,6 +1090,9 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("varchar(32)");
 
+                    b.Property<Guid?>("StudentProfileId")
+                        .HasColumnType("char(36)");
+
                     b.Property<string>("StudentUserId")
                         .HasMaxLength(450)
                         .HasColumnType("varchar(450)");
@@ -983,7 +1123,12 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
 
                     b.HasIndex("ConsultantUserId");
 
+                    b.HasIndex("OrderNumber")
+                        .IsUnique();
+
                     b.HasIndex("SchoolId");
+
+                    b.HasIndex("StudentProfileId");
 
                     b.HasIndex("StudentUserId");
 
@@ -1167,6 +1312,91 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.ToTable("StudentPayments");
                 });
 
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.StudentProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("BirthDate")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ChineseName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CreatedByName")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("EmergencyContactName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("EmergencyContactPhone")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("Gender")
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<string>("GuardianName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("GuardianPhone")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<DateTime>("LastUpdated")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("PassportName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<Guid?>("ReferrerProfileId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("WeChat")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NameKey");
+
+                    b.HasIndex("Phone");
+
+                    b.ToTable("StudentProfiles");
+                });
+
             modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.StudentReminderLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1325,6 +1555,17 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.LedgerEntry", b =>
+                {
+                    b.HasOne("XiaoJuanSchoolPayment.Server.Data.Models.StudentApplication", "StudentApplication")
+                        .WithMany()
+                        .HasForeignKey("StudentApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("StudentApplication");
+                });
+
             modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.SchoolCommissionPolicy", b =>
                 {
                     b.HasOne("XiaoJuanSchoolPayment.Server.Data.Models.School", "School")
@@ -1445,12 +1686,19 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("XiaoJuanSchoolPayment.Server.Data.Models.StudentProfile", "StudentProfile")
+                        .WithMany()
+                        .HasForeignKey("StudentProfileId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("XiaoJuanSchoolPayment.Server.Data.Models.SchoolUser", "StudentUser")
                         .WithMany()
                         .HasForeignKey("StudentUserId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("School");
+
+                    b.Navigation("StudentProfile");
 
                     b.Navigation("StudentUser");
                 });

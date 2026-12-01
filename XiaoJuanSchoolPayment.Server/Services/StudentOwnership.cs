@@ -20,5 +20,12 @@ namespace XiaoJuanSchoolPayment.Server.Services
       application => (application.ConsultantUserId == null && application.AssistantUserId == null)
         || application.ConsultantUserId == userId
         || application.AssistantUserId == userId;
+
+    /// <summary>A 顾问 sees a student record they created or one that has an order they can see.</summary>
+    public static Expression<Func<StudentProfile, bool>> ProfileVisibleTo(IQueryable<StudentApplication> applications, string userId) =>
+      profile => profile.CreatedByUserId == userId || applications.Any(application => application.StudentProfileId == profile.Id
+        && ((application.ConsultantUserId == null && application.AssistantUserId == null)
+          || application.ConsultantUserId == userId
+          || application.AssistantUserId == userId));
   }
 }

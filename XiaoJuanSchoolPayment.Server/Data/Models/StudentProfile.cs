@@ -1,0 +1,67 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace XiaoJuanSchoolPayment.Server.Data.Models
+{
+  /// <summary>
+  /// One record per person (finance requirement, phase 1): the student's own details, reused by every order (StudentApplication) of
+  /// that student, so a renewal does not retype them and the same person is not registered twice. Duplicates are found by passport
+  /// name plus phone. Personal details are shown only to the 顾问 of the student's orders and to 管理 (StudentProfilesController).
+  /// </summary>
+  public class StudentProfile
+  {
+    public Guid Id { get; set; }
+
+    [MaxLength(100)]
+    public string? ChineseName { get; set; }
+
+    /// <summary>Name as printed in the passport (pinyin), the key for finding duplicates.</summary>
+    [MaxLength(100)]
+    public required string PassportName { get; set; }
+
+    /// <summary>PassportName in upper case without spaces, so "Zhang San" and "ZHANGSAN" match.</summary>
+    [MaxLength(100)]
+    public required string NameKey { get; set; }
+
+    [MaxLength(10)]
+    public string? Gender { get; set; }
+
+    public DateTime? BirthDate { get; set; }
+
+    [MaxLength(32)]
+    public string? Phone { get; set; }
+
+    [MaxLength(256)]
+    public string? Email { get; set; }
+
+    [MaxLength(64)]
+    public string? WeChat { get; set; }
+
+    [MaxLength(100)]
+    public string? EmergencyContactName { get; set; }
+
+    [MaxLength(32)]
+    public string? EmergencyContactPhone { get; set; }
+
+    /// <summary>Required when the student is under 18.</summary>
+    [MaxLength(100)]
+    public string? GuardianName { get; set; }
+
+    [MaxLength(32)]
+    public string? GuardianPhone { get; set; }
+
+    /// <summary>The student who recommended this one (picked from the student records, finance requirement).</summary>
+    public Guid? ReferrerProfileId { get; set; }
+
+    [MaxLength(1000)]
+    public string? Note { get; set; }
+
+    [MaxLength(255)]
+    public string? CreatedByUserId { get; set; }
+
+    [MaxLength(256)]
+    public string? CreatedByName { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+    public DateTime LastUpdated { get; set; }
+  }
+}

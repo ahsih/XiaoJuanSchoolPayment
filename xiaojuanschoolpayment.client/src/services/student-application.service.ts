@@ -122,10 +122,15 @@ export class StudentApplicationService {
     );
   }
 
-  confirmPayment(applicationId: string, paymentId: string, note = ''): Observable<StudentPaymentDTO> {
+  confirmPayment(
+    applicationId: string,
+    paymentId: string,
+    note = '',
+    cny?: { cnyAmount: number; rateDate?: string; rateSource?: string },
+  ): Observable<StudentPaymentDTO> {
     return this.http.post<StudentPaymentDTO>(
       `${this.apiUrl}/${applicationId}/payments/${paymentId}/confirm`,
-      { note },
+      { note, ...cny },
       { headers: this.authHeaders() },
     );
   }
