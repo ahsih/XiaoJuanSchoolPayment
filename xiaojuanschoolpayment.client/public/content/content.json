@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-17",
+  "updatedAt": "2026-12-01",
   "stats": [
     {
       "num": "12",
@@ -300,6 +300,44 @@
       "fit": "商务英语 · 短期体验",
       "image": "/assets/philippines/manila-study-hero.webp",
       "path": "/philippines-study/manila"
+    }
+  ],
+  "phMoreCities": [
+    {
+      "name": "伊洛伊洛",
+      "en": "Iloilo",
+      "fit": "生活成本较低 · 学习氛围安静",
+      "path": "/philippines-study/iloilo"
+    },
+    {
+      "name": "薄荷岛",
+      "en": "Bohol",
+      "fit": "海岛环境 · English MINT",
+      "path": "/philippines-study/bohol/english-mint-international-academy"
+    },
+    {
+      "name": "长滩岛",
+      "en": "Boracay",
+      "fit": "英语学习兼顾海岛生活",
+      "path": "/philippines-study/boracay"
+    },
+    {
+      "name": "巴科洛德",
+      "en": "Bacolod",
+      "fit": "生活成本低 · 环境安静",
+      "path": "/philippines-study/bacolod"
+    },
+    {
+      "name": "达沃",
+      "en": "Davao",
+      "fit": "南部城市 · 城市指南",
+      "path": "/philippines-study/davao"
+    },
+    {
+      "name": "苏比克",
+      "en": "Subic",
+      "fit": "亲子游学 · 生活环境",
+      "path": "/philippines-study/subic"
     }
   ],
   "seaCountries": [
