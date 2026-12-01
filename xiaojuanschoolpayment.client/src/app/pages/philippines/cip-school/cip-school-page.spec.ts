@@ -10,6 +10,7 @@ import { CIP_VIDEOS } from './cip-page-content';
 import { cipDefaultStart } from './cip-page-quote';
 import { CIP_PAGE_PROFILE } from './cip-page-profile';
 import { CipSchoolPageComponent } from './cip-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // CIP on the shared Philippine school template: the 2027 dollar price list, the 2026–2027 off-season poster and the
 // June 2026 local-fee sheet from CIP's 2026-11 school pack.
@@ -20,6 +21,8 @@ describe('CIP page on the shared template', () => {
     TestBed.configureTestingModule({ providers: [
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

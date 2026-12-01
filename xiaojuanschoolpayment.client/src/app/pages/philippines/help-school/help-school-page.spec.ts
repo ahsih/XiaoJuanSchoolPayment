@@ -9,6 +9,7 @@ import { cloneHelpContentConfig, createDefaultHelpContentConfig, HELP_ARRIVAL_DA
 import { helpDefaultStart, helpPickupRate } from './help-page-quote';
 import { HELP_PAGE_PROFILE } from './help-page-profile';
 import { HelpSchoolPageComponent } from './help-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // HELP Clark on the shared Philippine school template: the 2026 price list, the 2026 second-half off-season offer
 // and the Clark local-fee sheet from HELP's 2026-11-24 Google Drive pack.
@@ -19,6 +20,8 @@ describe('HELP Clark page on the shared template', () => {
     TestBed.configureTestingModule({ providers: [
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

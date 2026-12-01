@@ -11,6 +11,7 @@ import { FellaFirstCampusSchoolComponent } from './fella-first-campus-school.com
 import { fellaPageProfile } from './fella-page-profile';
 import { FellaSecondCampusSchoolComponent } from './fella-second-campus-school.component';
 import type { FellaSchoolPageComponent } from './fella-school-page';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // English Fella's two campus pages on the shared Philippine template, from the school's 2026 pack (2026 price and
 // local-fee sheets, the Christmas offer, both campus orientations).
@@ -18,6 +19,8 @@ describe('English Fella campus pages on the shared template', () => {
   const providers = () => TestBed.configureTestingModule({ providers: [
     { provide: SchoolService, useValue: { getSchools: () => of([]) } },
     { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+    { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
     { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8 }) } },
     { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
     { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

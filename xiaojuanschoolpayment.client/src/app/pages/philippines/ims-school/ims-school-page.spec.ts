@@ -13,6 +13,7 @@ import {
 } from './ims-content-config';
 import { IMS_PAGE_PROFILE } from './ims-page-profile';
 import { ImsSchoolPageComponent } from './ims-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // IMS Academy on the shared Philippine school template: the 2026 China price list, the 2026-07-01 local-fee sheet,
 // the 2026-09-30 off-season and long-stay offers and the 2026-11-19 notice on the off-season 2+2 offer.
@@ -23,6 +24,8 @@ describe('IMS Academy page on the shared template', () => {
     TestBed.configureTestingModule({ providers: [
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

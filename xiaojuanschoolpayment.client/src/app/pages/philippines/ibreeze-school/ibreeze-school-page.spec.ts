@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
@@ -9,6 +11,7 @@ import { QuoteImageDownloadButtonComponent } from '../../../components/quote-ima
 import { createDefaultIbreezeContentConfig } from './ibreeze-content-config';
 import { IBREEZE_PAGE_PROFILE } from './ibreeze-page-profile';
 import { IbreezeSchoolPageComponent, ibreezeCourseId, ibreezeRoomId, ibreezeShortStayRatios } from './ibreeze-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // The I.BREEZE page on the shared Philippine school template: prices by registration date, the November and
 // Christmas offers, the 思达启航 5%, the minor fee, the 2027 summer condo rule and the 2026-11 local-fee sheets.
@@ -17,8 +20,11 @@ describe('I.BREEZE school page on the shared template', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [
+      provideHttpClient(), provideHttpClientTesting(),
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 9 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

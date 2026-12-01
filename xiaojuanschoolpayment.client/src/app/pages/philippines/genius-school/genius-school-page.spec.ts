@@ -8,6 +8,7 @@ import { SchoolService } from '../../../../services/school.service';
 import { GENIUS_FAMILY_KID_ID, GENIUS_FAMILY_PARENT_ID, GENIUS_FAMILY_ROOM } from './genius-content-config';
 import { GeniusPageStudent } from './genius-page-quote';
 import { GeniusSchoolPageComponent } from './genius-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // The Genius page on the shared Philippine school template: the school's 2026–2027 price list with its exact
 // 1–3-week prices, the family program, the add-ons, the September–December 2026 offers and the local fees.
@@ -20,6 +21,8 @@ describe('Genius school page on the shared template', () => {
     TestBed.configureTestingModule({ providers: [
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

@@ -8,6 +8,7 @@ import { SchoolService } from '../../../../services/school.service';
 import { cloneMintContentConfig, createDefaultMintContentConfig } from './mint-content-config';
 import { MINT_FAMILY_ROOM_ID } from './mint-page-quote';
 import { MintSchoolPageComponent } from './mint-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // English MINT on the shared Philippine school template (2026-11-30). Amounts are worked out by hand from the school's
 // price list (course and room rows by weeks), its 4–24-week local fee table and the family guide of 2026-11-25
@@ -19,6 +20,7 @@ describe('English MINT page on the shared template', () => {
     TestBed.configureTestingModule({ providers: [
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null }, data: {} } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

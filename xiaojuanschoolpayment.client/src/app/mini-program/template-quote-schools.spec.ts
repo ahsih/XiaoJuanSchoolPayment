@@ -15,6 +15,7 @@ import type { PhSchoolQuote } from '../pages/philippines/school-page/ph-school-q
 import type { PhPageStudent } from '../pages/philippines/school-page/ph-school-profile';
 import { MINI_PROGRAM_SCHOOL_PAGES } from './school-pages';
 import { MINI_TEMPLATE_QUOTE_SCHOOLS, MiniTemplateQuoteEngine } from './template-quote-schools';
+import { SchoolQuoteAccessService } from '../../services/school-quote-access.service';
 
 // The mini program quotes EV, CPILS and the two CELLA campuses with template-quote-schools.ts on the
 // exported default document (or a published revision). Both must equal the school's own website page.
@@ -91,6 +92,8 @@ describe('Mini program quotes of the template schools', () => {
     providers: [
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => EMPTY } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

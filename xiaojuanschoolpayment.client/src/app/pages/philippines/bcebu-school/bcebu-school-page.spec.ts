@@ -8,6 +8,7 @@ import { SchoolService } from '../../../../services/school.service';
 import { cloneBCebuContentConfig, createDefaultBCebuContentConfig } from './bcebu-content-config';
 import { BCEBU_PAGE_PROFILE } from './bcebu-page-profile';
 import { BCebuSchoolPageComponent } from './bcebu-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // The B'Cebu page on the shared Philippine school template: the 2026 price list, the 2027 off-season and
 // summer notices and the 2026-10-19 orientation local fees.
@@ -18,6 +19,8 @@ describe("B'Cebu school page on the shared template", () => {
     TestBed.configureTestingModule({ providers: [
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

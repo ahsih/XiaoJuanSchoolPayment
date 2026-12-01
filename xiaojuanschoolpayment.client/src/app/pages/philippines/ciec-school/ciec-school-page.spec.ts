@@ -8,6 +8,7 @@ import { SchoolService } from '../../../../services/school.service';
 import { CIEC_SIDA_DESCRIPTION, cloneCiecContentConfig, createDefaultCiecContentConfig } from './ciec-content-config';
 import { CiecPageStudent } from './ciec-page-quote';
 import { CiecSchoolPageComponent } from './ciec-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // The CIEC page on the shared Philippine school template: the 2027 price list (same as 2026), the 2026 and 2027
 // low-season family offers and the 2027 local fees.
@@ -18,6 +19,8 @@ describe('CIEC school page on the shared template', () => {
     TestBed.configureTestingModule({ providers: [
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

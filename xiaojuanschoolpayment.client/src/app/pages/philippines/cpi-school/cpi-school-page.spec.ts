@@ -8,6 +8,7 @@ import { SchoolService } from '../../../../services/school.service';
 import { cloneCpiContentConfig, createDefaultCpiContentConfig } from './cpi-content-config';
 import { CPI_PAGE_PROFILE } from './cpi-page-profile';
 import { CpiSchoolPageComponent, cpiCourseId, cpiRoomId } from './cpi-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // The CPI page on the shared Philippine school template: the 2027 price list (same as 2026), the
 // 2026-11-04 promotion notice, Premium Residence opening dates and the orientation local fees.
@@ -18,6 +19,8 @@ describe('CPI school page on the shared template', () => {
     TestBed.configureTestingModule({ providers: [
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

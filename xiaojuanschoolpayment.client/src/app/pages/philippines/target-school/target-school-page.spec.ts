@@ -9,6 +9,7 @@ import { cloneTargetContentConfig, createDefaultTargetContentConfig, isTargetCon
 import { TARGET_PAGE_PROFILE } from './target-page-profile';
 import { targetTextbookFee } from './target-page-quote';
 import { TargetSchoolPageComponent } from './target-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // TARGET on the shared Philippine school template: the school's price list for applications from 2026/07/10 (course
 // price = course + six-person room, other rooms as supplements), the campaign discount, the 2027 peak surcharge, the
@@ -21,6 +22,7 @@ describe('TARGET page on the shared template', () => {
     TestBed.configureTestingModule({ providers: [
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

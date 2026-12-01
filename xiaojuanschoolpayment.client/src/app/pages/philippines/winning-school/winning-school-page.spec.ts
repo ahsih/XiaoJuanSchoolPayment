@@ -10,6 +10,7 @@ import { WinningOceanSchoolComponent } from './winning-ocean-school.component';
 import { winningDefaultStart } from './winning-page-quote';
 import { winningBookFee } from './winning-pricing';
 import type { WinningSchoolPageComponent } from './winning-school-page';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // Winning's two campus pages on the shared Philippine template. Expected amounts are worked out by hand from the
 // school's 2026-09-22 Ayala table, the 2026-06-03 table (Ocean), the material-fee table and the CALA 2027 notice.
@@ -17,6 +18,8 @@ describe('Winning campus pages on the shared template', () => {
   const providers = () => TestBed.configureTestingModule({ providers: [
     { provide: SchoolService, useValue: { getSchools: () => of([]) } },
     { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+    { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
     { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8 }) } },
     { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
     { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

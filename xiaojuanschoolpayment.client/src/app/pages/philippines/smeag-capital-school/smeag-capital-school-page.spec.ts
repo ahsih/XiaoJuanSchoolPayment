@@ -8,6 +8,7 @@ import { SchoolService } from '../../../../services/school.service';
 import { cloneSmeagContentConfig, createDefaultSmeagContentConfig } from './smeag-content-config';
 import { SMEAG_PAGE_PROFILE } from './smeag-page-profile';
 import { SmeagCapitalSchoolPageComponent, smeagCourseIds, smeagRoomId } from './smeag-capital-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // SMEAG Capital on the shared Philippine school template: the 2026 price list, the 2026/2027 offer posters and
 // the 2027 local-fee sheet from SMEAG's 2026-11-23 Google Drive pack.
@@ -18,6 +19,8 @@ describe('SMEAG Capital page on the shared template', () => {
     TestBed.configureTestingModule({ providers: [
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

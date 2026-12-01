@@ -14,6 +14,7 @@ import { CpilsSchoolPageComponent } from '../philippines/cpils-school/cpils-scho
 import type { PhSchoolPageComponent } from '../philippines/school-page/ph-school-page.component';
 import { createCompareSchools, createEvCompareSource } from './compare-schools';
 import { compareRoomFacts, SchoolPriceComparison, type CompareConditions } from './school-compare';
+import { SchoolQuoteAccessService } from '../../../services/school-quote-access.service';
 
 // The comparison must show, for every school, exactly what that school's own page quotes for the
 // same plan; it never prices anything itself.
@@ -31,6 +32,8 @@ describe('Cross-school price comparison', () => {
   const pageProviders = () => TestBed.configureTestingModule({ providers: [
     { provide: SchoolService, useValue: { getSchools: () => of([]) } },
     { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+    { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
     { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
     { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
     { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

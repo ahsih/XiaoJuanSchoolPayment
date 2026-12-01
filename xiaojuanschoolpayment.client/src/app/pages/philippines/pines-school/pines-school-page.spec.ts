@@ -8,6 +8,7 @@ import { SchoolService } from '../../../../services/school.service';
 import { clonePinesContentConfig, createDefaultPinesContentConfig, PINES_POLICY_VERSION } from './pines-content-config';
 import { PINES_PAGE_PROFILE } from './pines-page-profile';
 import { PinesSchoolPageComponent, pinesRoomGroupNotes } from './pines-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // The PINES page on the shared Philippine template: prices and offers follow the registration date (2027 list from
 // 2027-02-01), local fees the arrival date, as the school's 2026-11 pack says.
@@ -20,6 +21,8 @@ describe('PINES school page on the shared template', () => {
     TestBed.configureTestingModule({ providers: [
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

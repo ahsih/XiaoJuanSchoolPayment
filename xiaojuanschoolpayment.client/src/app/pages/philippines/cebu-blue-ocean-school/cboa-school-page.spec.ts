@@ -8,6 +8,7 @@ import { SchoolService } from '../../../../services/school.service';
 import { cloneBlueOceanContentConfig, createDefaultBlueOceanContentConfig } from './cboa-content-config';
 import { CBOA_PAGE_PROFILE } from './cboa-page-profile';
 import { CboaSchoolPageComponent } from './cboa-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // The Cebu Blue Ocean Academy page on the shared Philippine school template: prices and offers by registration date
 // (2026 before 2027/02/01, 2027 from it), local fees by entry date, the school's own summer peak dates and the
@@ -19,6 +20,8 @@ describe('Cebu Blue Ocean (CBOA) school page on the shared template', () => {
     TestBed.configureTestingModule({ providers: [
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

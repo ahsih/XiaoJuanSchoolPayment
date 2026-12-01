@@ -8,6 +8,7 @@ import { SchoolService } from '../../../../services/school.service';
 import { cloneMonolSpartaContentConfig, createDefaultMonolSpartaContentConfig, MONOL_SPARTA_POLICY_VERSION } from './monol-sparta-content-config';
 import { monolSpartaVisaExtensions } from './monol-sparta-page-quote';
 import { MonolSpartaSchoolPageComponent } from './monol-sparta-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // MONOL Sparta on the shared Philippine school template: the August 2026 fee sheet and promotion poster and the
 // October 2026 student handbook from the school's Google Drive pack.
@@ -18,6 +19,8 @@ describe('MONOL Sparta page on the shared template', () => {
     TestBed.configureTestingModule({ providers: [
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

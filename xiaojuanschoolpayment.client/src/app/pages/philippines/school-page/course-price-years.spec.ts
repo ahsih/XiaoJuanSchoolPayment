@@ -49,6 +49,7 @@ import { keepsTwoCoursePrices, syncSingleCoursePrices, TWO_COURSE_PRICE_SCHOOL_C
 import { CONTENT_ONLY_PRICE_SCHOOL_CODES, usesDatabasePrices } from './database-prices';
 import type { PhSchoolPageComponent } from './ph-school-page.component';
 import type { PhSchoolProfile } from './ph-school-profile';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // The employee editor edits a course's `tuition`; the shared template's course list and several school quotes
 // read `tuition2027`. A published document whose `tuition` was edited must reach the course list, the quote and
@@ -66,6 +67,8 @@ describe('one or two course prices on the shared Philippine template', () => {
     TestBed.configureTestingModule({ providers: [
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
