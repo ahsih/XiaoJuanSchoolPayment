@@ -42,10 +42,23 @@ describe('video share links', () => {
     expect(readVideoShareCode(btoa('/assets/a.mp4|||add me on wechat'))?.label).toBeUndefined();
   });
 
-  it('takes the school name out of the share title', () => {
-    expect(videoShareTitle('EV主校区 校园导览', ['EV主校区', 'EV'])).toBe('校园导览');
-    expect(videoShareTitle('CIA学员访谈', ['CIA', 'CIA'])).toBe('学员访谈');
-    expect(videoShareTitle('双人间', ['HELP Clark', 'HELP'])).toBe('双人间');
-    expect(videoShareTitle('CIA', ['CIA'])).toBe('视频分享');
+  it('names the school and then the video, never the school twice', () => {
+    expect(videoShareTitle('校内宿舍', ['EV', 'EV'])).toBe('EV 校内宿舍');
+    expect(videoShareTitle('EV主校区 校园导览', ['EV', 'EV主校区'])).toBe('EV 校园导览');
+    expect(videoShareTitle('CIA学员访谈', ['CIA', 'CIA'])).toBe('CIA 学员访谈');
+    expect(videoShareTitle('双人间', ['HELP 克拉克', 'HELP'])).toBe('HELP 克拉克 双人间');
+    expect(videoShareTitle('CIA', ['CIA'])).toBe('CIA 视频');
+    expect(videoShareTitle('学员访谈', [])).toBe('学员访谈');
+  });
+
+  it('carries a plain title and drops one with contact details', () => {
+    const title = 'EV 越南学员 James：雅思5.0到7.0';
+    expect(readVideoShareCode(videoShareCode({ src: '/assets/ev/videos/student-james.mp4', label: 'EV-06', title }))?.title).toBe(title);
+    expect(readVideoShareCode(videoShareCode({ src: '/assets/a.mp4', title: 'QQEnglish IT Park 校园' }))?.title).toBe('QQEnglish IT Park 校园');
+    for (const bad of ['加微信 abc', '电话 13800138000', '看 www.example.com', '<b>x</b>', '很长'.repeat(30)]) {
+      expect(readVideoShareCode(videoShareCode({ src: '/assets/a.mp4', title: bad }))?.title).toBeUndefined();
+      expect(readVideoShareCode(btoa('/assets/a.mp4||||' + encodeURIComponent(bad)))?.title).toBeUndefined();
+    }
+    expect(readVideoShareCode(btoa('/assets/a.mp4||||%E0%A4%A'))).toEqual({ src: '/assets/a.mp4', poster: undefined, shape: 'wide' });
   });
 });

@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
+import { readVideoShareCode } from '../app/components/video-share';
 import {
   BRAND,
   BRAND_ABOUT_PATH,
@@ -872,7 +873,7 @@ export class SeoService {
 
   private applySeoForUrl(rawUrl: string): void {
     const path = this.normalizePath(rawUrl);
-    const page = SEO_PAGES[path] ?? this.findSectionSeo(path) ?? DEFAULT_SEO;
+    const page = SEO_PAGES[path] ?? this.videoSharePage(path) ?? this.findSectionSeo(path) ?? DEFAULT_SEO;
     const title = seoTitle(page);
     const canonicalUrl = this.absoluteUrl(path);
     const imageUrl = this.absoluteUrl(page.image ?? DEFAULT_IMAGE);
@@ -893,6 +894,13 @@ export class SeoService {
     this.upsertTag('name', 'twitter:image', imageUrl);
     this.setCanonical(canonicalUrl);
     this.setStructuredData(path, page);
+  }
+
+  /** A shared video's tab title is the school and video named in its link, for example 「EV 校内宿舍」. */
+  private videoSharePage(path: string): SeoPage | undefined {
+    if (!path.startsWith('/video/')) return undefined;
+    const title = readVideoShareCode(path.slice('/video/'.length))?.title;
+    return title ? { ...VIDEO_SHARE_SEO, title } : undefined;
   }
 
   private findSectionSeo(path: string): SeoPage | undefined {

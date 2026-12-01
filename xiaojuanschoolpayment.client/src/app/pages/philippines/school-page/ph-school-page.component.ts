@@ -603,10 +603,10 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   async shareVideo(video: { src: string; poster?: string | null; title?: string; shape?: VideoShareShape }, event?: Event): Promise<void> {
     event?.stopPropagation();
     const label = videoShareLabel(this.schoolName, this.videoShareNumber(video.src));
-    const path = videoSharePath({ src: video.src, poster: video.poster ?? undefined, shape: video.shape, label });
-    if (!path) return;
     const brandPrefix = /^[A-Za-z&'.]+/.exec(this.schoolName)?.[0];
     const title = videoShareTitle(video.title, [this.schoolName, brandPrefix]);
+    const path = videoSharePath({ src: video.src, poster: video.poster ?? undefined, shape: video.shape, label, title });
+    if (!path) return;
     if (/MicroMessenger/i.test(navigator.userAgent)) {
       // In the mini program: its own video page, whose 转发给朋友 sends a mini program card (no website link).
       if (inMiniProgramWebView() && (await openMiniProgramVideoPage(path.slice('/video/'.length), title))) return;

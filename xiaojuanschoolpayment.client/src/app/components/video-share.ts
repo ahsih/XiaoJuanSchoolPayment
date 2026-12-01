@@ -1,12 +1,13 @@
 /**
  * Sharing one school video on its own (user decision 2026-11-30): a consultant sends a single video instead of the
- * whole school page. The shared page shows only that video, the 免费咨询 button and the consultants' WeChat QR codes;
- * it never names the school and has no link to the school page.
+ * whole school page. The shared page shows only that video, its title, the 免费咨询 button and the consultants' WeChat
+ * QR codes; it has no link to the school page.
  *
- * The link carries the video and poster paths and a small corner code such as EV-03, base64url-encoded so the
- * folder name (which often names the school) is not readable in the address. The only text taken from the link is
- * that code in a fixed shape (capitals, digits, -NN), so nobody can make a page on our domain show words of their
- * own; the paths must be this site's own media.
+ * The title names the school and the video, for example 「EV 校内宿舍」 (user decision 2026-12-01, replacing the
+ * earlier rule that hid the school's name: a student who gets a bare video finds it confusing). The link carries the
+ * video and poster paths, a small corner code such as EV-03 and that title, base64url-encoded. The paths must be this
+ * site's own media; the code must have a fixed shape; the title must be short plain text with no web address or long
+ * number in it, so a made-up link cannot put contact details on our domain.
  *
  * Pure module (no Angular, DOM or regex lookbehind): the mini program keeps its own copy of the title rule.
  */
@@ -22,9 +23,20 @@ export interface VideoShareTarget {
    * when a student comes back with the video. Only this fixed shape is accepted from a link.
    */
   label?: string;
+  /** School and video, for example 「EV 校内宿舍」; shown on the shared page and as the browser tab title. */
+  title?: string;
 }
 
 const LABEL = /^[A-Z0-9&.' ]{1,16}-\d{2,3}$/;
+
+/** Plain short text only: Chinese, letters, digits and light punctuation, no web address or long number. */
+const TITLE_TEXT = /^[一-龥A-Za-z0-9 &.'’·:：()（）+\-–—,，、]{1,40}$/;
+const TITLE_BLOCKED = /\d{5,}|https?|www|\.(com|cn|net|org)|微信|wechat/i;
+
+function safeTitle(title: string | undefined | null): string {
+  const text = (title ?? '').replace(/\s+/g, ' ').trim();
+  return TITLE_TEXT.test(text) && !TITLE_BLOCKED.test(text) ? text : '';
+}
 
 /** The school part of the corner code: the English name, 斯巴达 as SPARTA, other Chinese words left out. */
 export function schoolShortCode(name: string | undefined): string {
@@ -84,7 +96,9 @@ export function videoShareCode(target: VideoShareTarget): string {
   const poster = isOwnPath(posterPath, POSTER_PATH) ? posterPath : '';
   const shape = target.shape && target.shape !== 'wide' ? target.shape : '';
   const label = target.label && LABEL.test(target.label) ? target.label : '';
-  return toBase64Url([src, poster, shape, label].join('|').replace(/\|+$/, ''));
+  // The title is percent-encoded so the code stays ASCII (btoa takes no Chinese) and never holds a | of its own.
+  const title = encodeURIComponent(safeTitle(target.title));
+  return toBase64Url([src, poster, shape, label, title].join('|').replace(/\|+$/, ''));
 }
 
 export function videoSharePath(target: VideoShareTarget): string {
@@ -96,7 +110,7 @@ export function videoSharePath(target: VideoShareTarget): string {
 export function readVideoShareCode(code: string | null | undefined): VideoShareTarget | null {
   const text = code ? fromBase64Url(code) : null;
   if (!text) return null;
-  const [src, poster, shape, label] = text.split('|');
+  const [src, poster, shape, label, encodedTitle] = text.split('|');
   if (!src || !isOwnPath(src, VIDEO_PATH)) return null;
   const target: VideoShareTarget = {
     src,
@@ -104,14 +118,27 @@ export function readVideoShareCode(code: string | null | undefined): VideoShareT
     shape: SHAPES.indexOf(shape as VideoShareShape) >= 0 ? (shape as VideoShareShape) : 'wide',
   };
   if (label && LABEL.test(label)) target.label = label;
+  let title = '';
+  try {
+    title = safeTitle(decodeURIComponent(encodedTitle ?? ''));
+  } catch { /* a broken title is left out; the video still plays */ }
+  if (title) target.title = title;
   return target;
 }
 
 /**
- * The title a shared video goes out with: the video's own title with the school's name taken out, because the
- * shared video never names the school. Falls back to a plain 视频分享 when nothing is left.
+ * The title a shared video goes out with: the school's name, then the video's own title, for example 「EV 校内宿舍」
+ * (user decision 2026-12-01). `schoolNames[0]` is the name shown; every listed spelling is taken out of the video's
+ * title first, so the school is never named twice. Without a video title it is 「EV 视频」.
  */
 export function videoShareTitle(title: string | undefined, schoolNames: readonly (string | undefined)[]): string {
+  const school = (schoolNames[0] ?? '').replace(/\s+/g, ' ').trim();
+  const video = videoTitleWithoutSchool(title, schoolNames);
+  if (!school) return video || '视频分享';
+  return `${school} ${video || '视频'}`;
+}
+
+function videoTitleWithoutSchool(title: string | undefined, schoolNames: readonly (string | undefined)[]): string {
   let text = (title ?? '').trim();
   const names = schoolNames
     .map(name => (name ?? '').trim())
@@ -125,5 +152,5 @@ export function videoShareTitle(title: string | undefined, schoolNames: readonly
     .replace(/^[\s·:：|\-—–,，、]+/, '')
     .replace(/[\s·:：|\-—–,，、]+$/, '')
     .trim();
-  return text || '视频分享';
+  return text;
 }

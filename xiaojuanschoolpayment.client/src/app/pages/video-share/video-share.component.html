@@ -1,10 +1,11 @@
 <main class="video-share-page">
   <ng-container *ngIf="video as clip; else missing">
     <div class="video-share-frame" [class.is-tall]="clip.shape === 'tall'" [class.is-square]="clip.shape === 'square'">
-      <video controls playsinline preload="metadata" [src]="clip.src" [attr.poster]="clip.poster || null" aria-label="视频"></video>
+      <video controls playsinline preload="metadata" [src]="clip.src" [attr.poster]="clip.poster || null" [attr.aria-label]="clip.title || '视频'"></video>
     </div>
     <!-- Small code for consultants (EV-03), so they know the school when a student asks about this video. -->
     <small class="video-share-code" *ngIf="clip.label">{{ clip.label }}</small>
+    <h1 class="video-share-title" *ngIf="clip.title">{{ clip.title }}</h1>
     <button type="button" class="video-share-consult" (click)="consultOpen = true" aria-controls="video-consult-panel">
       <mat-icon>forum</mat-icon>免费咨询 · 添加顾问微信
     </button>
