@@ -3,7 +3,7 @@
     class="brand"
     routerLink="/"
     aria-label="思达启航教育 SIDA Qihang Education"
-    (click)="closeMobileMenu()"
+    (click)="closeMenus()"
   >
     <img
       class="brand-logo"
@@ -33,11 +33,35 @@
     (mouseleave)="allowMegaMenu()"
     aria-label="主导航"
   >
-    <div class="nav-item" *ngFor="let item of navItems; trackBy: trackById">
-      <a class="nav-link" [routerLink]="item.route" (click)="closeMenus()">
+    <div class="mobile-search">
+      <ng-container *ngTemplateOutlet="searchBox"></ng-container>
+    </div>
+
+    <div
+      class="nav-item"
+      [class.nav-item--open]="isMobileItemOpen(item)"
+      *ngFor="let item of navItems; trackBy: trackById"
+    >
+      <a
+        class="nav-link"
+        [class.nav-link--has-menu]="item.children?.length"
+        [routerLink]="item.route"
+        (click)="closeMenus()"
+      >
         <span>{{ item.label }}</span>
         <mat-icon *ngIf="item.children?.length">expand_more</mat-icon>
       </a>
+      <!-- Phones: a top-level item with a submenu unfolds instead of leaving the page. -->
+      <button
+        class="nav-link nav-link--toggle"
+        type="button"
+        *ngIf="item.children?.length"
+        [attr.aria-expanded]="isMobileItemOpen(item)"
+        (click)="toggleMobileItem(item)"
+      >
+        <span>{{ item.label }}</span>
+        <mat-icon>expand_more</mat-icon>
+      </button>
 
       <div
         class="mega-menu"
@@ -60,8 +84,8 @@
         >
           <section class="philippines-menu-section philippines-menu-section--quick">
             <div class="philippines-menu-heading">
-              <strong>快速入口</strong>
-              <span>先了解费用和选校方式</span>
+              <strong>先看这里</strong>
+              <span>费用、价格对比和最新优惠</span>
             </div>
             <div class="philippines-quick-links">
               <a
@@ -78,8 +102,13 @@
 
           <section class="philippines-menu-section philippines-menu-section--cities">
             <div class="philippines-menu-heading">
-              <strong>按城市选择</strong>
-              <span>进入城市页后再查看学校、课程和住宿</span>
+              <strong>按城市选学校</strong>
+              <a
+                class="philippines-menu-heading__more"
+                *ngIf="getPhilippinesAllCitiesRoute(item) as allCitiesRoute"
+                [routerLink]="allCitiesRoute"
+                (click)="closeMenus()"
+              >全部城市和学校 ›</a>
             </div>
             <div class="philippines-city-grid">
               <a
@@ -116,8 +145,7 @@
 
           <section class="philippines-menu-section philippines-menu-section--needs">
             <div class="philippines-menu-heading">
-              <strong>按需求选择</strong>
-              <span>按学习目标快速缩小范围</span>
+              <strong>按需求找学校</strong>
             </div>
             <div class="philippines-need-links">
               <a
@@ -131,110 +159,78 @@
 
         <ng-template #standardMegaMenu>
           <div class="mega-menu__columns">
-          <section
-            class="mega-group"
-            [class.mega-group--collapsible]="canCollapseThirdLevel(item, child)"
-            [class.mega-group--expanded]="isThirdLevelExpanded(item, child)"
-            *ngFor="let child of item.children; trackBy: trackById"
-          >
-            <div class="mega-group__header">
-              <a
-                class="mega-group__title"
-                *ngIf="!child.external; else externalGroupTitle"
-                [routerLink]="child.route"
-                (click)="closeMenus()"
-              >
-                {{ child.label }}
-              </a>
-              <ng-template #externalGroupTitle>
+            <section
+              class="mega-group"
+              [class.mega-group--collapsible]="canCollapseThirdLevel(item, child)"
+              [class.mega-group--expanded]="isThirdLevelExpanded(item, child)"
+              [class.mega-group--single]="!child.children?.length"
+              *ngFor="let child of item.children; trackBy: trackById"
+            >
+              <div class="mega-group__header">
+                <span
+                  class="mega-group__title mega-group__title--heading"
+                  *ngIf="!child.route"
+                >{{ child.label }}</span>
                 <a
                   class="mega-group__title"
+                  *ngIf="child.route && !child.external"
+                  [routerLink]="child.route"
+                  (click)="closeMenus()"
+                >{{ child.label }}</a>
+                <a
+                  class="mega-group__title"
+                  *ngIf="child.route && child.external"
                   [href]="child.route"
                   (click)="closeMenus()"
-                >
-                  {{ child.label }}
-                </a>
-              </ng-template>
-              <button
-                class="mega-group__header-toggle"
-                type="button"
-                *ngIf="canCollapseThirdLevel(item, child)"
-                [attr.aria-expanded]="isThirdLevelExpanded(item, child)"
-                [attr.aria-controls]="getThirdLevelMenuId(item, child)"
-                [attr.aria-label]="
-                  (isThirdLevelExpanded(item, child) ? '收起' : '展开') +
-                  child.label +
-                  '学校列表'
-                "
-                [attr.title]="
-                  (isThirdLevelExpanded(item, child) ? '收起' : '展开') +
-                  child.label +
-                  '学校列表'
-                "
-                (click)="toggleThirdLevel(item, child, $event)"
-              >
-                <mat-icon>
-                  {{
-                    isThirdLevelExpanded(item, child)
-                      ? "expand_less"
-                      : "expand_more"
-                  }}
-                </mat-icon>
-              </button>
-            </div>
+                >{{ child.label }}</a>
+              </div>
 
-            <div
-              class="mega-subitems"
-              *ngIf="child.children?.length"
-              [id]="getThirdLevelMenuId(item, child)"
-            >
-              <ng-container
-                *ngFor="
-                  let subitem of getVisibleThirdLevelItems(item, child);
-                  trackBy: trackById
-                "
+              <div
+                class="mega-subitems"
+                *ngIf="child.children?.length"
+                [id]="getThirdLevelMenuId(item, child)"
               >
-                <a
-                  *ngIf="!subitem.external; else externalSubitem"
-                  [routerLink]="subitem.route"
-                  (click)="closeMenus()"
+                <ng-container
+                  *ngFor="
+                    let subitem of getVisibleThirdLevelItems(item, child);
+                    trackBy: trackById
+                  "
                 >
-                  {{ subitem.label }}
-                </a>
-                <ng-template #externalSubitem>
-                  <a [href]="subitem.route" (click)="closeMenus()">
+                  <a
+                    *ngIf="!subitem.external; else externalSubitem"
+                    [routerLink]="subitem.route"
+                    (click)="closeMenus()"
+                  >
                     {{ subitem.label }}
                   </a>
-                </ng-template>
-              </ng-container>
+                  <ng-template #externalSubitem>
+                    <a [href]="subitem.route" (click)="closeMenus()">
+                      {{ subitem.label }}
+                    </a>
+                  </ng-template>
+                </ng-container>
 
-              <button
-                class="mega-subitems__toggle"
-                type="button"
-                *ngIf="canCollapseThirdLevel(item, child)"
-                [attr.aria-expanded]="isThirdLevelExpanded(item, child)"
-                [attr.aria-controls]="getThirdLevelMenuId(item, child)"
-                (click)="toggleThirdLevel(item, child, $event)"
-              >
-                <span>
-                  {{
-                    isThirdLevelExpanded(item, child)
-                      ? "收起学校列表"
-                      : "展开全部 " +
-                        getHiddenThirdLevelCount(item, child) +
-                        " 所学校"
-                  }}
-                </span>
-                <mat-icon>
-                  {{
-                    isThirdLevelExpanded(item, child)
-                      ? "expand_less"
-                      : "expand_more"
-                  }}
-                </mat-icon>
-              </button>
-            </div>
-          </section>
+                <button
+                  class="mega-subitems__toggle"
+                  type="button"
+                  *ngIf="canCollapseThirdLevel(item, child)"
+                  [attr.aria-expanded]="isThirdLevelExpanded(item, child)"
+                  [attr.aria-controls]="getThirdLevelMenuId(item, child)"
+                  (click)="toggleThirdLevel(item, child, $event)"
+                >
+                  <span>
+                    {{
+                      isThirdLevelExpanded(item, child)
+                        ? "收起"
+                        : "展开其余 " + getHiddenThirdLevelCount(item, child) + " 项"
+                    }}
+                  </span>
+                  <mat-icon>
+                    {{ isThirdLevelExpanded(item, child) ? "expand_less" : "expand_more" }}
+                  </mat-icon>
+                </button>
+              </div>
+            </section>
           </div>
         </ng-template>
       </div>
@@ -247,6 +243,17 @@
   </nav>
 
   <div class="header-actions">
+    <button
+      class="search-entry"
+      type="button"
+      [class.search-entry--open]="searchOpen"
+      [attr.aria-expanded]="searchOpen"
+      aria-label="搜索学校和页面"
+      (click)="toggleSearch()"
+    >
+      <mat-icon>{{ searchOpen ? "close" : "search" }}</mat-icon>
+      <span>搜索</span>
+    </button>
     <a class="account-entry" routerLink="/login" (click)="closeMenus()">
       <mat-icon>person_outline</mat-icon>
       <span>登录</span>
@@ -264,4 +271,55 @@
       <span>免费咨询</span>
     </a>
   </div>
+
+  <div class="search-panel" *ngIf="searchOpen" role="dialog" aria-label="搜索学校和页面">
+    <ng-container *ngTemplateOutlet="searchBox"></ng-container>
+  </div>
 </header>
+
+<ng-template #searchBox>
+  <div class="nav-search">
+    <label class="nav-search__field">
+      <mat-icon>search</mat-icon>
+      <input
+        #searchInput
+        type="search"
+        autocomplete="off"
+        placeholder="搜学校或页面，如 CIA、碧瑶"
+        [value]="searchQuery"
+        (input)="onSearchInput(searchInput.value)"
+        (keydown)="onSearchKeydown($event)"
+      />
+    </label>
+
+    <div class="nav-search__suggestions" *ngIf="!searchQuery">
+      <span>常用：</span>
+      <button
+        type="button"
+        *ngFor="let suggestion of searchSuggestions"
+        (click)="useSuggestion(suggestion, searchInput)"
+      >{{ suggestion }}</button>
+    </div>
+
+    <ul class="nav-search__results" *ngIf="searchQuery && searchResults.length" role="listbox">
+      <li *ngFor="let entry of searchResults; let index = index; trackBy: trackById">
+        <a
+          [href]="entry.route"
+          role="option"
+          [attr.aria-selected]="index === activeResultIndex"
+          [class.nav-search__result--active]="index === activeResultIndex"
+          (mouseenter)="activeResultIndex = index"
+          (click)="$event.preventDefault(); openSearchResult(entry)"
+        >
+          <strong>{{ entry.label }}</strong>
+          <small *ngIf="entry.path">{{ entry.path }}</small>
+        </a>
+      </li>
+    </ul>
+
+    <p class="nav-search__empty" *ngIf="searchQuery && !searchResults.length">
+      没有找到“{{ searchQuery }}”。可以换个说法，或
+      <a routerLink="/about-sida/contact" (click)="closeMenus()">直接咨询顾问</a>。
+    </p>
+  </div>
+</ng-template>
