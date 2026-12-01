@@ -35,7 +35,7 @@ import type { QuoteImageCardData } from '../../../components/quote-image-types';
 import type { CtaConsultant } from '../cia-school/cia-page-content';
 import { consultantsInTodaysOrder, quoteContactCard } from '../../../components/sida-consultants';
 import { canShareVideo, videoShareLabel, videoSharePath, videoShareTitle, VideoShareShape } from '../../../components/video-share';
-import { markVideoShareHint } from '../../../components/video-share-hint';
+import { inMiniProgramWebView, markVideoShareHint, openMiniProgramVideoPage } from '../../../components/video-share-hint';
 import {
   CiaContentConfig,
   CiaExtraNightRate,
@@ -598,14 +598,16 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
     const label = videoShareLabel(this.schoolName, this.videoShareNumber(video.src));
     const path = videoSharePath({ src: video.src, poster: video.poster ?? undefined, shape: video.shape, label });
     if (!path) return;
+    const brandPrefix = /^[A-Za-z&'.]+/.exec(this.schoolName)?.[0];
+    const title = videoShareTitle(video.title, [this.schoolName, brandPrefix]);
     if (/MicroMessenger/i.test(navigator.userAgent)) {
+      // In the mini program: its own video page, whose 转发给朋友 sends a mini program card (no website link).
+      if (inMiniProgramWebView() && (await openMiniProgramVideoPage(path.slice('/video/'.length), title))) return;
       markVideoShareHint(path);
       window.location.assign(path);
       return;
     }
     const url = `${window.location.origin}${path}`;
-    const brandPrefix = /^[A-Za-z&'.]+/.exec(this.schoolName)?.[0];
-    const title = videoShareTitle(video.title, [this.schoolName, brandPrefix]);
     if (typeof navigator.share === 'function') {
       try {
         await navigator.share({ title, url });
