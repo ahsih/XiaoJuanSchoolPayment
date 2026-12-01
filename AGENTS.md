@@ -89,7 +89,7 @@ MySQL/MariaDB database
 - `XiaoJuanSchoolPayment.sln`: Visual Studio solution containing the client and server projects.
 - `xiaojuanschoolpayment.client/`: Angular application.
   - `src/app/app-routing.module.ts`: canonical client route table. It is large and mixes NgModule components with lazy standalone components.
-  - `src/app/config/navigation.config.ts`: navbar/menu hierarchy. Routes added to the router are not added here automatically.
+  - `src/app/config/navigation.config.ts`: navbar/menu hierarchy. Routes added to the router are not added here automatically. Since 2026-11-30 the bar keeps six top-level items (爱尔兰留学, 菲律宾游学, 海外游学, 线上英语, 游学指南, 关于我们), each opening columns grouped by visitor need, with every page listed once; a column heading without a page omits `route`. The header search (`config/navigation-search.ts`) indexes every page in this file, so a page added here becomes searchable; add `keywords` for English names or other spellings. Phones show one top-level item at a time (accordion).
   - `src/app/pages/`: public pages, school pages, login/register pages, and admin screens.
   - `src/app/components/`: reusable UI such as navigation, expandable images, shared sections, and quote-image download behavior.
   - `src/services/`: authentication, school API, currency, SEO, and translation services. These intentionally sit beside `src/app`, not inside it.
