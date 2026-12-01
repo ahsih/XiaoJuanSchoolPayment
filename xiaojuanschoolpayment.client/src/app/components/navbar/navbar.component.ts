@@ -78,8 +78,24 @@ export class NavbarComponent {
 
     this.searchOpen = true;
     this.mobileMenuOpen = false;
+    setTimeout(() => {
+      const panelInput = this.host.nativeElement.querySelector<HTMLInputElement>('.search-panel input');
+      // Below 1181px the dropdown panel is hidden by CSS; search in the opened menu instead.
+      if (panelInput && panelInput.offsetParent !== null) {
+        panelInput.focus();
+        return;
+      }
+      this.searchOpen = false;
+      this.openMenuSearch();
+    });
+  }
+
+  /** Phones and tablets: open the menu with the cursor in its search box. */
+  openMenuSearch(): void {
+    this.mobileMenuOpen = true;
+    this.openMobileItemId = null;
     setTimeout(() =>
-      this.host.nativeElement.querySelector<HTMLInputElement>('.search-panel input')?.focus()
+      this.host.nativeElement.querySelector<HTMLInputElement>('.mobile-search input')?.focus()
     );
   }
 
@@ -216,19 +232,9 @@ export class NavbarComponent {
     return item.label.replace(/游学$/, '');
   }
 
+  /** School pages listed under the city in the menu (a quote page is not a school). */
   getPhilippinesCitySchoolCount(item: NavigationItem): number {
-    const directoryCounts: Record<string, number> = {
-      'cebu-study': 38,
-      'baguio-study': 9,
-      'clark-study': 7,
-      'manila-study': 4,
-      'iloilo-study': 4,
-      'boracay-study': 2,
-      'bacolod-study': 1,
-      'bohol-study': 1,
-    };
-
-    return directoryCounts[item.id] ?? item.children?.length ?? 0;
+    return (item.children ?? []).filter(school => !school.route?.endsWith('/quote')).length;
   }
 
   getPhilippinesCityIcon(item: NavigationItem): string {

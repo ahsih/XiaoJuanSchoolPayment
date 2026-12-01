@@ -17,6 +17,15 @@
   </a>
 
   <button
+    class="menu-search"
+    type="button"
+    aria-label="搜索学校和页面"
+    (click)="openMenuSearch()"
+  >
+    <mat-icon>search</mat-icon>
+  </button>
+
+  <button
     class="menu-toggle"
     type="button"
     [attr.aria-expanded]="mobileMenuOpen"

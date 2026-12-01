@@ -70,3 +70,28 @@ if (problems.length > 0) {
   process.exit(1);
 }
 console.log(`export-mini-program-content: wrote ${written.join(', ')} to ${path.relative(clientDir, schoolsDir)}`);
+
+// Search list for the mini program's search page and full school list, built from the website menu.
+const searchBundle = esbuild.buildSync({
+  entryPoints: [path.join(clientDir, 'src', 'app', 'mini-program', 'search-index.ts')],
+  bundle: true,
+  write: false,
+  platform: 'node',
+  format: 'cjs',
+  target: 'node18',
+  logLevel: 'silent',
+});
+const searchModule = { exports: {} };
+new Function('require', 'module', 'exports', searchBundle.outputFiles[0].text)(require, searchModule, searchModule.exports);
+const searchIndex = searchModule.exports.buildMiniProgramSearchIndex();
+if (!searchIndex.entries.length || !searchIndex.phCities.length) {
+  console.error('export-mini-program-content: the search index is empty; check navigation.config.ts.');
+  process.exit(1);
+}
+const searchJson = JSON.stringify(searchIndex);
+fs.writeFileSync(path.join(outputDir, 'content', 'search-index.json'), searchJson, 'utf8');
+const schoolCount = searchIndex.phCities.reduce((sum, city) => sum + city.schools.length, 0);
+console.log(
+  `export-mini-program-content: wrote search-index.json (${searchIndex.entries.length} pages, ` +
+    `${schoolCount} Philippine schools, ${Math.round(Buffer.byteLength(searchJson) / 1024)} KB)`,
+);

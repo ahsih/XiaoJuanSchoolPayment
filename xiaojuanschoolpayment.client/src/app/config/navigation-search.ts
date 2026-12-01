@@ -12,16 +12,28 @@ export interface NavigationSearchEntry {
   searchKey: string;
 }
 
-/** Other spellings visitors and staff type for the same place. */
-const SPELLING_ALIASES: Array<[string, string]> = [
+/**
+ * Other spellings visitors and staff type for the same place. Applied to both the query and
+ * the page text, so English city names find the Chinese ones. The mini program search uses
+ * the same list (exported in /content/search-index.json).
+ */
+export const NAVIGATION_SEARCH_ALIASES: ReadonlyArray<readonly [string, string]> = [
   ['宿雾', '宿务'],
   ['碧瑤', '碧瑶'],
   ['sparta', '斯巴达'],
+  ['cebu', '宿务'],
+  ['baguio', '碧瑶'],
+  ['clark', '克拉克'],
+  ['manila', '马尼拉'],
+  ['iloilo', '伊洛伊洛'],
+  ['bohol', '薄荷岛'],
+  ['boracay', '长滩岛'],
+  ['bacolod', '巴科洛德'],
 ];
 
 export function normalizeNavigationSearch(text: string): string {
   let value = text.toLowerCase();
-  for (const [from, to] of SPELLING_ALIASES) {
+  for (const [from, to] of NAVIGATION_SEARCH_ALIASES) {
     value = value.split(from).join(to);
   }
   return value.replace(/[\s'’`·・/／\-_.,，、（）()【】[\]&]+/g, '');

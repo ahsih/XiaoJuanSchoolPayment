@@ -707,7 +707,8 @@ a.philippines-city-link:focus-visible {
   z-index: 85;
 }
 
-.mobile-search {
+.mobile-search,
+.menu-search {
   display: none;
 }
 
@@ -846,11 +847,8 @@ a.philippines-city-link:focus-visible {
     display: grid;
   }
 
+  /* Tablets keep the 搜索 button; it opens the menu with the cursor in its search box. */
   .search-panel {
-    display: none;
-  }
-
-  .search-entry {
     display: none;
   }
 
@@ -984,7 +982,8 @@ a.philippines-city-link:focus-visible {
   .site-header {
     min-height: 64px;
     padding-inline: 12px;
-    grid-template-columns: minmax(0, 1fr) 42px;
+    /* Room for the fixed search and menu buttons on the right. */
+    grid-template-columns: minmax(0, 1fr) 92px;
     justify-content: stretch;
     gap: 0.55rem;
     max-width: 100vw;
@@ -1023,6 +1022,30 @@ a.philippines-city-link:focus-visible {
     width: 17px;
     height: 17px;
     font-size: 17px;
+  }
+
+  /* Phones: search is one tap away on every page, next to the menu button. */
+  .menu-search {
+    position: fixed;
+    top: 11px;
+    right: 62px;
+    z-index: 90;
+    width: 42px;
+    height: 42px;
+    display: inline-grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid #f0cda5;
+    border-radius: 8px;
+    background: #fff7ee;
+    color: #3a2819;
+    cursor: pointer;
+  }
+
+  .menu-search mat-icon {
+    width: 24px;
+    height: 24px;
+    font-size: 24px;
   }
 
   .menu-toggle {
@@ -1134,9 +1157,17 @@ a.philippines-city-link:focus-visible {
   }
 }
 
-/* Narrow phones: only the first tagline line fits beside the logo. */
-@media (max-width: 355px) {
+/* Phones (2026-12-01): with the search button beside the menu button, only the first
+   tagline line fits beside the logo. */
+@media (max-width: 430px) {
   .brand-tagline span:last-child {
     display: none;
+  }
+}
+
+@media (max-width: 370px) {
+  .brand-logo {
+    width: 116px;
+    height: 33px;
   }
 }
