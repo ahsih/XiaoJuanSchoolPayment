@@ -116,6 +116,12 @@ export class SchoolComparePageComponent implements OnInit {
   trackCity(_index: number, group: { city: string }): string { return group.city; }
   trackSchool(_index: number, school: CompareSchool): string { return school.id; }
 
+  /**
+   * A Sunday as the date box's step base: `step="7"` counts from `min`, and without it from 1970-01-01, a
+   * Thursday, so the browser's picker offered only Thursdays. Same value as the school pages' quote boxes.
+   */
+  readonly sundayDateMinimum = '2020-01-05';
+
   get compareImageData(): QuoteImageCardData {
     const sheet = this.sheet;
     const { weeks, startDate } = this.comparison.conditions;

@@ -67,7 +67,7 @@
         </select>
       </label>
       <label>入学日期（周日）
-        <input #startInput type="date" step="7" [ngModel]="comparison.conditions.startDate" (ngModelChange)="setStartDate($event, startInput)" />
+        <input #startInput type="date" [min]="sundayDateMinimum" step="7" title="请选择周日" aria-label="入学日期（仅限周日）" [ngModel]="comparison.conditions.startDate" (ngModelChange)="setStartDate($event, startInput)" />
         <small>{{ endDateText }}</small>
       </label>
     </div>
