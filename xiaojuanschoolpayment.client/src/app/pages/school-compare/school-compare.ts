@@ -170,7 +170,7 @@ function parseDate(value: string): Date | null {
 }
 
 export class SchoolPriceComparison {
-  readonly maxSchools = 3;
+  readonly maxSchools = 10;
   readonly minSchools = 2;
   readonly weekOptions = Array.from({ length: WEEK_LIMIT }, (_, index) => index + 1);
   readonly selections: CompareSelection[] = [];
@@ -344,7 +344,7 @@ export class SchoolPriceComparison {
 
     const rows: PlanCompareRow[] = [
       { label: '课程', style: 'text', values: results.map(result => result.courseName) },
-      { label: '每日课程', style: 'detail', values: results.map(result => result.courseSchedule) },
+      { label: '课程安排', style: 'detail', values: results.map(result => result.courseSchedule) },
       { label: '住宿', style: 'text', values: results.map(result => result.roomName) },
       { label: '课程费', style: 'money', values: results.map((result, index) => money(result.tuition, schools[index].schoolCurrency)) },
       { label: '住宿费', style: 'money', values: results.map((result, index) => money(result.accommodation, schools[index].schoolCurrency)) },
@@ -379,7 +379,7 @@ export class SchoolPriceComparison {
     const region = cities.length === 1 ? cities[0] : countries.length === 1 ? countries[0] : '';
     const notes = [
       '学校费用与到校学杂费分开支付；到校学杂费在到校后当地缴纳，不含接机和可退押金。',
-      '各校课程、优惠和学杂费按各自学校的最新规则计算；每日课程节数和班型不同，请结合课程内容比较。',
+      '各校课程、优惠和学杂费按各自学校的最新规则计算；各校课程安排和班型不同，请结合课程内容比较。',
       ...(results.some(result => result.surcharge > 0) ? ['旺季附加费按各校规定按周计收，课程与住宿重叠周只计一次，不参与折扣。'] : []),
       ...[...new Set(results.flatMap(result => result.notes))],
       this.rateNote,
@@ -389,11 +389,15 @@ export class SchoolPriceComparison {
     return {
       heading: `${region}学校对比报价`,
       conditions: `相同条件：${[goalLabel, bedsLabel, `${this.conditions.weeks}周`, `${slash(this.conditions.startDate)}入学`].filter(Boolean).join(' · ')}`,
-      plans: results.map((result, index) => ({
-        tag: schools[index].tag,
-        title: schools[index].location,
-        ...(result.error ? { error: result.error } : {}),
-      })),
+      plans: results.map((result, index) => {
+        // The school fee in the currency the 学校费用差价 row compares in: the shared school currency, else renminbi.
+        const sortValue = sameCurrency ? result.schoolTotal : this.toCny(result.schoolTotal, schools[index].schoolCurrency);
+        return {
+          tag: schools[index].tag,
+          title: schools[index].location,
+          ...(result.error ? { error: result.error } : Number.isFinite(sortValue) ? { sortValue } : {}),
+        };
+      }),
       rows,
       notes,
     };

@@ -128,7 +128,56 @@
   <section class="compare-card" aria-labelledby="compare-result-title">
     <h2 id="compare-result-title"><span class="step">4</span>{{ sheet.heading }}</h2>
     <p class="conditions-line">{{ sheet.conditions }}</p>
-    <app-plan-compare-table [sheet]="sheet"></app-plan-compare-table>
+    <!-- Seven to ten schools: a ranked list, one line per school, each opening to its full fee rows. -->
+    <ng-container *ngIf="sheet.plans.length > 6; else compareTable">
+      <p class="scroll-hint"><mat-icon>format_list_numbered</mat-icon>共 {{ sheet.plans.length }} 所学校，按学校费用从低到高排列，点开可看各校费用明细</p>
+      <div class="rank-list">
+        <div class="rank-head" aria-hidden="true"><span>学校</span><span>课程 · 课程安排 · 住宿</span><span>学校费用合计</span><span>到校学杂费</span></div>
+        <details class="rank-row" *ngFor="let entry of summaries; trackBy: trackSummary">
+          <summary>
+            <span class="rank-school">
+              <b class="rank-no" *ngIf="entry.rank">{{ entry.rank }}</b>
+              <span class="tag">{{ entry.tag }}</span>
+              <small>{{ entry.title }}</small>
+            </span>
+            <span class="rank-plan">
+              <ng-container *ngIf="!entry.error; else rankError">
+                <strong>{{ entry.texts[0] }}</strong>
+                <small *ngFor="let line of entry.texts.slice(1)">{{ line }}</small>
+              </ng-container>
+              <ng-template #rankError><em class="rank-error">{{ entry.error }}</em></ng-template>
+            </span>
+            <span class="rank-total" [attr.data-label]="'学校费用合计'">
+              <ng-container *ngIf="!entry.error; else rankMissing">
+                <strong>{{ entry.total.value }}</strong>
+                <small>{{ entry.total.sub }}</small>
+                <em *ngIf="entry.diff">{{ entry.diff }}</em>
+              </ng-container>
+            </span>
+            <span class="rank-local" [attr.data-label]="'到校学杂费'">
+              <ng-container *ngIf="!entry.error; else rankMissing">
+                <strong>{{ entry.local.value }}</strong>
+                <small>{{ entry.local.sub }}</small>
+              </ng-container>
+            </span>
+            <mat-icon class="rank-toggle" aria-hidden="true">expand_more</mat-icon>
+          </summary>
+          <dl class="rank-detail" *ngIf="!entry.error">
+            <div *ngFor="let row of entry.rows" [ngClass]="'rank-detail--' + row.style">
+              <dt>{{ row.label }}</dt>
+              <dd>{{ row.value }}<small *ngIf="row.sub">{{ row.sub }}</small></dd>
+            </div>
+          </dl>
+        </details>
+      </div>
+      <ul class="rank-notes"><li *ngFor="let note of sheet.notes">{{ note }}</li></ul>
+    </ng-container>
+    <ng-template #rankMissing><span class="rank-missing">—</span></ng-template>
+    <ng-template #compareTable>
+      <!-- Four to six schools: each column keeps a readable width and the table scrolls sideways under a fixed label column. -->
+      <p class="scroll-hint" *ngIf="sheet.plans.length > 3"><mat-icon>swipe</mat-icon>共 {{ sheet.plans.length }} 所学校，表格可左右滑动查看</p>
+      <app-plan-compare-table [sheet]="sheet" [class.many-schools]="sheet.plans.length > 3" [style.--school-count]="sheet.plans.length"></app-plan-compare-table>
+    </ng-template>
     <div class="compare-actions">
       <app-quote-image-download-button [quote]="compareImageData" [disabled]="!comparison.ready" label="保存对比图片" buttonClass="primary-action"></app-quote-image-download-button>
       <a class="secondary-action" routerLink="/about-sida/contact"><mat-icon>headset_mic</mat-icon>请顾问核对报价</a>

@@ -162,7 +162,12 @@ describe('Cross-school price comparison', () => {
     expect(comparison.sheet.heading).toBe('碧瑶学校对比报价');
     comparison.toggleSchool('cg-banilad');
     expect(comparison.sheet.heading).toBe('菲律宾学校对比报价');
-    expect(comparison.canToggle('ev')).toBeFalse();
+    // Up to ten schools (user decision 2026-12-01); the eleventh cannot be added until one is removed.
+    const more = ['ev', 'cpils', 'cpi', 'cia', 'ibreeze', 'cg-sparta', 'la-mer'];
+    for (const id of more) comparison.toggleSchool(id);
+    expect(comparison.selections.length).toBe(10);
+    expect(comparison.canToggle('glc')).toBeFalse();
+    for (const id of more) comparison.toggleSchool(id);
     comparison.setGoal('toeic');
     expect(comparison.selections[1].courseNote).toContain('MONOL主校区没有单独的托业课程，已选最接近的');
     comparison.toggleSchool('pines');

@@ -29,7 +29,8 @@ import {
   withoutExchangeNote,
   wrapCanvasText,
 } from './quote-image-detailed-renderer';
-import { drawPlanCompareImage, planCompareImageHeight } from './plan-compare/plan-compare-image-renderer';
+import { drawPlanCompareImage, PLAN_COMPARE_MAX_COLUMNS, planCompareImageHeight } from './plan-compare/plan-compare-image-renderer';
+import { drawPlanCompareListImage, planCompareListImageHeight } from './plan-compare/plan-compare-list-renderer';
 import { planCompareReady } from './plan-compare/plan-compare-sheet';
 import { drawUkQuoteImage, ukQuoteImageHeight } from './uk-quote/uk-quote-image-renderer';
 import { drawUkQuoteImage as drawUkQuoteImageV2, ukQuoteImageHeight as ukQuoteImageHeightV2 } from './uk-quote-v2/uk-quote-image-renderer';
@@ -537,8 +538,10 @@ export class QuoteImageDownloadButtonComponent implements OnInit, OnDestroy {
       throw new Error('Canvas is not available');
     }
 
+    // More plans than fit side by side (the cross-school comparison with four to six schools) use the list image.
+    const compareList = !!compareSheet && compareSheet.plans.length > PLAN_COMPARE_MAX_COLUMNS;
     const height = compareSheet
-      ? planCompareImageHeight(context, compareSheet, this.quote)
+      ? (compareList ? planCompareListImageHeight : planCompareImageHeight)(context, compareSheet, this.quote)
       : ukSheet
         ? ukQuoteImageHeight(context, ukSheet)
       : ukSheetV2
@@ -560,7 +563,8 @@ export class QuoteImageDownloadButtonComponent implements OnInit, OnDestroy {
           context.imageSmoothingEnabled = true;
           context.imageSmoothingQuality = 'high';
           if (compareSheet) {
-            drawPlanCompareImage<HTMLImageElement>(context, this.quote, compareSheet, { logo, hero, contactQr }, width, height);
+            if (compareList) drawPlanCompareListImage<HTMLImageElement>(context, this.quote, compareSheet, { logo, hero, contactQr }, width, height);
+            else drawPlanCompareImage<HTMLImageElement>(context, this.quote, compareSheet, { logo, hero, contactQr }, width, height);
           } else if (ukSheet) {
             drawUkQuoteImage<HTMLImageElement>(context, ukSheet, { logo, qr: ukQr }, height);
           } else if (ukSheetV2) {

@@ -250,6 +250,307 @@ input {
   color: #f25518;
 }
 
+/*
+ * Four to six schools: the shared table (also used by the school pages' 方案对比, which stay as they are) keeps
+ * about 190px per school and scrolls sideways; its label column stays in place.
+ */
+.many-schools ::ng-deep .pc-table {
+  min-width: calc(120px + var(--school-count, 4) * 190px);
+}
+
+.many-schools ::ng-deep .pc-table .pc-label,
+.many-schools ::ng-deep .pc-table tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #fff;
+  box-shadow: 1px 0 0 #e6ece9;
+}
+
+.many-schools ::ng-deep .pc-table thead .pc-label {
+  background: #f3f6f4;
+}
+
+.many-schools ::ng-deep .pc-table .pc-total th {
+  background: #fff6f0;
+}
+
+.scroll-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.scroll-hint mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+  color: #f25518;
+}
+
+@media (max-width: 640px) {
+  /* Phones put each row label on its own line above the values; the values scroll sideways, the label stays left. */
+  .many-schools ::ng-deep .pc-wrap {
+    overflow-x: auto;
+  }
+
+  .many-schools ::ng-deep .pc-table {
+    min-width: calc(var(--school-count, 4) * 150px);
+  }
+
+  .many-schools ::ng-deep .pc-table tbody th {
+    justify-self: start;
+    box-shadow: none;
+    background: #f7faf8;
+  }
+}
+
+/* Seven to ten schools: a ranked list, cheapest school fee first; each line opens to that school's fee rows. */
+.rank-list {
+  border: 1px solid #dce7e1;
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.rank-head,
+.rank-row > summary {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.1fr) minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 0.9fr) 24px;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 14px;
+}
+
+.rank-head {
+  background: #f3f6f4;
+  color: #06422e;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.rank-head::after {
+  content: '';
+}
+
+.rank-row {
+  border-top: 1px solid #e6ece9;
+}
+
+.rank-row:nth-child(odd) {
+  background: #fbfcfc;
+}
+
+.rank-row > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.rank-row > summary::-webkit-details-marker {
+  display: none;
+}
+
+.rank-school {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.rank-school small {
+  flex-basis: 100%;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.rank-no {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #06422e;
+  color: #fff;
+  font-size: 12px;
+}
+
+.rank-plan,
+.rank-total,
+.rank-local {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rank-plan strong {
+  color: #14233e;
+  font-size: 14px;
+}
+
+.rank-plan small,
+.rank-total small,
+.rank-local small {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.rank-total strong {
+  color: #f25518;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.rank-total em {
+  color: #c2410c;
+  font-size: 12.5px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.rank-local strong {
+  color: #14233e;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.rank-error {
+  color: #b42318;
+  font-size: 13px;
+  font-style: normal;
+}
+
+.rank-missing {
+  color: #94a3b8;
+}
+
+.rank-toggle {
+  color: #06422e;
+  transition: transform 0.15s ease;
+}
+
+.rank-row[open] .rank-toggle {
+  transform: rotate(180deg);
+}
+
+.rank-detail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 24px;
+  margin: 0;
+  padding: 4px 14px 14px;
+}
+
+.rank-detail > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px;
+  padding: 7px 0;
+  border-top: 1px dashed #e6ece9;
+}
+
+.rank-detail--text,
+.rank-detail--detail {
+  grid-column: 1 / -1;
+}
+
+.rank-detail dt {
+  color: #06422e;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.rank-detail dd {
+  margin: 0;
+  color: #14233e;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.rank-detail dd small {
+  display: block;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.rank-detail--detail dd {
+  color: #64748b;
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.rank-detail--total dd {
+  color: #f25518;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.rank-notes {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: #64748b;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+@media (max-width: 640px) {
+  .rank-head {
+    display: none;
+  }
+
+  /* Each school: name on top, course and room under it, then the two amounts side by side. */
+  .rank-row > summary {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 22px;
+    gap: 6px 10px;
+    padding: 10px 12px;
+  }
+
+  .rank-school {
+    grid-column: 1 / 3;
+    grid-row: 1;
+  }
+
+  .rank-plan {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .rank-total {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .rank-local {
+    grid-column: 2 / -1;
+    grid-row: 3;
+  }
+
+  .rank-toggle {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .rank-total::before,
+  .rank-local::before {
+    content: attr(data-label);
+    color: #06422e;
+    font-size: 11.5px;
+    font-weight: 800;
+  }
+
+  .rank-detail {
+    grid-template-columns: 1fr;
+    padding: 0 12px 12px;
+  }
+
+  .rank-detail > div {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+}
+
 .school-plans {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
