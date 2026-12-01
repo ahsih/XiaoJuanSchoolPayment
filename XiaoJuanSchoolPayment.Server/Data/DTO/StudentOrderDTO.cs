@@ -140,5 +140,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public required string Month { get; set; }
     public IList<PerformanceRowDTO> Consultants { get; set; } = new List<PerformanceRowDTO>();
     public IList<PerformanceRowDTO> Assistants { get; set; } = new List<PerformanceRowDTO>();
+    /// <summary>Orders whose course starts in the month (本月入学).</summary>
+    public IList<PerformanceRowDTO> EntryConsultants { get; set; } = new List<PerformanceRowDTO>();
+    public IList<PerformanceRowDTO> EntryAssistants { get; set; } = new List<PerformanceRowDTO>();
   }
 }

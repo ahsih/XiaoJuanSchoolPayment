@@ -330,7 +330,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (package == null) return "请填写套餐名称。";
       var courseType = partner == "11 Talk" ? Clean(request.CourseType) : null;
       if (partner == "11 Talk" && courseType is not ("固定课程" or "自由预约")) return "11 Talk 订单请选择课程类型：固定课程或自由预约。";
-      if (request.LessonMinutes is not (25 or 50)) return "课时长度只能是 25 或 50 分钟。";
+      // 25 and 50 minutes are the usual lengths (and have floor prices); 11 Talk also sells 40-minute lessons.
+      if (request.LessonMinutes is < 10 or > 120) return "每节时长请填 10 到 120 分钟。";
       if (request.Months < 1) return "购买月数至少 1 个月。";
       if (request.LessonsPurchased < 1) return "请填写购买节数。";
       if (request.DealAmount <= 0) return "请填写成交金额。";

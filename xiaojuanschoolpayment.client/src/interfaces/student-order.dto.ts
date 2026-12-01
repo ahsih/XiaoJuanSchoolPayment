@@ -124,6 +124,9 @@ export interface PerformanceBoardDTO {
   month: string;
   consultants: PerformanceRowDTO[];
   assistants: PerformanceRowDTO[];
+  /** 本月入学: orders whose course starts in the month. */
+  entryConsultants: PerformanceRowDTO[];
+  entryAssistants: PerformanceRowDTO[];
 }
 
 export const ONLINE_PARTNERS = ['思达启航', '11 Talk', 'CPILS'] as const;

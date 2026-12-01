@@ -73,7 +73,7 @@
         </select>
       </label>
       <label>每节时长
-        <select [(ngModel)]="draft.lessonMinutes" (ngModelChange)="changed()"><option [ngValue]="25">25 分钟</option><option [ngValue]="50">50 分钟</option></select>
+        <select [(ngModel)]="draft.lessonMinutes" (ngModelChange)="changed()"><option [ngValue]="25">25 分钟</option><option [ngValue]="40">40 分钟</option><option [ngValue]="50">50 分钟</option></select>
       </label>
       <label>购买月数<input type="number" min="1" [(ngModel)]="draft.months" (ngModelChange)="recalculate()" /></label>
       <label>每月节数<input type="number" min="0" [(ngModel)]="draft.lessonsPerMonth" (ngModelChange)="recalculate()" /></label>

@@ -18,7 +18,7 @@ export class AdminPerformanceComponent implements OnInit {
   private readonly finance = inject(FinanceService);
   month = currentMonth();
   board: PerformanceBoardDTO | null = null;
-  groups: { title: string; icon: string; rows: PerformanceRowDTO[] }[] = [];
+  groups: { title: string; icon: string; rows: PerformanceRowDTO[]; dealsLabel: string }[] = [];
   loading = true;
   error = '';
 
@@ -34,8 +34,10 @@ export class AdminPerformanceComponent implements OnInit {
       next: (board) => {
         this.board = board;
         this.groups = [
-          { title: '主顾问', icon: 'emoji_events', rows: board.consultants },
-          { title: '助理顾问', icon: 'support_agent', rows: board.assistants },
+          { title: '主顾问 · 本月成交', icon: 'emoji_events', rows: board.consultants, dealsLabel: '成交单数' },
+          { title: '助理顾问 · 本月成交', icon: 'support_agent', rows: board.assistants, dealsLabel: '成交单数' },
+          { title: '主顾问 · 本月入学', icon: 'flight_land', rows: board.entryConsultants, dealsLabel: '订单数' },
+          { title: '助理顾问 · 本月入学', icon: 'flight_land', rows: board.entryAssistants, dealsLabel: '订单数' },
         ];
         this.loading = false;
       },

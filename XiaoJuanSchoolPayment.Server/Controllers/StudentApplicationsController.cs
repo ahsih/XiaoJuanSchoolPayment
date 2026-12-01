@@ -1188,7 +1188,6 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
       if (order.ReferrerProfileId is Guid referrerId)
       {
-        if (referrerId == application.StudentProfileId) return "推荐人不能是学生本人。";
         var referrer = await _context.StudentProfiles.AsNoTracking().FirstOrDefaultAsync(x => x.Id == referrerId, cancellationToken);
         if (referrer == null) return "找不到所选推荐人。";
         application.ReferrerProfileId = referrerId;

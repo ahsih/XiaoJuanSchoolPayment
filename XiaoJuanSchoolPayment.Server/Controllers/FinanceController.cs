@@ -93,27 +93,41 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         .Select(g => new { ApplicationId = g.Key, First = g.Min(x => x.PaidAt) })
         .ToListAsync(cancellationToken);
       var dealIds = firstPayments.Where(x => x.First >= from && x.First < to).Select(x => x.ApplicationId).ToList();
-      var deals = await _context.StudentApplications.AsNoTracking()
-        .Where(x => dealIds.Contains(x.Id) && x.Status != "已取消")
-        .Select(x => new { x.ConsultantUserId, x.AssistantUserId, x.CoursePlansJson })
-        .ToListAsync(cancellationToken);
-
-      var measured = deals.Select(x =>
-      {
-        var plans = Plans(x.CoursePlansJson);
-        var people = Math.Max(1, plans.Select(plan => plan.ParticipantKey).Distinct().Count());
-        var weeks = plans.Sum(plan => plan.Weeks ?? 0);
-        return (x.ConsultantUserId, x.AssistantUserId, people, weeks);
-      }).ToList();
+      var deals = await MeasureAsync(_context.StudentApplications.Where(x => dealIds.Contains(x.Id)), cancellationToken);
+      // 本月入学 (finance practice): orders whose course starts this month, reported beside the deals.
+      var entries = await MeasureAsync(_context.StudentApplications.Where(x => x.StartDate >= from && x.StartDate < to), cancellationToken);
 
       return Ok(new PerformanceBoardDTO
       {
         Month = from.ToString("yyyy-MM"),
-        Consultants = await RankAsync(measured.GroupBy(x => x.ConsultantUserId).Select(g => (g.Key, g.Count(), g.Sum(x => x.people), g.Sum(x => x.weeks)))),
-        Assistants = await RankAsync(measured.Where(x => x.AssistantUserId != null).GroupBy(x => x.AssistantUserId)
-          .Select(g => (g.Key, g.Count(), g.Sum(x => x.people), g.Sum(x => x.weeks)))),
+        Consultants = await RankAsync(ByConsultant(deals)),
+        Assistants = await RankAsync(ByAssistant(deals)),
+        EntryConsultants = await RankAsync(ByConsultant(entries)),
+        EntryAssistants = await RankAsync(ByAssistant(entries)),
       });
     }
+
+    private async Task<List<(string? ConsultantUserId, string? AssistantUserId, int People, int Weeks)>> MeasureAsync(
+      IQueryable<StudentApplication> orders, CancellationToken cancellationToken)
+    {
+      var rows = await orders.AsNoTracking().Where(x => x.Status != "已取消")
+        .Select(x => new { x.ConsultantUserId, x.AssistantUserId, x.CoursePlansJson })
+        .ToListAsync(cancellationToken);
+      return rows.Select(x =>
+      {
+        var plans = Plans(x.CoursePlansJson);
+        var people = Math.Max(1, plans.Select(plan => plan.ParticipantKey).Distinct().Count());
+        return (x.ConsultantUserId, x.AssistantUserId, people, plans.Sum(plan => plan.Weeks ?? 0));
+      }).ToList();
+    }
+
+    private static IEnumerable<(string? UserId, int Deals, int People, int Weeks)> ByConsultant(
+      IEnumerable<(string? ConsultantUserId, string? AssistantUserId, int People, int Weeks)> rows) =>
+      rows.GroupBy(x => x.ConsultantUserId).Select(g => (g.Key, g.Count(), g.Sum(x => x.People), g.Sum(x => x.Weeks)));
+
+    private static IEnumerable<(string? UserId, int Deals, int People, int Weeks)> ByAssistant(
+      IEnumerable<(string? ConsultantUserId, string? AssistantUserId, int People, int Weeks)> rows) =>
+      rows.Where(x => x.AssistantUserId != null).GroupBy(x => x.AssistantUserId).Select(g => (g.Key, g.Count(), g.Sum(x => x.People), g.Sum(x => x.Weeks)));
 
     private async Task<IList<PerformanceRowDTO>> RankAsync(IEnumerable<(string? UserId, int Deals, int People, int Weeks)> groups)
     {
@@ -124,7 +138,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         var name = user == null ? (group.UserId == null ? "未关联顾问" : "已删除账号") : $"{user.FirstName} {user.LastName}".Trim();
         rows.Add(new PerformanceRowDTO { UserId = group.UserId, Name = string.IsNullOrWhiteSpace(name) ? user!.Email ?? "员工" : name, Deals = group.Deals, People = group.People, Weeks = group.Weeks });
       }
-      var ordered = rows.OrderByDescending(x => x.People).ThenByDescending(x => x.Weeks).ToList();
+      // Ranked by weeks first, then people (the finance spreadsheet's order).
+      var ordered = rows.OrderByDescending(x => x.Weeks).ThenByDescending(x => x.People).ToList();
       for (var i = 0; i < ordered.Count; i++)
       {
         var same = i > 0 && ordered[i].People == ordered[i - 1].People && ordered[i].Weeks == ordered[i - 1].Weeks;
