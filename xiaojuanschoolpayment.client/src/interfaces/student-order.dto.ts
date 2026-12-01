@@ -366,6 +366,7 @@ export interface AnomalyDTO {
   studentName?: string;
   online: boolean;
   message: string;
+  importedIssueId?: string;
 }
 
 export interface FinanceOverviewDTO {

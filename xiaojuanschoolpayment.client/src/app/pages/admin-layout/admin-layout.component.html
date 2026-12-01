@@ -75,6 +75,10 @@
           <mat-icon>savings</mat-icon>
           <span>余额与支出</span>
         </a>
+        <a *ngIf="isAdmin" routerLink="/admin/finance-import" routerLinkActive="active">
+          <mat-icon>upload_file</mat-icon>
+          <span>导入财务总表</span>
+        </a>
         <a *ngIf="isPublisher" routerLink="/admin/finance-rules" routerLinkActive="active">
           <mat-icon>rule</mat-icon>
           <span>规则表</span>

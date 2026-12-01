@@ -100,6 +100,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? StudentName { get; set; }
     public bool Online { get; set; }
     public required string Message { get; set; }
+    /// <summary>An imported 问题明细 item 管理 can mark handled.</summary>
+    public Guid? ImportedIssueId { get; set; }
   }
 
   public class OverviewAmountDTO

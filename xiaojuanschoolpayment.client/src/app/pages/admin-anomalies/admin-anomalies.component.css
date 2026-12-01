@@ -9,3 +9,4 @@
 .items a { color: #006b4f; font-weight: 800; text-decoration: none; }
 .items strong { margin-right: 8px; }
 @media (max-width: 640px) { .items li { grid-template-columns: 1fr; gap: 3px; } }
+button.small { margin-left: 8px; padding: 3px 9px; font-size: 12px; }

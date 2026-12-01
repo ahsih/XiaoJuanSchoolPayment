@@ -1236,6 +1236,13 @@ const routes: Routes = [
           ),
       },
       {
+        path: 'finance-import',
+        data: { roles: ['admin'] },
+        canActivate: [RoleGuard],
+        loadComponent: () =>
+          import('./pages/admin-finance-import/admin-finance-import.component').then((m) => m.AdminFinanceImportComponent),
+      },
+      {
         path: 'anomalies',
         loadComponent: () =>
           import('./pages/admin-anomalies/admin-anomalies.component').then((m) => m.AdminAnomaliesComponent),

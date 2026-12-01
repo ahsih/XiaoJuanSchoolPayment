@@ -1,0 +1,8 @@
+.card h2 small { margin-left: 6px; color: #697782; font-size: 13px; font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.sub { margin: 8px 0; color: #4b5b66; font-size: 13px; line-height: 1.6; }
+.sub a { color: #006b4f; font-weight: 700; }
+.warnings { margin: 8px 0 0; padding-left: 18px; color: #7a4a00; font-size: 13px; }
+.conflict, .save-error { margin: 10px 0 0; color: #b42318; font-weight: 700; }
+.map td select { width: 100%; max-width: 420px; }
+.map td:first-child { font-weight: 600; }

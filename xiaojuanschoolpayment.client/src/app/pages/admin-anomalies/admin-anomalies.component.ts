@@ -25,6 +25,17 @@ export class AdminAnomaliesComponent implements OnInit {
   loading = true;
   error = '';
 
+  resolve(item: AnomalyDTO): void {
+    if (!item.importedIssueId || !window.confirm('这条财务总表遗留问题已经处理好了吗？')) return;
+    this.finance.resolveImportedIssue(item.importedIssueId).subscribe({
+      next: () => {
+        this.items = this.items.filter((x) => x !== item);
+        this.groups = this.groups.map((g) => ({ ...g, items: g.items.filter((x) => x !== item) })).filter((g) => g.items.length);
+      },
+      error: () => window.alert('操作失败，请稍后重试。'),
+    });
+  }
+
   ngOnInit(): void {
     this.finance.anomalies().subscribe({
       next: (items) => {

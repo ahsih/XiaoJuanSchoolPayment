@@ -40,6 +40,7 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<FinanceBalance> FinanceBalances { get; set; }
     public DbSet<FinanceBalanceUse> FinanceBalanceUses { get; set; }
     public DbSet<CompanyExpense> CompanyExpenses { get; set; }
+    public DbSet<ImportedIssue> ImportedIssues { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

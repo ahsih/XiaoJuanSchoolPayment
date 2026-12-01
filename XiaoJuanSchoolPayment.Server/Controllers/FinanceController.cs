@@ -88,8 +88,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     {
       if (!TryMonth(month, out var from)) return BadRequest("月份格式应为 2026-12。");
       var to = from.AddMonths(1);
+      // Imported payments without a date sit on a placeholder date, so they are left out until their date is filled in.
       var firstPayments = await _context.StudentPayments.AsNoTracking()
-        .Where(x => x.ReviewStatus == "Confirmed")
+        .Where(x => x.ReviewStatus == "Confirmed" && !_context.LedgerEntries.Any(l => l.StudentPaymentId == x.Id && l.Note != null
+          && l.Note.StartsWith(Services.Finance.SpreadsheetImport.DateMissing)))
         .GroupBy(x => x.StudentApplicationId)
         .Select(g => new { ApplicationId = g.Key, First = g.Min(x => x.PaidAt) })
         .ToListAsync(cancellationToken);

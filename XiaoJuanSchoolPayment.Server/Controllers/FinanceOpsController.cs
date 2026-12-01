@@ -278,7 +278,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         {
           Add("外币收款缺人民币", order.Id, order.OrderNumber, name, $"{ChangeLog.Money(payment.Amount, payment.CurrencyCode)} 没有实际到账人民币", managerOnly: true);
         }
-        foreach (var payment in paid.Where(x => x.CnyActual == null && x.FinanceBalanceId == null && x.CurrencyCode != "CNY"))
+        foreach (var payment in paid.Where(x => x.CnyActual == null && x.FinanceBalanceId == null))
         {
           Add("学校付款暂估", order.Id, order.OrderNumber, name, $"{payment.Stage} {ChangeLog.Money(payment.Amount, payment.CurrencyCode)} 还是暂估 ¥{payment.CnyEstimate:#,0.##}，实际扣款待补", managerOnly: true);
         }
@@ -316,6 +316,23 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
       if (seesAll)
       {
+        var undated = await _context.LedgerEntries.AsNoTracking().Where(x => x.Note != null && x.Note.StartsWith(SpreadsheetImport.DateMissing))
+          .Select(x => new { x.Number, x.StudentApplicationId, x.OnlineOrderId, x.EntryType, x.CnyAmount, x.Date }).ToListAsync(cancellationToken);
+        foreach (var row in undated)
+        {
+          list.Add(new AnomalyDTO { Type = "流水缺日期", OrderId = row.StudentApplicationId ?? row.OnlineOrderId, Online = row.OnlineOrderId != null,
+            Message = $"{row.Number} {row.EntryType} ¥{row.CnyAmount:#,0.##} 没有日期，暂放在 {row.Date:yyyy-MM-dd}" });
+        }
+        var imported = await _context.ImportedIssues.AsNoTracking().Where(x => !x.Resolved).OrderBy(x => x.IssueType).ToListAsync(cancellationToken);
+        foreach (var issue in imported)
+        {
+          list.Add(new AnomalyDTO
+          {
+            Type = $"财务总表 · {issue.IssueType}", OrderId = issue.StudentApplicationId ?? issue.OnlineOrderId, Online = issue.OnlineOrderId != null,
+            StudentName = issue.StudentName, ImportedIssueId = issue.Id,
+            Message = string.Join("；", new[] { issue.Reference, issue.Suggestion, issue.Status, issue.Note }.Where(x => !string.IsNullOrWhiteSpace(x))),
+          });
+        }
         var rules = new RuleBook(await _context.FinanceRules.AsNoTracking().ToListAsync(cancellationToken));
         var (_, issues) = await CommissionEngine.ComputeAsync(_context, rules, cancellationToken);
         foreach (var issue in issues)
@@ -336,8 +353,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var to = from.AddMonths(1);
       var result = new FinanceOverviewDTO { Month = target };
 
-      // Cash flow: what actually moved in the month (balance offsets are not cash).
-      var cash = await _context.LedgerEntries.AsNoTracking().Where(x => x.Date >= from && x.Date < to)
+      // Cash flow: what actually moved in the month (balance offsets are not cash). Imported rows without a date sit on a
+      // placeholder date, so they stay out until their date is filled in.
+      var cash = await _context.LedgerEntries.AsNoTracking()
+        .Where(x => x.Date >= from && x.Date < to && (x.Note == null || !x.Note.StartsWith(SpreadsheetImport.DateMissing)))
         .GroupBy(x => x.EntryType).Select(g => new { Type = g.Key, Total = g.Sum(x => x.CnyAmount) }).ToListAsync(cancellationToken);
       result.CashIn = cash.Where(x => !OutTypes.Contains(x.Type)).Sum(x => x.Total);
       result.CashOut = cash.Where(x => OutTypes.Contains(x.Type)).Sum(x => x.Total);
@@ -351,6 +370,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         .Select(x => new { x.StudentPaymentId, x.OnlineOrderPaymentId, x.CnyAmount }).ToListAsync(cancellationToken);
       var offlineCny = ledgerCny.Where(x => x.StudentPaymentId != null).ToDictionary(x => x.StudentPaymentId!.Value, x => x.CnyAmount);
       var onlineCny = ledgerCny.Where(x => x.OnlineOrderPaymentId != null).ToDictionary(x => x.OnlineOrderPaymentId!.Value, x => x.CnyAmount);
+      var refunds = (await _context.LedgerEntries.AsNoTracking().Where(x => x.EntryType == "学生退款").Select(x => new { x.StudentApplicationId, x.OnlineOrderId, x.CnyAmount }).ToListAsync(cancellationToken))
+        .GroupBy(x => x.StudentApplicationId ?? x.OnlineOrderId ?? Guid.Empty).ToDictionary(g => g.Key, g => g.Sum(x => x.CnyAmount));
 
       var starters = await _context.StudentApplications.AsNoTracking().Include(x => x.Payments).AsSplitQuery()
         .Where(x => x.Status != "已取消" && x.StartDate >= from && x.StartDate < to).ToListAsync(cancellationToken);
@@ -360,7 +381,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       foreach (var order in starters)
       {
         var received = order.Payments.Where(x => x.ReviewStatus == "Confirmed")
-          .Sum(x => offlineCny.TryGetValue(x.Id, out var cny) ? cny : x.CurrencyCode.Equals("CNY", StringComparison.OrdinalIgnoreCase) ? x.Amount : 0);
+          .Sum(x => offlineCny.TryGetValue(x.Id, out var cny) ? cny : x.CurrencyCode.Equals("CNY", StringComparison.OrdinalIgnoreCase) ? x.Amount : 0)
+          - refunds.GetValueOrDefault(order.Id);
         var payments = school.GetValueOrDefault(order.Id) ?? new List<SchoolPayment>();
         var schoolCost = payments.Sum(x => x.CnyActual ?? x.CnyEstimate);
         var commission = commissionByOrder.GetValueOrDefault(order.Id);
@@ -384,6 +406,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           if (fullyPaid == null && received >= order.DealAmount) fullyPaid = payment.PaidAt;
         }
         if (fullyPaid == null || fullyPaid < from || fullyPaid >= to) continue;
+        received -= refunds.GetValueOrDefault(order.Id);
         decimal cost = 0;
         if (order.Partner != "思达启航" && !order.IsAgency)
         {

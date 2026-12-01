@@ -173,6 +173,10 @@ export class FinanceService {
     return this.http.put<void>(`/finance/school-bill/${applicationId}`, { amount, currencyCode }, { headers: this.authHeaders() });
   }
 
+  resolveImportedIssue(id: string): Observable<void> {
+    return this.http.post<void>(`/finance/imported-issues/${id}/resolve`, {}, { headers: this.authHeaders() });
+  }
+
   anomalies(): Observable<AnomalyDTO[]> {
     return this.http.get<AnomalyDTO[]>('/finance/anomalies', { headers: this.authHeaders() });
   }

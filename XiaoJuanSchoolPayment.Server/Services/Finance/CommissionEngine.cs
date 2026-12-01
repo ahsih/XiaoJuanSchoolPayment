@@ -59,12 +59,18 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
       var offlineCny = ledger.Where(x => x.StudentPaymentId != null).ToDictionary(x => x.StudentPaymentId!.Value, x => x.CnyAmount);
       var onlineCny = ledger.Where(x => x.OnlineOrderPaymentId != null).ToDictionary(x => x.OnlineOrderPaymentId!.Value, x => x.CnyAmount);
 
-      await OfflineAsync(context, rules, offlineCny, items, issues, cancellationToken);
-      await OnlineAsync(context, rules, onlineCny, items, issues, cancellationToken);
+      // Refunds (学生退款 ledger rows, e.g. imported from the spreadsheet) reduce what the student paid.
+      var refunds = await context.LedgerEntries.AsNoTracking().Where(x => x.EntryType == "学生退款")
+        .Select(x => new { x.StudentApplicationId, x.OnlineOrderId, x.CnyAmount }).ToListAsync(cancellationToken);
+      var offlineRefunds = refunds.Where(x => x.StudentApplicationId != null).GroupBy(x => x.StudentApplicationId!.Value).ToDictionary(g => g.Key, g => g.Sum(x => x.CnyAmount));
+      var onlineRefunds = refunds.Where(x => x.OnlineOrderId != null).GroupBy(x => x.OnlineOrderId!.Value).ToDictionary(g => g.Key, g => g.Sum(x => x.CnyAmount));
+
+      await OfflineAsync(context, rules, offlineCny, offlineRefunds, items, issues, cancellationToken);
+      await OnlineAsync(context, rules, onlineCny, onlineRefunds, items, issues, cancellationToken);
       return (items, issues);
     }
 
-    private static async Task OfflineAsync(AppDbContext context, RuleBook rules, Dictionary<Guid, decimal> paymentCny,
+    private static async Task OfflineAsync(AppDbContext context, RuleBook rules, Dictionary<Guid, decimal> paymentCny, Dictionary<Guid, decimal> refunds,
       List<Entitlement> items, List<CommissionIssue> issues, CancellationToken cancellationToken)
     {
       var orders = await context.StudentApplications.AsNoTracking().Include(x => x.Payments).AsSplitQuery()
@@ -137,7 +143,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
         }
         if (order.StartDate == null || schoolFinal == null) continue;
 
-        var received = confirmed.Sum(x => Cny(x) ?? 0);
+        var received = confirmed.Sum(x => Cny(x) ?? 0) - refunds.GetValueOrDefault(order.Id);
         if (confirmed.Any(x => Cny(x) == null)) Issue("有外币收款缺人民币金额，学生实收可能偏少");
         var schoolCost = payments.Sum(x => x.CnyActual ?? x.CnyEstimate);
         var referral = order.ReferralFee ?? 0;
@@ -154,7 +160,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
       }
     }
 
-    private static async Task OnlineAsync(AppDbContext context, RuleBook rules, Dictionary<Guid, decimal> paymentCny,
+    private static async Task OnlineAsync(AppDbContext context, RuleBook rules, Dictionary<Guid, decimal> paymentCny, Dictionary<Guid, decimal> refunds,
       List<Entitlement> items, List<CommissionIssue> issues, CancellationToken cancellationToken)
     {
       var orders = await context.OnlineOrders.AsNoTracking().Include(x => x.Payments).Include(x => x.StudentProfile).AsSplitQuery()
@@ -175,6 +181,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
           if (fullyPaid == null && received >= order.DealAmount) fullyPaid = payment.PaidAt;
         }
         if (fullyPaid == null) continue;
+        received -= refunds.GetValueOrDefault(order.Id);
         var cancelled = order.Status == "已取消";
         var month = RuleBook.Month(fullyPaid.Value);
         var date = fullyPaid.Value;
