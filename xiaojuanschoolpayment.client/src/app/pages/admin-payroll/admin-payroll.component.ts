@@ -8,6 +8,8 @@ import { PayrollLineDTO, PayrollMonthDTO, PayrollSummaryDTO } from '../../../int
 import { AuthService } from '../../../services/auth.service';
 import { FinanceService } from '../../../services/finance.service';
 import { currentMonth } from '../admin-ledger/admin-ledger.component';
+import { downloadCsv } from '../admin-export';
+import { ReceivingAccountService } from '../../../services/receiving-account.service';
 
 /**
  * 工资单 (finance phase 2): each employee's unpaid items up to the chosen month (base pay, offline commission, assistant
@@ -36,6 +38,20 @@ export class AdminPayrollComponent implements OnInit {
   busy = false;
   openId: string | null = null;
   adjustment = { kind: '报销', amount: null as number | null, note: '' };
+  accounts: string[] = [];
+  payAccount = '';
+
+  constructor() {
+    if (this.canManage) {
+      inject(ReceivingAccountService).list().subscribe({ next: (accounts) => (this.accounts = accounts.filter((a) => a.active).map((a) => a.name)) });
+    }
+  }
+
+  export(): void {
+    if (!this.data) return;
+    downloadCsv(`工资单-${this.data.month}`, ['员工', '状态', '类别', '项目', '归属月', '金额', '说明'],
+      this.data.employees.flatMap((row) => row.lines.map((line) => [row.name, row.status, line.category, line.label, line.month, line.amount, line.detail])));
+  }
 
   get totals() {
     const rows = this.data?.employees ?? [];
@@ -82,7 +98,7 @@ export class AdminPayrollComponent implements OnInit {
   pay(row: PayrollSummaryDTO): void {
     const note = row.total < 0 ? `\n合计是负数，这个月实发 0，${this.money(-row.total)} 结转到下个月扣。` : '';
     if (!window.confirm(`确认 ${row.name} ${this.month} 的工资已发 ${this.money(Math.max(0, row.total))}？发出后这个月锁定，只有 Admin 能解锁。${note}`)) return;
-    this.run(this.finance.payPayroll(row.userId, this.month));
+    this.run(this.finance.payPayroll(row.userId, this.month, this.payAccount || undefined));
   }
 
   unlock(row: PayrollSummaryDTO): void {

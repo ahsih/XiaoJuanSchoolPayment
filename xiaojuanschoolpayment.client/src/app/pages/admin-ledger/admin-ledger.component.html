@@ -7,6 +7,7 @@
     </div>
     <div class="toolbar">
       <label>月份<input type="month" [(ngModel)]="month" (change)="load()" /></label>
+      <button type="button" class="secondary" [disabled]="!rows.length" (click)="export()"><mat-icon>download</mat-icon>导出 Excel</button>
     </div>
   </header>
 

@@ -140,6 +140,12 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public string? CancelReason { get; set; }
     public DateTime? CancelledAt { get; set; }
 
+    /// <summary>What the school's own bill says we owe it, in its currency (学校账单); compared with what was paid (finance phase 3).</summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? SchoolInvoiceAmount { get; set; }
+    [MaxLength(10)]
+    public string? SchoolInvoiceCurrency { get; set; }
+
     public ICollection<StudentApplicationDocument> Documents { get; set; } = new List<StudentApplicationDocument>();
     public ICollection<StudentPayment> Payments { get; set; } = new List<StudentPayment>();
     public ICollection<StudentSubmission> Submissions { get; set; } = new List<StudentSubmission>();

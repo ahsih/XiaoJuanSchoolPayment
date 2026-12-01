@@ -44,6 +44,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? Account { get; set; }
     public string? Note { get; set; }
     public string? LedgerNumber { get; set; }
+    public Guid? FinanceBalanceId { get; set; }
+    public string? BalanceNumber { get; set; }
     public string? CreatedByName { get; set; }
     public DateTime CreatedAt { get; set; }
   }
@@ -66,6 +68,15 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? Account { get; set; }
     [MaxLength(500)]
     public string? Note { get; set; }
+    /// <summary>Pay from this balance (余额抵扣) instead of cash: no cash ledger row, a balance use instead.</summary>
+    public Guid? FinanceBalanceId { get; set; }
+  }
+
+  public class PayPayrollDTO
+  {
+    /// <summary>The account the salary was paid from (for the 顾问工资付款 ledger row).</summary>
+    [MaxLength(150)]
+    public string? Account { get; set; }
   }
 
   public class PayrollLineDTO

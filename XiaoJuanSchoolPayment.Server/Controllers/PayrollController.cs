@@ -112,9 +112,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     {
       var payments = await _context.SchoolPayments.AsNoTracking().Where(x => x.StudentApplicationId == applicationId)
         .OrderBy(x => x.Date).ThenBy(x => x.CreatedAt).ToListAsync(cancellationToken);
-      var ledgerIds = payments.Select(x => x.LedgerEntryId).ToList();
+      var ledgerIds = payments.Where(x => x.LedgerEntryId != null).Select(x => x.LedgerEntryId!.Value).ToList();
       var numbers = await _context.LedgerEntries.AsNoTracking().Where(x => ledgerIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Number, cancellationToken);
-      return Ok(payments.Select(x => ToDto(x, numbers.GetValueOrDefault(x.LedgerEntryId))).ToList());
+      var balanceIds = payments.Where(x => x.FinanceBalanceId != null).Select(x => x.FinanceBalanceId!.Value).ToList();
+      var balances = await _context.FinanceBalances.AsNoTracking().Where(x => balanceIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Number, cancellationToken);
+      return Ok(payments.Select(x => ToDto(x, x.LedgerEntryId is Guid id ? numbers.GetValueOrDefault(id) : null,
+        x.FinanceBalanceId is Guid balanceId ? balances.GetValueOrDefault(balanceId) : null)).ToList());
     }
 
     [Authorize(Roles = "Admin,Manager")]
@@ -132,6 +135,15 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var estimate = currency == "CNY" ? request.Amount : request.CnyEstimate ?? actual;
       if (estimate is not > 0) return BadRequest("外币付款请填写暂估人民币（按当天汇率），或实际扣款人民币。");
       if (actual is <= 0) return BadRequest("实际扣款人民币必须大于 0。");
+      FinanceBalance? balance = null;
+      if (request.FinanceBalanceId is Guid balanceId)
+      {
+        balance = await _context.FinanceBalances.Include(x => x.Uses).FirstOrDefaultAsync(x => x.Id == balanceId, cancellationToken);
+        if (balance == null || balance.Closed) return BadRequest("找不到这笔余额，或者它已关闭。");
+        if (!balance.CurrencyCode.Equals(currency, StringComparison.OrdinalIgnoreCase)) return BadRequest($"这笔余额是{ChangeLog.CurrencyName(balance.CurrencyCode)}，付款币种要一致。");
+        var remaining = balance.OriginalAmount - balance.Uses.Sum(x => x.Amount);
+        if (request.Amount > remaining) return BadRequest($"余额只剩 {ChangeLog.Money(remaining, balance.CurrencyCode)}，不够抵扣。");
+      }
 
       var now = DateTime.UtcNow;
       var payment = new SchoolPayment
@@ -139,8 +151,21 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         Id = Guid.NewGuid(), StudentApplicationId = order.Id, Date = request.Date.Date, Stage = request.Stage, Amount = decimal.Round(request.Amount, 2),
         CurrencyCode = currency, CnyEstimate = decimal.Round(estimate.Value, 2), RateDate = currency == "CNY" ? null : request.RateDate?.Date ?? now.Date,
         CnyActual = actual == null ? null : decimal.Round(actual.Value, 2), Account = Clean(request.Account), Note = Clean(request.Note),
-        CreatedByName = await CurrentUserNameAsync(), CreatedAt = now,
+        CreatedByName = await CurrentUserNameAsync(), CreatedAt = now, FinanceBalanceId = balance?.Id,
       };
+      if (balance != null)
+      {
+        // 余额抵扣 is not a cash expense: record the use on the balance instead of a ledger row (finance requirement).
+        _context.SchoolPayments.Add(payment);
+        _context.FinanceBalanceUses.Add(new FinanceBalanceUse
+        {
+          Id = Guid.NewGuid(), FinanceBalanceId = balance.Id, Date = payment.Date, Amount = payment.Amount, StudentApplicationId = order.Id,
+          SchoolPaymentId = payment.Id, Note = $"抵扣 {order.OrderNumber ?? order.StudentFirstName} 付学校款", CreatedByName = payment.CreatedByName, CreatedAt = now,
+        });
+        new ChangeLog(_context, User).Field(LogSchool, payment.Id.ToString(), order.Id, "余额抵扣付学校款", null, $"{SchoolText(payment)} · {balance.Number}");
+        await _context.SaveChangesAsync(cancellationToken);
+        return Ok(ToDto(payment, null, balance.Number));
+      }
       var ledger = new LedgerEntry
       {
         Id = Guid.NewGuid(),
@@ -155,7 +180,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       _context.LedgerEntries.Add(ledger);
       new ChangeLog(_context, User).Field(LogSchool, payment.Id.ToString(), order.Id, "登记付学校款", null, SchoolText(payment));
       await _context.SaveChangesAsync(cancellationToken);
-      return Ok(ToDto(payment, ledger.Number));
+      return Ok(ToDto(payment, ledger.Number, null));
     }
 
     /// <summary>Fills in (or corrects) the yuan actually deducted, the account or the note; the ledger row follows.</summary>
@@ -179,7 +204,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       }
       new ChangeLog(_context, User).Field(LogSchool, payment.Id.ToString(), payment.StudentApplicationId, "修改付学校款", before, SchoolText(payment));
       await _context.SaveChangesAsync(cancellationToken);
-      return Ok(ToDto(payment, ledger?.Number));
+      return Ok(ToDto(payment, ledger?.Number, null));
     }
 
     [Authorize(Roles = "Admin,Manager")]
@@ -192,6 +217,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       new ChangeLog(_context, User).Field(LogSchool, payment.Id.ToString(), payment.StudentApplicationId, "删除付学校款",
         $"{SchoolText(payment)}{(ledger == null ? "" : $" · 流水 {ledger.Number}")}", null);
       if (ledger != null) _context.LedgerEntries.Remove(ledger);
+      _context.FinanceBalanceUses.RemoveRange(await _context.FinanceBalanceUses.Where(x => x.SchoolPaymentId == payment.Id).ToListAsync(cancellationToken));
       _context.SchoolPayments.Remove(payment);
       await _context.SaveChangesAsync(cancellationToken);
       return NoContent();
@@ -225,7 +251,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
     [Authorize(Roles = "Admin,Manager")]
     [HttpPost("payroll/{userId}/{month}/pay")]
-    public async Task<ActionResult<PayrollSummaryDTO>> Pay(string userId, string month, CancellationToken cancellationToken)
+    public async Task<ActionResult<PayrollSummaryDTO>> Pay(string userId, string month, [FromBody] PayPayrollDTO? request, CancellationToken cancellationToken)
     {
       if (!TryMonth(month, out var target)) return BadRequest("月份格式应为 2026-12。");
       if (string.CompareOrdinal(target, RuleBook.Month(ChinaToday())) > 0) return BadRequest("还没到这个月，不能发工资。");
@@ -237,11 +263,26 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
       var now = DateTime.UtcNow;
       var payer = await CurrentUserNameAsync();
-      _context.PayrollRuns.Add(new PayrollRun
+      var run = new PayrollRun
       {
         Id = Guid.NewGuid(), EmployeeUserId = userId, Month = target, Total = summary.Total, PaidAmount = Math.Max(0, summary.Total),
         ItemsJson = JsonSerializer.Serialize(summary.Lines, Json), PaidByName = payer, PaidAt = now,
-      });
+      };
+      _context.PayrollRuns.Add(run);
+      if (run.PaidAmount > 0)
+      {
+        // 实发以工资付款流水为准 (finance requirement): the amount paid out is a ledger row.
+        var ledger = new LedgerEntry
+        {
+          Id = Guid.NewGuid(),
+          Number = await OrderNumbers.NextAsync(_context.LedgerEntries.Select(x => (string?)x.Number), OrderNumbers.LedgerPrefix, 5, cancellationToken),
+          Date = ChinaToday(), BusinessType = "工资", EntryType = "顾问工资付款", Stage = $"{target} 工资", Amount = run.PaidAmount, CurrencyCode = "CNY",
+          CnyAmount = run.PaidAmount, Rate = 1m, Account = Clean(request?.Account), Counterparty = name, CreatedByUserId = await CurrentUserIdAsync(),
+          CreatedByName = payer, CreatedAt = now,
+        };
+        _context.LedgerEntries.Add(ledger);
+        run.LedgerEntryId = ledger.Id;
+      }
       if (summary.Total < 0)
       {
         // Not enough to take back this month: the rest carries into next month (finance requirement).
@@ -272,6 +313,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var carry = await _context.PayrollAdjustments.Where(x => x.EmployeeUserId == userId && x.Month == next && x.Kind == "上月结转" && x.Note == $"{month} 结转")
         .ToListAsync(cancellationToken);
       _context.PayrollAdjustments.RemoveRange(carry);
+      if (run.LedgerEntryId is Guid ledgerId)
+      {
+        var ledger = await _context.LedgerEntries.FirstOrDefaultAsync(x => x.Id == ledgerId, cancellationToken);
+        if (ledger != null) _context.LedgerEntries.Remove(ledger);
+      }
       _context.PayrollRuns.Remove(run);
       new ChangeLog(_context, User).Field(LogPayroll, $"{userId}:{month}", null, $"解锁工资 · {month}",
         $"已发 ¥{run.PaidAmount:#,0.##}（{run.PaidByName}）", "已解锁");
@@ -452,10 +498,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       ledger.RateSource = payment.CurrencyCode == "CNY" ? null : payment.CnyActual == null ? "实时汇率暂估" : "实际扣款";
     }
 
-    private static SchoolPaymentDTO ToDto(SchoolPayment x, string? ledgerNumber) => new()
+    private static SchoolPaymentDTO ToDto(SchoolPayment x, string? ledgerNumber, string? balanceNumber) => new()
     {
       Id = x.Id, StudentApplicationId = x.StudentApplicationId, Date = x.Date, Stage = x.Stage, Amount = x.Amount, CurrencyCode = x.CurrencyCode,
       CnyEstimate = x.CnyEstimate, RateDate = x.RateDate, CnyActual = x.CnyActual, Account = x.Account, Note = x.Note, LedgerNumber = ledgerNumber,
+      FinanceBalanceId = x.FinanceBalanceId, BalanceNumber = balanceNumber,
       CreatedByName = x.CreatedByName, CreatedAt = DateTime.SpecifyKind(x.CreatedAt, DateTimeKind.Utc),
     };
 

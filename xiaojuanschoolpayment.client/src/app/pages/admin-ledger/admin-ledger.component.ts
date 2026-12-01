@@ -7,6 +7,7 @@ import { LedgerEntryDTO } from '../../../interfaces/student-order.dto';
 import { studentMoney } from '../../../interfaces/student-application.dto';
 import { FinanceService } from '../../../services/finance.service';
 import { AuthService } from '../../../services/auth.service';
+import { downloadCsv } from '../admin-export';
 
 /** 收付款流水 (finance phase 1): one row per confirmed student payment, by month. 顾问 see their own orders' rows. */
 @Component({
@@ -36,6 +37,12 @@ export class AdminLedgerComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+  }
+
+  export(): void {
+    downloadCsv(`收付款流水-${this.month}`, ['编号', '日期', '订单', '学生', '学校/项目', '业务', '流水类型', '款项', '金额', '币种', '人民币', '暂估', '汇率', '账户', '对方', '确认人'],
+      this.rows.map((r) => [r.number, r.date.slice(0, 10), r.orderNumber, r.studentName, r.schoolName, r.businessType, r.entryType, r.stage, r.amount, r.currencyCode,
+        this.isOut(r) ? -r.cnyAmount : r.cnyAmount, r.isEstimate ? '暂估' : '', r.rate, r.account, r.counterparty, r.createdByName]));
   }
 
   load(): void {

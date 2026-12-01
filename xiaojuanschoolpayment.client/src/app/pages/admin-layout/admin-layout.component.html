@@ -51,6 +51,14 @@
 
       <section class="nav-section" *ngIf="canUse('students')">
         <p class="nav-label">财务</p>
+        <a *ngIf="isPublisher" routerLink="/admin/finance-overview" routerLinkActive="active">
+          <mat-icon>insights</mat-icon>
+          <span>财务总览</span>
+        </a>
+        <a routerLink="/admin/anomalies" routerLinkActive="active">
+          <mat-icon>report</mat-icon>
+          <span>异常待办</span>
+        </a>
         <a routerLink="/admin/ledger" routerLinkActive="active">
           <mat-icon>receipt_long</mat-icon>
           <span>收付款流水</span>
@@ -62,6 +70,10 @@
         <a routerLink="/admin/payroll" routerLinkActive="active">
           <mat-icon>request_quote</mat-icon>
           <span>{{ isPublisher ? '工资单' : '我的工资' }}</span>
+        </a>
+        <a *ngIf="isPublisher" routerLink="/admin/balances" routerLinkActive="active">
+          <mat-icon>savings</mat-icon>
+          <span>余额与支出</span>
         </a>
         <a *ngIf="isPublisher" routerLink="/admin/finance-rules" routerLinkActive="active">
           <mat-icon>rule</mat-icon>

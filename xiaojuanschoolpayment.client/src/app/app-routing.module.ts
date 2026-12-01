@@ -1236,6 +1236,25 @@ const routes: Routes = [
           ),
       },
       {
+        path: 'anomalies',
+        loadComponent: () =>
+          import('./pages/admin-anomalies/admin-anomalies.component').then((m) => m.AdminAnomaliesComponent),
+      },
+      {
+        path: 'finance-overview',
+        data: { roles: ['admin', 'manager'] },
+        canActivate: [RoleGuard],
+        loadComponent: () =>
+          import('./pages/admin-finance-overview/admin-finance-overview.component').then((m) => m.AdminFinanceOverviewComponent),
+      },
+      {
+        path: 'balances',
+        data: { roles: ['admin', 'manager'] },
+        canActivate: [RoleGuard],
+        loadComponent: () =>
+          import('./pages/admin-balances/admin-balances.component').then((m) => m.AdminBalancesComponent),
+      },
+      {
         path: 'payroll',
         loadComponent: () =>
           import('./pages/admin-payroll/admin-payroll.component').then((m) => m.AdminPayrollComponent),

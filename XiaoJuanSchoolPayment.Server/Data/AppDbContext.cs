@@ -37,6 +37,9 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<SchoolPayment> SchoolPayments { get; set; }
     public DbSet<PayrollAdjustment> PayrollAdjustments { get; set; }
     public DbSet<PayrollRun> PayrollRuns { get; set; }
+    public DbSet<FinanceBalance> FinanceBalances { get; set; }
+    public DbSet<FinanceBalanceUse> FinanceBalanceUses { get; set; }
+    public DbSet<CompanyExpense> CompanyExpenses { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -86,6 +89,13 @@ namespace XiaoJuanSchoolPayment.Server.Data
         .OnDelete(DeleteBehavior.Restrict);
       builder.Entity<PayrollAdjustment>().HasIndex(x => new { x.EmployeeUserId, x.Month });
       builder.Entity<PayrollRun>().HasIndex(x => new { x.EmployeeUserId, x.Month }).IsUnique();
+      builder.Entity<FinanceBalance>().HasIndex(x => x.Number).IsUnique();
+      builder.Entity<FinanceBalanceUse>()
+        .HasOne(x => x.FinanceBalance)
+        .WithMany(x => x.Uses)
+        .HasForeignKey(x => x.FinanceBalanceId)
+        .OnDelete(DeleteBehavior.Cascade);
+      builder.Entity<CompanyExpense>().HasIndex(x => x.ProfitMonth);
 
       builder.Entity<ReceivingAccount>().HasIndex(x => x.Name).IsUnique();
       builder.Entity<ChangeLogEntry>().HasIndex(x => new { x.EntityType, x.EntityId, x.ChangedAt });

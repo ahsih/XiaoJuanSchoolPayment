@@ -3,6 +3,10 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { ChangeLogEntryDTO } from '../interfaces/student-application.dto';
 import {
+  AnomalyDTO,
+  CompanyExpenseDTO,
+  FinanceBalanceDTO,
+  FinanceOverviewDTO,
   FinanceRuleDTO,
   PayrollMonthDTO,
   PayrollSummaryDTO,
@@ -125,8 +129,56 @@ export class FinanceService {
     return this.http.get<PayrollMonthDTO>('/finance/payroll', { headers: this.authHeaders(), params: { month } });
   }
 
-  payPayroll(userId: string, month: string): Observable<PayrollSummaryDTO> {
-    return this.http.post<PayrollSummaryDTO>(`/finance/payroll/${userId}/${month}/pay`, {}, { headers: this.authHeaders() });
+  payPayroll(userId: string, month: string, account?: string): Observable<PayrollSummaryDTO> {
+    return this.http.post<PayrollSummaryDTO>(`/finance/payroll/${userId}/${month}/pay`, { account }, { headers: this.authHeaders() });
+  }
+
+  balances(): Observable<FinanceBalanceDTO[]> {
+    return this.http.get<FinanceBalanceDTO[]>('/finance/balances', { headers: this.authHeaders() });
+  }
+
+  addBalance(balance: Record<string, unknown>): Observable<{ id: string; number: string }> {
+    return this.http.post<{ id: string; number: string }>('/finance/balances', balance, { headers: this.authHeaders() });
+  }
+
+  useBalance(id: string, use: { date?: string; amount: number; note: string }): Observable<void> {
+    return this.http.post<void>(`/finance/balances/${id}/uses`, use, { headers: this.authHeaders() });
+  }
+
+  closeBalance(id: string, closed: boolean): Observable<void> {
+    return this.http.put<void>(`/finance/balances/${id}/closed`, closed, { headers: this.authHeaders() });
+  }
+
+  expenses(month: string): Observable<CompanyExpenseDTO[]> {
+    return this.http.get<CompanyExpenseDTO[]>('/finance/expenses', { headers: this.authHeaders(), params: { month } });
+  }
+
+  addExpense(expense: Record<string, unknown>): Observable<unknown> {
+    return this.http.post('/finance/expenses', expense, { headers: this.authHeaders() });
+  }
+
+  payExpense(id: string, paidDate: string, account?: string): Observable<void> {
+    return this.http.post<void>(`/finance/expenses/${id}/paid`, { paidDate, account }, { headers: this.authHeaders() });
+  }
+
+  deleteExpense(id: string): Observable<void> {
+    return this.http.delete<void>(`/finance/expenses/${id}`, { headers: this.authHeaders() });
+  }
+
+  schoolBill(applicationId: string): Observable<{ amount?: number; currencyCode?: string }> {
+    return this.http.get<{ amount?: number; currencyCode?: string }>(`/finance/school-bill/${applicationId}`, { headers: this.authHeaders() });
+  }
+
+  setSchoolBill(applicationId: string, amount: number | null, currencyCode: string): Observable<void> {
+    return this.http.put<void>(`/finance/school-bill/${applicationId}`, { amount, currencyCode }, { headers: this.authHeaders() });
+  }
+
+  anomalies(): Observable<AnomalyDTO[]> {
+    return this.http.get<AnomalyDTO[]>('/finance/anomalies', { headers: this.authHeaders() });
+  }
+
+  overview(month: string): Observable<FinanceOverviewDTO> {
+    return this.http.get<FinanceOverviewDTO>('/finance/overview', { headers: this.authHeaders(), params: { month } });
   }
 
   unlockPayroll(userId: string, month: string): Observable<void> {

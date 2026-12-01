@@ -3,7 +3,7 @@ import { Component, Input, OnChanges, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { studentCurrencyName, studentMoney } from '../../interfaces/student-application.dto';
-import { SchoolPaymentDTO } from '../../interfaces/student-order.dto';
+import { FinanceBalanceDTO, SchoolPaymentDTO } from '../../interfaces/student-order.dto';
 import { CnyRates, FinanceService } from '../../services/finance.service';
 import { ReceivingAccountService } from '../../services/receiving-account.service';
 
@@ -24,7 +24,7 @@ import { ReceivingAccountService } from '../../services/receiving-account.servic
         <li *ngFor="let payment of payments">
           <div>
             <strong>{{ payment.stage }} {{ money(payment.amount, payment.currencyCode) }}</strong>
-            <small>{{ payment.date | date: 'yyyy-MM-dd' }} · {{ payment.account || '未填账户' }} · 流水 {{ payment.ledgerNumber }}{{ payment.note ? ' · ' + payment.note : '' }}</small>
+            <small>{{ payment.date | date: 'yyyy-MM-dd' }} · {{ payment.balanceNumber ? '余额抵扣 ' + payment.balanceNumber : (payment.account || '未填账户') + ' · 流水 ' + payment.ledgerNumber }}{{ payment.note ? ' · ' + payment.note : '' }}</small>
           </div>
           <div class="sp-cny" *ngIf="payment.currencyCode !== 'CNY'">
             <span *ngIf="payment.cnyActual != null">实扣 {{ money(payment.cnyActual, 'CNY') }}</span>
@@ -36,6 +36,13 @@ import { ReceivingAccountService } from '../../services/receiving-account.servic
         </li>
       </ul>
       <p class="sp-hint" *ngIf="!loading && !payments.length">还没有登记付学校款。</p>
+      <div class="sp-bill" (keydown.enter)="$event.preventDefault()">
+        <span>学校账单应付</span>
+        <input type="number" min="0" [(ngModel)]="bill.amount" placeholder="按学校账单" aria-label="学校账单应付金额" />
+        <select [(ngModel)]="bill.currencyCode" aria-label="学校账单币种"><option *ngFor="let code of currencies" [value]="code">{{ currencyName(code) }}</option></select>
+        <button type="button" (click)="saveBill()" [disabled]="busy">保存账单</button>
+        <small>和已付的学校款差超过约 1 美元时，会进异常待办。</small>
+      </div>
       <div class="sp-form" (keydown.enter)="$event.preventDefault()">
         <label>日期<input type="date" [(ngModel)]="draft.date" /></label>
         <label>款项
@@ -47,7 +54,13 @@ import { ReceivingAccountService } from '../../services/receiving-account.servic
         </label>
         <label *ngIf="draft.currencyCode !== 'CNY'">暂估人民币<input type="number" min="0" [(ngModel)]="draft.cnyEstimate" /></label>
         <label *ngIf="draft.currencyCode !== 'CNY'">实际扣款（已知时填）<input type="number" min="0" [(ngModel)]="draft.cnyActual" /></label>
-        <label>付款账户
+        <label>付款来源
+          <select [(ngModel)]="draft.balanceId" aria-label="付款来源">
+            <option value="">现金付款</option>
+            <option *ngFor="let balance of usableBalances" [value]="balance.id">余额抵扣 {{ balance.number }} · {{ balance.holder }}（剩 {{ money(balance.remaining, balance.currencyCode) }}）</option>
+          </select>
+        </label>
+        <label *ngIf="!draft.balanceId">付款账户
           <select *ngIf="accounts.length; else freeAccount" [(ngModel)]="draft.account"><option value="">请选择</option><option *ngFor="let name of accounts" [value]="name">{{ name }}</option></select>
           <ng-template #freeAccount><input [(ngModel)]="draft.account" maxlength="150" /></ng-template>
         </label>
@@ -69,6 +82,9 @@ import { ReceivingAccountService } from '../../services/receiving-account.servic
     .sp-cny { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
     .sp-cny input { width: 120px; }
     .estimate { color: #9a4a12; font-weight: 700; }
+    .sp-bill { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; padding-bottom: 12px; border-bottom: 1px dashed #d8e0e4; font-size: 13px; font-weight: 700; color: #4b5b66; }
+    .sp-bill input, .sp-bill select { width: 130px; }
+    .sp-bill small { flex-basis: 100%; color: #697782; font-weight: 500; }
     .sp-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-items: end; }
     .sp-form label { display: grid; gap: 4px; color: #4b5b66; font-size: 13px; font-weight: 700; }
     .sp-form .wide { grid-column: span 2; }
@@ -91,6 +107,8 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
   readonly currencies = ['USD', 'PHP', 'CNY', 'EUR', 'GBP', 'SGD', 'MYR'];
   readonly money = studentMoney;
   payments: SchoolPaymentDTO[] = [];
+  balances: FinanceBalanceDTO[] = [];
+  bill = { amount: null as number | null, currencyCode: 'USD' };
   accounts: string[] = [];
   rates: CnyRates | null = null;
   actualDrafts: Record<string, number | null> = {};
@@ -102,10 +120,24 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
   constructor() {
     this.receivingAccounts.list().subscribe({ next: (accounts) => (this.accounts = accounts.filter((a) => a.active).map((a) => a.name)) });
     this.finance.cnyRates().subscribe({ next: (rates) => (this.rates = rates) });
+    this.finance.balances().subscribe({ next: (balances) => (this.balances = balances) });
   }
 
   ngOnChanges(): void {
     this.load();
+    this.finance.schoolBill(this.applicationId).subscribe({
+      next: (bill) => (this.bill = { amount: bill.amount ?? null, currencyCode: bill.currencyCode ?? 'USD' }),
+    });
+  }
+
+  /** Open balances in the payment's currency with money left (余额抵扣). */
+  get usableBalances(): FinanceBalanceDTO[] {
+    return this.balances.filter((b) => !b.closed && b.remaining > 0 && b.currencyCode === this.draft.currencyCode);
+  }
+
+  saveBill(): void {
+    const amount = this.bill.amount == null || `${this.bill.amount}` === '' ? null : Number(this.bill.amount);
+    this.run(this.finance.setSchoolBill(this.applicationId, amount, this.bill.currencyCode));
   }
 
   readonly currencyName = studentCurrencyName;
@@ -145,9 +177,13 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
       cnyEstimate: this.draft.cnyEstimate ?? undefined,
       rateDate: this.draft.currencyCode === 'CNY' ? undefined : this.rates?.date,
       cnyActual: this.draft.cnyActual ?? undefined,
-      account: this.draft.account || undefined,
+      account: this.draft.balanceId ? undefined : this.draft.account || undefined,
       note: this.draft.note.trim() || undefined,
-    }), () => (this.draft = this.empty()));
+      financeBalanceId: this.draft.balanceId || undefined,
+    }), () => {
+      this.draft = this.empty();
+      this.finance.balances().subscribe({ next: (balances) => (this.balances = balances) });
+    });
   }
 
   saveActual(payment: SchoolPaymentDTO): void {
@@ -180,6 +216,6 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
   private empty() {
     const today = new Date();
     const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    return { date: day, stage: '尾款', amount: null as number | null, currencyCode: 'USD', cnyEstimate: null as number | null, cnyActual: null as number | null, account: '', note: '' };
+    return { date: day, stage: '尾款', amount: null as number | null, currencyCode: 'USD', cnyEstimate: null as number | null, cnyActual: null as number | null, account: '', note: '', balanceId: '' };
   }
 }

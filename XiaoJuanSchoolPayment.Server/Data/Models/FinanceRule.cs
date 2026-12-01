@@ -102,7 +102,11 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [MaxLength(500)]
     public string? Note { get; set; }
 
-    public Guid LedgerEntryId { get; set; }
+    /// <summary>The cash ledger row; none when the payment was made from a balance (抵扣 is not a cash expense).</summary>
+    public Guid? LedgerEntryId { get; set; }
+
+    /// <summary>The balance (BAL) this payment was made from (余额抵扣), when it was.</summary>
+    public Guid? FinanceBalanceId { get; set; }
 
     [MaxLength(256)]
     public string? CreatedByName { get; set; }
@@ -149,5 +153,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [MaxLength(256)]
     public string? PaidByName { get; set; }
     public DateTime PaidAt { get; set; }
+    /// <summary>The 顾问工资付款 ledger row of the amount paid out.</summary>
+    public Guid? LedgerEntryId { get; set; }
   }
 }

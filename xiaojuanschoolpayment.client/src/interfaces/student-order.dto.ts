@@ -277,6 +277,8 @@ export interface SchoolPaymentDTO {
   account?: string;
   note?: string;
   ledgerNumber?: string;
+  financeBalanceId?: string;
+  balanceNumber?: string;
   createdByName?: string;
   createdAt: string;
 }
@@ -316,4 +318,64 @@ export interface PayrollMonthDTO {
   employees: PayrollSummaryDTO[];
   issues: { orderId?: string; orderNumber?: string; online: boolean; message: string }[];
   referralFees: { orderId: string; orderNumber?: string; studentName: string; referrerName?: string; fee: number; paid: boolean; startDate?: string }[];
+}
+
+/** Finance phase 3: balances, expenses, anomalies and the monthly overview. */
+export const BALANCE_KINDS = ['学校可抵扣余额', '在校佣金', '待结算佣金', '个人代付余额', '员工借款'] as const;
+export const EXPENSE_CATEGORIES = ['房租', '工资社保', '软件订阅', '广告推广', '办公', '差旅', '教师工资', '退款损失', '其他'] as const;
+
+export interface FinanceBalanceDTO {
+  id: string;
+  number: string;
+  kind: string;
+  holder: string;
+  studentApplicationId?: string;
+  orderNumber?: string;
+  currencyCode: string;
+  originalAmount: number;
+  used: number;
+  remaining: number;
+  date: string;
+  closed: boolean;
+  note?: string;
+  createdByName?: string;
+  uses: { id: string; date: string; amount: number; studentApplicationId?: string; orderNumber?: string; schoolPaymentId?: string; note?: string }[];
+}
+
+export interface CompanyExpenseDTO {
+  id: string;
+  date: string;
+  category: string;
+  amount: number;
+  currencyCode: string;
+  cnyAmount: number;
+  account?: string;
+  payee?: string;
+  countsInProfit: boolean;
+  profitMonth: string;
+  paid: boolean;
+  paidDate?: string;
+  note?: string;
+  createdByName?: string;
+}
+
+export interface AnomalyDTO {
+  type: string;
+  orderId?: string;
+  orderNumber?: string;
+  studentName?: string;
+  online: boolean;
+  message: string;
+}
+
+export interface FinanceOverviewDTO {
+  month: string;
+  cashIn: number;
+  cashOut: number;
+  cashByType: { label: string; amount: number }[];
+  orders: { orderId: string; orderNumber?: string; studentName?: string; online: boolean; received: number; cost: number; commission: number; referral: number; profit: number; realized: boolean; note?: string }[];
+  orderProfit: number;
+  baseSalaries: number;
+  expenses: number;
+  operatingProfit: number;
 }

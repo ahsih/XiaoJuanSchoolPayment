@@ -49,6 +49,7 @@ export class AdminHomeComponent implements OnInit {
   studentReviews: StudentApplicationDTO[] = [];
   paymentReviews: StudentPaymentDTO[] = [];
   onlinePaymentReviews: OnlineOrderPaymentDTO[] = [];
+  anomalyCount = 0;
 
   constructor() {
     const roles = this.auth.getRoles().map(role => role.toLowerCase());
@@ -68,6 +69,7 @@ export class AdminHomeComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.finance.anomalies().subscribe({ next: (items) => (this.anomalyCount = items.filter((item) => item.type !== '待确认收款').length) });
     const empty = <T>() => of([] as T[]);
     forkJoin({
       applications: this.students.getAll().pipe(catchError(() => { this.loadError = true; return empty<StudentApplicationDTO>(); })),

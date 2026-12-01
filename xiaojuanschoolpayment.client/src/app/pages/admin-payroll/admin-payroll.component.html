@@ -7,6 +7,7 @@
     </div>
     <div class="toolbar">
       <label>月份<input type="month" [(ngModel)]="month" (change)="openId = null; load()" /></label>
+      <button type="button" class="secondary" [disabled]="!data?.employees?.length" (click)="export()"><mat-icon>download</mat-icon>导出 Excel</button>
     </div>
   </header>
 
@@ -50,6 +51,10 @@
                   <span *ngIf="row.status === '已发'">{{ row.paidByName }} {{ row.paidAt | date: 'yyyy-MM-dd HH:mm' }} 记为已发，实发 {{ money(row.paidAmount ?? 0) }}</span>
                   <span *ngIf="row.status === '待发'">还没发</span>
                   <span class="actions">
+                    <select *ngIf="canManage && row.status === '待发' && row.lines.length && accounts.length" [(ngModel)]="payAccount" (click)="$event.stopPropagation()" aria-label="发工资的账户">
+                      <option value="">发放账户</option>
+                      <option *ngFor="let name of accounts" [value]="name">{{ name }}</option>
+                    </select>
                     <button *ngIf="canManage && row.status === '待发' && row.lines.length" type="button" class="primary" [disabled]="busy" (click)="pay(row)">记为已发</button>
                     <button *ngIf="isAdmin && row.status === '已发'" type="button" class="secondary" [disabled]="busy" (click)="unlock(row)">解锁</button>
                   </span>

@@ -1,0 +1,16 @@
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.tile { display: grid; gap: 4px; padding: 16px 18px; border: 1px solid #e1e7ea; border-radius: 14px; background: #fff; }
+.tile span { color: #4b5b66; font-size: 13px; font-weight: 700; }
+.tile strong { color: #006b4f; font-size: 26px; }
+.tile small { color: #697782; font-size: 12px; }
+.negative, .tile strong.negative { color: #b42318; }
+.card h2 small { margin-left: 6px; color: #697782; font-size: 13px; font-weight: 600; }
+.scroll { overflow-x: auto; }
+.scroll table { min-width: 640px; }
+.tag { display: inline-block; padding: 3px 9px; border-radius: 99px; background: #fff4e5; color: #9a4a12; font-size: 12px; font-weight: 750; white-space: nowrap; }
+.tag.on { background: #edf7f3; color: #006b4f; }
+.hint { margin: 10px 0 0; color: #697782; font-size: 12px; }
+.cash { display: grid; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
+.cash li { display: flex; justify-content: space-between; padding: 8px 12px; border: 1px solid #eef1f2; border-radius: 9px; }
+.more { color: #006b4f; font-weight: 700; text-decoration: none; }
+@media (max-width: 640px) { .tiles { grid-template-columns: 1fr; } }

@@ -36,6 +36,13 @@
     <p>尾款、出发前资料和待审核内容出现时会显示在这里。</p>
   </section>
 
+  <section class="panel" *ngIf="anomalyCount">
+    <h2><mat-icon>report</mat-icon>异常待办</h2>
+    <ul class="review-counts">
+      <li><a routerLink="/admin/anomalies">{{ isPublisher ? '订单资料或账目有问题' : '你的订单有资料待补' }} <b>{{ anomalyCount }}</b></a></li>
+    </ul>
+  </section>
+
   <section class="panel" *ngIf="isPublisher && reviewCount">
     <h2><mat-icon>fact_check</mat-icon>等待你审核</h2>
     <ul class="review-counts">
