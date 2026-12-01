@@ -87,26 +87,35 @@
   <section class="record-filter-panel" aria-label="报名记录筛选">
     <div class="record-filter-heading">
       <span><mat-icon>filter_alt</mat-icon></span>
-      <div><strong>报名记录筛选</strong><small>可组合选择报名月份、学生状态、学校和签证进度</small></div>
+      <div><strong>报名记录筛选</strong><small>可组合选择订单状态、本月类目、学校和签证进度</small></div>
       <button *ngIf="hasRecordFilters" mat-button type="button" (click)="resetFilters()"><mat-icon>restart_alt</mat-icon>清空全部</button>
     </div>
 
     <nav class="record-state-chips" aria-label="学生入学状态">
       <button type="button" [class.active]="recordStateFilter === 'all'" (click)="setRecordStateFilter('all')">全部 <b>{{ recordStateCount('all') }}</b></button>
-      <button type="button" [class.active]="recordStateFilter === 'not-enrolled'" (click)="setRecordStateFilter('not-enrolled')">未入学 <b>{{ recordStateCount('not-enrolled') }}</b></button>
-      <button type="button" [class.active]="recordStateFilter === 'enrolled'" (click)="setRecordStateFilter('enrolled')">已入学 <b>{{ recordStateCount('enrolled') }}</b></button>
-      <button type="button" [class.active]="recordStateFilter === 'on-hold'" (click)="setRecordStateFilter('on-hold')">保留／延期 <b>{{ recordStateCount('on-hold') }}</b></button>
+      <button type="button" [class.active]="recordStateFilter === 'not-enrolled'" (click)="setRecordStateFilter('not-enrolled')">已报名未入学 <b>{{ recordStateCount('not-enrolled') }}</b></button>
+      <button type="button" [class.active]="recordStateFilter === 'studying'" (click)="setRecordStateFilter('studying')">在读 <b>{{ recordStateCount('studying') }}</b></button>
+      <button type="button" [class.active]="recordStateFilter === 'finished'" (click)="setRecordStateFilter('finished')">已结课 <b>{{ recordStateCount('finished') }}</b></button>
+      <button type="button" [class.active]="recordStateFilter === 'on-hold'" (click)="setRecordStateFilter('on-hold')">保留 <b>{{ recordStateCount('on-hold') }}</b></button>
       <button type="button" [class.active]="recordStateFilter === 'cancelled'" (click)="setRecordStateFilter('cancelled')">已取消 <b>{{ recordStateCount('cancelled') }}</b></button>
     </nav>
 
+    <div class="month-view" aria-label="本月类目">
+      <label class="month-picker">按月查看
+        <input type="month" [(ngModel)]="summaryMonth" [ngModelOptions]="{ standalone: true }" (change)="monthCategory = ''; loadMonthSummary()" />
+      </label>
+      <div class="month-chips" *ngIf="monthSummary">
+        <button type="button" *ngFor="let category of monthSummary.categories; trackBy: trackMonthCategory"
+                [class.active]="monthCategory === category.key" (click)="setMonthCategory(category.key)">
+          <span>{{ category.label }}</span>
+          <b>{{ category.orders }} 单</b>
+          <small *ngIf="category.key === 'registered' || category.key === 'entered'">{{ category.people }} 人 · {{ category.weeks }} 周</small>
+          <small *ngIf="category.cnyAmount != null">{{ category.items }} 笔 · {{ monthCategoryAmount(category) }}</small>
+        </button>
+      </div>
+    </div>
+
     <div class="filter-controls">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>报名月份</mat-label>
-        <mat-select [(ngModel)]="registrationMonthFilter" [ngModelOptions]="{ standalone: true }">
-          <mat-option value="">全部月份</mat-option>
-          <mat-option *ngFor="let month of registrationMonthOptions" [value]="month">{{ monthLabel(month) }}</mat-option>
-        </mat-select>
-      </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>报名学校</mat-label>
         <mat-select [(ngModel)]="schoolFilter" [ngModelOptions]="{ standalone: true }">
@@ -163,7 +172,7 @@
               </span>
               <span class="account-status" [class.active]="application.hasStudentAccount">{{ application.hasStudentAccount ? '学生账号已开通' : '学生账号未开通' }}</span>
             </div>
-            <h3>{{ application.studentName }}<small class="order-no" *ngIf="application.order?.orderNumber">{{ application.order?.orderNumber }}</small><small class="contract-tag" *ngIf="application.order?.contractSignedAt">合同已签</small></h3>
+            <h3>{{ application.studentName }}<small class="order-no" *ngIf="application.order?.orderNumber">{{ application.order?.orderNumber }}</small><small class="contract-tag" *ngIf="application.order?.contractSignedAt">合同已签</small><small class="contract-tag resched-tag" *ngIf="wasRescheduled(application)">改期过</small><small class="contract-tag hold-tag" *ngIf="application.status === '保留'">{{ application.order?.holdUntil ? '保留至 ' + (application.order?.holdUntil | date: 'yyyy-MM-dd') : '保留缺到期日' }}</small></h3>
             <p>{{ application.studentEmail || application.studentPhone || '联系方式待补充' }}</p>
           </div>
         </div>
@@ -404,6 +413,11 @@
                 <mat-option value="">不是续费</mat-option>
                 <mat-option *ngFor="let option of previousOrderOptions" [value]="option.id">{{ orderLabel(option) }}</mat-option>
               </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" *ngIf="isHolding">
+              <mat-label>保留到期日</mat-label>
+              <input matInput type="date" formControlName="holdUntil" [max]="holdUntilMax" />
+              <mat-hint>定金最长保留一年；不填就是一年后的今天，到期前会提醒</mat-hint>
             </mat-form-field>
             <mat-form-field appearance="outline" class="wide" *ngIf="isCancelling">
               <mat-label>取消原因和退款处理（必填）</mat-label>
@@ -730,8 +744,8 @@
       <section class="form-section change-reason" *ngIf="editingId">
         <mat-form-field appearance="outline" class="wide">
           <mat-label>修改原因</mat-label>
-          <input matInput formControlName="changeReason" maxlength="500" placeholder="例如：学校调价、学生改为 12 周" />
-          <mat-hint>修改了应付费用时必须填写；会和修改前后的数值一起记入修改记录</mat-hint>
+          <input matInput formControlName="changeReason" maxlength="500" placeholder="例如：学校调价、学生改为 12 周、学生签证延误改期" />
+          <mat-hint>修改了应付费用或改了入学日期（改期）时必须填写；会和修改前后的数值一起记入修改记录</mat-hint>
         </mat-form-field>
       </section>
 

@@ -280,3 +280,21 @@
   .fee-plan, .fee-split { grid-template-columns: minmax(0, 1fr); }
   .fee-file-button { margin-left: 0; }
 }
+
+/* 订单按月查看 (2026-12-01): month picker and the monthly categories as filter chips. */
+.month-view { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+.month-picker { display: inline-flex; align-items: center; gap: 8px; color: #4c625e; font-size: 13px; font-weight: 700; }
+.month-picker input { padding: 6px 8px; border: 1px solid #cfddda; border-radius: 8px; font: inherit; color: #243b36; background: #fff; }
+.month-chips { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 auto; }
+.month-chips button { display: grid; gap: 1px; min-width: 104px; padding: 7px 11px; border: 1px solid #cfddda; border-radius: 10px; background: #fff; color: #4c625e; text-align: left; cursor: pointer; }
+.month-chips button span { font-size: 12px; }
+.month-chips button b { color: #243b36; font-size: 15px; }
+.month-chips button small { color: #667975; font-size: 11px; }
+.month-chips button:hover, .month-chips button.active { border-color: #087a5b; background: #e8f5f0; }
+.month-chips button.active { box-shadow: inset 0 -2px #ef6b32; }
+.resched-tag { background: #fff4e5; color: #a35a00; }
+.hold-tag { background: #f1edf9; color: #5b3e99; }
+@media (max-width: 640px) {
+  .month-view { flex-direction: column; }
+  .month-chips button { flex: 1 1 calc(50% - 8px); min-width: 0; }
+}

@@ -29,7 +29,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     /// <summary>Order statuses (user decision 2026-12-01), in order; 已签合同 is the 合同已签 confirmation (see ApplyContractStatus).</summary>
     private static readonly HashSet<string> AllowedStatuses = new(StringComparer.OrdinalIgnoreCase)
     {
-      "已注册", "等待学校审核", "已签合同", "已发入学通知", "签证办理中", "行前准备", "已入学", "已完成", "保留/延期", "已取消",
+      "已注册", "等待学校审核", "已签合同", "已发入学通知", "签证办理中", "行前准备", "已入学", "已完成", "保留", "已取消",
     };
     /// <summary>Statuses that mean the contract is signed: setting one confirms 合同已签 if it was not confirmed yet.</summary>
     internal static readonly HashSet<string> ContractSignedStatuses = new(StringComparer.Ordinal)
@@ -42,6 +42,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       "资料准备" => "已注册",
       "已提交学校" => "等待学校审核",
       "已收到录取通知书" => "已发入学通知",
+      "保留/延期" => "保留", // 2026-12-01: 改期 is a logged date change, not a status
       null or "" => "已注册",
       _ => status,
     };
@@ -626,6 +627,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       // Every changed amount needs a reason (finance requirement); setting a quote or referral fee for the first time does not.
       var changedAmount = new[] { "应付费用", "学生报价", "推荐费" }
         .FirstOrDefault(field => before[field] != after[field] && (field == "应付费用" || before[field] != null));
+      // 改期 (2026-12-01): moving an existing start date is logged with its reason; the 本月改期 view reads those log rows.
+      if (before["入学日期"] != null && before["入学日期"] != after["入学日期"] && reason == null)
+      {
+        return BadRequest("改了入学日期（改期），请在“修改原因”里写改期原因。");
+      }
       if (changedAmount != null && reason == null)
       {
         return BadRequest($"修改了{changedAmount}，请填写修改原因。");
@@ -1208,6 +1214,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         ["推荐费"] = application.ReferralFee == null ? null
           : $"{ChangeLog.Money(application.ReferralFee.Value, "CNY")} · {(application.ReferralFeePaid ? "已付" : "未付")}",
         ["取消原因"] = application.CancelReason,
+        ["保留到期"] = ChangeLog.Date(application.HoldUntil),
       };
     }
 
@@ -1300,6 +1307,18 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       {
         application.CancelReason = null;
         application.CancelledAt = null;
+      }
+      // 保留 keeps the deposit at most one year (user rule 2026-11-24): default one year from today, never longer.
+      if (application.Status == "保留")
+      {
+        var today = DateTime.UtcNow.Date;
+        var holdUntil = order.HoldUntil?.Date ?? application.HoldUntil ?? today.AddYears(1);
+        if (holdUntil > today.AddYears(1)) return "保留最长一年，保留到期日不能晚于一年后的今天。";
+        application.HoldUntil = holdUntil;
+      }
+      else
+      {
+        application.HoldUntil = null;
       }
       return null;
     }
@@ -1542,6 +1561,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       ReferralFeePaid = application.ReferralFeePaid,
       CancelReason = application.CancelReason,
       CancelledAt = application.CancelledAt,
+      HoldUntil = application.HoldUntil,
       DealDate = application.Payments.Where(payment => payment.ReviewStatus == ConfirmedPaymentStatus)
         .Select(payment => (DateTime?)payment.PaidAt.Date).Min(),
       ContractSignedAt = application.ContractSignedAt,

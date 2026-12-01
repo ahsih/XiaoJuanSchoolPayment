@@ -26,7 +26,7 @@ namespace XiaoJuanSchoolPayment.Server.Services
     private const string FeeDueKind = "fee-due";
     private const string DepartureKind = "departure";
     private const string CancelledStatus = "已取消";
-    private const string OnHoldStatus = "保留/延期";
+    private const string OnHoldStatus = "保留";
     private static readonly string[] AlreadyThereStatuses = ["已入学", "已完成"];
 
     private readonly IServiceScopeFactory _scopeFactory;

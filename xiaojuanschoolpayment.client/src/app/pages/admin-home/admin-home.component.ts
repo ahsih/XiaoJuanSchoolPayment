@@ -15,8 +15,10 @@ import { OnlineOrderPaymentDTO } from '../../../interfaces/student-order.dto';
 import {
   BalanceTodo,
   DepartureTodo,
+  HoldTodo,
   balanceTodos,
   departureTodos,
+  holdTodos,
   returnedPayments,
   unsubmittedDrafts,
 } from './admin-todo';
@@ -47,6 +49,7 @@ export class AdminHomeComponent implements OnInit {
 
   balance: BalanceTodo[] = [];
   departures: DepartureTodo[] = [];
+  holds: HoldTodo[] = [];
   returned: { application: StudentApplicationDTO; payment: StudentPaymentDTO }[] = [];
   drafts: StudentApplicationDTO[] = [];
   schoolReviews: SchoolContentReviewDTO[] = [];
@@ -71,7 +74,7 @@ export class AdminHomeComponent implements OnInit {
   }
 
   get nothingToDo(): boolean {
-    return !this.balance.length && !this.departures.length && !this.returned.length && !this.drafts.length && !this.reviewCount
+    return !this.balance.length && !this.departures.length && !this.holds.length && !this.returned.length && !this.drafts.length && !this.reviewCount
       && !this.libraryTodo.toReview && !this.libraryTodo.myReturned && !this.referralDue.dueUnpaid;
   }
 
@@ -89,6 +92,7 @@ export class AdminHomeComponent implements OnInit {
     }).subscribe(result => {
       this.balance = balanceTodos(result.applications, this.today);
       this.departures = departureTodos(result.applications, this.today);
+      this.holds = holdTodos(result.applications, this.today);
       this.returned = returnedPayments(result.applications);
       this.drafts = this.isPublisher ? [] : unsubmittedDrafts(result.applications);
       this.schoolReviews = result.schoolReviews;

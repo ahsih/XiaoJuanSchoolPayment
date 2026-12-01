@@ -144,6 +144,9 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public string? CancelReason { get; set; }
     public DateTime? CancelledAt { get; set; }
 
+    /// <summary>保留 until this date (the 2,000-yuan deposit is kept at most one year); reminders come before it ends.</summary>
+    public DateTime? HoldUntil { get; set; }
+
     /// <summary>What the school's own bill says we owe it, in its currency (学校账单); compared with what was paid (finance phase 3).</summary>
     [Column(TypeName = "decimal(18,2)")]
     public decimal? SchoolInvoiceAmount { get; set; }

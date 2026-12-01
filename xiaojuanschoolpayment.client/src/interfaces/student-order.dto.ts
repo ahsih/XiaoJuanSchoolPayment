@@ -19,6 +19,8 @@ export interface StudentOrderFieldsDTO {
   cancelReason?: string;
   /** Read-only. */
   cancelledAt?: string;
+  /** 保留 until (status 保留 only); empty when saving 保留 means one year from today. */
+  holdUntil?: string;
   /** Read-only: first confirmed student payment; the order is a deal of that month. */
   dealDate?: string;
   /** Read-only: 合同已签 (set in the order's 学校资料 panel) and the order's campus. */
@@ -386,4 +388,26 @@ export interface FinanceOverviewDTO {
   baseSalaries: number;
   expenses: number;
   operatingProfit: number;
+}
+
+/** 订单按月查看 (GET /student-applications/monthly?month=2026-12). */
+export interface OrderMonthCategoryDTO {
+  key: 'registered' | 'entered' | 'paid' | 'collected' | 'rescheduled' | 'cancelled';
+  label: string;
+  orderIds: string[];
+  orders: number;
+  people: number;
+  weeks: number;
+  /** 本月已收款 / 本月代收款 only. */
+  cnyAmount?: number;
+  items?: number;
+  /** 本月已收款: payments in another currency without a CNY ledger row, left out of the sum. */
+  missingCnyItems: number;
+}
+
+export interface OrderMonthSummaryDTO {
+  month: string;
+  categories: OrderMonthCategoryDTO[];
+  /** Every visible order whose start date was ever moved (改期过). */
+  rescheduledOrderIds: string[];
 }

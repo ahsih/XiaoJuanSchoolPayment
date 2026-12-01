@@ -99,7 +99,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
       var noDate = _ledger.Count(r => XlsxReader.Date(r, 1) == null);
       if (noDate > 0) preview.Warnings.Add($"{noDate} 条流水没有日期，会放在订单的定金日期上并标“{DateMissing}”，进异常待办。");
       var noStart = _offline.Count(r => XlsxReader.Date(r, 6) == null);
-      if (noStart > 0) preview.Warnings.Add($"{noStart} 张线下订单没有入学日期，导入后状态为保留/延期。");
+      if (noStart > 0) preview.Warnings.Add($"{noStart} 张线下订单没有入学日期，导入后状态为保留。");
 
       var schools = await context.Schools.AsNoTracking().Select(x => new { x.Id, x.Name }).ToListAsync(cancellationToken);
       foreach (var group in _offline.GroupBy(r => (XlsxReader.Cell(r, 4) ?? "未填学校").Trim()).OrderByDescending(g => g.Count()))
@@ -269,7 +269,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
         var weeks = (int?)XlsxReader.Number(row, 5);
         var status = XlsxReader.Cell(row, 37) ?? "";
         var cancelled = status.Contains("取消");
-        var orderStatus = cancelled ? "已取消" : start == null ? "保留/延期"
+        var orderStatus = cancelled ? "已取消" : start == null ? "保留"
           : start > today ? "已注册" : weeks is > 0 && start.Value.AddDays(weeks.Value * 7) < today ? "已完成" : "已入学";
         var members = people.Skip(1).Select((name, i) => new StudentApplicationMemberDTO { Key = $"m{i + 2}", Name = name, Relationship = "同行人" }).ToList();
         var plans = new[] { "primary" }.Concat(members.Select(m => m.Key)).Select((participant, i) => new StudentApplicationPlanDTO
@@ -294,7 +294,8 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
           QuoteAmount = receivable is > 0 ? receivable : null, QuoteCurrencyCode = receivable is > 0 ? "CNY" : null, QuoteCnyAmount = receivable is > 0 ? receivable : null,
           ReferrerName = Limit(XlsxReader.Cell(row, 28), 100), ReferralFee = XlsxReader.Number(row, 29) is > 0 ? XlsxReader.Number(row, 29) : null,
           CancelReason = cancelled ? Limit(string.Join("；", new[] { status, XlsxReader.Cell(row, 46) }.Where(x => !string.IsNullOrWhiteSpace(x))), 500) : null,
-          CancelledAt = cancelled ? cancelDate ?? XlsxReader.Date(row, 44) ?? today : null,
+          // No date in the sheet: left empty, so the cancellation counts in no month's 本月取消 (not the import day).
+          CancelledAt = cancelled ? cancelDate ?? XlsxReader.Date(row, 44) : null,
           InternalNotes = Limit(notes, 2000), CreatedAt = now, LastUpdated = now, ReviewStatus = "Published", PublishedByName = Importer, PublishedAt = now,
         };
         // Referral fees of students who started before the backend took over were paid from the spreadsheet.

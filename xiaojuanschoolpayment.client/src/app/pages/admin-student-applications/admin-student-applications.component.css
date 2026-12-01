@@ -382,7 +382,7 @@ textarea {
 
 .filter-controls {
   display: grid;
-  grid-template-columns: repeat(3, minmax(150px, 1fr)) auto;
+  grid-template-columns: repeat(2, minmax(150px, 1fr)) auto;
   align-items: center;
   gap: 10px;
 }

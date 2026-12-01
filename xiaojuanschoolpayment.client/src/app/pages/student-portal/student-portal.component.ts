@@ -52,7 +52,7 @@ interface UploadDraft {
 })
 export class StudentPortalComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
-  readonly statuses = STUDENT_APPLICATION_STATUSES.filter((status) => !['已取消', '保留/延期'].includes(status));
+  readonly statuses = STUDENT_APPLICATION_STATUSES.filter((status) => !['已取消', '保留'].includes(status));
   readonly submissionTypes = STUDENT_SUBMISSION_TYPES;
   readonly uploadAccept = UPLOAD_EXTENSIONS.join(',');
   readonly currencyName = studentCurrencyName;
@@ -222,7 +222,7 @@ export class StudentPortalComponent implements OnInit {
   }
 
   progress(application: StudentApplicationDTO): number {
-    if (['已取消', '保留/延期'].includes(application.status)) return 0;
+    if (['已取消', '保留'].includes(application.status)) return 0;
     return Math.round(((this.statusIndex(application) + 1) / this.statuses.length) * 100);
   }
 
