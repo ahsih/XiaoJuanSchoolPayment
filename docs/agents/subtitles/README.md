@@ -27,7 +27,7 @@ Every non-CIA video was transcribed (`transcribe-rest.ps1`, 410 videos), ranked 
 
 ## Do not cover the video's own text (user rule 2026-12-01)
 
-New Chinese subtitles must not cover text already in the video (captions, name tags, keyword stickers, Chinese banners). After burning, run `check3.ps1`: three frames per video while a Chinese cue shows. Where they overlap, re-burn from the git original with `burn-fix.ps1` and a new position; the positions now in use are in `fix-margins.json` (number = `MarginV`, `T<n>` = top of the frame). Short intro or end titles that appear for a second or two were accepted.
+New Chinese subtitles must not cover text already in the video (captions, name tags, keyword stickers, Chinese banners). Placement (user review 2026-12-01, WE Iloilo): Chinese subtitles always sit at the bottom; when the video has its own captions at the bottom, put the Chinese line directly above them (bottom-centre, `Alignment=2`, `MarginV` raised to clear the caption band), never at the top of the frame. In this ffmpeg build `Alignment=8` lands at the middle left, not the top, so older `T<n>` positions are worth re-checking. After burning, run `check3.ps1`: three frames per video while a Chinese cue shows. Where they overlap, re-burn from the git original with `burn-fix.ps1` and a new position; the positions now in use are in `fix-margins.json` (number = `MarginV`, `T<n>` = top of the frame). Short intro or end titles that appear for a second or two were accepted.
 
 ## New videos (user rule 2026-12-01, cheapest steps)
 
