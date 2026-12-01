@@ -115,6 +115,14 @@ describe('Cross-school comparison image', () => {
     expect(overview.pixels.some(value => value !== 255)).toBeTrue();
     expect(details.pixels.some(value => value !== 255)).toBeTrue();
 
+    // Both images carry the chosen consultant (name, phone and WeChat QR code in the title card).
+    page.consultantName = page.consultants[1].name;
+    for (const data of [page.compareImageData, page.compareOverviewImageData, page.compareDetailsImageData]) {
+      expect(data.layoutVersion).toBe(2);
+      expect(data.contactCard?.consultant.name).toBe(page.consultants[1].name);
+      expect(data.contactCard?.consultant.qrSrc).toBeTruthy();
+    }
+
     // Two or three schools keep one side-by-side image.
     expect(createPage(['cia', 'ev', 'cpils']).splitCompareImage).toBeFalse();
   });

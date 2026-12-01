@@ -178,6 +178,13 @@
       <p class="scroll-hint" *ngIf="sheet.plans.length > 3"><mat-icon>swipe</mat-icon>共 {{ sheet.plans.length }} 所学校，表格可左右滑动查看</p>
       <app-plan-compare-table [sheet]="sheet" [class.many-schools]="sheet.plans.length > 3" [style.--school-count]="sheet.plans.length"></app-plan-compare-table>
     </ng-template>
+    <!-- 咨询顾问 on the images (as on the school pages): their name, phone and WeChat QR code in the title card. -->
+    <label class="image-consultant">
+      <span>图片上的咨询顾问<small>显示该顾问的电话和微信二维码</small></span>
+      <select [(ngModel)]="consultantName" aria-label="对比图片上的咨询顾问">
+        <option *ngFor="let consultant of consultants" [value]="consultant.name">{{ consultant.name }} · {{ consultant.title }}</option>
+      </select>
+    </label>
     <div class="compare-actions">
       <ng-container *ngIf="!splitCompareImage; else twoImages">
         <app-quote-image-download-button [quote]="compareImageData" [disabled]="!comparison.ready" label="保存对比图片" buttonClass="primary-action"></app-quote-image-download-button>

@@ -15,6 +15,7 @@ import { SchoolService } from '../../../services/school.service';
 import { PlanCompareTableComponent } from '../../components/plan-compare/plan-compare-table.component';
 import { planCompareSummaries, type PlanCompareSheet, type PlanCompareSummary } from '../../components/plan-compare/plan-compare-sheet';
 import { buildPhilippinesDetailedQuote } from '../../components/philippines-quote-image-data';
+import { consultantsInTodaysOrder, quoteContactCard, SIDA_PHILIPPINES_CONSULTANTS } from '../../components/sida-consultants';
 import { QuoteImageDownloadButtonComponent } from '../../components/quote-image-download-button.component';
 import type { QuoteImageCardData } from '../../components/quote-image-types';
 import { createCompareSchools } from './compare-schools';
@@ -127,6 +128,10 @@ export class SchoolComparePageComponent implements OnInit {
    */
   readonly sundayDateMinimum = '2020-01-05';
 
+  /** 咨询顾问 on the comparison images, as on the school pages' quotes: today's first consultant unless picked. */
+  readonly consultants = consultantsInTodaysOrder(SIDA_PHILIPPINES_CONSULTANTS, consultant => consultant.name);
+  consultantName = this.consultants[0]?.name ?? '';
+
   get compareImageData(): QuoteImageCardData {
     const sheet = this.sheet;
     const { weeks, startDate } = this.comparison.conditions;
@@ -136,9 +141,12 @@ export class SchoolComparePageComponent implements OnInit {
       weeks, startDate, usdToCny: this.usdToCny, totalUsd: 0, paymentItems: [], localFeeItems: [],
       localFeeTotal: 0, localFeeCny: 0, localFeeNote: '', ruleNotes: [],
     });
+    const consultant = this.consultants.find(item => item.name === this.consultantName) ?? this.consultants[0];
     return {
       ...base,
       layout: 'plan-compare',
+      // As on the school pages: the chosen consultant's name, phone and WeChat QR code in the title card.
+      ...(consultant ? { layoutVersion: 2 as const, contactCard: quoteContactCard(consultant) } : {}),
       planCompare: sheet,
       headingText: sheet.heading,
       fileName: `${sheet.heading}-${weeks}周-${startDate.replace(/-/g, '')}.png`,
