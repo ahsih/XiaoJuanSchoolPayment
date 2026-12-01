@@ -7,3 +7,7 @@ A&J ECO Campus (2026-11-24, from the school's Drive pack: 2027 price list and co
 ## Chinese subtitles on the school's other videos (2026-12-01)
 
 Chinese subtitles are now also burned into `anj/videos/deluxe-single-tour.mp4`, `anj/videos/deluxe-single.mp4`, `anj/videos/deluxe-triple.mp4`, `anj/videos/deluxe-twin-tour.mp4`, `anj/videos/deluxe-twin.mp4`, `anj/videos/gym.mp4`, `anj/videos/meals.mp4`, `anj/videos/premium-twin.mp4`, `anj/videos/sports-hall.mp4`, `anj/videos/suite.mp4`, `anj/videos/villa-tour.mp4`, `anj/videos/villa.mp4` (same file names). Videos with only music, song lyrics or unusable speech, and videos that already carry Chinese subtitles, were left as they are. The `.srt` files are in `docs/agents/subtitles/`; method and rules in its `README.md`. Promises, superlatives, prices and counts heard in the audio were softened or left out, so the subtitles are not a word-for-word transcript.
+
+## Chinese subtitles on videos added later (2026-12-01)
+
+Chinese subtitles are also burned into `anj/videos/interview-fahad.mp4`, `anj/videos/interview-hanna.mp4`, `anj/videos/interview-kimi.mp4`, `anj/videos/interview-mohammed.mp4`, `anj/videos/interview-sam.mp4`, `anj/videos/interview-stacey.mp4` (same file names), placed clear of the videos' own captions, questions and name banners. Videos with only music or song lyrics, or with Chinese speech or subtitles already, were left as they are.

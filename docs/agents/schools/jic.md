@@ -13,3 +13,7 @@ JIC pages on the template (2026-11-23). Challenger (`/philippines-study/baguio/b
 ## Chinese subtitles on the school's other videos (2026-12-01)
 
 Chinese subtitles are now also burned into `philippines/jic-challenger-class-observation.mp4`, `philippines/jic-challenger-ielts-story.mp4`, `philippines/jic-challenger-speaking-story.mp4`, `philippines/jic-challenger-taiwan-story.mp4`, `philippines/jic-premium-day-in-life.mp4`, `philippines/jic-premium-sketching-class.mp4`, `philippines/jic-premium-taiwan-story.mp4`, `philippines/jic-premium-zumba-class.mp4` (same file names). Videos with only music, song lyrics or unusable speech, and videos that already carry Chinese subtitles, were left as they are. The `.srt` files are in `docs/agents/subtitles/`; method and rules in its `README.md`. Promises, superlatives, prices and counts heard in the audio were softened or left out, so the subtitles are not a word-for-word transcript.
+
+## Chinese subtitles on videos added later (2026-12-01)
+
+Chinese subtitles are also burned into `philippines/jic-challenger-student-interview.mp4`, `philippines/jic-premium-circuit-training.mp4`, `philippines/jic-premium-student-interview-jack.mp4`, `philippines/jic-premium-student-interview-rick.mp4` (same file names), placed clear of the videos' own captions, questions and name banners. Videos with only music or song lyrics, or with Chinese speech or subtitles already, were left as they are.

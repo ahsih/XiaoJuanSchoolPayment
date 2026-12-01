@@ -19,3 +19,7 @@ CPILS 2027 posters and calendar (user request 2026-11-23, from CPILS's 2027 acad
 ## Chinese subtitles on the school's other videos (2026-12-01)
 
 Chinese subtitles are now also burned into `cpils/videos/cpils-premium-twin.mp4`, `cpils/videos/cpils-quad-room.mp4` (same file names). Videos with only music, song lyrics or unusable speech, and videos that already carry Chinese subtitles, were left as they are. The `.srt` files are in `docs/agents/subtitles/`; method and rules in its `README.md`. Promises, superlatives, prices and counts heard in the audio were softened or left out, so the subtitles are not a word-for-word transcript.
+
+## Chinese subtitles on videos added later (2026-12-01)
+
+Chinese subtitles are also burned into `cpils/videos/cpils-anniversary-party.mp4`, `cpils/videos/cpils-student-andy-toeic.mp4`, `cpils/videos/cpils-student-henry-ielts.mp4` (same file names), placed clear of the videos' own captions, questions and name banners. Videos with only music or song lyrics, or with Chinese speech or subtitles already, were left as they are.
