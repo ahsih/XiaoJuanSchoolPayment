@@ -122,6 +122,8 @@ builder.Services.AddHostedService<StudentEmailSender>();
 builder.Services.Configure<WeChatMiniProgramOptions>(builder.Configuration.GetSection("WeChatMiniProgram"));
 builder.Services.AddSingleton<WeChatMessageQueue>();
 builder.Services.AddSingleton<WeChatApiClient>();
+// Referral mini program codes (推荐分享); hidden while the AppSecret is missing.
+builder.Services.AddSingleton<WeChatCodeClient>();
 builder.Services.AddHostedService<WeChatMessageSender>();
 builder.Services.AddHttpClient("WeChat", client =>
 {

@@ -110,6 +110,7 @@ export class AdminStudentsComponent implements OnInit {
       guardianName: profile.guardianName,
       guardianPhone: profile.guardianPhone,
       referrerProfileId: profile.referrerProfileId,
+      referralFeeAmount: profile.referralFeeAmount ?? null,
       note: profile.note,
     };
   }
@@ -148,6 +149,7 @@ export class AdminStudentsComponent implements OnInit {
       phone: clean(this.draft.phone),
       email: clean(this.draft.email),
       birthDate: clean(this.draft.birthDate),
+      referralFeeAmount: typeof this.draft.referralFeeAmount === 'number' && this.draft.referralFeeAmount >= 0 ? this.draft.referralFeeAmount : null,
       confirmSameName,
     };
     this.finance.updateProfile(this.selected.id, request).subscribe({

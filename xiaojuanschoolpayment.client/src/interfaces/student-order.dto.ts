@@ -55,6 +55,8 @@ export interface StudentProfileDTO {
   guardianPhone?: string;
   referrerProfileId?: string;
   referrerName?: string;
+  /** Fixed referral fee (yuan) this student earns per referred friend who enrolls. */
+  referralFeeAmount?: number | null;
   note?: string;
   createdByName?: string;
   createdAt: string;
@@ -75,6 +77,7 @@ export interface SaveStudentProfileDTO {
   guardianName?: string;
   guardianPhone?: string;
   referrerProfileId?: string;
+  referralFeeAmount?: number | null;
   note?: string;
   confirmSameName?: boolean;
 }

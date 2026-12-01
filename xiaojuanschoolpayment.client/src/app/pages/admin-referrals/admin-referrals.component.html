@@ -52,4 +52,28 @@
       </tbody>
     </table>
   </section>
+
+  <section class="card">
+    <h2>扫码来的朋友</h2>
+    <p>朋友扫学员的小程序码或打开学员转发的小程序页面后，会出现在这里（第一个推荐人算数）。朋友登录小程序或建档时手机号对上，会自动关联；对不上的在这里选学生档案手动关联。</p>
+    <p class="state" *ngIf="leadMessage" role="status">{{ leadMessage }}</p>
+    <p class="empty" *ngIf="!leads.length">还没有扫码来的朋友。</p>
+    <table class="stack" *ngIf="leads.length">
+      <thead>
+        <tr><th>首次扫码</th><th>推荐人</th><th>朋友留的称呼 · 手机号</th><th>学生档案</th></tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let lead of leads">
+          <td data-label="首次扫码" class="nowrap">{{ lead.firstSeenAt | date: 'yyyy-MM-dd' }}</td>
+          <td data-label="推荐人">{{ lead.referrerName }}</td>
+          <td data-label="称呼 · 手机号">{{ lead.contactName || '未留称呼' }}<small>{{ lead.phone || '未留手机号' }}</small></td>
+          <td data-label="学生档案">
+            <span *ngIf="lead.studentName">{{ lead.studentName }}</span>
+            <app-student-profile-picker *ngIf="!lead.studentName" [allowCreate]="false" placeholder="搜索学生档案关联"
+              (picked)="linkLead(lead, $event)"></app-student-profile-picker>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
 </div>

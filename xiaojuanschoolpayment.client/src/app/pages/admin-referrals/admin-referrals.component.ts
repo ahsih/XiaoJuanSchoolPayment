@@ -1,11 +1,26 @@
 import { CommonModule } from '@angular/common';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { studentMoney } from '../../../interfaces/student-application.dto';
+import { StudentProfileDTO } from '../../../interfaces/student-order.dto';
 import { ReferralFeeListDTO, ReferralFeeRowDTO, ReferralService } from '../../../services/referral.service';
+import { StudentProfilePickerComponent } from '../../components/student-profile-picker.component';
 import { downloadCsv } from '../admin-export';
+
+/** A friend who opened the mini program through a student's referral code (GET /referrals/leads). */
+interface ReferralLeadDTO {
+  id: string;
+  referrerProfileId: string;
+  referrerName?: string;
+  contactName?: string;
+  phone?: string;
+  firstSeenAt: string;
+  studentProfileId?: string;
+  studentName?: string;
+}
 
 /**
  * 推荐费 (user decision 2026-12-01): a referral fee counts in the student's start month and is settled the month after (student starts
@@ -15,7 +30,7 @@ import { downloadCsv } from '../admin-export';
 @Component({
   selector: 'app-admin-referrals',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink],
+  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, StudentProfilePickerComponent],
   templateUrl: './admin-referrals.component.html',
   styleUrls: ['../admin-finance.css'],
 })
@@ -28,9 +43,45 @@ export class AdminReferralsComponent implements OnInit {
   loading = true;
   error = '';
   busyId = '';
+  private readonly http = inject(HttpClient);
+  leads: ReferralLeadDTO[] = [];
+  leadMessage = '';
 
   ngOnInit(): void {
     this.load();
+    this.loadLeads();
+  }
+
+  loadLeads(): void {
+    this.http.get<ReferralLeadDTO[]>('/referrals/leads', { headers: this.headers() }).subscribe({
+      next: (leads) => (this.leads = leads),
+      error: () => (this.leads = []),
+    });
+  }
+
+  /** Links a scanned friend to their student record by hand (when they never signed in through the mini program). */
+  linkLead(lead: ReferralLeadDTO, profile: StudentProfileDTO | null): void {
+    if (!profile) return;
+    this.busyId = lead.id;
+    this.leadMessage = '';
+    this.http.post<{ linked: boolean; message?: string }>(`/referrals/leads/${lead.id}/link`, { studentProfileId: profile.id }, { headers: this.headers() })
+      .subscribe({
+        next: (result) => {
+          this.busyId = '';
+          this.leadMessage = result.message ?? (result.linked ? '已关联，推荐人已填到这位学生的档案和订单上。' : '');
+          this.loadLeads();
+          this.load();
+        },
+        error: (error) => {
+          this.busyId = '';
+          this.leadMessage = typeof error?.error === 'string' ? error.error : '关联失败，请稍后再试。';
+        },
+      });
+  }
+
+  private headers(): HttpHeaders {
+    const token = typeof localStorage === 'undefined' ? null : localStorage.getItem('token');
+    return new HttpHeaders(token ? { Authorization: `Bearer ${token}` } : {});
   }
 
   load(): void {

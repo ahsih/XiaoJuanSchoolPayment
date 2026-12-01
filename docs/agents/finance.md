@@ -123,3 +123,16 @@ Finance kept the spreadsheet with these rules; they are kept outside the reposit
 - Course and room rows: see the school library line above (courses and rooms from the school, Saturday end dates).
 - Owner-only 仅内部 files: 47 school-library checks include 管理, 主顾问 and 助理顾问 being unable to list, open, upload, approve or switch them.
 - Verified locally 2026-12-01: 30 API checks for this round (required fields, Saturday end dates, status mapping and the 合同已签 merge both ways, document permissions, referral code and automatic referrer, 推荐费 months, paid marking and the to-do count), plus the earlier school-library (40) and invoice/ledger (22) suites; desktop and 390 px layouts of the editor, the 推荐费 page and the 学生档案 button.
+
+## Referral sharing: mini program code and 录取喜报 (user decisions 2026-12-01)
+
+- Decisions: a friend is attributed by scanning the student's mini program code (小程序码) or opening a mini program page the student forwarded. The first referrer wins. A friend who was already our student or client before the first scan keeps no new referrer. There is no time limit. Each referring student has a fixed referral fee entered by the consultant (`StudentProfile.ReferralFeeAmount`, 学生档案 → 固定推荐费), and a referred order's `ReferralFee` starts from it in every path (推荐链接 registration, mini program claim, phone match, new order for a referred account).
+- `ReferralLead` (one per mini program openid, unique) records the referrer, the time of the first scan and the name and phone the friend may leave. API `ReferralSharingController`, route `/referrals` (not `/finance/referrals`):
+  - `POST scan` (anonymous, auth rate limit) records the lead; a WeChat openid that already belongs to a student account is never a lead. It returns the masked referrer name and the consultant card name of the first referrer's latest order.
+  - `GET mine` and `GET mine/code` (Student) give the code, the school, the school's first photo and the PNG code. `CanShare` needs 合同已签.
+  - `POST claim` (Student, wx.login code) links the lead and fills the referrer on the profile, its orders without one, and the account's `ReferredByProfileId`.
+  - `GET leads` and `POST leads/{id}/link` (employees; Staff only for referrers they can see) are shown as 扫码来的朋友 on `/admin/referrals`.
+  - A new 学生档案 whose phone matches a lead is linked on create.
+- Mini program codes come from `wxa/getwxacodeunlimit` (`WeChatCodeClient`, scene `r=CODE`, page `pages/referral/referral`, `env_version` from `WeChatMiniProgram:MiniProgramState`), cached in memory, and off without the AppSecret. The code only opens after the mini program version containing that page is released.
+- Poster: `components/referral-poster-renderer.ts` (pure, exported through `mini-program/quote-engine.ts`) draws the school photo, 录取喜报 / 我已被 X 录取 and the code, with no personal data. The website student portal shows 分享喜报 (`components/referral-share.component.ts`); the mini program has `pages/share-poster` and `pages/referral`.
+- Mini program release order: deploy the website first (the API and migration `AddReferralSharing`), merge to main, run `npm run quote:sync` from main (a sync from `admin-phase0` on 2026-12-01 pulled 785 lines of unrelated school quote changes, so it was undone), then release the mini program.

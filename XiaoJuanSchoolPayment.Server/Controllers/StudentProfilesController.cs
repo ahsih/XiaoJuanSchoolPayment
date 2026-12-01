@@ -73,6 +73,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
       _context.StudentProfiles.Add(profile);
       new ChangeLog(_context, User).Field(LogProfile, profile.Id.ToString(), null, "建立学生档案", null, DisplayName(profile));
+      // A friend who scanned a referral code and left this phone number gets that referrer (推荐分享, user decision 2026-12-01).
+      if (await Services.Referrals.ReferralAttribution.LinkByPhoneAsync(_context, profile, profile.CreatedByName ?? "顾问", cancellationToken))
+      {
+        new ChangeLog(_context, User).Field(LogProfile, profile.Id.ToString(), null, "推荐人（扫码时留的手机号）", null, profile.ReferrerProfileId?.ToString());
+      }
       await _context.SaveChangesAsync(cancellationToken);
       return Ok((await ToDtosAsync(new[] { profile }, cancellationToken))[0]);
     }
@@ -159,6 +164,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       profile.GuardianName = Clean(request.GuardianName);
       profile.GuardianPhone = Clean(request.GuardianPhone);
       profile.ReferrerProfileId = request.ReferrerProfileId;
+      profile.ReferralFeeAmount = request.ReferralFeeAmount is decimal fee ? decimal.Round(fee, 2) : null;
       profile.Note = Clean(request.Note);
       return null;
     }
@@ -211,6 +217,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         GuardianPhone = profile.GuardianPhone,
         ReferrerProfileId = profile.ReferrerProfileId,
         ReferrerName = profile.ReferrerProfileId is Guid referrerId && referrers.TryGetValue(referrerId, out var referrer) ? DisplayName(referrer) : null,
+        ReferralFeeAmount = profile.ReferralFeeAmount,
         Note = profile.Note,
         CreatedByName = profile.CreatedByName,
         CreatedAt = DateTime.SpecifyKind(profile.CreatedAt, DateTimeKind.Utc),
@@ -238,6 +245,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       ["邮箱"] = profile.Email,
       ["监护人"] = $"{profile.GuardianName} {profile.GuardianPhone}".Trim(),
       ["紧急联系人"] = $"{profile.EmergencyContactName} {profile.EmergencyContactPhone}".Trim(),
+      ["固定推荐费"] = profile.ReferralFeeAmount is decimal fee ? ChangeLog.Money(fee, "CNY") : null,
     };
 
     public static string DisplayName(StudentProfile profile) =>

@@ -69,3 +69,6 @@ export type { QuoteImageCardData, QuoteImageContactCard } from '../components/qu
 // The consultant chosen in a quote (layoutVersion 2 title card: name, phone, WeChat QR), in today's order like the website.
 export { SIDA_PHILIPPINES_CONSULTANTS, consultantsInTodaysOrder, quoteContactCard } from '../components/sida-consultants';
 export type { SidaConsultant } from '../components/sida-consultants';
+// 录取喜报 for referral sharing (user decision 2026-12-01): the same drawing as the website student portal.
+export { REFERRAL_POSTER_HEIGHT, REFERRAL_POSTER_WIDTH, drawReferralPoster } from '../components/referral-poster-renderer';
+export type { ReferralPosterContext, ReferralPosterImage } from '../components/referral-poster-renderer';

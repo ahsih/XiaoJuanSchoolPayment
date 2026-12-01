@@ -55,6 +55,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? GuardianPhone { get; set; }
     public Guid? ReferrerProfileId { get; set; }
     public string? ReferrerName { get; set; }
+    /// <summary>Fixed referral fee (yuan) this student earns per referred friend who enrolls.</summary>
+    public decimal? ReferralFeeAmount { get; set; }
     public string? Note { get; set; }
     public string? CreatedByName { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -97,6 +99,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     [MaxLength(32)]
     public string? GuardianPhone { get; set; }
     public Guid? ReferrerProfileId { get; set; }
+    [Range(0, 1000000)]
+    public decimal? ReferralFeeAmount { get; set; }
     [MaxLength(1000)]
     public string? Note { get; set; }
     /// <summary>Set after the employee confirmed that a same-name record is a different person.</summary>

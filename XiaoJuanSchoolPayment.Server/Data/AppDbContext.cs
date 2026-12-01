@@ -45,6 +45,7 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<SchoolLibraryFileVersion> SchoolLibraryFileVersions { get; set; }
     public DbSet<StudentLibraryGrant> StudentLibraryGrants { get; set; }
     public DbSet<SchoolInvoiceFile> SchoolInvoiceFiles { get; set; }
+    public DbSet<ReferralLead> ReferralLeads { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -83,6 +84,10 @@ namespace XiaoJuanSchoolPayment.Server.Data
       builder.Entity<StudentProfile>().HasIndex(x => x.NameKey);
       builder.Entity<StudentProfile>().HasIndex(x => x.Phone);
       builder.Entity<StudentProfile>().HasIndex(x => x.ReferralCode).IsUnique();
+      builder.Entity<StudentProfile>().Property(x => x.ReferralFeeAmount).HasPrecision(18, 2);
+      builder.Entity<ReferralLead>().HasIndex(x => x.OpenId).IsUnique();
+      builder.Entity<ReferralLead>().HasIndex(x => x.ReferrerProfileId);
+      builder.Entity<ReferralLead>().HasIndex(x => x.StudentProfileId);
       builder.Entity<StudentApplication>().HasIndex(x => x.OrderNumber).IsUnique();
       builder.Entity<StudentApplication>().HasIndex(x => x.StudentProfileId);
       builder.Entity<StudentApplication>()

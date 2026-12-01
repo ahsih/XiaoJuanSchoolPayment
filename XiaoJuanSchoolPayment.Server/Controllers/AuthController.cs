@@ -168,7 +168,8 @@ namespace MyProject.Controllers
                         && application.ReferrerProfileId == null && application.ReferrerName == null)
                       .ExecuteUpdateAsync(setters => setters
                         .SetProperty(application => application.ReferrerProfileId, referrer.Id)
-                        .SetProperty(application => application.ReferrerName, referrerName.Length <= 100 ? referrerName : referrerName.Substring(0, 100)), cancellationToken);
+                        .SetProperty(application => application.ReferrerName, referrerName.Length <= 100 ? referrerName : referrerName.Substring(0, 100))
+                        .SetProperty(application => application.ReferralFee, application => application.ReferralFee ?? referrer.ReferralFeeAmount), cancellationToken);
                 }
             }
 

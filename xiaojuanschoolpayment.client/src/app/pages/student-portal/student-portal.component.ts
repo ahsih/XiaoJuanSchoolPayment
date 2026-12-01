@@ -21,6 +21,7 @@ import { AuthService } from '../../../services/auth.service';
 import { StudentApplicationService } from '../../../services/student-application.service';
 import { SchoolLibraryService, StudentLibraryGroupDTO, libraryFileSize } from '../../../services/school-library.service';
 import { SIDA_PHILIPPINES_CONSULTANTS, SidaConsultant } from '../../components/sida-consultants';
+import { ReferralShareComponent } from '../../components/referral-share.component';
 
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 const UPLOAD_EXTENSIONS = ['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.docx'];
@@ -44,6 +45,7 @@ interface UploadDraft {
     MatInputModule,
     MatSnackBarModule,
     RouterLink,
+    ReferralShareComponent,
   ],
   templateUrl: './student-portal.component.html',
   styleUrl: './student-portal.component.css',

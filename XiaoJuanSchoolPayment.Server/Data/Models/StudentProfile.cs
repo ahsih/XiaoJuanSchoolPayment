@@ -59,6 +59,12 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [MaxLength(16)]
     public string? ReferralCode { get; set; }
 
+    /// <summary>
+    /// The fixed referral fee (yuan) this student earns for each friend who enrolls (user decision 2026-12-01: a fixed amount per
+    /// referring student, entered by the consultant). A referred order's ReferralFee starts from it and can still be changed.
+    /// </summary>
+    public decimal? ReferralFeeAmount { get; set; }
+
     [MaxLength(1000)]
     public string? Note { get; set; }
 

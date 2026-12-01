@@ -1036,6 +1036,61 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.ToTable("ReceivingAccounts");
                 });
 
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.ReferralLead", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ContactName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime>("FirstSeenAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("LastSeenAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("LinkedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("LinkedByName")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("OpenId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("ReferralCode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<Guid>("ReferrerProfileId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("StudentProfileId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OpenId")
+                        .IsUnique();
+
+                    b.HasIndex("ReferrerProfileId");
+
+                    b.HasIndex("StudentProfileId");
+
+                    b.ToTable("ReferralLeads");
+                });
+
             modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.School", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2281,6 +2336,10 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.Property<string>("ReferralCode")
                         .HasMaxLength(16)
                         .HasColumnType("varchar(16)");
+
+                    b.Property<decimal?>("ReferralFeeAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<Guid?>("ReferrerProfileId")
                         .HasColumnType("char(36)");

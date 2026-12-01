@@ -50,6 +50,8 @@
           <app-student-profile-picker [allowCreate]="false" placeholder="搜索推荐人" [selectedId]="draft.referrerProfileId" [selectedLabel]="referrerLabel"
             (picked)="onReferrerPicked($event)"></app-student-profile-picker>
         </div>
+        <label>固定推荐费（元）<input name="referralFeeAmount" type="number" min="0" step="1" [(ngModel)]="draft.referralFeeAmount"
+          placeholder="这位学员每推荐一位朋友报名的推荐费" /></label>
         <label class="wide">备注<textarea name="note" rows="2" [(ngModel)]="draft.note" maxlength="1000"></textarea></label>
         <div class="conflict wide" *ngIf="conflict" role="alert">
           <p>{{ conflict.message }}</p>

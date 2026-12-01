@@ -507,11 +507,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (student?.ReferredByProfileId is Guid referredBy && application.ReferrerProfileId == null && application.ReferrerName == null)
       {
         var referrer = await _context.StudentProfiles.AsNoTracking().FirstOrDefaultAsync(x => x.Id == referredBy, cancellationToken);
-        if (referrer != null)
-        {
-          application.ReferrerProfileId = referrer.Id;
-          application.ReferrerName = Limit(string.IsNullOrWhiteSpace(referrer.ChineseName) ? referrer.PassportName : referrer.ChineseName, 100);
-        }
+        // Also starts the order's fee from the referrer's fixed referral fee.
+        if (referrer != null) Services.Referrals.ReferralAttribution.Apply(application, referrer);
       }
 
       _context.StudentApplications.Add(application);
