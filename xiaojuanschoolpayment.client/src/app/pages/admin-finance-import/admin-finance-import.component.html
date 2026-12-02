@@ -89,7 +89,12 @@
 
     <section class="card">
       <h2><mat-icon>done_all</mat-icon>第五步：导入</h2>
-      <button type="button" class="primary" [disabled]="busy || preview.conflicts.length > 0" (click)="commit()">{{ busy ? '正在导入…' : '确认导入' }}</button>
+      <button type="button" class="primary" *ngIf="!confirming" [disabled]="busy || preview.conflicts.length > 0" (click)="commit()">{{ busy ? '正在导入…' : '确认导入' }}</button>
+      <div class="confirm-box" *ngIf="confirming" role="alertdialog" aria-label="确认导入">
+        <p>会一次写入全部订单、流水、余额和问题明细，导入后不能整批撤销（要恢复只能用导入前的数据库备份）。确定导入吗？</p>
+        <button type="button" class="primary" [disabled]="busy" (click)="commit(true)">确定导入</button>
+        <button type="button" [disabled]="busy" (click)="confirming = false">取消</button>
+      </div>
       <p class="sub" *ngIf="preview.conflicts.length">有编号冲突，不能导入。</p>
     </section>
   </ng-container>
