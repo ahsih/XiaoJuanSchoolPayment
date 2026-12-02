@@ -11,7 +11,10 @@ import {
   type RoomRateGroup,
 } from '../cia-school/cia-page-content';
 import type { PhPageCopy, PhSchoolProfile, PhVideoItem, PhVideoTab } from '../school-page/ph-school-profile';
-import { cloneWeIloiloContentConfig, createDefaultWeIloiloContentConfig, WE_ILOILO_IELTS_ID } from './we-iloilo-content-config';
+import type { CiaRoomContent } from '../cia-school/cia-content-config';
+import {
+  cloneWeIloiloContentConfig, createDefaultWeIloiloContentConfig, WE_ILOILO_IELTS_ID, WE_ILOILO_NO_DORM_ID,
+} from './we-iloilo-content-config';
 import {
   WE_ILOILO_ALBUM_DESCRIPTIONS,
   WE_ILOILO_BASIC_INFO,
@@ -23,6 +26,7 @@ import {
   WE_ILOILO_HOLIDAY_CALENDARS,
   WE_ILOILO_HOLIDAY_FOOTNOTE,
   WE_ILOILO_NOT_SUITABLE_FOR,
+  WE_ILOILO_OFFERS,
   WE_ILOILO_OVERVIEW_FACTS,
   WE_ILOILO_PAGE_TEXT,
   WE_ILOILO_PRACTICAL_GUIDES,
@@ -55,7 +59,7 @@ const WE_ILOILO_COPY: PhPageCopy = {
     tags: [
       { icon: 'location_on', text: '伊洛伊洛市' },
       { icon: 'history_edu', text: '2003年成立' },
-      { icon: 'workspace_premium', text: 'IDP官方雅思考点' },
+      { icon: 'workspace_premium', text: '旁边有雅思考点' },
       { icon: 'pool', text: '室内泳池' },
     ],
   },
@@ -65,6 +69,12 @@ const WE_ILOILO_COPY: PhPageCopy = {
     text: WE_ILOILO_PAGE_TEXT.advisorText,
     suitableTitle: '适合谁',
     notSuitableTitle: '报名前想清楚',
+  },
+  authorization: {
+    title: '思达启航是 WE 官方合作招生机构',
+    text: 'WE Academy 校方向思达启航颁发了招生合作证书（Certificate of Partnership），双方自2026年7月25日起合作招生，学生可以通过思达启航直接向学校报名。',
+    image: '/assets/we-iloilo/sida-partnership-certificate.jpg',
+    alt: 'WE Academy 颁发给思达启航的招生合作证书',
   },
   campus: {
     eyebrow: 'CAMPUS AT A GLANCE',
@@ -120,6 +130,12 @@ const WE_ILOILO_COPY: PhPageCopy = {
     rulesTitle: '短期费率与入住离校',
     rulesHint: '1–3周价格比例、入住离校时间',
   },
+  offers: {
+    eyebrow: 'OFFERS',
+    title: 'WE 报名优惠',
+    intro: '学校优惠按每个上课周所在的时段计算：课程4周及以上才有，ESL A 和陪读家长课程除外；不满4周的部分按每周均价计，例如6周按250 ÷ 4 × 6 = 375美元。学校优惠可以和思达启航折扣叠加。',
+    note: '报价器会按每个上课周的日期自动算出优惠；名额和最终优惠以学校确认为准。',
+  },
   quote: {
     ...CIA_PAGE_COPY.quote,
     compareShortcuts: [
@@ -149,12 +165,20 @@ const WE_ILOILO_COPY: PhPageCopy = {
   },
 };
 
-const WE_ILOILO_INITIAL_ROOM_RATE_GROUPS: RoomRateGroup[] = [...new Set(defaults.rooms.map(room => room.group))].map(title => ({
-  title,
-  rooms: defaults.rooms
-    .filter(room => room.enabled && room.group === title)
-    .map(room => ({ id: room.id, label: room.label, code: room.code, location: room.location })),
-}));
+/** The page's room price list: every enabled room except 不住宿舍, which only the calculator offers (user 2026-12-02). */
+export const weIloiloRoomRateGroups = (rooms: readonly CiaRoomContent[]): RoomRateGroup[] => {
+  const listed = rooms
+    .filter(room => room.enabled && room.id !== WE_ILOILO_NO_DORM_ID)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+  return [...new Set(listed.map(room => room.group))].map(title => ({
+    title,
+    rooms: listed
+      .filter(room => room.group === title)
+      .map(room => ({ id: room.id, label: room.label, code: room.code, location: room.location })),
+  }));
+};
+
+const WE_ILOILO_INITIAL_ROOM_RATE_GROUPS = weIloiloRoomRateGroups(defaults.rooms);
 
 const albumVideo = (item: WeIloiloVideo): PhVideoItem => ({
   title: item.title,
@@ -187,7 +211,7 @@ export const WE_ILOILO_PAGE_PROFILE: PhSchoolProfile = {
     [WE_ILOILO_IELTS_ID]: {
       badge: '每读满8周含1次官方雅思考试',
       label: '考试安排',
-      text: 'WE 是 IDP 官方雅思考点（机考），官方考试日期按考场安排。',
+      text: '学校旁边就有雅思官方机考考点；官方考试在学生报名的考点参加，日期按考点安排。',
     },
   },
   gallery: {
@@ -230,6 +254,7 @@ export const WE_ILOILO_PAGE_PROFILE: PhSchoolProfile = {
   studentReviews: [],
   reviewPath: '',
   holidayCalendars: WE_ILOILO_HOLIDAY_CALENDARS,
+  offers: WE_ILOILO_OFFERS,
   ieltsComputerExamDates2027: [],
   studentCareServices: [],
   campusPracticalGuides: WE_ILOILO_PRACTICAL_GUIDES,
@@ -243,6 +268,7 @@ export const WE_ILOILO_PAGE_PROFILE: PhSchoolProfile = {
     { label: '概览', target: 'overview', icon: 'dashboard' },
     { label: '课程', target: 'courses', icon: 'menu_book' },
     { label: '住宿', target: 'rooms', icon: 'bed' },
+    { label: '优惠', target: 'offers', icon: 'local_offer' },
     { label: '报价', target: 'quote', icon: 'calculate' },
     { label: 'FAQ', target: 'faq', icon: 'help' },
   ],
