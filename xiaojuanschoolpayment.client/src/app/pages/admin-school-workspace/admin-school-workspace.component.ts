@@ -10,6 +10,7 @@ import { SchoolQuoteAccessService } from '../../../services/school-quote-access.
 import { SchoolService } from '../../../services/school.service';
 import { QUOTE_PAGES } from '../../config/quote-pages';
 import { SCHOOL_WORKSPACES, SchoolWorkspaceEntry, normalizeWorkspaceName, schoolWorkspaceFor } from '../../config/school-workspaces';
+import { HasUnsavedChanges } from '../../../guard/unsaved-changes.guard';
 import { AdminSchoolContentComponent } from '../admin-school-content/admin-school-content.component';
 import { AdminSchoolLibraryComponent } from '../admin-school-library/admin-school-library.component';
 import { AdminSchoolQuoteImageComponent } from '../admin-school-quote-image/admin-school-quote-image.component';
@@ -42,7 +43,7 @@ const CONTENT_TABS: readonly ContentTab[] = ['courses', 'rooms', 'fees', 'rules'
   templateUrl: './admin-school-workspace.component.html',
   styleUrl: './admin-school-workspace.component.css',
 })
-export class AdminSchoolWorkspaceComponent implements OnInit, DoCheck, OnDestroy {
+export class AdminSchoolWorkspaceComponent implements OnInit, DoCheck, OnDestroy, HasUnsavedChanges {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly schoolService = inject(SchoolService);
@@ -164,6 +165,14 @@ export class AdminSchoolWorkspaceComponent implements OnInit, DoCheck, OnDestroy
   }
 
   ngDoCheck(): void {
+    // 保存草稿后离开: go once the save went through; stay (and show the editor's error) if it failed.
+    if (this.leaveAfterSave && !this.dirtyEditor?.isSaving) {
+      if (!this.contentHasEdits && !this.imageHasEdits) {
+        this.leaveAfterSave = false;
+        setTimeout(() => this.leave());
+      }
+      else if (this.dirtyEditor?.statusKind === 'error' || this.dirtyEditor?.statusKind === 'warning') this.leaveAfterSave = false;
+    }
     // Open the editor the tab needs, unless the other one still has unsaved edits (then the sync card shows).
     if (this.contentTab && !this.contentOpen && !this.imageHasEdits) {
       this.imageOpen = false;
@@ -172,6 +181,49 @@ export class AdminSchoolWorkspaceComponent implements OnInit, DoCheck, OnDestroy
       this.contentOpen = false;
       this.imageOpen = true;
     }
+  }
+
+  /** A link out of the workspace stopped because of unsaved edits; the leave bar asks in the page, never with confirm(). */
+  leaveUrl?: string;
+  private leaveAfterSave = false;
+  private leaving = false;
+
+  /** Leaving the workspace (menu, 全部学校, back button) with unsaved edits asks first, as the older editor pages do. */
+  get hasUnsavedChanges(): boolean {
+    return !this.leaving && (this.contentHasEdits || this.imageHasEdits);
+  }
+
+  get dirtyEditor(): AdminSchoolContentComponent | AdminSchoolQuoteImageComponent | undefined {
+    return this.contentHasEdits ? this.contentEditor : this.imageHasEdits ? this.quoteImageEditor : undefined;
+  }
+
+  blockLeave(nextUrl: string): void {
+    this.leaveUrl = nextUrl;
+    this.leaveAfterSave = false;
+  }
+
+  saveAndLeave(): void {
+    const editor = this.dirtyEditor;
+    if (!editor) {
+      this.leave();
+      return;
+    }
+    this.leaveAfterSave = true;
+    editor.saveDraft();
+  }
+
+  leave(): void {
+    const url = this.leaveUrl;
+    if (!url) return;
+    this.leaving = true;
+    this.leaveUrl = undefined;
+    this.leaveAfterSave = false;
+    void this.router.navigateByUrl(url).then(done => { if (!done) this.leaving = false; });
+  }
+
+  stay(): void {
+    this.leaveUrl = undefined;
+    this.leaveAfterSave = false;
   }
 
   get contentHasEdits(): boolean {

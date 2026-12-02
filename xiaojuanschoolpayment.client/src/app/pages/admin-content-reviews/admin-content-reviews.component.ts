@@ -6,6 +6,7 @@ import { finalize, forkJoin } from 'rxjs';
 import { SchoolContentReviewDTO } from '../../../interfaces/school-content.dto';
 import { StudentApplicationDTO, StudentPaymentDTO } from '../../../interfaces/student-application.dto';
 import { SchoolContentService } from '../../../services/school-content.service';
+import { schoolWorkspaceFor } from '../../config/school-workspaces';
 import { StudentApplicationService } from '../../../services/student-application.service';
 
 @Component({
@@ -29,6 +30,15 @@ export class AdminContentReviewsComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+  }
+
+  /** CIA (and later every school moved to the workspace) is checked in its one-window workspace. */
+  reviewLink(review: SchoolContentReviewDTO): string {
+    return schoolWorkspaceFor(review.schoolName) ? '/admin/school' : '/admin/school-content';
+  }
+
+  reviewParams(review: SchoolContentReviewDTO): Record<string, string | number> {
+    return schoolWorkspaceFor(review.schoolName) ? { schoolId: review.schoolId, tab: 'courses' } : { schoolId: review.schoolId, review: 1 };
   }
 
   load(): void {

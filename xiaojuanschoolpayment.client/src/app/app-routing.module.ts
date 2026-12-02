@@ -1206,6 +1206,7 @@ const routes: Routes = [
       { path: 'school-notes', component: AdminSchoolNotesComponent },
       {
         path: 'school',
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./pages/admin-school-workspace/admin-school-workspace.component').then(
             (m) => m.AdminSchoolWorkspaceComponent,

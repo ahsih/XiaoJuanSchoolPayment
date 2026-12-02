@@ -109,6 +109,7 @@ import { cloneCellaContentConfig, createDefaultCellaContentConfig } from '../phi
 import { cloneFellaContentConfig, createDefaultFellaContentConfig, fellaQuoteImageSettings } from '../philippines/fella-school/fella-content-config';
 import { cloneBtesContentConfig, cloneBlueOceanContentConfig, cloneTargetContentConfig, cloneWalesContentConfig, createDefaultBtesContentConfig, createDefaultBlueOceanContentConfig, createDefaultTargetContentConfig, createDefaultWalesContentConfig } from '../philippines/remaining-content-config';
 import { cloneMintContentConfig, createDefaultMintContentConfig } from '../philippines/english-mint-school/mint-content-config';
+import { schoolWorkspaceFor } from '../../config/school-workspaces';
 
 @Component({
   selector: 'app-admin-school-quote-image',
@@ -248,6 +249,10 @@ export class AdminSchoolQuoteImageComponent implements OnInit, OnDestroy {
   selectSchoolId(id: string): void {
     const school = this.schools.find(item => item.id === id);
     if (!school) return;
+    if (!this.embedded && schoolWorkspaceFor(school.name)) {
+      void this.router.navigate(['/admin/school'], { queryParams: { schoolId: school.id, tab: 'quote-image' }, replaceUrl: true });
+      return;
+    }
     this.selectedSchool = school;
     if (this.isBeciSelected) {
       const requestedCampus = this.route.snapshot.queryParamMap.get('campus');

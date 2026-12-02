@@ -112,6 +112,7 @@ import { cloneMintContentConfig, createDefaultMintContentConfig } from '../phili
 import type { BeciCampus } from '../philippines/beci-school/beci-content-config';
 import { JicCampus } from '../philippines/jic-school/jic-pricing';
 import { AdminSchoolPhotosComponent } from '../admin-school-photos/admin-school-photos.component';
+import { schoolWorkspaceFor } from '../../config/school-workspaces';
 
 type EditorTab = 'courses' | 'rooms' | 'fees' | 'rules' | 'media';
 
@@ -495,6 +496,11 @@ export class AdminSchoolContentComponent implements OnInit {
   }
 
   selectSchool(school: SchoolDTO): void {
+    // A school moved to the one-window workspace (CIA so far) is edited only there, wherever the link came from.
+    if (!this.embedded && schoolWorkspaceFor(school.name)) {
+      void this.router.navigate(['/admin/school'], { queryParams: { schoolId: school.id, tab: this.activeTab }, replaceUrl: true });
+      return;
+    }
     this.selectedSchool = school;
     this.schoolSearch = school.name;
     this.showSchoolResults = false;

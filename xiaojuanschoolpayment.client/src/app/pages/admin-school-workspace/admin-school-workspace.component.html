@@ -78,6 +78,22 @@
       </div>
     </section>
 
+    <section class="leave-bar" *ngIf="leaveUrl" role="alertdialog" aria-label="还有没保存的修改">
+      <mat-icon>warning_amber</mat-icon>
+      <div class="leave-copy">
+        <strong>还有没保存的修改</strong>
+        <span>离开 {{ workspace.shortName }} 前，先保存草稿，或者放弃这些修改。</span>
+        <span class="leave-error" *ngIf="(dirtyEditor?.statusKind === 'error' || dirtyEditor?.statusKind === 'warning') && dirtyEditor?.statusMessage">{{ dirtyEditor?.statusMessage }}</span>
+      </div>
+      <div class="leave-actions">
+        <button type="button" class="primary" (click)="saveAndLeave()" [disabled]="dirtyEditor?.isSaving">
+          <mat-icon>save</mat-icon>{{ dirtyEditor?.isSaving ? '保存中…' : '保存草稿后离开' }}
+        </button>
+        <button type="button" (click)="stay()"><mat-icon>edit</mat-icon>留在这里</button>
+        <button type="button" class="danger" (click)="leave()"><mat-icon>logout</mat-icon>不保存，直接离开</button>
+      </div>
+    </section>
+
     <app-admin-school-content *ngIf="contentOpen" [class.is-hidden]="!contentTab" [embedded]="true" [embeddedTab]="contentTab"></app-admin-school-content>
 
     <app-admin-school-quote-image *ngIf="imageOpen" [class.is-hidden]="tab !== 'quote-image'" [embedded]="true"></app-admin-school-quote-image>
