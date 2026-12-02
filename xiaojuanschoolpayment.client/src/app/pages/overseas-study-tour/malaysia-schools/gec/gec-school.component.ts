@@ -15,10 +15,14 @@ import { GEC_PROFILE } from './gec-page-content';
   `,
   // Scoped to this page, so the shared template stays unchanged for other schools:
   // the school's videos are portrait phone videos, shown whole instead of the template's 16:9 crop,
-  // three to a row on wide screens; GEC has one campus, so on wide screens its card spans the row with the photo beside the text.
+  // three to a row on wide screens. The first video, the school's landscape 2026 summer camp recap (user, 2026-12-02:
+  // "这个青少年夏令营视频移到看视频的那个地方"), spans the row in 16:9; the 英语营 section then has no video, so its text takes the full width.
+  // GEC has one campus, so on wide screens its card spans the row with the photo beside the text.
   styles: [`
-    :host ::ng-deep #videos .ws-video video,
-    :host ::ng-deep #junior .ws-video video { aspect-ratio: auto; height: min(620px, 72vh); object-fit: contain; }
+    :host ::ng-deep #videos .ws-video video { aspect-ratio: auto; height: min(620px, 72vh); object-fit: contain; }
+    :host ::ng-deep #videos .ws-video:first-child { grid-column: 1 / -1; }
+    :host ::ng-deep #videos .ws-video:first-child video { aspect-ratio: 16 / 9; height: auto; }
+    :host ::ng-deep #junior .ws-junior { grid-template-columns: minmax(0, 1fr); }
     @media (min-width: 1025px) {
       :host ::ng-deep #videos .ws-video-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       :host ::ng-deep #videos .ws-video video { height: min(560px, 70vh); }

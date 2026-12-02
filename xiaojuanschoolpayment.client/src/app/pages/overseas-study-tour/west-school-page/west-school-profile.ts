@@ -154,6 +154,10 @@ export interface WestJunior {
   points: string[];
   video?: WestVideo;
   note: string;
+  /** Optional cards under the section, for example how to join with or without parents. */
+  modes?: { title: string; items: Array<{ title: string; text: string }> };
+  /** Optional detail lists under the cards (activities, camp care, enrolment). */
+  groups?: Array<{ title: string; icon: string; items: string[] }>;
 }
 
 export interface WestCalendarRow {
