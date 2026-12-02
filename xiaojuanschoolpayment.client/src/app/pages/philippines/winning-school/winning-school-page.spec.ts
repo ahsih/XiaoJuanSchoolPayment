@@ -1,5 +1,7 @@
 import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { chinaToday, ExchangeRateService } from '../../../../services/exchange-rate.service';
@@ -16,6 +18,8 @@ import { SchoolQuoteAccessService } from '../../../../services/school-quote-acce
 // school's 2026-09-22 Ayala table, the 2026-06-03 table (Ocean), the material-fee table and the CALA 2027 notice.
 describe('Winning campus pages on the shared template', () => {
   const providers = () => TestBed.configureTestingModule({ providers: [
+    provideHttpClient(),
+    provideHttpClientTesting(),
     { provide: SchoolService, useValue: { getSchools: () => of([]) } },
     { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
 
