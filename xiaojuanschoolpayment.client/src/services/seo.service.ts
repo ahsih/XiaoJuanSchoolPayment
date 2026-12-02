@@ -122,6 +122,12 @@ export const SEO_PAGES: Record<string, SeoPage> = {
     keywords: 'Babel Academy of English, 都柏林语言学校, 爱尔兰游学, 爱尔兰半工半读, 爱尔兰语言学校费用, Babel报价',
     image: '/assets/babel/school-entrance.webp',
   },
+  '/overseas-study-tour/malaysia/gec-global-english-centre': {
+    title: '马来西亚亚庇GEC英语学校｜课程学费、住宿价格与在线报价',
+    description: 'GEC英语学校（Global English Centre）2011年在马来西亚沙巴州亚庇创办：IEP综合英语、雅思托福备考、7–12岁儿童英语每周一开课、1周起报，学校对面有学生酒店，也有寄宿家庭和公寓；查看学费和住宿价格，在线计算费用并保存报价图片。',
+    keywords: 'GEC英语学校, Global English Centre, 马来西亚游学, 亚庇游学, 沙巴英语学校, 马来西亚语言学校, 马来西亚亲子游学, GEC报价',
+    image: '/assets/gec/school-reception.jpg',
+  },
   '/overseas-study-tour/singapore/canadian-education-college': {
     title: '新加坡加拿大教育学院Canadian Education College｜课程学费与开课日期',
     description: '新加坡加拿大教育学院（Canadian Education College）介绍：全日制英语证书课程（零基础初级班2026年12月14日开课）、雅思预备课程、2026–2027儿童冬季营（6–13岁）学费、学期日历和课堂照片视频；思达启航提供新加坡游学报名咨询。',

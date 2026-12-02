@@ -1,0 +1,60 @@
+:host { display: block; }
+.gq { --gq-green: #0f4a2f; --gq-green-2: #1d6b45; --gq-line: #dde5df; --gq-orange: #ee7d1a; color: #1f2a24; }
+.gq-programmes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.gq-programmes button { text-align: left; border: 1.5px solid var(--gq-line); background: #fff; border-radius: 12px; padding: 12px 14px; cursor: pointer; font: inherit; color: inherit; }
+.gq-programmes button strong { display: block; font-size: 15px; color: var(--gq-green); }
+.gq-programmes button span { display: block; margin-top: 3px; font-size: 12px; color: #6b766f; }
+.gq-programmes button.active { border-color: var(--gq-orange); background: #fff7ef; box-shadow: 0 0 0 2px rgba(238, 125, 26, .15); }
+
+.gq-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px 14px; }
+.gq-student { margin: 16px 0; padding: 14px; border: 1px solid var(--gq-line); border-radius: 12px; background: #f8faf8; }
+.gq label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; color: var(--gq-green-2); min-width: 0; }
+.gq select, .gq input[type='text'], .gq input[type='number'] { font: inherit; font-size: 14px; font-weight: 400; color: #1f2a24; border: 1px solid #cdd6d0;
+  border-radius: 8px; padding: 9px 10px; background: #fff; min-width: 0; width: 100%; box-sizing: border-box; }
+.gq-checks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.gq label.check { flex-direction: row; align-items: center; gap: 6px; font-weight: 400; color: #1f2a24; font-size: 14px; }
+
+.gq-plans { display: grid; gap: 14px; margin-bottom: 22px; }
+.gq-plans.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gq-plans.two .gq-grid { grid-template-columns: 1fr 1fr; }
+.gq-plan { border: 1px solid var(--gq-line); border-radius: 12px; padding: 14px; background: #fff; }
+.gq-plan header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.gq-plan header strong { color: #fff; background: var(--gq-green); border-radius: 6px; padding: 2px 10px; font-size: 13px; }
+.gq-link { display: inline-flex; align-items: center; gap: 2px; border: none; background: none; color: #8a938d; cursor: pointer; font: inherit; font-size: 13px; }
+.gq-link mat-icon { font-size: 16px; width: 16px; height: 16px; }
+.gq-add { display: inline-flex; align-items: center; justify-content: center; gap: 4px; border: 1.5px dashed #b9c6bd; background: #fbfdfb; color: var(--gq-green-2);
+  border-radius: 12px; padding: 12px; cursor: pointer; font: inherit; font-weight: 700; font-size: 14px; }
+
+.gq-actions { margin-top: 20px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.gq-actions p { margin: 0; font-size: 13px; color: #a23a1f; }
+
+@media (max-width: 760px) {
+  .gq-programmes { grid-template-columns: 1fr; }
+  .gq-plans.two { grid-template-columns: 1fr; }
+  .gq-grid, .gq-plans.two .gq-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 420px) {
+  .gq-grid, .gq-plans.two .gq-grid { grid-template-columns: 1fr; }
+}
+
+.gq label small { font-weight: 400; font-size: 12px; color: #6b766f; line-height: 1.5; }
+.gq-student label.check { align-self: end; padding-bottom: 10px; }
+.gq-fixed { display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+.gq-fixed span { font-weight: 700; color: var(--gq-green-2); }
+.gq-fixed strong { font-weight: 400; font-size: 14px; padding: 9px 0; }
+.gq-shared { margin: -8px 0 18px; }
+
+/* The save button lives inside the shared download component. */
+:host ::ng-deep .gq-actions .primary-action {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 26px;
+  border: none; border-radius: 999px; background: #ee7d1a; color: #fff; cursor: pointer;
+  font: inherit; font-size: 16px; font-weight: 800; box-shadow: 0 10px 22px rgba(238, 125, 26, 0.25);
+}
+:host ::ng-deep .gq-actions .primary-action:disabled { background: #c9cfcb; box-shadow: none; cursor: not-allowed; }
+:host ::ng-deep .gq-actions .primary-action mat-icon { font-size: 20px; width: 20px; height: 20px; }
+@media (max-width: 760px) {
+  :host ::ng-deep .gq-actions app-quote-image-download-button,
+  :host ::ng-deep .gq-actions .primary-action { width: 100%; }
+  .gq-actions { align-items: stretch; }
+}
+.gq-fixed-note { font-size: 13px; color: #6b766f; align-self: center; }

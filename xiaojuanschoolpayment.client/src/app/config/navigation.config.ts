@@ -895,14 +895,27 @@ export const mainNavigation: NavigationItem[] = [
         ],
       },
       {
+        id: 'malaysia-tour',
+        label: '马来西亚游学',
+        route: '/overseas-study-tour/malaysia',
+        children: [
+          {
+            id: 'malaysia-tour-overview',
+            label: '马来西亚游学总览',
+            route: '/overseas-study-tour/malaysia',
+          },
+          {
+            id: 'gec-global-english-centre',
+            label: 'GEC英语学校（亚庇）',
+            route: '/overseas-study-tour/malaysia/gec-global-english-centre',
+            keywords: ['Global English Centre', 'GEC'],
+          },
+        ],
+      },
+      {
         id: 'more-tour-countries',
         label: '更多国家',
         children: [
-          {
-            id: 'malaysia-tour',
-            label: '马来西亚游学',
-            route: '/overseas-study-tour/malaysia',
-          },
           {
             id: 'canada-tour',
             label: '加拿大游学',

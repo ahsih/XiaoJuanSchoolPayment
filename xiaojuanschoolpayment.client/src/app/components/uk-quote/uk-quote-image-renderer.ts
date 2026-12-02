@@ -1,7 +1,9 @@
 // Quote image for UK schools ("uk-package" layout), drawn on any 2D canvas context.
 // Sections: brand header, title band, student/school/date cards, 01 required fees with the
 // highlighted total, 02 what the fees include, 03 optional reference prices (never totalled),
-// 04 notes, consultant card with QR code, footer. QuoteImageDownloadButtonComponent draws it
+// 04 notes, consultant card with QR code, footer. A `compact` sheet (GEC) moves the consultant line and QR code
+// into the title band, drops the bottom card and draws the info and rows tighter; other sheets are drawn
+// exactly as before. QuoteImageDownloadButtonComponent draws it
 // with a browser canvas. Keep this file free of Angular, DOM types and regex lookbehind so the
 // WeChat mini program can bundle it like quote-image-detailed-renderer.ts.
 import {
@@ -157,6 +159,7 @@ function layout<TImage extends QuoteCanvasImage>(painter: UkPainter<TImage>, she
   const p = painter;
   const plans = Math.max(1, sheet.plans.length);
   const cardTop = 20;
+  const compact = !!sheet.compact;
 
   if (p.draw) {
     p.rect(0, 0, 1032, height, COLORS.page);
@@ -189,36 +192,65 @@ function layout<TImage extends QuoteCanvasImage>(painter: UkPainter<TImage>, she
   p.text(`报价日期：${sheet.quoteDate}`, right, cardTop + 80, 13, 400, COLORS.muted, 'right');
   p.text(`官网 ${sheet.contact.website}`, right, cardTop + 100, 13, 700, COLORS.green2, 'right');
 
-  // Title band.
+  // Title band. A compact sheet also carries the consultant line and WeChat QR code here, at the top of the image.
   let y = cardTop + 124;
-  const subtitleHeight = plainLines(p.context, sheet.subtitle, CW, 16).length * 24;
-  const bandHeight = 112 + subtitleHeight + 6;
+  const qrBox = 112;
+  const bandTextWidth = compact ? CW - qrBox - 36 : CW;
+  const subtitleHeight = plainLines(p.context, sheet.subtitle, bandTextWidth, 16).length * 24;
+  const bandHeight = compact ? Math.max(112 + subtitleHeight + 40, 18 + qrBox + 38) : 112 + subtitleHeight + 6;
   p.gradient(CARD_X, y, CARD_W, bandHeight, COLORS.green, COLORS.green2);
   p.gradient(CARD_X, y + bandHeight - 5, CARD_W, 5, '#f05a1a', '#f7b733');
   p.text(sheet.eyebrow, X0, y + 36, 14, 700, COLORS.gold);
   p.text(sheet.title, X0, y + 82, sheet.title.length > 32 ? 28 : 33, 800, '#ffffff');
-  p.paragraph(sheet.subtitle, X0, y + 114, CW, 16, 24, '#d9e9de');
-  y += bandHeight + 28;
+  p.paragraph(sheet.subtitle, X0, y + 114, bandTextWidth, 16, 24, '#d9e9de');
+  if (compact) {
+    // Same wording as the Philippine quote images; a consultant without a phone (Iris, Lisa) shows the name only.
+    const consultant = `咨询顾问：${sheet.contact.name}${sheet.contact.phone ? ` · 电话/微信 ${sheet.contact.phone}` : ''}`;
+    p.text(consultant, X0, y + 114 + subtitleHeight + 10, 16, 700, '#ffffff');
+    const qrX = X0 + CW - qrBox;
+    p.rounded(qrX, y + 18, qrBox, qrBox, 10, '#ffffff');
+    if (p.draw && assets.qr) drawImageContain(p.context, assets.qr, qrX + 6, y + 24, qrBox - 12, qrBox - 12);
+    else p.text('微信二维码', qrX + qrBox / 2, y + 18 + qrBox / 2 + 5, 13, 400, COLORS.muted, 'center');
+    p.text('扫码加微信咨询', qrX + qrBox / 2, y + 18 + qrBox + 22, 13, 700, COLORS.gold, 'center');
+  }
+  y += bandHeight + (compact ? 22 : 28);
 
-  // Info cards: two per row, wide cards span the row.
-  const gap = 12;
-  const half = (CW - gap) / 2;
-  const cardHeight = (item: { value: string }, width: number) =>
-    46 + plainLines(p.context, item.value, width - 32, 16).length * 25 + 8;
-  for (let index = 0; index < sheet.info.length;) {
-    const item = sheet.info[index];
-    const next = sheet.info[index + 1];
-    const pair = !item.wide && next && !next.wide ? [item, next] : [item];
-    const width = pair.length === 2 ? half : CW;
-    const rowHeight = Math.max(...pair.map(entry => cardHeight(entry, width)));
-    pair.forEach((entry, column) => {
-      const x = X0 + column * (half + gap);
-      p.rounded(x, y, width, rowHeight, 12, COLORS.soft, COLORS.line);
-      p.text(entry.label, x + 16, y + 26, 13, 700, COLORS.green2);
-      p.paragraph(entry.value, x + 16, y + 52, width - 32, 16, 25, COLORS.ink);
+  if (compact && sheet.info.length) {
+    // Info as one list: label on the left, value beside it.
+    const infoLabel = Math.max(...sheet.info.map(item => p.width(item.label, 14, 700))) + 22;
+    const valueWidth = CW - 36 - infoLabel;
+    const heights = sheet.info.map(item => plainLines(p.context, item.value, valueWidth, 15).length * 23);
+    const boxHeight = 14 + heights.reduce((sum, value) => sum + value, 0) + 12 * (heights.length - 1) + 10;
+    p.rounded(X0, y, CW, boxHeight, 12, COLORS.soft, COLORS.line);
+    let top = y + 14;
+    sheet.info.forEach((item, index) => {
+      if (index) p.line(X0 + 18, top - 6, X0 + CW - 18, top - 6);
+      p.text(item.label, X0 + 18, top + 17, 14, 700, COLORS.green2);
+      p.paragraph(item.value, X0 + 18 + infoLabel, top + 17, valueWidth, 15, 23, COLORS.ink);
+      top += heights[index] + 12;
     });
-    y += rowHeight + gap;
-    index += pair.length;
+    y += boxHeight + 4;
+  } else {
+    // Info cards: two per row, wide cards span the row.
+    const gap = 12;
+    const half = (CW - gap) / 2;
+    const cardHeight = (item: { value: string }, width: number) =>
+      46 + plainLines(p.context, item.value, width - 32, 16).length * 25 + 8;
+    for (let index = 0; index < sheet.info.length;) {
+      const item = sheet.info[index];
+      const next = sheet.info[index + 1];
+      const pair = !item.wide && next && !next.wide ? [item, next] : [item];
+      const width = pair.length === 2 ? half : CW;
+      const rowHeight = Math.max(...pair.map(entry => cardHeight(entry, width)));
+      pair.forEach((entry, column) => {
+        const x = X0 + column * (half + gap);
+        p.rounded(x, y, width, rowHeight, 12, COLORS.soft, COLORS.line);
+        p.text(entry.label, x + 16, y + 26, 13, 700, COLORS.green2);
+        p.paragraph(entry.value, x + 16, y + 52, width - 32, 16, 25, COLORS.ink);
+      });
+      y += rowHeight + gap;
+      index += pair.length;
+    }
   }
 
   // 01 Required fees.
@@ -229,9 +261,13 @@ function layout<TImage extends QuoteCanvasImage>(painter: UkPainter<TImage>, she
   const columnRight = (index: number) => X0 + labelWidth + planWidth * (index + 1) - 20;
   const headerHeight = Math.max(58, ...sheet.plans.map(plan =>
     (plan.tag ? 22 : 8) + plainLines(p.context, plan.title, planWidth - 30, 15, 700).length * 21 + 16));
-  const rows = sheet.requiredRows.map(row => Math.max(56,
-    20 + 22 + (row.note ? plainLines(p.context, row.note, labelWidth - 36, 13).length * 19 : 0) + 12));
-  const totalHeight = 88;
+  // Compact: a note that fits beside its label stays on the label's line.
+  const noteBeside = (row: { label: string; note?: string }) => compact && !!row.note && !row.note.includes('\n')
+    && p.width(row.label, 16, 700) + 14 + p.width(row.note, 13) <= labelWidth - 36;
+  const rows = sheet.requiredRows.map(row => compact
+    ? (!row.note || noteBeside(row) ? 48 : 48 + plainLines(p.context, row.note, labelWidth - 36, 13).length * 18)
+    : Math.max(56, 20 + 22 + (row.note ? plainLines(p.context, row.note, labelWidth - 36, 13).length * 19 : 0) + 12));
+  const totalHeight = compact ? 76 : 88;
   const tableHeight = headerHeight + rows.reduce((sum, value) => sum + value, 0) + totalHeight;
   const tableTop = y;
   if (p.draw) {
@@ -251,8 +287,16 @@ function layout<TImage extends QuoteCanvasImage>(painter: UkPainter<TImage>, she
   sheet.requiredRows.forEach((row, rowIndex) => {
     const rowHeight = rows[rowIndex];
     p.line(X0, y, X0 + CW, y);
-    p.text(row.label, X0 + 18, y + 30, 16, 700, COLORS.ink);
-    if (row.note) p.paragraph(row.note, X0 + 18, y + 52, labelWidth - 36, 13, 19, COLORS.muted);
+    if (!compact) {
+      p.text(row.label, X0 + 18, y + 30, 16, 700, COLORS.ink);
+      if (row.note) p.paragraph(row.note, X0 + 18, y + 52, labelWidth - 36, 13, 19, COLORS.muted);
+    } else if (!row.note || noteBeside(row)) {
+      p.text(row.label, X0 + 18, y + 30, 16, 700, COLORS.ink);
+      if (row.note) p.text(row.note, X0 + 32 + p.width(row.label, 16, 700), y + 30, 13, 400, COLORS.muted);
+    } else {
+      p.text(row.label, X0 + 18, y + 28, 16, 700, COLORS.ink);
+      p.paragraph(row.note, X0 + 18, y + 48, labelWidth - 36, 13, 18, COLORS.muted);
+    }
     row.amounts.forEach((amount, index) => {
       const text = ukAmountText(amount);
       const numeric = typeof amount === 'number';
@@ -263,11 +307,12 @@ function layout<TImage extends QuoteCanvasImage>(painter: UkPainter<TImage>, she
   });
   p.rect(X0, y, CW, totalHeight, COLORS.orangeSoft);
   p.line(X0, y, X0 + CW, y, '#f2d9bf');
-  p.text('必付合计', X0 + 18, y + 40, 19, 800, COLORS.orangeDark);
+  const totalShift = compact ? -4 : 0;
+  p.text('必付合计', X0 + 18, y + 40 + totalShift, 19, 800, COLORS.orangeDark);
   sheet.requiredTotals.forEach((total, index) => {
-    p.text(total === null ? '待确认' : ukMoney(total), columnRight(index), y + 42, total === null ? 18 : 27, 800, COLORS.orange, 'right');
+    p.text(total === null ? '待确认' : ukMoney(total), columnRight(index), y + 42 + totalShift, total === null ? 18 : 27, 800, COLORS.orange, 'right');
     const cny = sheet.requiredTotalsCny[index];
-    p.text(cny === null ? '人民币待更新' : `约 ${ukMoney(cny)} 元人民币`, columnRight(index), y + 68, 13, 400, COLORS.muted, 'right');
+    p.text(cny === null ? '人民币待更新' : `约 ${ukMoney(cny)} 元人民币`, columnRight(index), y + 68 + totalShift * 1.5, 13, 400, COLORS.muted, 'right');
   });
   y += totalHeight;
   if (p.draw) {
@@ -277,16 +322,19 @@ function layout<TImage extends QuoteCanvasImage>(painter: UkPainter<TImage>, she
   y += 12;
   y += p.paragraph(sheet.rateNote, X0, y + 14, CW, 13, 20, COLORS.muted);
 
-  // 02 Included.
-  y += 26;
+  // 02 Included. Compact: 14 px text, and no header row for a single plan (01 already names it).
+  y += compact ? 22 : 26;
   y += p.sectionHeading('02', '费用包含', '', y) + 6;
   const incLabel = 130;
   const incWidth = (CW - incLabel) / plans;
-  const incHeader = Math.max(54, ...sheet.plans.map(plan =>
+  const incSize = compact ? 14 : 15;
+  const incLine = compact ? 21 : 23;
+  const incHeader = compact && sheet.plans.length <= 1 ? 0 : Math.max(compact ? 44 : 54, ...sheet.plans.map(plan =>
     (plan.tag ? 22 : 8) + plainLines(p.context, plan.title, incWidth - 32, 15, 700).length * 21 + 14));
   const incRows = sheet.includeRows.map(row => {
     const widths = row.values.length === 1 ? [CW - incLabel] : row.values.map(() => incWidth);
-    return Math.max(52, ...row.values.map((value, index) => p.richHeight(value, widths[index] - 32, 15, 23) + 26));
+    return Math.max(compact ? 44 : 52,
+      ...row.values.map((value, index) => p.richHeight(value, widths[index] - 32, incSize, incLine) + (compact ? 20 : 26)));
   });
   const incTop = y;
   const incHeight = incHeader + incRows.reduce((sum, value) => sum + value, 0);
@@ -295,29 +343,32 @@ function layout<TImage extends QuoteCanvasImage>(painter: UkPainter<TImage>, she
     roundedRectPath(p.context, X0, incTop, CW, incHeight, 12);
     p.context.clip();
   }
-  p.rect(X0, y, CW, incHeader, COLORS.green);
-  p.text('内容', X0 + 18, y + incHeader / 2 + 6, 16, 700, '#ffffff');
-  sheet.plans.forEach((plan, index) => {
-    const x = X0 + incLabel + index * incWidth + 16;
-    const block = (plan.tag ? 20 : 0) + plainLines(p.context, plan.title, incWidth - 32, 15, 700).length * 21;
-    let top = y + (incHeader - block) / 2;
-    if (plan.tag) { p.text(plan.tag, x, top + 12, 12, 400, '#bfe0c9'); top += 20; }
-    p.paragraph(plan.title, x, top + 16, incWidth - 32, 15, 21, '#ffffff', 700);
-  });
-  y += incHeader;
+  if (incHeader) {
+    p.rect(X0, y, CW, incHeader, COLORS.green);
+    p.text('内容', X0 + 18, y + incHeader / 2 + 6, 16, 700, '#ffffff');
+    sheet.plans.forEach((plan, index) => {
+      const x = X0 + incLabel + index * incWidth + 16;
+      const block = (plan.tag ? 20 : 0) + plainLines(p.context, plan.title, incWidth - 32, 15, 700).length * 21;
+      let top = y + (incHeader - block) / 2;
+      if (plan.tag) { p.text(plan.tag, x, top + 12, 12, 400, '#bfe0c9'); top += 20; }
+      p.paragraph(plan.title, x, top + 16, incWidth - 32, 15, 21, '#ffffff', 700);
+    });
+    y += incHeader;
+  }
+  const incBaseline = compact ? 15 : 17;
   sheet.includeRows.forEach((row, rowIndex) => {
     const rowHeight = incRows[rowIndex];
     p.rect(X0, y, incLabel, rowHeight, COLORS.soft);
-    p.line(X0, y, X0 + CW, y);
-    p.text(row.label, X0 + 18, y + rowHeight / 2 + 6, 15, 700, COLORS.green);
+    if (incHeader || rowIndex) p.line(X0, y, X0 + CW, y);
+    p.text(row.label, X0 + 18, y + rowHeight / 2 + (compact ? 5 : 6), incSize, 700, COLORS.green);
     if (row.values.length === 1) {
-      const height = p.richHeight(row.values[0], CW - incLabel - 32, 15, 23);
-      p.rich(row.values[0], X0 + incLabel + 16, y + (rowHeight - height) / 2 + 17, CW - incLabel - 32, 15, 23, COLORS.ink);
+      const height = p.richHeight(row.values[0], CW - incLabel - 32, incSize, incLine);
+      p.rich(row.values[0], X0 + incLabel + 16, y + (rowHeight - height) / 2 + incBaseline, CW - incLabel - 32, incSize, incLine, COLORS.ink);
     } else {
       row.values.forEach((value, index) => {
-        const height = p.richHeight(value, incWidth - 32, 15, 23);
+        const height = p.richHeight(value, incWidth - 32, incSize, incLine);
         const muted = value === '不含';
-        p.rich(value, X0 + incLabel + index * incWidth + 16, y + (rowHeight - height) / 2 + 17, incWidth - 32, 15, 23,
+        p.rich(value, X0 + incLabel + index * incWidth + 16, y + (rowHeight - height) / 2 + incBaseline, incWidth - 32, incSize, incLine,
           muted ? '#a3aaa5' : COLORS.ink);
       });
     }
@@ -348,11 +399,17 @@ function layout<TImage extends QuoteCanvasImage>(painter: UkPainter<TImage>, she
 
   // 03 Optional (reference only).
   if (sheet.optionalRows.length) {
-    y += 30;
+    y += compact ? 24 : 30;
     y += p.sectionHeading('03', '可选费用', sheet.optionalNote, y) + 6;
     const priceWidth = Math.max(...sheet.optionalRows.map(row => p.width(row.price, 14))) + 8;
     const textWidth = CW - 40 - priceWidth - 24;
-    const optionalRows = sheet.optionalRows.map(row => 22 + (row.note ? plainLines(p.context, row.note, textWidth, 13).length * 20 : 0) + 14);
+    const labelRun = (row: { label: string; tag?: string }) => p.width(row.label, 14) + (row.tag ? p.width(row.tag, 11) + 18 : 0);
+    // Compact: a note that fits beside its label stays on the label's line.
+    const optionalBeside = (row: { label: string; tag?: string; note?: string }) => compact && !!row.note
+      && labelRun(row) + 14 + p.width(row.note, 13) <= textWidth;
+    const optionalRows = sheet.optionalRows.map(row => compact && (!row.note || optionalBeside(row))
+      ? 34
+      : 22 + (row.note ? plainLines(p.context, row.note, textWidth, 13).length * 20 : 0) + 14);
     const boxHeight = optionalRows.reduce((sum, value) => sum + value, 0) + 16;
     if (p.draw) {
       p.context.save();
@@ -370,43 +427,55 @@ function layout<TImage extends QuoteCanvasImage>(painter: UkPainter<TImage>, she
         p.text(row.tag, tagX + 6, top + 20, 11, 400, '#9a6b2b');
       }
       p.text(row.price, X0 + CW - 20, top + 20, 14, 400, '#4f5953', 'right');
-      if (row.note) p.paragraph(row.note, X0 + 20, top + 42, textWidth, 13, 20, '#8a938d');
+      if (row.note && optionalBeside(row)) p.text(row.note, X0 + 34 + labelRun(row), top + 20, 13, 400, '#8a938d');
+      else if (row.note) p.paragraph(row.note, X0 + 20, top + 42, textWidth, 13, 20, '#8a938d');
       top += optionalRows[index];
     });
     y += boxHeight;
   }
 
   // 04 Notes.
-  y += 30;
+  y += compact ? 24 : 30;
   y += p.sectionHeading(sheet.optionalRows.length ? '04' : '03', '报价说明', '', y) + 8;
+  const noteSize = compact ? 13 : 14;
+  const noteLine = compact ? 20 : 22;
   sheet.notes.forEach((note, index) => {
     p.rounded(X0, y, 22, 22, 11, COLORS.greenSoft);
     p.text(String(index + 1), X0 + 11, y + 16, 12, 800, COLORS.green, 'center');
-    const height = p.paragraph(note, X0 + 34, y + 16, CW - 34, 14, 22, '#3d4741');
-    y += Math.max(26, height + 6);
+    const height = p.paragraph(note, X0 + 34, y + 16, CW - 34, noteSize, noteLine, '#3d4741');
+    y += Math.max(compact ? 24 : 26, height + (compact ? 4 : 6));
   });
 
-  // Consultant card.
-  y += 22;
-  const contactHeight = 178;
-  p.rounded(X0, y, CW, contactHeight, 14, '#f6faf6', COLORS.line);
-  p.rounded(X0 + 22, y + 18, 142, 142, 10, '#ffffff', COLORS.line);
-  if (p.draw && assets.qr) drawImageContain(p.context, assets.qr, X0 + 30, y + 26, 126, 126);
-  const cx = X0 + 192;
-  p.text('联系顾问 · 预留学位', cx, y + 40, 13, 800, COLORS.orange);
-  p.text(sheet.contact.name, cx, y + 74, 23, 800, COLORS.green);
-  p.text(sheet.contact.title, cx + p.width(sheet.contact.name, 23, 800) + 12, y + 73, 14, 700, COLORS.muted);
-  [['电话', sheet.contact.phone], ['微信', '扫左侧二维码添加'], ['官网', sheet.contact.website]].forEach(([label, value], index) => {
-    p.text(label, cx, y + 106 + index * 26, 15, 400, COLORS.muted);
-    p.text(value, cx + 46, y + 106 + index * 26, 16, 700, COLORS.ink);
-  });
-  y += contactHeight + 28;
+  if (compact) {
+    // The consultant line (with the phone) and QR code are in the title band, so the footer gives only the website.
+    y += 24;
+  } else {
+    // Consultant card.
+    y += 22;
+    const contactHeight = 178;
+    p.rounded(X0, y, CW, contactHeight, 14, '#f6faf6', COLORS.line);
+    p.rounded(X0 + 22, y + 18, 142, 142, 10, '#ffffff', COLORS.line);
+    if (p.draw && assets.qr) drawImageContain(p.context, assets.qr, X0 + 30, y + 26, 126, 126);
+    const cx = X0 + 192;
+    p.text('联系顾问 · 预留学位', cx, y + 40, 13, 800, COLORS.orange);
+    p.text(sheet.contact.name, cx, y + 74, 23, 800, COLORS.green);
+    p.text(sheet.contact.title, cx + p.width(sheet.contact.name, 23, 800) + 12, y + 73, 14, 700, COLORS.muted);
+    // A consultant without a phone (Iris, Lisa) shows WeChat and the website only, as the Philippine quote images do.
+    const contactRows = [['电话', sheet.contact.phone], ['微信', '扫左侧二维码添加'], ['官网', sheet.contact.website]]
+      .filter(([, value]) => !!value);
+    contactRows.forEach(([label, value], index) => {
+      p.text(label, cx, y + 106 + index * 26, 15, 400, COLORS.muted);
+      p.text(value, cx + 46, y + 106 + index * 26, 16, 700, COLORS.ink);
+    });
+    y += contactHeight + 28;
+  }
 
   // Footer.
   const footerHeight = 60;
   p.rect(CARD_X, y, CARD_W, footerHeight, COLORS.green);
   p.text('思达启航教育', X0, y + 37, 16, 800, '#ffffff');
-  p.text(`官网 ${sheet.contact.website}　电话 ${sheet.contact.phone}`, X0 + 116, y + 37, 14, 400, '#d9e9de');
+  const footerPhone = !compact && sheet.contact.phone ? `　电话 ${sheet.contact.phone}` : '';
+  p.text(`官网 ${sheet.contact.website}${footerPhone}`, X0 + 116, y + 37, 14, 400, '#d9e9de');
   p.text('从思达启航，走向更美好的未来', X0 + CW, y + 37, 14, 400, COLORS.gold, 'right');
   y += footerHeight;
   if (p.draw) p.context.restore();

@@ -920,6 +920,11 @@ const routes: Routes = [
           ),
       },
       {
+        path: 'overseas-study-tour/malaysia/gec-global-english-centre',
+        loadComponent: () =>
+          import('./pages/overseas-study-tour/malaysia-schools/gec/gec-school.component').then((m) => m.GecSchoolComponent),
+      },
+      {
         path: 'overseas-study-tour/canada',
         loadComponent: () =>
           import('./pages/overseas-study-tour/canada-tour/canada-tour.component').then(
