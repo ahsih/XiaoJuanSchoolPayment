@@ -356,6 +356,7 @@ var sitemapEntries = new (string Path, string ChangeFrequency, string Priority)[
   ("/philippines-study/clark/help-english-clark", "monthly", "0.8"),
   ("/philippines-study/clark/aelc-native-focused-clark-schools", "monthly", "0.8"),
   ("/philippines-study/clark/hana-academy", "monthly", "0.8"),
+  ("/philippines-study/clark/wales-new-clark-academy", "monthly", "0.8"),
   ("/philippines-study/manila/enderun-extension", "monthly", "0.75"),
   ("/philippines-study/manila/american-english-skills-development-center", "monthly", "0.75"),
   ("/philippines-study/manila/berlitz-philippines", "monthly", "0.75"),

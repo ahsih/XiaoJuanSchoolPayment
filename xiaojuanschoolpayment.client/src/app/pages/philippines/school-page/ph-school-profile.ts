@@ -132,6 +132,35 @@ export interface PhCampCard {
   until?: string;
 }
 
+/** 思达启航's authorized-agency certificate for one school (profile.agencyCertificate). */
+export interface PhAgencyCertificate {
+  eyebrow: string;
+  title: string;
+  text: string;
+  /** The certificate image with the school's QR code and website covered. */
+  image: string;
+  imageAlt: string;
+  facts: ReadonlyArray<{ label: string; value: string }>;
+  note?: string;
+  /** Local date (YYYY-MM-DD) from which the block is hidden (the day after the certificate expires). */
+  until?: string;
+}
+
+/** What a school without published regular prices shows instead of amounts and the quote (profile.pricesPending). */
+export interface PhPricesPending {
+  /** Shown in place of a course line's price, e.g. 价格待学校确认. */
+  courseLabel: string;
+  /** Shown in place of a room card's price. */
+  roomLabel: string;
+  eyebrow: string;
+  title: string;
+  intro: string;
+  /** One card each: what the adviser confirms, what is already known (camp fees …). */
+  cards: ReadonlyArray<{ icon: string; title: string; text: string }>;
+  /** Label of the phone bottom bar's quote link, e.g. 咨询价格. */
+  mobileLabel: string;
+}
+
 /** One column of the daily timetable, e.g. 周一至周四 / 周五, or 半斯巴达 / 斯巴达. */
 export interface PhScheduleColumn {
   code: string;
@@ -299,6 +328,19 @@ export interface PhSchoolProfile {
   offers?: readonly PhOfferCard[];
   /** School-only: group camps shown after the quote with copy.camps (BTES; styles in ph-school-page-options.css). CIA leaves it out. */
   camps?: readonly PhCampCard[];
+  /**
+   * School-only: the school has not published its regular prices yet (first built for WALES New Clark on 2026-12-02,
+   * which got its price list the same day).
+   * Course lines and room cards show the pending labels instead of amounts, and a notice with these cards replaces
+   * the quote and the local-fee table (it keeps the #quote anchor). Every other school leaves it out and is unchanged.
+   */
+  pricesPending?: PhPricesPending;
+  /**
+   * Optional: 思达启航's authorized-agency certificate from this school (user decision 2026-12-02: a block every school
+   * may use; WALES first). Shown before the why-Sida section; it hides itself from `until`. The school's QR code and
+   * website on the certificate are covered (rule 2). Every school without one leaves it out and renders unchanged.
+   */
+  agencyCertificate?: PhAgencyCertificate;
   holidayCalendars: readonly HolidayCalendar[];
   ieltsComputerExamDates2027: ReadonlyArray<{ month: number; days: number[] }>;
   studentCareServices: readonly StudentCareService[];

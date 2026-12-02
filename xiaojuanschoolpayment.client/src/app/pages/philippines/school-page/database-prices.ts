@@ -32,6 +32,7 @@ export const CONTENT_ONLY_PRICE_SCHOOL_CODES: readonly string[] = [
   'PINES',
   'SMEAG-ENCANTO',
   'TARGET',
+  'WALES',
   'WINNING',
 ];
 

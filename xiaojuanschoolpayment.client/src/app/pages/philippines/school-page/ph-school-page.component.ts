@@ -76,6 +76,7 @@ import type { PhSchoolQuote } from './ph-school-quote';
 import type {
   PhAlbumCategory,
   PhCampCard,
+  PhAgencyCertificate,
   PhOfferCard,
   PhPageStudent,
   PhRoomProfile,
@@ -336,6 +337,21 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     return this.campCards.filter(card => !card.until || today < card.until);
+  }
+  /** Set only for a school without published regular prices; see PhSchoolProfile.pricesPending. */
+  readonly pricesPending = this.profile.pricesPending;
+  /**
+   * The text shown instead of a course line's price, or null for the normal amount: every course while the whole
+   * price list is pending; a school overrides it for single courses it cannot price yet (WALES New Clark).
+   */
+  coursePriceLabel(_fee: CourseFee): string | null { return this.pricesPending?.courseLabel ?? null; }
+  /** 思达启航's authorized-agency certificate (profile.agencyCertificate) while it is valid. */
+  get agencyCertificate(): PhAgencyCertificate | undefined {
+    const certificate = this.profile.agencyCertificate;
+    if (!certificate?.until) return certificate;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return today < certificate.until ? certificate : undefined;
   }
   readonly ieltsComputerExamDates2027 = this.profile.ieltsComputerExamDates2027;
   readonly courseDetailGuides = this.profile.courseDetailGuides;
@@ -1447,6 +1463,7 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
 
   /** A room card's price: “1,234 美元”, or for a school whose course price holds a base room “+50 美元” / its label. */
   roomPriceText(id: string): string {
+    if (this.pricesPending) return this.pricesPending.roomLabel;
     const fee = this.roomFeeFor(id);
     const baseLabel = this.copy.rooms.supplementBaseLabel;
     if (baseLabel === undefined) return `${this.formatUsd(fee)} 美元`;
@@ -1455,6 +1472,7 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
 
   /** The “/ 4周” after a room card's price; left out where the card shows the base-room label. */
   roomPriceHasUnit(id: string): boolean {
+    if (this.pricesPending) return false;
     return this.copy.rooms.supplementBaseLabel === undefined || this.roomFeeFor(id) > 0;
   }
 
