@@ -1,0 +1,24 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,60,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:10.00,Default,,0,0,7,,{\fs16}职场英语
+Dialogue: 0,0:00:10.00,0:00:20.00,Default,,0,0,0,,想在会议和面试中表现自如？\N课程教你职场所需的英语
+Dialogue: 0,0:00:20.00,0:00:28.70,Default,,0,0,0,,学习写邮件、进行协商、有条理地表达想法
+Dialogue: 0,0:00:28.70,0:00:33.10,Default,,0,0,0,,让你用英语表达得像母语一样专业
+Dialogue: 0,0:00:39.90,0:00:46.90,Default,,0,0,88,,发音课：不要再反复解释自己
+Dialogue: 0,0:00:46.90,0:00:55.90,Default,,0,0,0,,课程练习具体的发音、\N重音和语调，让英语清晰自然
+Dialogue: 0,0:00:55.90,0:01:09.90,Default,,0,0,103,,{\fs18}让你开口交流时更有信心
+Dialogue: 0,0:01:09.90,0:01:15.10,Default,,0,0,0,,名人英语：用明星的方式学英语
+Dialogue: 0,0:01:15.10,0:01:19.90,Default,,0,0,0,,厌倦课本对话？向明星学习
+Dialogue: 0,0:01:19.90,0:01:29.90,Default,,0,0,0,,课程分析你喜欢的演员和\N音乐人的访谈、演讲和片段
+Dialogue: 0,0:01:29.90,0:01:39.80,Default,,0,0,0,,帮助你了解流行用语、\N听懂语速较快的英语，感受自然的节奏

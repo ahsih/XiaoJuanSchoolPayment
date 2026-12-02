@@ -1,0 +1,29 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,31,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:10.00,0:00:12.40,Default,,0,0,0,,大家好，欢迎来到Sparta校区
+Dialogue: 0,0:00:12.40,0:00:20.00,Default,,0,0,16,,我是Fam老师，今天随机问问\N同学们最喜欢这里的什么食物
+Dialogue: 0,0:00:23.80,0:00:27.90,Default,,0,0,79,,这位同学叫Jason，来自中国台湾
+Dialogue: 0,0:00:31.50,0:00:36.00,Default,,0,0,0,,你在Sparta最喜欢的食物是什么？
+Dialogue: 0,0:00:36.00,0:00:39.90,Default,,0,0,0,,我觉得是炸鸡
+Dialogue: 0,0:00:42.40,0:00:45.60,Default,,0,0,0,,还有麦片
+Dialogue: 0,0:00:50.90,0:00:55.90,Default,,0,0,0,,这位是Cherry，来自韩国
+Dialogue: 0,0:00:57.90,0:01:01.90,Default,,0,0,0,,你最喜欢这里的什么食物？
+Dialogue: 0,0:01:01.90,0:01:09.90,Default,,0,0,0,,这里有很多种类，我最喜欢的是这个
+Dialogue: 0,0:01:13.90,0:01:15.90,Default,,0,0,0,,这是汤面
+Dialogue: 0,0:01:15.90,0:01:19.90,Default,,0,0,0,,还喜欢什么？炸香蕉
+Dialogue: 0,0:01:28.80,0:01:33.90,Default,,0,0,0,,这位是Yumi，来自日本
+Dialogue: 0,0:01:35.90,0:01:39.80,Default,,0,0,0,,你最喜欢这里的什么食物？
+Dialogue: 0,0:01:39.80,0:01:47.80,Default,,0,0,0,,我最喜欢香蕉春卷，很有当地特色
+Dialogue: 0,0:01:47.80,0:01:51.80,Default,,0,0,0,,一周可以吃一次
+Dialogue: 0,0:01:51.80,0:01:53.80,Default,,0,0,0,,其他的都喜欢

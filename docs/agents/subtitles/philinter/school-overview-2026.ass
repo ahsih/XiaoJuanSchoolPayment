@@ -1,0 +1,24 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,44,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:10.00,Default,,0,0,0,,欢迎来到Philinter Academy，\N在这里自信萌发，勇气开始
+Dialogue: 0,0:00:10.00,0:00:18.20,Default,,0,0,0,,学习是个性化的，从一对一\N密集课程到小班和大班讨论
+Dialogue: 0,0:00:18.20,0:00:21.60,Default,,0,0,0,,每节课都为培养自信和流利度而设计
+Dialogue: 0,0:00:39.90,0:00:49.90,Default,,0,0,0,,在经验丰富的老师指导下，\N选择适合你目标的课程
+Dialogue: 0,0:00:49.90,0:00:59.30,Default,,0,0,74,,雅思课程由取得雅思8.0分的\N老师指导，让你学到实用的方法
+Dialogue: 0,0:00:59.90,0:01:09.90,Default,,0,0,0,,商务和托业课程注重协作和演讲\N训练，帮助你应对职场英语场景
+Dialogue: 0,0:01:09.90,0:01:16.90,Default,,0,0,0,,ESL与口语课程帮助你在日常\N英语交流中建立自信和流利度
+Dialogue: 0,0:01:16.90,0:01:24.40,Default,,0,0,77,,从学习活动到学生活动，\N每一天都是成长和交流的机会
+Dialogue: 0,0:01:24.40,0:01:31.70,Default,,0,0,78,,你可以住在学校宿舍，也可以选择公寓
+Dialogue: 0,0:01:49.80,0:01:56.80,Default,,0,0,0,,提升你的英语
+Dialogue: 0,0:01:58.80,0:02:01.30,Default,,0,0,0,,来Philinter Academy

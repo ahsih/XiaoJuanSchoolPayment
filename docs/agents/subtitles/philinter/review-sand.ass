@@ -1,0 +1,17 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,45,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:10.00,Default,,0,0,114,,{\fs16}大家好，我叫 San，来自泰国，上 3 个月的综合 ESL 课程
+Dialogue: 0,0:00:10.00,0:00:20.00,Default,,0,0,0,,我的目标是改善发音和对话，扩大词汇量
+Dialogue: 0,0:00:20.00,0:00:35.00,Default,,0,0,0,,另外我想考到雅思 5.5 分以上，申请大学
+Dialogue: 0,0:00:35.00,0:00:48.10,Default,,0,0,0,,我的挑战是适应各国同学不同的\N口音和发音，还有平衡学习和生活

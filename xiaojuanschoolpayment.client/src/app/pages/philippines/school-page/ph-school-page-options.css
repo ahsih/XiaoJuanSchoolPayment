@@ -298,9 +298,25 @@
 }
 
 @media (max-width: 760px) {
-  /* Phones: a vertical video gets the photos' 4:3 frame instead of 16:9, so it is not tiny. */
-  :host .hero-album-stage.is-video.has-tall-backdrop {
-    aspect-ratio: 4 / 3;
+  /* Phones (user decision 2026-12-02, CIA unlocked for this change): a vertical video gets a vertical frame and is
+     shown whole, so its burned-in Chinese subtitles are large enough to read. A 4:3 frame showed it about 146px
+     wide; CIA's 16:9 crop cut the subtitles off. The frame never exceeds 78% of the screen height. */
+  :host .hero-album > .hero-album-stage.is-video.is-tall {
+    aspect-ratio: 9 / 16;
+    max-height: 78vh;
+    max-height: 78svh;
+  }
+
+  :host .hero-album-stage.is-video.is-tall > video,
+  :host .room-profile-photo.is-tall > .room-album-video {
+    object-fit: contain;
+  }
+
+  :host .room-profile-photo.is-tall > .room-album-video {
+    height: auto;
+    aspect-ratio: 9 / 16;
+    max-height: 78vh;
+    max-height: 78svh;
   }
 }
 

@@ -1,0 +1,39 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,37,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:07.00,0:00:13.80,Default,,0,0,104,,我是Colm O'Byrne，ATC语言学校的校长
+Dialogue: 0,0:00:13.80,0:00:20.00,Default,,0,0,108,,{\fs20}我们为各个年龄段的学生开设课程
+Dialogue: 0,0:00:20.00,0:00:26.30,Default,,0,0,68,,50多年来，接待了来自世界各地的学生
+Dialogue: 0,0:00:26.30,0:00:31.50,Default,,0,0,0,,ATC在八个地点开设九个夏令营
+Dialogue: 0,0:00:31.50,0:00:36.40,Default,,0,0,0,,其中四个在都柏林以外，四个在都柏林地区
+Dialogue: 0,0:00:36.40,0:00:39.90,Default,,0,0,0,,另外还在英格兰开设剑桥的课程
+Dialogue: 0,0:00:39.90,0:00:43.80,Default,,0,0,104,,ATC获得爱尔兰政府的认可
+Dialogue: 0,0:00:43.80,0:00:49.90,Default,,0,0,0,,学校的整体标准每年都需要达到要求
+Dialogue: 0,0:00:53.50,0:01:01.90,Default,,0,0,0,,认证让我们检视自己各方面的运作情况
+Dialogue: 0,0:01:01.90,0:01:09.90,Default,,0,0,0,,ATC提供多样的语言课程，\N也有不同的地点可选
+Dialogue: 0,0:01:12.90,0:01:19.90,Default,,0,0,58,,学生可以在都柏林市中心学习
+Dialogue: 0,0:01:19.90,0:01:25.90,Default,,0,0,0,,喜欢远离城市、更安静环境的学生
+Dialogue: 0,0:01:25.90,0:01:31.90,Default,,0,0,54,,可以选择海边的布雷校区，马路对面就是海滩
+Dialogue: 0,0:01:31.90,0:01:34.90,Default,,0,0,0,,身后是美丽的威克洛山脉
+Dialogue: 0,0:01:34.90,0:01:39.80,Default,,0,0,39,,我们的团队很重要
+Dialogue: 0,0:01:39.80,0:01:44.80,Default,,0,0,0,,有住宿、教学、行政和运营等团队
+Dialogue: 0,0:01:51.80,0:01:59.80,Default,,0,0,0,,学生下飞机后学英语，\N课程、交流、游览都有安排
+Dialogue: 0,0:01:59.80,0:02:02.70,Default,,0,0,0,,还有各种体育活动
+Dialogue: 0,0:02:02.70,0:02:07.50,Default,,0,0,103,,我们全年每周都接待来自世界各地的团体
+Dialogue: 0,0:02:10.80,0:02:13.10,Default,,0,0,0,,学生可以得到全天的支持
+Dialogue: 0,0:02:13.10,0:02:18.00,Default,,0,0,0,,{\fs16}我自己最初也是学生，感觉很受欢迎
+Dialogue: 0,0:02:18.00,0:02:21.20,Default,,0,0,0,,在这里工作，是在陪伴大家实现梦想
+Dialogue: 0,0:02:21.20,0:02:26.10,Default,,0,0,0,,有的学生从很远的地方来，\N对他们是很大的投入
+Dialogue: 0,0:02:26.10,0:02:28.20,Default,,0,0,0,,看到他们的眼神很美好
+Dialogue: 0,0:02:28.20,0:02:39.70,Default,,0,0,105,,每位学生都是独立的个人，有各自的背景
+Dialogue: 0,0:02:42.40,0:02:47.80,Default,,0,0,40,,我们期待不断发展课程，满足未来的需要

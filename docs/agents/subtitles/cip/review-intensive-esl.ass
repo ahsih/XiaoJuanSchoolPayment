@@ -1,0 +1,21 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,65,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:07.60,Default,,0,0,38,,大家好，我叫 Jotaro，今年 21 岁
+Dialogue: 0,0:00:07.60,0:00:13.00,Default,,0,0,0,,来自日本，在这里读了\N七周，课程是雅思密集班
+Dialogue: 0,0:00:13.00,0:00:20.00,Default,,0,0,0,,我很喜欢互动式的课堂和热心的老师
+Dialogue: 0,0:00:20.00,0:00:25.90,Default,,0,0,0,,特别是外教一对一课，\N学校的环境也很能激发动力
+Dialogue: 0,0:00:30.00,0:00:39.90,Default,,0,0,44,,老师一直帮助我，现在我更有自信了
+Dialogue: 0,0:00:39.90,0:00:44.10,Default,,0,0,0,,我很喜欢这里的活动，\N也交到了不同国家的朋友
+Dialogue: 0,0:00:44.10,0:00:47.30,Default,,0,0,0,,这是一段难忘的经历
+Dialogue: 0,0:00:47.30,0:00:54.90,Default,,0,0,0,,在 CIP 自信地说英语

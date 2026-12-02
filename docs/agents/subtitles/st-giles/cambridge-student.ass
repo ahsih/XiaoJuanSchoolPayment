@@ -1,0 +1,22 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,30,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:12.50,Default,,0,0,0,,我叫 Lamia，18 岁，来自法国，\N10 岁起就迷上英语，想来真实体验一下
+Dialogue: 0,0:00:12.50,0:00:16.71,Default,,0,0,88,,刚来时我在 B2 和 C1 之间，
+Dialogue: 0,0:00:16.71,0:00:21.70,Default,,0,0,31,,现在在 C1 高级班，希望最后更好
+Dialogue: 0,0:00:21.70,0:00:38.40,Default,,0,0,0,,课程讨论很多不同话题，文化、\N政治、语法等等，帮我们打开眼界
+Dialogue: 0,0:00:38.40,0:00:51.90,Default,,0,0,0,,我的寄宿家庭很棒，是一位很好的女士，\N把我当家人，我们在花园吃饭，一起拍照
+Dialogue: 0,0:00:51.90,0:00:58.90,Default,,0,0,0,,我的老师都很棒，没有一个我不\N喜欢，都很友善、风趣、有意思
+Dialogue: 0,0:00:58.90,0:01:07.20,Default,,0,0,0,,在这里能认识很多来自本国\N和其他国家的人，和大家聊天
+Dialogue: 0,0:01:07.20,0:01:17.30,Default,,0,0,0,,外面也有很多可以做的事，打保龄球、\N去公园，放下手机，亲近自然
+Dialogue: 0,0:01:17.30,0:01:25.00,Default,,0,0,0,,剑桥很特别，很现代，\N商店很多，但待着很温馨

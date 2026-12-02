@@ -1,0 +1,33 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,30,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:06.00,Default,,0,0,55,,学生选择来伊斯特本有很多原因，\N英格兰南海岸天气宜人
+Dialogue: 0,0:00:06.00,0:00:12.30,Default,,0,0,55,,离布莱顿等大城市不远，还有一片美丽的海岸
+Dialogue: 0,0:00:12.30,0:00:20.00,Default,,0,0,0,,我很欣赏的是，我们比集团里一些大校小一些
+Dialogue: 0,0:00:20.00,0:00:27.00,Default,,0,0,56,,这带来家庭般的氛围，\N学生从第一天就能感受到
+Dialogue: 0,0:00:27.00,0:00:33.10,Default,,0,0,56,,这是一所很友好的学校，\N氛围很好，还有漂亮的花园
+Dialogue: 0,0:00:33.10,0:00:36.50,Default,,0,0,0,,学生可以在这里结识来自世界各地的朋友
+Dialogue: 0,0:00:36.50,0:00:40.74,Default,,0,0,12,,我们的课堂很有活力，
+Dialogue: 0,0:00:40.74,0:00:45.40,Default,,0,0,92,,有时也会在户外花园上课
+Dialogue: 0,0:00:45.40,0:00:49.96,Default,,0,0,92,,我叫Saud Omar，来自沙特阿拉伯，
+Dialogue: 0,0:00:49.96,0:00:52.90,Default,,0,0,0,,21岁，语言进步很明显
+Dialogue: 0,0:00:52.90,0:00:56.50,Default,,0,0,0,,老师们很棒，这里很好
+Dialogue: 0,0:00:56.50,0:01:03.70,Default,,0,0,0,,社交活动通常每天有一到三项
+Dialogue: 0,0:01:03.70,0:01:09.90,Default,,0,0,0,,夏天针对18岁以下学生，\N有公园运动、迷你高尔夫、保龄球等
+Dialogue: 0,0:01:09.90,0:01:11.60,Default,,0,0,0,,每周都不一样
+Dialogue: 0,0:01:11.60,0:01:21.20,Default,,0,0,0,,下课后我计划和学校一起去划\N皮划艇，第一次尝试，很期待
+Dialogue: 0,0:01:21.20,0:01:28.10,Default,,0,0,0,,学校在教学方面也有很好的\N口碑，帮助学生进步
+Dialogue: 0,0:01:28.10,0:01:32.30,Default,,0,0,0,,学生可以选择住寄宿家庭
+Dialogue: 0,0:01:32.30,0:01:39.80,Default,,0,0,0,,我很喜欢我的寄宿家庭，周末有很棒的活动
+Dialogue: 0,0:01:39.80,0:01:44.80,Default,,0,0,0,,有时还会办烧烤聚会，我度过了很愉快的时光
+Dialogue: 0,0:01:44.80,0:01:55.90,Default,,0,0,0,,伊斯特本是适合工作的地方，\N也很适合欢迎来访的人

@@ -1,0 +1,26 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,44,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:06.00,Default,,0,0,58,,想达到你的雅思目标分数吗？\N欢迎了解Philinter Academy的雅思课程
+Dialogue: 0,0:00:06.00,0:00:11.90,Default,,0,0,0,,课程根据你的目标来设计
+Dialogue: 0,0:00:11.90,0:00:15.80,Default,,0,0,0,,下面是选择我们的三个理由
+Dialogue: 0,0:00:15.80,0:00:23.60,Default,,0,0,0,,一，有专业、经过认证的雅思\N老师，教你各部分的应试策略
+Dialogue: 0,0:00:23.60,0:00:33.30,Default,,0,0,0,,我们的老师中有不少人雅思成绩很高
+Dialogue: 0,0:00:33.30,0:00:39.90,Default,,0,0,0,,二，个性化学习，你会得到有针对性的反馈
+Dialogue: 0,0:00:39.90,0:00:46.40,Default,,0,0,0,,重点提高你相对薄弱的部分
+Dialogue: 0,0:00:46.40,0:00:53.20,Default,,0,0,0,,一对一课程提升阅读、写作和口语
+Dialogue: 0,0:00:53.20,0:00:59.90,Default,,0,0,0,,小班课程提升听力、词汇、语法和应试熟悉度
+Dialogue: 0,0:00:59.90,0:01:06.40,Default,,0,0,0,,三，每周模拟真实考试，帮助你增强考试信心
+Dialogue: 0,0:01:06.40,0:01:16.60,Default,,0,0,0,,我们还会提供每周模拟考试的\N成绩反馈，帮你了解如何提高
+Dialogue: 0,0:01:16.60,0:01:24.00,Default,,0,0,0,,课程帮助你为目标分数做好准备
+Dialogue: 0,0:01:24.00,0:01:29.90,Default,,0,0,0,,欢迎来到Philinter Academy，\N一起开始雅思之旅

@@ -1,0 +1,27 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,44,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:28.00,0:00:34.00,Default,,0,0,0,,我叫 James，今年 17 岁，来自越南
+Dialogue: 0,0:00:49.90,0:00:59.90,Default,,0,0,80,,你发现自己最大的变化是什么？
+Dialogue: 0,0:00:59.90,0:01:09.90,Default,,0,0,106,,我的雅思成绩从 5.0 提高到了 7.0
+Dialogue: 0,0:01:13.80,0:01:25.46,Default,,0,0,88,,多亏老师们，他们很有耐心、
+Dialogue: 0,0:01:25.46,0:01:39.80,Default,,0,0,81,,很随和，会指出我的错误并马上纠正
+Dialogue: 0,0:01:39.80,0:01:49.80,Default,,0,0,80,,有好几段回忆我到现在还记得
+Dialogue: 0,0:01:49.80,0:02:09.80,Default,,0,0,80,,有一次我和朋友去温泉，\N游泳、看当地风景，玩得很开心
+Dialogue: 0,0:02:09.80,0:02:24.80,Default,,0,0,80,,这些都让我对这里的地方和人印象很深
+Dialogue: 0,0:02:29.80,0:02:39.70,Default,,0,0,80,,学校的服务很好，\N员工和安保都很好，饭菜也很好吃
+Dialogue: 0,0:02:39.70,0:02:59.70,Default,,0,0,80,,学校服务也有需要改进的\N地方，希望以后能做得更好
+Dialogue: 0,0:02:59.70,0:03:11.00,Default,,0,0,80,,我交了很多不同国家的朋友，\N蒙古、日本、韩国，还有泰国
+Dialogue: 0,0:03:11.00,0:03:39.60,Default,,0,0,81,,我觉得这里很适合我们国家的人来，\N老师好，朋友和这里的人也很好
+Dialogue: 0,0:03:39.60,0:03:55.60,Default,,0,0,81,,在这里不只学知识，\N也学为人处世，你会成为更好的自己
+Dialogue: 0,0:03:55.60,0:04:19.60,Default,,0,0,81,,今天是我最后一天，有点难过，\N真希望能多待一段时间

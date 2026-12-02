@@ -1,0 +1,42 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,48,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:10.00,Default,,0,0,0,,每位学生都有自己的故事
+Dialogue: 0,0:00:10.00,0:00:20.00,Default,,0,0,0,,今天介绍Angela，她是我们线下课程的学生
+Dialogue: 0,0:00:20.00,0:00:29.90,Default,,0,0,0,,让我们来认识一下Angela
+Dialogue: 0,0:00:30.00,0:00:35.00,Default,,0,0,0,,我叫Angela
+Dialogue: 0,0:00:35.00,0:00:37.00,Default,,0,0,0,,我是七年级的学生
+Dialogue: 0,0:00:37.00,0:00:39.90,Default,,0,0,0,,我最喜欢的科目是数学
+Dialogue: 0,0:00:39.90,0:00:43.40,Default,,0,0,0,,因为我喜欢解决有挑战的问题
+Dialogue: 0,0:00:43.40,0:00:49.90,Default,,0,0,0,,我最喜欢的是在这所学校线下学习的经历
+Dialogue: 0,0:00:49.90,0:00:56.90,Default,,0,0,0,,它让我面对新的挑战，探索不同的学习方式
+Dialogue: 0,0:00:56.90,0:00:59.90,Default,,0,0,0,,无论在学业上还是个人成长上
+Dialogue: 0,0:00:59.90,0:01:05.40,Default,,0,0,0,,学习并不总是容易，\N但每个挑战都让我们变得更好
+Dialogue: 0,0:01:05.40,0:01:09.90,Default,,0,0,0,,{\fs20}对我来说最难的是和老师交流
+Dialogue: 0,0:01:09.90,0:01:13.90,Default,,0,0,0,,但是我在每节课上都努力勇敢一点
+Dialogue: 0,0:01:13.90,0:01:22.50,Default,,0,0,0,,顺利度过在这里的第一周，\N让我为自己感到自豪
+Dialogue: 0,0:01:22.50,0:01:25.70,Default,,0,0,0,,学校不只有课程
+Dialogue: 0,0:01:25.70,0:01:29.90,Default,,0,0,0,,还有友谊、乐趣和新的发现
+Dialogue: 0,0:01:29.90,0:01:35.90,Default,,0,0,0,,我每天有八节雅思课，还有三顿饭
+Dialogue: 0,0:01:35.90,0:01:39.80,Default,,0,0,0,,虽然这才是第二周
+Dialogue: 0,0:01:39.80,0:01:43.30,Default,,0,0,0,,我觉得所有老师都像我的朋友
+Dialogue: 0,0:01:43.30,0:01:49.80,Default,,0,0,0,,空闲时间，我通常准备下一节课或者休息一下
+Dialogue: 0,0:01:49.80,0:01:53.80,Default,,0,0,0,,在年少的时候，梦想就开始生长
+Dialogue: 0,0:01:53.80,0:01:59.80,Default,,0,0,0,,我长大后想当老师，因为我喜欢教别的同学
+Dialogue: 0,0:01:59.80,0:02:05.80,Default,,0,0,0,,我还想学游泳，因为这是生活中很重要的技能
+Dialogue: 0,0:02:05.80,0:02:13.70,Default,,0,0,0,,我相信学校能给我知识\N和经验，帮助我实现梦想
+Dialogue: 0,0:02:19.80,0:02:29.80,Default,,0,0,0,,虽然有时觉得有挑战，我总是努力勇敢自信
+Dialogue: 0,0:02:29.80,0:02:37.80,Default,,0,0,0,,提醒自己不要害怕犯错，因为面对挑战
+Dialogue: 0,0:02:37.80,0:02:39.70,Default,,0,0,0,,从错误中学习是成长的一部分
+Dialogue: 0,0:02:40.60,0:02:49.70,Default,,0,0,0,,这就是Angela，一个充满好奇心的年轻学习者
+Dialogue: 0,0:02:49.70,0:02:51.70,Default,,0,0,0,,努力，并怀揣远大梦想

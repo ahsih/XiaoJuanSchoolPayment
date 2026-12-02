@@ -1,0 +1,24 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,44,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:03.08,Default,,0,0,86,,大家好，我叫 Phú Nghi，今年 16 岁，
+Dialogue: 0,0:00:03.08,0:00:05.50,Default,,0,0,86,,在 English Fella 学了三个月
+Dialogue: 0,0:00:05.50,0:00:08.94,Default,,0,0,86,,三个月下来，我觉得这里
+Dialogue: 0,0:00:08.94,0:00:13.00,Default,,0,0,0,,环境很舒服，老师可爱又友好
+Dialogue: 0,0:00:13.00,0:00:20.00,Default,,0,0,0,,老师和学校经常关心我的\N身体和学习，让我很安心
+Dialogue: 0,0:00:20.00,0:00:29.90,Default,,0,0,0,,宿舍管理很严格，有需要时总会\N帮忙，所以我在这里觉得很安全
+Dialogue: 0,0:00:30.00,0:00:39.90,Default,,0,0,0,,还交到了很多外国朋友，\N每项技能都有进步，进步最大的是口语
+Dialogue: 0,0:00:39.90,0:00:46.50,Default,,0,0,0,,因为在这里大部分时间\N都要和老师、同学说英语
+Dialogue: 0,0:00:46.50,0:01:02.70,Default,,0,0,0,,如果你和我一样 16 岁左右，想来又有点犹豫\N害怕，不妨来体验一次，能收获很多经验
+Dialogue: 0,0:01:02.70,0:01:09.90,Default,,0,0,0,,还有机会认识很多外国朋友，\N了解其他国家的文化
+Dialogue: 0,0:01:09.90,0:01:13.40,Default,,0,0,0,,拜拜，English Fella 见

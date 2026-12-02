@@ -1,0 +1,20 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,52,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:10.00,Default,,0,0,0,,这是我的第二周
+Dialogue: 0,0:00:10.00,0:00:29.90,Default,,0,0,0,,虽然才学了没多久，但我觉得\N口语进步很多，相信很快能说得更好
+Dialogue: 0,0:00:30.00,0:00:38.50,Default,,0,0,0,,在 Philinter，我特别喜欢这里的学习氛围
+Dialogue: 0,0:00:38.50,0:00:49.60,Default,,0,0,66,,可以去自习室，也可以在校内咖啡厅，\N或者泳池边的躺椅上学习
+Dialogue: 0,0:00:49.90,0:00:55.90,Default,,0,0,0,,总有一个地方适合我，\N我很喜欢校园环境，非常安静
+Dialogue: 0,0:00:55.90,0:01:05.90,Default,,0,0,62,,我也很喜欢学校餐厅，\N提供自助餐，营养搭配，还有水果
+Dialogue: 0,0:01:05.90,0:01:09.90,Default,,0,0,44,,{\fs18}我每顿都吃得很饱

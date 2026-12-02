@@ -1,0 +1,28 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,45,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,81,,大家好，我是 Zoe，来自中国台湾
+Dialogue: 0,0:00:05.00,0:00:20.00,Default,,0,0,74,,我在 English Fella 1 读 16 周，\N8 周基础课程和 8 周托业课程
+Dialogue: 0,0:00:20.00,0:00:35.00,Default,,0,0,0,,选 English Fella 是因为学校有\N20 年历史，老师教学经验丰富
+Dialogue: 0,0:00:35.00,0:00:49.90,Default,,0,0,0,,学校设施好，环境稳定，\N服务也好，让我能舒服地专心学习
+Dialogue: 0,0:00:49.90,0:01:06.90,Default,,0,0,0,,转托业课程，是因为回去后想进外企，\N外企不只要口语，也要托业成绩
+Dialogue: 0,0:01:06.90,0:01:14.90,Default,,0,0,0,,所以我选了 8 周基础课程和 8 周托业课程
+Dialogue: 0,0:01:14.90,0:01:29.90,Default,,0,0,0,,基础课上，老师帮我练发音、听力、\N阅读和语法，我能清楚表达想法了
+Dialogue: 0,0:01:29.90,0:01:44.80,Default,,0,0,0,,托业课上，有经验的老师了解我的弱点，\N给我合适的材料，教我实用的技巧
+Dialogue: 0,0:01:44.80,0:01:49.80,Default,,0,0,0,,很有效，我的分数提高得很快
+Dialogue: 0,0:01:49.80,0:02:12.30,Default,,0,0,0,,这段经历很有启发、有挑战，也很有收获，\N老师教我怎么提高托业分数，让我想学更多
+Dialogue: 0,0:02:14.00,0:02:26.70,Default,,0,0,0,,挑战是我要又快又清楚地\N表达自己，这对我很难
+Dialogue: 0,0:02:26.70,0:02:33.70,Default,,0,0,0,,收获是我从老师那里学\N到很多，分数提高了很多
+Dialogue: 0,0:02:33.70,0:02:53.70,Default,,0,0,0,,大胆开口多练习，你可以的。专心学习、\N享受生活，宿务会让你大开眼界
+Dialogue: 0,0:02:53.70,0:02:55.70,Default,,0,0,0,,谢谢大家
+Dialogue: 0,0:02:55.70,0:03:13.10,Default,,0,0,0,,想学英语就选 English Fella，老师给力、\N经理亲切、设施好，学习舒服又能享受生活

@@ -1,0 +1,24 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,65,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:14.00,Default,,0,0,0,,大家好，我叫 K，来自日本，今年 19 岁
+Dialogue: 0,0:00:14.00,0:00:18.15,Default,,0,0,88,,我上了 17 周的外教轻松课程，
+Dialogue: 0,0:00:18.15,0:00:23.00,Default,,0,0,0,,来这里是为了提高英语、准备上大学
+Dialogue: 0,0:00:23.00,0:00:29.90,Default,,0,0,0,,感觉非常好
+Dialogue: 0,0:00:30.00,0:00:37.30,Default,,0,0,0,,每个工作日我有四节外教一对\N一课，对提高英语很有帮助
+Dialogue: 0,0:00:37.30,0:00:49.90,Default,,0,0,62,,这 17 周收获很多，而且我在\NCIP 学英语学得很开心
+Dialogue: 0,0:00:49.90,0:00:56.40,Default,,0,0,0,,我最喜欢 CIP 的专业老师，他们友好又热心
+Dialogue: 0,0:00:56.40,0:01:09.90,Default,,0,0,37,,CIP 还有来自美国和英国的\N外教，可以学到地道的英语
+Dialogue: 0,0:01:09.90,0:01:14.90,Default,,0,0,0,,我会推荐 CIP 给想提高英语的人
+Dialogue: 0,0:01:14.90,0:01:19.90,Default,,0,0,0,,特别推荐给注重健康、喜欢运动的人
+Dialogue: 0,0:01:19.90,0:01:29.90,Default,,0,0,0,,因为 CIP 有体育馆和游泳池，\N学英语的同时也能保持健康

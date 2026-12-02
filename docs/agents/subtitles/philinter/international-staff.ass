@@ -1,0 +1,28 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,44,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,每一段旅程，都从踏入未知开始
+Dialogue: 0,0:00:05.00,0:00:10.00,Default,,0,0,0,,在 Philinter，没有学生需要独自面对
+Dialogue: 0,0:00:10.00,0:00:16.00,Default,,0,0,0,,来认识我们的经理和顾问，他们会一路陪伴你
+Dialogue: 0,0:00:16.00,0:00:23.50,Default,,0,0,0,,作为主管，我希望每位学生从\N第一天到毕业都感到安全、被支持
+Dialogue: 0,0:00:23.50,0:00:29.90,Default,,0,0,0,,我负责沟通，让中国学生有家的感觉
+Dialogue: 0,0:00:30.00,0:00:38.00,Default,,0,0,0,,我在学习和日常生活上支持\N越南学生，让他们轻松适应
+Dialogue: 0,0:00:38.00,0:00:47.00,Default,,0,0,0,,我细心地带领日本学生，\N帮助他们在英语上建立信心
+Dialogue: 0,0:00:47.00,0:00:55.50,Default,,0,0,0,,我陪伴蒙古学生，让他们在\N学习中感到被理解、被支持
+Dialogue: 0,0:00:55.50,0:01:04.40,Default,,0,0,46,,{\fs18}作为顾问，我协助韩国学生，\N也协助团队尽快处理每个问题
+Dialogue: 0,0:01:04.40,0:01:09.90,Default,,0,0,0,,从机场接机到分班，从日常咨询
+Dialogue: 0,0:01:09.90,0:01:19.90,Default,,0,0,0,,到个人困难，工作人员都会引导你、\N支持你，帮你自信地往前走
+Dialogue: 0,0:01:19.90,0:01:27.40,Default,,0,0,0,,我为泰国学生提供建议和支持，\N帮他们解决问题、专注目标
+Dialogue: 0,0:01:27.40,0:01:32.70,Default,,0,0,0,,从你的第一个问题，到毕业合影
+Dialogue: 0,0:01:32.70,0:01:35.00,Default,,0,0,0,,我们会及时回应学生的需要
+Dialogue: 0,0:01:35.00,0:01:49.80,Default,,0,0,0,,在 Philinter，国际员工是导师、问题的解决\N者，也是你的伙伴，帮你有信心地学好英语

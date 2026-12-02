@@ -1,0 +1,36 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,60,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:10.00,Default,,0,0,0,,我叫Jamie，来自中国台湾
+Dialogue: 0,0:00:10.00,0:00:20.00,Default,,0,0,0,,我的家乡在苗栗，是中国台湾的乡村
+Dialogue: 0,0:00:21.00,0:00:39.90,Default,,0,0,0,,有天晚上我看YouTube视频，\N视频里有人穿了一件很酷的T恤
+Dialogue: 0,0:00:39.90,0:00:42.90,Default,,0,0,81,,我第一个想法是，在哪里能买到
+Dialogue: 0,0:00:42.90,0:00:49.90,Default,,0,0,0,,朋友们总说：你疯了吗？只是想要一件T恤
+Dialogue: 0,0:00:49.90,0:00:55.70,Default,,0,0,0,,就飞到这里学英语？我说：对，我是认真的
+Dialogue: 0,0:00:59.90,0:01:09.90,Default,,0,0,0,,我很喜欢午餐和晚餐时间，因为每天有八节课
+Dialogue: 0,0:01:09.90,0:01:19.90,Default,,0,0,0,,下课后只有五分钟休息，就要去下一间教室
+Dialogue: 0,0:01:20.90,0:01:32.50,Default,,0,0,0,,不只是读和说，我觉得思考也很重要
+Dialogue: 0,0:01:32.50,0:01:39.00,Default,,0,0,0,,如果想用英语表达，我需要思考
+Dialogue: 0,0:01:39.80,0:01:51.20,Default,,0,0,0,,可能要换一种句子或不同的词汇来说出想法
+Dialogue: 0,0:01:51.20,0:02:06.80,Default,,0,0,0,,这里有来自不同国家的学生，\N想和他们交流只能用英语
+Dialogue: 0,0:02:06.80,0:02:14.80,Default,,0,0,0,,刚开始我很担心，慢慢地四周之后
+Dialogue: 0,0:02:14.80,0:02:26.40,Default,,0,0,0,,我觉得语法和发音有进步，\N朋友、同学和室友都能听懂我
+Dialogue: 0,0:02:29.80,0:02:39.70,Default,,0,0,0,,我有两个目标，第一是提高英语能力
+Dialogue: 0,0:02:39.80,0:02:54.70,Default,,0,0,0,,第二是学会怎么学英语，\N因为回到中国台湾后我还会继续学
+Dialogue: 0,0:02:54.70,0:03:05.80,Default,,0,0,0,,所以我请教老师怎么学习，\N也请他们帮我提高英语
+Dialogue: 0,0:03:09.70,0:03:17.70,Default,,0,0,0,,结束后我会回到家乡，继续学习英语
+Dialogue: 0,0:03:29.70,0:03:36.50,Default,,0,0,0,,谢谢大家，我很享受这次的时光，也很开心
+Dialogue: 0,0:03:36.50,0:03:47.20,Default,,0,0,0,,在我这个年纪交新朋友不容易，\N所以很高兴认识不同国家的朋友
+Dialogue: 0,0:03:47.20,0:03:54.60,Default,,0,0,0,,也感谢老师们，谢谢你们的耐心
+Dialogue: 0,0:03:54.60,0:04:04.60,Default,,0,0,0,,我刚来时英语不太好，\N你们一次又一次耐心地教我
+Dialogue: 0,0:04:04.60,0:04:05.60,Default,,0,0,0,,非常感谢

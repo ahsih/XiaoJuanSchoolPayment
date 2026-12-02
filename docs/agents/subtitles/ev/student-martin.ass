@@ -1,0 +1,21 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,60,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.00,0:00:07.90,Default,,0,0,0,,我叫 Boksi，来自越南
+Dialogue: 0,0:00:07.90,0:00:14.00,Default,,0,0,0,,祝大家在这里有一段精彩的旅程
+Dialogue: 0,0:00:14.00,0:00:26.00,Default,,0,0,0,,现在我要说再见了，世界各地再见，非常感谢
+Dialogue: 0,0:00:49.90,0:00:59.90,Default,,0,0,0,,毕业的时候我非常激动，\N在这之前我在 EV 有一段很棒的经历
+Dialogue: 0,0:00:59.90,0:01:09.90,Default,,0,0,0,,跟我一起看看吧
+Dialogue: 0,0:01:55.80,0:02:09.80,Default,,0,0,73,,{\fs18}对我来说，这里是学英语很好的环境，\N可以学习、练习，和不同国家的人交流
+Dialogue: 0,0:02:09.80,0:02:19.80,Default,,0,0,0,,办公室、厨房、保洁的员工\N都很亲切，总是笑着打招呼
+Dialogue: 0,0:02:21.80,0:02:29.80,Default,,0,0,0,,如果你想来菲律宾学英语，欢迎来 EV！

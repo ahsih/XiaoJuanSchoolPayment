@@ -1,0 +1,34 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,65,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:03.00,Default,,0,0,43,,大家好，我是来自美国的David老师
+Dialogue: 0,0:00:03.00,0:00:07.20,Default,,0,0,0,,我已经教学大约15年
+Dialogue: 0,0:00:07.20,0:00:10.00,Default,,0,0,0,,我擅长ESL
+Dialogue: 0,0:00:10.00,0:00:20.00,Default,,0,0,0,,发音、雅思、托业、托福，最近还有剑桥KET
+Dialogue: 0,0:00:20.00,0:00:29.90,Default,,0,0,0,,这个问题问得很好，我喜欢
+Dialogue: 0,0:00:30.00,0:00:35.00,Default,,0,0,0,,一对一外教教学，大家应该都明白
+Dialogue: 0,0:00:35.00,0:00:44.90,Default,,0,0,0,,这份工作让我接触到来自世界各地的学生
+Dialogue: 0,0:00:44.90,0:00:49.90,Default,,0,0,0,,每位学生的需求和目标不同，\N有时会很累也有挑战
+Dialogue: 0,0:00:49.90,0:00:52.80,Default,,0,0,0,,但我很乐意接受挑战，帮助学生达到目标
+Dialogue: 0,0:00:52.80,0:00:58.30,Default,,0,0,0,,比如达到雅思目标分数，或在国外找到工作
+Dialogue: 0,0:00:58.30,0:01:01.90,Default,,0,0,0,,这就是我喜欢一对一教学的原因
+Dialogue: 0,0:01:01.90,0:01:09.90,Default,,0,0,0,,动力是关键
+Dialogue: 0,0:01:09.90,0:01:15.90,Default,,0,0,0,,多数学生刚来CIP时精力充沛，但时间久了
+Dialogue: 0,0:01:15.90,0:01:17.90,Default,,0,0,0,,这种热情会慢慢减退
+Dialogue: 0,0:01:17.90,0:01:22.90,Default,,0,0,0,,作业、课程和不同老师的教法都会影响动力
+Dialogue: 0,0:01:22.90,0:01:29.90,Default,,0,0,0,,为了保持动力，我会介绍\N一些活动，建议学生交朋友
+Dialogue: 0,0:01:29.90,0:01:39.80,Default,,0,0,0,,多使用英语，让学生感受并\N爱上这门语言，而不是有压力
+Dialogue: 0,0:01:39.80,0:01:49.80,Default,,0,0,0,,选择CIP的外教一对一课程，\N是因为这里是多元文化的环境
+Dialogue: 0,0:01:49.80,0:01:57.80,Default,,0,0,0,,不只是学生，外教也来自\N不同国家，背景各不相同
+Dialogue: 0,0:01:57.80,0:02:05.80,Default,,0,0,0,,所以你可以从外教的经历和英语中学到很多
+Dialogue: 0,0:02:05.80,0:02:09.80,Default,,0,0,0,,还在等什么？来CIP吧！

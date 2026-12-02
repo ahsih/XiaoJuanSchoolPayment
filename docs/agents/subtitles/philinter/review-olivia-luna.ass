@@ -1,0 +1,23 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,44,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:10.00,Default,,0,0,0,,大家好，我叫 Luna，今年 6 岁
+Dialogue: 0,0:00:10.00,0:00:13.90,Default,,0,0,90,,大家好，我叫 Olivia，来自韩国
+Dialogue: 0,0:00:13.90,0:00:26.00,Default,,0,0,0,,下课后我们一般一起在餐厅写作业
+Dialogue: 0,0:00:26.00,0:00:35.00,Default,,0,0,0,,我喜欢餐厅，因为很凉快、\N很干净，员工也很亲切
+Dialogue: 0,0:00:35.00,0:00:49.90,Default,,0,0,0,,我喜欢紫色、白色、蓝色，最喜欢的动物是猫
+Dialogue: 0,0:00:49.90,0:00:56.90,Default,,0,0,0,,我觉得在 Philinter\N可以和不同国家的同学交流
+Dialogue: 0,0:00:56.90,0:01:09.90,Default,,0,0,0,,我挺兴奋的，小组课里只有我一个韩国人，\N必须多说英语，这对提高英语很有帮助
+Dialogue: 0,0:01:09.90,0:01:25.90,Default,,0,0,0,,学生时代我在菲律宾怡朗学了三个月英语，\N玩得很开心，认识了很多好人，英语也进步了
+Dialogue: 0,0:01:25.90,0:01:33.90,Default,,0,0,0,,因为这些美好的回忆，我一直想念\N菲律宾，所以这次带孩子来学英语
+Dialogue: 0,0:01:33.90,0:01:35.90,Default,,0,0,0,,拜拜！
