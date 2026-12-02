@@ -3,9 +3,10 @@
 import { Component } from '@angular/core';
 import { SchoolDTO } from '../../../../interfaces/school.dto';
 import { PH_SCHOOL_PAGE_IMPORTS, PhSchoolPageComponent } from '../school-page/ph-school-page.component';
+import type { CiaContentConfig } from '../cia-school/cia-content-config';
 import type { PhSchoolProfile } from '../school-page/ph-school-profile';
 import { WeIloiloPageStudent, WeIloiloPlanComparison, WeIloiloQuote } from './we-iloilo-page-quote';
-import { WE_ILOILO_PAGE_PROFILE, WE_ILOILO_SCHOOL_NAMES } from './we-iloilo-page-profile';
+import { WE_ILOILO_PAGE_PROFILE, WE_ILOILO_SCHOOL_NAMES, weIloiloRoomRateGroups } from './we-iloilo-page-profile';
 
 @Component({
   selector: 'app-cia-school',
@@ -36,4 +37,9 @@ export class IloiloWeSchoolComponent extends PhSchoolPageComponent<WeIloiloPageS
 
   /** The database rows are the older seed; prices come only from the content document. */
   protected override applyPricingData(): void {}
+
+  /** 不住宿舍 stays in the calculator but not in the page's room price list. */
+  protected override afterContentApplied(content: CiaContentConfig): void {
+    this.roomRateGroups = weIloiloRoomRateGroups(content.rooms);
+  }
 }

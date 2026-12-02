@@ -1,5 +1,7 @@
 import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { chinaToday, ExchangeRateService } from '../../../../services/exchange-rate.service';
@@ -17,6 +19,8 @@ describe('QQ English comparison sources', () => {
   const rates = { usdToCny: 7, phpPerCny: 8.2, date: '2026-11-20', live: true };
 
   const pageProviders = () => TestBed.configureTestingModule({ providers: [
+    provideHttpClient(),
+    provideHttpClientTesting(),
     { provide: SchoolService, useValue: { getSchools: () => of([]) } },
     { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
 

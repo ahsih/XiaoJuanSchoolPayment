@@ -1,5 +1,7 @@
 import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { chinaToday, ExchangeRateService } from '../../../../services/exchange-rate.service';
@@ -15,6 +17,8 @@ import { SchoolQuoteAccessService } from '../../../../services/school-quote-acce
 // student calculator, and each page quotes only its own campus.
 describe('CELLA pages on the shared template', () => {
   const providers = () => [
+    provideHttpClient(),
+    provideHttpClientTesting(),
     { provide: SchoolService, useValue: { getSchools: () => of([]) } },
     { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
 

@@ -9,6 +9,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { ExchangeRateService } from '../../../services/exchange-rate.service';
+import { AuthService } from '../../../services/auth.service';
+import { defaultQuoteConsultantName } from '../../../services/signed-in-consultant';
 import { connectQuoteRates } from '../../../services/quote-exchange-rates';
 import { SchoolContentService } from '../../../services/school-content.service';
 import { SchoolService } from '../../../services/school.service';
@@ -130,7 +132,8 @@ export class SchoolComparePageComponent implements OnInit {
 
   /** 咨询顾问 on the comparison images, as on the school pages' quotes: today's first consultant unless picked. */
   readonly consultants = consultantsInTodaysOrder(SIDA_PHILIPPINES_CONSULTANTS, consultant => consultant.name);
-  consultantName = this.consultants[0]?.name ?? '';
+  // The signed-in employee's own consultant when in this list (owner decision 2026-12-02), else today's first.
+  consultantName = defaultQuoteConsultantName(this.consultants, inject(AuthService));
 
   get compareImageData(): QuoteImageCardData {
     const sheet = this.sheet;

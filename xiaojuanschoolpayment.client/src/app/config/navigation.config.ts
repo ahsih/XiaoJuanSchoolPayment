@@ -629,6 +629,11 @@ export const mainNavigation: NavigationItem[] = [
             label: '菲律宾克拉克HANA Academy',
             route: '/philippines-study/clark/hana-academy',
           },
+          {
+            id: 'wales-new-clark-academy',
+            label: '菲律宾克拉克WALES新克拉克校区',
+            route: '/philippines-study/clark/wales-new-clark-academy',
+          },
         ],
       },
       {

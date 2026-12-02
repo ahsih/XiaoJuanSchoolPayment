@@ -13,3 +13,7 @@ Chinese subtitles are burned into `st-giles/brighton-student`, `st-giles/cambrid
 ## Chinese subtitles on the school's other videos (2026-12-01)
 
 Chinese subtitles are now also burned into `st-giles/videos/brighton-film.mp4`, `st-giles/videos/cambridge-film.mp4`, `st-giles/videos/canterbury-junior-film.mp4`, `st-giles/videos/eastbourne-film.mp4`, `st-giles/videos/london-central-film.mp4`, `st-giles/videos/london-highgate-film.mp4`, `st-giles/videos/st-giles-film.mp4` (same file names). Videos with only music, song lyrics or unusable speech, and videos that already carry Chinese subtitles, were left as they are. The `.srt` files are in `docs/agents/subtitles/`; method and rules in its `README.md`. Promises, superlatives, prices and counts heard in the audio were softened or left out, so the subtitles are not a word-for-word transcript.
+
+## 2027 holiday table (user request 2026-12-02)
+
+Under the holiday-table rule in AGENTS.md the overview page (after 校区对比) and every campus page (after 其他费用) show `ST_GILES_HOLIDAYS`, "2027年不上课的日子": the public holidays the quote already uses (`ST_GILES_FEES.holidays`: 2026-12-28, 2027-01-01, 03-26, 03-29, 05-03, 05-31, 08-30) and the Christmas closure 2027-12-27–31, the same at all five campuses, with the one-week General English rule as its note. The FAQ 哪些日子不上课？ now only points to the table. The original price list is not in the repository, so the dates are the ones the page and quote already used.

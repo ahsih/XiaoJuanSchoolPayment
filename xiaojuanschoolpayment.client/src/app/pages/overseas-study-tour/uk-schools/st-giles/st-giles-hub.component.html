@@ -87,6 +87,19 @@
         </div>
       </section>
 
+      <section class="section-block" id="holidays">
+        <div class="section-heading"><span>{{ holidays.eyebrow }}</span><h2>{{ holidays.title }}</h2><p>{{ holidays.intro }}</p></div>
+        <div class="bt-table-wrap">
+          <table class="bt-table sg-holidays">
+            <thead><tr><th>日期</th><th>假日</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let row of holidays.rows"><th scope="row">{{ row.date }}</th><td>{{ row.name }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="bt-note">{{ holidays.note }}</p>
+      </section>
+
       <section class="section-block" id="videos">
         <div class="section-heading">
           <span>{{ sections.hubVideos.eyebrow }}</span>

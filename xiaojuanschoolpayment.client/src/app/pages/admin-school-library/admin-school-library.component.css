@@ -112,3 +112,8 @@ input:focus, select:focus { outline: 2px solid #b8dfd0; border-color: #00a477; }
   .panes { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
   .pane-head { flex-wrap: wrap; }
 }
+
+/* Inside the school workspace (/admin/school): one school, short intro beside the actions. */
+:host-context(app-admin-school-workspace) .library-page { max-width: none; padding-bottom: 32px; }
+.page-heading.compact { align-items: center; margin-bottom: 12px; padding: 10px 12px; border: 1px solid #dce8e4; border-radius: 12px; background: #fff; }
+.embedded-intro { margin: 0; color: #526577; font-size: 13px; line-height: 1.6; }

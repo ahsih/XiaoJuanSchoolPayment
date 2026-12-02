@@ -11,6 +11,7 @@ import {
   ST_GILES_CONSULTANTS,
   ST_GILES_CONTACT,
   ST_GILES_FAMILY_ROWS,
+  ST_GILES_HOLIDAYS,
   ST_GILES_HUB,
   ST_GILES_HUB_NAV,
   ST_GILES_HUB_VIDEOS,
@@ -48,6 +49,7 @@ export class StGilesHubComponent {
   readonly nav = ST_GILES_HUB_NAV;
   readonly videos = ST_GILES_HUB_VIDEOS;
   readonly compareRows = ST_GILES_COMPARE_ROWS;
+  readonly holidays = ST_GILES_HOLIDAYS;
   readonly familyRows = ST_GILES_FAMILY_ROWS;
   readonly juniorCards = stGilesJuniorCards(ST_GILES_JUNIOR_CENTRES);
   readonly juniorNotes = ST_GILES_JUNIOR_NOTES;

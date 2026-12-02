@@ -1,5 +1,5 @@
-<div class="content-editor-page">
-  <header class="editor-header">
+<div class="content-editor-page" [class.embedded]="embedded">
+  <header class="editor-header" *ngIf="!embedded">
     <div>
       <span class="eyebrow">学校内容管理 · {{ schoolShortName }} 工作台</span>
       <h1>学校页面与报价规则</h1>
@@ -15,7 +15,7 @@
     </div>
   </header>
 
-  <section class="school-toolbar">
+  <section class="school-toolbar" *ngIf="!embedded">
     <div class="school-search">
       <label for="school-search">搜索并选择学校</label>
       <div class="search-input">
@@ -71,7 +71,7 @@
         <button type="button" [class.active]="fellaCampus === 'campus2'" (click)="selectFellaCampus('campus2')">第二校区（自律型／半斯巴达）</button>
       </nav>
     </section>
-    <nav class="editor-tabs" aria-label="学校内容板块">
+    <nav class="editor-tabs" *ngIf="!embedded" aria-label="学校内容板块">
       <button *ngFor="let tab of tabs" type="button" [class.active]="activeTab === tab.id" (click)="selectTab(tab.id)">
         <mat-icon>{{ tab.icon }}</mat-icon>{{ tab.label }}
       </button>
@@ -90,6 +90,9 @@
         </div>
       </div>
       <div class="workflow-actions">
+        <button *ngIf="embedded && activeTab !== 'media'" class="button secondary preview-toggle" type="button" (click)="togglePreview()" [attr.aria-pressed]="!previewHidden">
+          <mat-icon>{{ previewHidden ? 'visibility' : 'visibility_off' }}</mat-icon>{{ previewHidden ? '显示官网预览' : '隐藏官网预览' }}
+        </button>
         <button class="button secondary" type="button" (click)="saveDraft()" [disabled]="isSaving || isPublishing || isSubmitting"><mat-icon>save</mat-icon>{{ isSaving ? '保存中…' : '保存草稿' }}</button>
         <button *ngIf="!canPublish" class="button primary" type="button" (click)="submitForReview()" [disabled]="isSaving || isPublishing || isSubmitting"><mat-icon>send</mat-icon>{{ isSubmitting ? '提交中…' : '提交审核' }}</button>
         <button *ngIf="canPublish && editor?.pendingReview && !editor?.draft" class="button secondary" type="button" (click)="returnForChanges()" [disabled]="isPublishing"><mat-icon>undo</mat-icon>退回修改</button>
@@ -99,7 +102,7 @@
 
     <div class="loading-state" *ngIf="isLoading"><span></span>正在加载 {{ schoolShortName }} 内容…</div>
 
-    <main class="workspace" *ngIf="!isLoading && activeTab !== 'media'">
+    <main class="workspace" [class.preview-hidden]="embedded && previewHidden" *ngIf="!isLoading && activeTab !== 'media'">
       <section class="form-panel" (input)="contentChanged()" (change)="contentChanged()">
         <div class="panel-heading">
           <div>
@@ -110,7 +113,7 @@
           <small><mat-icon>sync</mat-icon>修改后右侧即时更新</small>
         </div>
 
-        <div class="editing-context">
+        <div class="editing-context" *ngIf="!embedded">
           <mat-icon>ads_click</mat-icon>
           <div><strong>先从下面选择一项</strong><span>选中后左侧打开它的表单，右侧自动滚到官网对应位置并高亮。</span></div>
         </div>
@@ -395,7 +398,7 @@
           <div><span class="live-dot"></span><strong>对应网页位置</strong><small>这里就是官网真实页面，点击内容也能反向选择左侧表单</small></div>
           <button type="button" (click)="openPublicPage()"><mat-icon>open_in_new</mat-icon>完整官网</button>
         </div>
-        <p class="preview-tip"><mat-icon>touch_app</mat-icon>左侧选择后自动定位并高亮；也可以点击右侧内容打开编辑项。</p>
+        <p class="preview-tip" *ngIf="!embedded"><mat-icon>touch_app</mat-icon>左侧选择后自动定位并高亮；也可以点击右侧内容打开编辑项。</p>
         <div class="preview-location" role="status" aria-live="polite">
           <div><strong>对应位置：{{ previewLocation }}</strong><small>{{ previewStatus }}</small></div>
           <button type="button" (click)="locatePreview()"><mat-icon>my_location</mat-icon>重新定位</button>

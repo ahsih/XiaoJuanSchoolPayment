@@ -62,6 +62,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public SchoolContentRevisionDTO? PendingReview { get; set; }
     public SchoolContentRevisionDTO? Published { get; set; }
     public IList<SchoolContentRevisionSummaryDTO> History { get; set; } = [];
+    /// <summary>The signed-in employee may publish or return (管理, owner, 主顾问); 助理顾问 only submit.</summary>
+    public bool CanPublish { get; set; }
   }
 
   public class SchoolContentReviewDTO

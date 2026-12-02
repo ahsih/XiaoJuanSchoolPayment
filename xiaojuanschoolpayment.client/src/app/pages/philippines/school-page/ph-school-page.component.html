@@ -481,7 +481,8 @@
             <details class="course-line" data-cia-preview-kind="course" [attr.data-cia-preview-id]="fee.id" [class.cia-preview-highlight]="isPreviewHighlighted('course', fee.id)">
               <summary>
                 <strong class="course-line-title">{{ courseLineName(fee.name, mode) }}<em class="course-line-badge" *ngIf="courseHighlights[fee.id] as highlight"><mat-icon>{{ highlight.icon || 'card_giftcard' }}</mat-icon>{{ highlight.badge }}</em></strong>
-                <span class="course-line-price"><b>{{ formatUsd(listPrice(fee)) }}</b> 美元<small>{{ coursePriceUnit(fee) }}</small></span>
+                <span class="course-line-price" *ngIf="coursePriceLabel(fee) === null; else pendingCoursePrice"><b>{{ formatUsd(listPrice(fee)) }}</b> 美元<small>{{ coursePriceUnit(fee) }}</small></span>
+                <ng-template #pendingCoursePrice><span class="course-line-price course-line-price--pending">{{ coursePriceLabel(fee) }}</span></ng-template>
                 <mat-icon class="course-line-chevron">expand_more</mat-icon>
                 <span class="course-line-schedule"><span *ngFor="let part of scheduleParts(fee.schedule); let first = first" [class.is-key]="first">{{ part }}</span></span>
               </summary>
@@ -1107,7 +1108,30 @@
       <p class="section-reference-note" *ngIf="copy.referenceNote"><mat-icon>info</mat-icon>{{ copy.referenceNote }}</p>
     </section>
 
-    <section class="quote-results-section group-quote" id="quote">
+    <!-- School-only (profile.pricesPending, WALES New Clark): no published regular prices yet, so a notice replaces the quote. -->
+    <section class="cia-section school-offers prices-pending" id="quote" *ngIf="pricesPending" aria-labelledby="prices-pending-title">
+      <div class="section-heading">
+        <span class="section-eyebrow">{{ pricesPending.eyebrow }}</span>
+        <h2 id="prices-pending-title">{{ pricesPending.title }}</h2>
+        <p>{{ pricesPending.intro }}</p>
+      </div>
+      <div class="offer-grid">
+        <article class="offer-card" *ngFor="let card of pricesPending.cards">
+          <span class="offer-icon"><mat-icon>{{ card.icon }}</mat-icon></span>
+          <div>
+            <h3>{{ card.title }}</h3>
+            <p>{{ card.text }}</p>
+          </div>
+        </article>
+      </div>
+      <div class="hero-actions prices-pending-actions">
+        <a class="primary-action" routerLink="/about-sida/contact">咨询顾问<mat-icon>support_agent</mat-icon></a>
+        <a class="secondary-action" *ngIf="copy.camps && visibleCamps.length" href="#camps" (click)="scrollToSection('camps', $event)">查看营期与营费<mat-icon>event</mat-icon></a>
+      </div>
+      <p class="section-reference-note" *ngIf="copy.referenceNote"><mat-icon>info</mat-icon>{{ copy.referenceNote }}</p>
+    </section>
+
+    <section class="quote-results-section group-quote" id="quote" *ngIf="!pricesPending">
       <div class="quote-form-card" *ngIf="quoteAccess.visible; else quoteEmployeeOnly">
         <p class="quote-employee-badge" *ngIf="quoteAccess.employeeOnly"><mat-icon>lock</mat-icon>此报价仅员工可见，访客和学生看到的是“联系顾问获取报价”。</p>
         <h2 data-cia-preview-kind="section" data-cia-preview-id="quote" [class.cia-preview-highlight]="isPreviewHighlighted('section', 'quote')">{{ quoteView === 'compare' ? schoolName + ' 方案对比' : quoteHeading }}</h2>
@@ -1338,6 +1362,24 @@
       </div>
       <p class="offer-note" *ngIf="copy.camps.note"><mat-icon>info</mat-icon>{{ copy.camps.note }}</p>
       <p class="section-reference-note" *ngIf="copy.referenceNote"><mat-icon>info</mat-icon>{{ copy.referenceNote }}</p>
+    </section>
+
+    <!-- Optional (profile.agencyCertificate; WALES first, user decision 2026-12-02): 思达启航's authorized-agency certificate from this school. -->
+    <section class="cia-section agency-certificate" id="agency-certificate" *ngIf="agencyCertificate as certificate" aria-labelledby="agency-certificate-title">
+      <div class="agency-certificate-card">
+        <a class="agency-certificate-image" [href]="certificate.image" target="_blank" rel="noopener">
+          <img [src]="certificate.image" [alt]="certificate.imageAlt" loading="lazy" decoding="async" />
+        </a>
+        <div class="agency-certificate-body">
+          <span class="section-eyebrow">{{ certificate.eyebrow }}</span>
+          <h2 id="agency-certificate-title"><mat-icon>verified</mat-icon>{{ certificate.title }}</h2>
+          <p>{{ certificate.text }}</p>
+          <dl>
+            <div *ngFor="let fact of certificate.facts"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
+          </dl>
+          <small *ngIf="certificate.note">{{ certificate.note }}</small>
+        </div>
+      </div>
     </section>
 
     <section class="cia-section sida-cia-section" id="service-process">
@@ -1864,7 +1906,7 @@
     <div class="mobile-bottom-actions" [attr.aria-label]="schoolName + ' 手机端固定操作'">
       <a href="#quote" (click)="scrollToSection('quote', $event)">
         <mat-icon>calculate</mat-icon>
-        {{ quoteAccess.visible ? '计算费用' : '获取报价' }}
+        {{ pricesPending ? pricesPending.mobileLabel : quoteAccess.visible ? '计算费用' : '获取报价' }}
       </a>
       <a routerLink="/about-sida/contact">
         <mat-icon>support_agent</mat-icon>

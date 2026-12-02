@@ -45,3 +45,12 @@ article { scroll-margin-top:18px; margin-top:14px; padding:15px; border:1px soli
 .beci-campus-switch button { border: 1px solid #bdd8cd; border-radius: 999px; background: white; color: #13503f; padding: 7px 14px; font-weight: 700; cursor: pointer; }
 .beci-campus-switch button.active { color: white; background: #087b57; border-color: #087b57; }
 .beci-campus-switch span { margin-left: auto; color: #667a72; font-size: 12px; }
+
+/* Inside the school workspace (/admin/school): no own header, school picker or tabs; one slim save bar. */
+.image-editor-page.embedded { padding:0; background:transparent; }
+.embedded .image-workflow { top:calc(var(--workspace-tabs-height, 50px) + 8px); align-items:center; margin-top:0; padding:8px 10px; }
+.embedded .workflow-copy { align-items:center; }
+.embedded .workflow-copy > span { min-height:36px; }
+.embedded .image-workflow button { min-height:36px; }
+.embedded main { margin-top:12px; }
+@media (max-width:860px) { .embedded .image-workflow { top:0; } }

@@ -528,7 +528,7 @@ const routes: Routes = [
       {
         path: 'philippines-study/baguio/wales-academy',
         loadComponent: () =>
-          import('./pages/philippines/wales-school/wales-school-detail.component').then((m) => m.WalesSchoolDetailComponent),
+          import('./pages/philippines/wales-school/wales-school-page.component').then((m) => m.WalesSchoolPageComponent),
       },
       {
         path: 'philippines-study/baguio/anj-e-edu-english-academy',
@@ -587,6 +587,13 @@ const routes: Routes = [
         path: 'philippines-study/clark/aelc-native-focused-clark-schools',
         loadComponent: () =>
           import('./pages/philippines/aelc-school/aelc-school-detail.component').then((m) => m.AelcSchoolDetailComponent),
+      },
+      {
+        path: 'philippines-study/clark/wales-new-clark-academy',
+        loadComponent: () =>
+          import('./pages/philippines/wales-school/wales-new-clark-school-page.component').then(
+            (m) => m.WalesNewClarkSchoolPageComponent,
+          ),
       },
       {
         path: 'philippines-study/clark/hana-academy',
@@ -1205,6 +1212,14 @@ const routes: Routes = [
       { path: 'school-fees', component: AdminSchoolFeesComponent },
       { path: 'school-notes', component: AdminSchoolNotesComponent },
       {
+        path: 'school',
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/admin-school-workspace/admin-school-workspace.component').then(
+            (m) => m.AdminSchoolWorkspaceComponent,
+          ),
+      },
+      {
         path: 'school-content',
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
@@ -1251,7 +1266,8 @@ const routes: Routes = [
       },
       {
         path: 'reviews',
-        data: { roles: ['admin', 'manager'] },
+        // 主顾问 (staff) review school page changes too; the server decides what each account may see and publish.
+        data: { roles: ['admin', 'manager', 'staff'] },
         canActivate: [RoleGuard],
         loadComponent: () =>
           import('./pages/admin-content-reviews/admin-content-reviews.component').then(

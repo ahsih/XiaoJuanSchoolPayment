@@ -1,5 +1,7 @@
 import { ElementRef, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { chinaToday, ExchangeRateService } from '../../../../services/exchange-rate.service';
@@ -20,6 +22,7 @@ import { CpilsSchoolPageComponent } from '../cpils-school/cpils-school-page.comp
 import { ElsaSchoolPageComponent } from '../elsa-school/elsa-school-page.component';
 import { TargetSchoolPageComponent } from '../target-school/target-school-page.component';
 import { BtesSchoolComponent } from '../btes-school/btes-school.component';
+import { WalesSchoolPageComponent } from '../wales-school/wales-school-page.component';
 import { MintSchoolPageComponent } from '../english-mint-school/mint-school-page.component';
 import { EvSchoolPageComponent } from '../ev-school/ev-school-page.component';
 import { FellaFirstCampusSchoolComponent } from '../fella-school/fella-first-campus-school.component';
@@ -66,6 +69,8 @@ describe('one or two course prices on the shared Philippine template', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
 
@@ -131,6 +136,7 @@ describe('one or two course prices on the shared Philippine template', () => {
     ['MONOL Sparta', MonolSpartaSchoolPageComponent],
     ['TARGET', TargetSchoolPageComponent],
     ['BTES', BtesSchoolComponent],
+    ['WALES', WalesSchoolPageComponent],
     ['English MINT', MintSchoolPageComponent],
     ['SMEAG Capital', SmeagCapitalSchoolPageComponent],
   ];

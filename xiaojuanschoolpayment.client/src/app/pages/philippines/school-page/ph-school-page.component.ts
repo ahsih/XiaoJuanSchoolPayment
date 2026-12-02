@@ -29,6 +29,8 @@ import { SchoolContentService } from '../../../../services/school-content.servic
 import { QuotePageAccess, SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 import { QUOTE_PAGES, quotePageKey } from '../../../config/quote-pages';
 import { saveQuoteOrderDraft } from '../../../../services/quote-order-draft';
+import { AuthService } from '../../../../services/auth.service';
+import { defaultQuoteConsultantName } from '../../../../services/signed-in-consultant';
 import { ExpandableImageComponent } from '../../../components/expandable-image.component';
 import { QuoteImageDownloadButtonComponent } from '../../../components/quote-image-download-button.component';
 import { SchoolQuotePlanComponent } from '../../../components/school-quote-plan.component';
@@ -74,6 +76,7 @@ import type { PhSchoolQuote } from './ph-school-quote';
 import type {
   PhAlbumCategory,
   PhCampCard,
+  PhAgencyCertificate,
   PhOfferCard,
   PhPageStudent,
   PhRoomProfile,
@@ -165,6 +168,7 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   private readonly schoolContentService = inject(SchoolContentService);
   private readonly route = inject(ActivatedRoute);
   private readonly quoteAccessService = inject(SchoolQuoteAccessService);
+  private readonly authService = inject(AuthService);
   /**
    * The page's quote switch in /admin/school-quotes (user decision 2026-11-30). Public until the browser has read it,
    * so prerendered pages and every page without a stored switch keep the calculator exactly as before.
@@ -333,6 +337,21 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     return this.campCards.filter(card => !card.until || today < card.until);
+  }
+  /** Set only for a school without published regular prices; see PhSchoolProfile.pricesPending. */
+  readonly pricesPending = this.profile.pricesPending;
+  /**
+   * The text shown instead of a course line's price, or null for the normal amount: every course while the whole
+   * price list is pending; a school overrides it for single courses it cannot price yet (WALES New Clark).
+   */
+  coursePriceLabel(_fee: CourseFee): string | null { return this.pricesPending?.courseLabel ?? null; }
+  /** 思达启航's authorized-agency certificate (profile.agencyCertificate) while it is valid. */
+  get agencyCertificate(): PhAgencyCertificate | undefined {
+    const certificate = this.profile.agencyCertificate;
+    if (!certificate?.until) return certificate;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return today < certificate.until ? certificate : undefined;
   }
   readonly ieltsComputerExamDates2027 = this.profile.ieltsComputerExamDates2027;
   readonly courseDetailGuides = this.profile.courseDetailGuides;
@@ -811,7 +830,7 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   /**
    * 咨询顾问 chosen in the quote (user request 2026-11-21; layoutVersion 2 images, CIA so far): the quote image shows
    * this consultant's phone and WeChat QR code. ngOnInit picks
-   * today's first consultant.
+   * the signed-in employee's own consultant when there is one (owner decision 2026-12-02), else today's first consultant.
    */
   get usesQuoteConsultant(): boolean { return this.quote.usesContactCard; }
   get quoteConsultantName(): string { return this.quote.contactCard?.consultant.name ?? ''; }
@@ -828,7 +847,7 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   }
 
   ngOnInit(): void {
-    if (this.usesQuoteConsultant) this.quoteConsultantName = this.ctaConsultants[0]?.name ?? '';
+    if (this.usesQuoteConsultant) this.quoteConsultantName = defaultQuoteConsultantName(this.ctaConsultants, this.authService);
     this.loadExtendedPageStyles();
     this.applySessionPreview();
     this.loadPricingFromDatabase();
@@ -1444,6 +1463,7 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
 
   /** A room card's price: “1,234 美元”, or for a school whose course price holds a base room “+50 美元” / its label. */
   roomPriceText(id: string): string {
+    if (this.pricesPending) return this.pricesPending.roomLabel;
     const fee = this.roomFeeFor(id);
     const baseLabel = this.copy.rooms.supplementBaseLabel;
     if (baseLabel === undefined) return `${this.formatUsd(fee)} 美元`;
@@ -1452,6 +1472,7 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
 
   /** The “/ 4周” after a room card's price; left out where the card shows the base-room label. */
   roomPriceHasUnit(id: string): boolean {
+    if (this.pricesPending) return false;
     return this.copy.rooms.supplementBaseLabel === undefined || this.roomFeeFor(id) > 0;
   }
 

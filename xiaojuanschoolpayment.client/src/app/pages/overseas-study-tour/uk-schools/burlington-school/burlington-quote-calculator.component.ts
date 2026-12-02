@@ -7,6 +7,8 @@ import { ExchangeRateService, isUsableExchangeRates } from '../../../../../servi
 import { QuoteImageCardData, QuoteImageDownloadButtonComponent } from '../../../../components/quote-image-download-button.component';
 import { UkQuoteSheetComponent } from '../../../../components/uk-quote-v2/uk-quote-sheet.component';
 import { UK_QUOTE_PLAN_TAGS, UkQuoteSheet, ukAddDays, ukDateText, ukShortDateText } from '../../../../components/uk-quote-v2/uk-quote-sheet';
+import { AuthService } from '../../../../../services/auth.service';
+import { signedInConsultant } from '../../../../../services/signed-in-consultant';
 import { BURLINGTON_CONSULTANTS } from './burlington-page-content';
 import {
   BURLINGTON_ADULT_COURSES,
@@ -89,6 +91,8 @@ export class BurlingtonQuoteCalculatorComponent {
 
   private gbpToCny: number | null = null;
   private rateDate = '';
+  /** The quote image's contact is the signed-in employee when they are one of this page's consultants (2026-12-02). */
+  private readonly ownConsultant = signedInConsultant(inject(AuthService));
   private readonly rates = inject(ExchangeRateService).getLatestCnyRates().pipe(takeUntilDestroyed()).subscribe(snapshot => {
     const rate = snapshot.rates?.['GBP']?.rate;
     const usable = isUsableExchangeRates(snapshot) && typeof rate === 'number' && Number.isFinite(rate) && rate > 0;
@@ -113,7 +117,7 @@ export class BurlingtonQuoteCalculatorComponent {
 
   get quoteImage(): QuoteImageCardData {
     const sheet = this.sheet;
-    const first = BURLINGTON_CONSULTANTS[0];
+    const first = BURLINGTON_CONSULTANTS.find(item => item.name === this.ownConsultant) ?? BURLINGTON_CONSULTANTS[0];
     return {
       layout: 'uk-package',
       ukSheetV2: sheet,

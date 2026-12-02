@@ -46,6 +46,10 @@ Every page has its own record: a school in `docs/agents/schools/<school>.md` (ca
 5. Run only that page's tests (the command in its record); run the full build once at the end of a batch of pages, not after every page.
 6. Write new decisions about the page into its own record, never into this file or another page's record. A new page gets a new record and one line in the lists below.
 
+## Holiday table on every school page (user rule 2026-12-02)
+
+Every school page, in the Philippines and elsewhere, shows the school's holiday table for the year students are booking (now 2027): the weekdays without class, plus make-up or special-class days when the school marks them. Take it only from the school's own calendar, poster, notice, agent portal or website, never from a government holiday list alone, because each school decides its own days off. Philippine template pages fill `holidayCalendars` with `copy.planning` and `copy.calendar`; non-Philippine template pages fill `calendar.rows`. When a school has no calendar, or only part of the year, never guess: show only what the school gave (or leave the section out) and tell the user in that turn's report, naming the school, so the user can ask the school for it. Check this whenever a school page is created or reworked and when the next year's calendars are due. The per-school status and the list still to collect are in `docs/agents/holiday-calendars.md`; update it whenever a table is added.
+
 ## Where the details are (read only what the task needs)
 
 To keep every session cheap, school notes and feature notes were moved verbatim out of this file on 2026-11-26 into `docs/agents/`. Before working on a school, read its file in `docs/agents/schools/` (and the school's own `docs/` source record it names); before changing shared code, read the matching topic file. Record new school or feature decisions in that file, not here, and keep this file to rules that apply to every task. A new school gets a new `docs/agents/schools/<school>.md` and one line in the list below.
@@ -57,13 +61,14 @@ Topics in `docs/agents/`:
 - `quote-images.md`: quote-image export and layout conventions.
 - `employee-backend.md`: `/admin`, the visual school editors and their preview handshake. `api.md`: endpoint groups and roles.
 - `student-portal.md`: student applications, documents, payments, uploads, emails and reminders.
+- `holiday-calendars.md`: which school pages have their school's holiday table and which are still waiting for the school's calendar.
 - `mini-program.md`, `seo-and-brand.md` (SEO tags, prerendering, brand facts, `llms.txt`), `deployment.md`, `local-setup.md`, `study60.md`, `price-compare.md`, `school-knowledge-pack.md`, `finance.md` (planned back-office finance: orders, payments, commissions, payroll; 管理 is also finance).
 - `school-library.md`: the per-school file library (学校资料库): upload, one review by a 主顾问 or 管理, 合同已签 on the order, and the 学校资料 section of the student portal and mini program.
 - `pages/`: one record per non-school page: `service-process.md`, `baguio-airport-pickup.md`, `phone-top-up.md`, `mid-autumn-story.md`, `video-share.md` (sending one school video on its own, website and mini program).
 
 Rules from `quote-rules.md` that apply to every Philippine quote: returning students waive registration unless the school's file says otherwise; ACR I-Card is charged once with the first tourist-visa extension (week 5 on a 30-day visa, week 9 on a 59-day visa); arrival is a Sunday and leaving a Saturday, and next-year dates keep the weekday; the price tier comes from each student's own total course weeks; the BESA/CALA 2027 peak is 60 dollars per unique week outside every discount; exchange rates come only from Frankfurter/ECB with no fixed fallback.
 
-School files in `docs/agents/schools/`: `cia.md` (CIA, locked), `anj.md` (A&J), `bcebu.md` (B'Cebu), `beci.md` (BECI EOP/Sparta/City), `btes.md`, `cboa.md` (Cebu Blue Ocean), `cella.md` (CELLA Uni/Premium), `cg.md` (CG Banilad/Sparta), `ciec.md`, `cip.md`, `cpi.md`, `cpils.md`, `elsa.md`, `ev.md` (EV main campus), `la-mer.md` (EV La Mer), `fella.md` (English Fella), `genius.md`, `gitc.md` (GITC Iloilo and Cebu), `glc.md`, `hana.md`, `help.md` (HELP Clark), `ibreeze.md`, `ims.md`, `iu-icl.md`, `jic.md` (JIC Challenger/Premium), `mint.md` (English MINT), `mk.md` (MK, Iloilo), `monol.md` (MONOL main and Sparta), `philinter.md`, `pines.md`, `qq.md` (CampusTop/QQEnglish IT Park and Beach Front), `smeag.md` (SMEAG Capital and Encanto), `target.md`, `wales.md`, `we.md` (Clark WE Academy), `we-iloilo.md` (WE Academy Iloilo), `winning.md` (Winning Ayala and Ocean); outside the Philippines `burlington.md` (with the UK quote sheet), `st-giles.md`, `atc.md` (with the shared non-Philippine template), `babel.md` (Babel, Dublin), `emerald.md` (Emerald Cultural Institute, Dublin), `canadian-education.md` (Singapore) and `gec.md` (GEC, Kota Kinabalu, Malaysia). Schools without a file (CWA and other directory-style pages) have no recorded notes.
+School files in `docs/agents/schools/`: `cia.md` (CIA, locked), `anj.md` (A&J), `bcebu.md` (B'Cebu), `beci.md` (BECI EOP/Sparta/City), `btes.md`, `cboa.md` (Cebu Blue Ocean), `cella.md` (CELLA Uni/Premium), `cg.md` (CG Banilad/Sparta), `ciec.md`, `cip.md`, `cpi.md`, `cpils.md`, `elsa.md`, `ev.md` (EV main campus), `la-mer.md` (EV La Mer), `fella.md` (English Fella), `genius.md`, `gitc.md` (GITC Iloilo and Cebu), `glc.md`, `hana.md`, `help.md` (HELP Clark), `ibreeze.md`, `ims.md`, `iu-icl.md`, `jic.md` (JIC Challenger/Premium), `mint.md` (English MINT), `mk.md` (MK, Iloilo), `monol.md` (MONOL main and Sparta), `philinter.md`, `pines.md`, `qq.md` (CampusTop/QQEnglish IT Park and Beach Front), `smeag.md` (SMEAG Capital and Encanto), `target.md`, `wales.md` (WALES Baguio and New Clark), `we.md` (Clark WE Academy), `we-iloilo.md` (WE Academy Iloilo), `winning.md` (Winning Ayala and Ocean); outside the Philippines `burlington.md` (with the UK quote sheet), `st-giles.md`, `atc.md` (with the shared non-Philippine template), `babel.md` (Babel, Dublin), `emerald.md` (Emerald Cultural Institute, Dublin), `canadian-education.md` (Singapore) and `gec.md` (GEC, Kota Kinabalu, Malaysia). Schools without a file (CWA and other directory-style pages) have no recorded notes.
 
 ## Architecture at a glance
 
@@ -139,7 +144,7 @@ MySQL/MariaDB database
 - `StudentApplication`, `StudentApplicationDocument`, `StudentPayment`, `StudentSubmission`, fee items, student emails, reminders and WeChat reminders: see `docs/agents/student-portal.md`.
 
 API routes have no `/api` prefix (`/auth`, `/school`, `/school-content`, `/student-applications`, `/contact-form/send`, `/quote-email/send`, `/exchange-rates/cny`, `/uploads` and others). The WeChat mini program calls `/auth` and the student endpoints, so keep their request and response shapes compatible. Endpoint details and roles: `docs/agents/api.md`.
-The `/admin` area is the employee backend. Staff (顾问) saves drafts and submits them with a required change summary and can never publish; Manager (管理) and Admin (owner) also publish or return. Visual school editors, their roster and the preview handshake: `docs/agents/employee-backend.md`.
+The `/admin` area is the employee backend. School page changes (user decision 2026-12-02): 助理顾问 (Staff marked `IsAssistantConsultant`) save drafts and submit them with a required change summary and can never publish; 主顾问 (other Staff), Manager (管理) and Admin (owner) also publish or return (`IStaffPermissionService.CanReviewSchoolContentAsync`). Every school opens in one workspace, `/admin/school?schoolId=…`. Visual school editors, their roster and the preview handshake: `docs/agents/employee-backend.md`.
 The Angular services use relative URLs so the development proxy and production same-origin hosting both work. Preserve this unless deployment is intentionally changed.
 
 ## Content/data layers
@@ -208,7 +213,7 @@ Write every new or reworked school page so the WeChat mini program can reuse it 
 1. Change server model/DTO/filter/service/controller layers as appropriate.
 2. Create an EF Core migration; do not rewrite an already-deployed migration.
 3. Update the matching TypeScript interface and service call.
-4. Check authorization explicitly: reads are generally public; employee drafts allow Admin/Manager/Staff, publishing allows only Admin/Manager, and owner account/role management allows only Admin.
+4. Check authorization explicitly: reads are generally public; employee drafts allow Admin/Manager/Staff, publishing allows only Admin/Manager (school pages also 主顾问, never 助理顾问), and owner account/role management allows only Admin.
 5. Build both projects and exercise the endpoint through the Angular proxy.
 
 ### Add an admin feature

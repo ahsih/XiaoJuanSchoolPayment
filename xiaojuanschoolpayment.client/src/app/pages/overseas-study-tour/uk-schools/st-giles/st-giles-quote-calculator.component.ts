@@ -7,6 +7,8 @@ import { ExchangeRateService, isUsableExchangeRates } from '../../../../../servi
 import { QuoteImageCardData, QuoteImageDownloadButtonComponent } from '../../../../components/quote-image-download-button.component';
 import { UkQuoteSheetComponent } from '../../../../components/uk-quote-v2/uk-quote-sheet.component';
 import { UK_QUOTE_PLAN_TAGS, UkQuoteSheet, ukAddDays, ukDateText, ukShortDateText } from '../../../../components/uk-quote-v2/uk-quote-sheet';
+import { AuthService } from '../../../../../services/auth.service';
+import { signedInConsultant } from '../../../../../services/signed-in-consultant';
 import { ST_GILES_CONSULTANTS } from './st-giles-page-content';
 import {
   ST_GILES_CAMPUSES,
@@ -91,6 +93,8 @@ export class StGilesQuoteCalculatorComponent {
 
   private gbpToCny: number | null = null;
   private rateDate = '';
+  /** The quote image's contact is the signed-in employee when they are one of this page's consultants (2026-12-02). */
+  private readonly ownConsultant = signedInConsultant(inject(AuthService));
   private readonly rates = inject(ExchangeRateService).getLatestCnyRates().pipe(takeUntilDestroyed()).subscribe(snapshot => {
     const rate = snapshot.rates?.['GBP']?.rate;
     const usable = isUsableExchangeRates(snapshot) && typeof rate === 'number' && Number.isFinite(rate) && rate > 0;
@@ -144,7 +148,7 @@ export class StGilesQuoteCalculatorComponent {
 
   get quoteImage(): QuoteImageCardData {
     const sheet = this.sheet;
-    const first = ST_GILES_CONSULTANTS[0];
+    const first = ST_GILES_CONSULTANTS.find(item => item.name === this.ownConsultant) ?? ST_GILES_CONSULTANTS[0];
     return {
       layout: 'uk-package',
       ukSheetV2: sheet,

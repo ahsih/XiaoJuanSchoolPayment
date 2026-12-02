@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, OnInit, inject } from '@angular/core';
+import { Component, HostListener, Input, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
@@ -49,6 +49,8 @@ interface EditDraft extends SchoolLibraryFields {
   styleUrl: './admin-school-library.component.css',
 })
 export class AdminSchoolLibraryComponent implements OnInit {
+  /** Shown inside the school workspace (`/admin/school?schoolId=…`): one school only, no own page title. */
+  @Input() embedded = false;
   private readonly library = inject(SchoolLibraryService);
   private readonly schoolsApi = inject(SchoolService);
   private readonly sanitizer = inject(DomSanitizer);

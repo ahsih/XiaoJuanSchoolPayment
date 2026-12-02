@@ -1,10 +1,11 @@
 <div class="library-page">
-  <header class="page-heading">
-    <div>
+  <header class="page-heading" [class.compact]="embedded">
+    <div *ngIf="!embedded">
       <span class="eyebrow">学校管理</span>
       <h1>学校资料库</h1>
       <p>每所学校的规章制度、新生手册、假期表和优惠信息只上传一次。新文件和新版本由主顾问或管理审核一次；审核通过的“学生可见”资料，在订单确认“合同已签”后自动出现在学生账号（官网和小程序），也可以在订单里手动添加。</p>
     </div>
+    <p class="embedded-intro" *ngIf="embedded">这所学校的规章制度、新生手册、假期表和优惠信息。每个新文件审核一次；审核通过的“学生可见”资料，在订单点“合同已签”后自动给学生。</p>
     <div class="heading-actions">
       <button type="button" (click)="load()" [disabled]="loading"><mat-icon>refresh</mat-icon>刷新</button>
       <button type="button" class="primary" (click)="toggleUpload()"><mat-icon>upload_file</mat-icon>上传资料</button>
@@ -18,7 +19,7 @@
     <p class="warning" *ngIf="canSeeInternal"><mat-icon>lock</mat-icon>佣金、代理规则、NET 价、付款期限等中介资料只能选“仅内部”：只有老板账号能看到，永远不会给学生。</p>
     <p class="warning" *ngIf="!canSeeInternal"><mat-icon>lock</mat-icon>佣金、代理规则、NET 价、付款期限等中介资料不要在这里上传，只有老板账号能放仅内部资料。</p>
     <form (ngSubmit)="submitUpload()" class="upload-form">
-      <label>学校
+      <label *ngIf="!embedded">学校
         <select name="schoolId" [(ngModel)]="upload.schoolId" required>
           <option value="">请选择学校</option>
           <option *ngFor="let school of schools" [value]="school.id">{{ school.name }}</option>
@@ -52,7 +53,7 @@
   </section>
 
   <section class="filters" aria-label="筛选">
-    <select [(ngModel)]="schoolFilter" aria-label="按学校筛选">
+    <select *ngIf="!embedded" [(ngModel)]="schoolFilter" aria-label="按学校筛选">
       <option value="">全部学校</option>
       <option *ngFor="let school of schools" [value]="school.id">{{ school.name }}</option>
     </select>

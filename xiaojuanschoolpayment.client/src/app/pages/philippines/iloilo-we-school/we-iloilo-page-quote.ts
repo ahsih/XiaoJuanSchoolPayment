@@ -3,8 +3,8 @@
 // PhPlanComparison only add students up and lay out the result. Keep this file free of Angular, DOM and storage access,
 // so the WeChat mini program can bundle it later.
 import { SCHOOL_VISA_OPTIONS, SchoolLocalFee, SchoolPaymentLine } from '../../../components/school-group-quote';
-import { nextQuoteSunday, SchoolQuotePlan } from '../../../components/school-quote-plan';
-import type { CiaLocalFeeRule } from '../cia-school/cia-content-config';
+import { nextQuoteSunday, QuotePlanRow, SchoolQuotePlan } from '../../../components/school-quote-plan';
+import type { CiaLocalFeeRule, CiaPromotionRule } from '../cia-school/cia-content-config';
 import type { CiaQuoteCourse, CiaQuoteRoom } from '../cia-school/cia-quote-engine';
 import { PhComparePricing, PhPlanComparison } from '../school-page/ph-plan-compare';
 import { PhSchoolQuote } from '../school-page/ph-school-quote';
@@ -14,13 +14,14 @@ import {
   WE_ILOILO_GUARDIAN_ROOM_IDS,
   WE_ILOILO_IELTS_ID,
   WE_ILOILO_IELTS_TEST_WEEKS,
+  WE_ILOILO_NO_DORM_ID,
+  WE_ILOILO_NO_DORM_SURCHARGE_RATE,
   WE_ILOILO_RETURNING_RULE_ID,
+  WE_ILOILO_SEASON_RULE_KIND,
+  WE_ILOILO_SIDA_RULE_ID,
 } from './we-iloilo-content-config';
 
 export const WE_ILOILO_QUOTE_IMAGE_HERO = '/assets/we-iloilo/campus-building-1.webp';
-
-/** Rooms the calculator cannot price yet (the family room's occupancy and price basis await the school). */
-export const WE_ILOILO_UNQUOTED_ROOM_IDS: readonly string[] = ['family'];
 
 /** Everything WE Iloilo's quote reads; the page component is one. */
 export interface WeIloiloQuotePricing extends PhComparePricing {
@@ -44,6 +45,30 @@ export const weIloiloPriceMultiplier = (weeks: number, ratios: Record<string, nu
 export const weIloiloIeltsTests = (ieltsWeeks: number): number => Math.floor(ieltsWeeks / WE_ILOILO_IELTS_TEST_WEEKS);
 
 const round = (value: number): number => Math.round(value * 100) / 100;
+const DAY = 86400000;
+
+/**
+ * The school's seasonal offer of each study week (user 2026-12-02: by study week, not by arrival): a course week counts
+ * from its Monday, the first class day after the Sunday arrival. Only the rule's courses count, and only when the
+ * student's course weeks reach its minimum. Returns each rule used with its number of weeks.
+ */
+export const weIloiloSeasonWeeks = (
+  rows: readonly QuotePlanRow[], rules: readonly CiaPromotionRule[], courseWeeks: number,
+): { rule: CiaPromotionRule; weeks: number }[] => {
+  const seasons = rules.filter(rule => rule.enabled && rule.ruleKind === WE_ILOILO_SEASON_RULE_KIND && courseWeeks >= rule.minimumCourseWeeks);
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const sunday = Date.parse(`${row.startDate}T00:00:00Z`);
+    if (!Number.isFinite(sunday)) continue;
+    for (let week = 0; week < row.weeks; week++) {
+      const monday = new Date(sunday + (week * 7 + 1) * DAY).toISOString().slice(0, 10);
+      const rule = seasons.find(item => (item.eligibleCourseIds ?? []).includes(row.optionId)
+        && (!item.coverageStart || monday >= item.coverageStart) && (!item.coverageEnd || monday <= item.coverageEnd));
+      if (rule) counts.set(rule.id, (counts.get(rule.id) ?? 0) + 1);
+    }
+  }
+  return seasons.filter(rule => counts.has(rule.id)).map(rule => ({ rule, weeks: counts.get(rule.id)! }));
+};
 const formatPhp = (value: number): string => `${Math.round(value).toLocaleString('en-US')} 比索`;
 
 /** One WE Iloilo student: plan, conditions and every amount the template and quote image show. */
@@ -88,12 +113,23 @@ export class WeIloiloPageStudent implements PhPageStudent {
     return '';
   }
 
+  /** Weeks booked as 不住宿舍 (course only). */
+  private get noDormWeeks(): number {
+    return this.quotePlan.rooms.filter(row => row.optionId === WE_ILOILO_NO_DORM_ID).reduce((sum, row) => sum + row.weeks, 0);
+  }
+
+  /** Weeks in a school room. */
+  private get dormWeeks(): number {
+    return this.quotePlan.roomWeeks - this.noDormWeeks;
+  }
+
   private get roomError(): string {
-    const family = this.quotePlan.rooms.find(row => WE_ILOILO_UNQUOTED_ROOM_IDS.includes(row.optionId));
-    if (family) return '家庭房的入住人数和计价方式待学校确认，暂不能在线报价，请联系顾问。';
+    if (this.noDormWeeks > 0 && this.dormWeeks > 0) {
+      return '同一份报价不能同时有住宿舍和不住宿舍的周数，请分开报价或咨询顾问。';
+    }
     const guardian = this.quotePlan.courses.some(row => row.optionId === WE_ILOILO_GUARDIAN_ID);
     if (guardian && this.quotePlan.rooms.some(row => !WE_ILOILO_GUARDIAN_ROOM_IDS.includes(row.optionId))) {
-      return `${this.courseName(WE_ILOILO_GUARDIAN_ID)}只能搭配双人间或三人间，请调整房型。`;
+      return `${this.courseName(WE_ILOILO_GUARDIAN_ID)}只能搭配双人间、三人间或家庭房，请调整房型。`;
     }
     return '';
   }
@@ -115,14 +151,65 @@ export class WeIloiloPageStudent implements PhPageStudent {
   get accommodation(): number { return this.quotePlan.total('room'); }
   readonly peakWeeks = 0;
   readonly seasonalSurcharge = 0;
-  readonly promotionDiscountTotal = 0;
-  readonly discountNames = '';
 
-  get quoteUsd(): number {
-    return Math.max(0, round(this.registration + this.tuition + this.accommodation));
+  // ---- offers -----------------------------------------------------------------------------------
+
+  private rule(id: string): CiaPromotionRule | undefined {
+    return this.pricing.promotions.find(item => item.id === id && item.enabled);
   }
 
-  readonly paymentLines: SchoolPaymentLine[] = [];
+  /** The school's seasonal offers this stay's study weeks fall in. */
+  get seasonOffers(): { rule: CiaPromotionRule; weeks: number }[] {
+    return weIloiloSeasonWeeks(this.quotePlan.courses, this.pricing.promotions, this.quotePlan.courseWeeks);
+  }
+
+  get seasonDiscount(): number {
+    return round(this.seasonOffers.reduce((sum, item) => sum + item.weeks * item.rule.discountValue, 0));
+  }
+
+  /** 思达启航 10% of the listed course and room fees from 4 course weeks; stacks with the school's offer (user 2026-12-02). */
+  get sidaDiscount(): number {
+    const rule = this.rule(WE_ILOILO_SIDA_RULE_ID);
+    if (!rule || this.quotePlan.courseWeeks < rule.minimumCourseWeeks) return 0;
+    return round((this.tuition + this.accommodation) * rule.discountValue / 100);
+  }
+
+  get promotionDiscountTotal(): number { return round(this.seasonDiscount + this.sidaDiscount); }
+
+  get discountNames(): string {
+    const sida = this.sidaDiscount ? [this.rule(WE_ILOILO_SIDA_RULE_ID)!.name] : [];
+    return [...sida, ...this.seasonOffers.map(item => item.rule.name)].join('、');
+  }
+
+  /** Course only (不住宿舍 for the whole stay): the school adds 25% of the tuition. */
+  get noDormSurcharge(): number {
+    return this.noDormWeeks > 0 && this.dormWeeks === 0 ? round(this.tuition * WE_ILOILO_NO_DORM_SURCHARGE_RATE) : 0;
+  }
+
+  get quoteUsd(): number {
+    return Math.max(0, round(this.registration + this.tuition + this.accommodation + this.noDormSurcharge - this.promotionDiscountTotal));
+  }
+
+  get paymentLines(): SchoolPaymentLine[] {
+    if (this.quoteError) return [];
+    const lines: SchoolPaymentLine[] = [];
+    if (this.noDormSurcharge > 0) {
+      lines.push({ icon: '加', label: '不住宿舍附加费', value: this.noDormSurcharge, note: '只报课程、不住学校宿舍时，学校另收课程费的25%' });
+    }
+    const sida = this.rule(WE_ILOILO_SIDA_RULE_ID);
+    if (sida && this.sidaDiscount) {
+      lines.push({ icon: '折', label: sida.name, value: -this.sidaDiscount, note: `课程费和住宿费 × ${sida.discountValue}%`, promotionKey: sida.id });
+    }
+    for (const { rule, weeks } of this.seasonOffers) {
+      const quota = rule.description.match(/限\d+名/)?.[0];
+      lines.push({
+        icon: '惠', label: rule.name, value: -round(weeks * rule.discountValue),
+        note: `${weeks}个上课周 × ${rule.discountValue}美元（每4周${rule.discountValue * 4}美元）${quota ? `；${quota}，以学校确认为准` : ''}`,
+        promotionKey: rule.id,
+      });
+    }
+    return lines;
+  }
 
   private get ieltsWeeks(): number {
     return this.quotePlan.courses.filter(row => row.optionId === WE_ILOILO_IELTS_ID).reduce((sum, row) => sum + row.weeks, 0);
@@ -131,14 +218,14 @@ export class WeIloiloPageStudent implements PhPageStudent {
   /** The official IELTS tests the IELTS weeks include. */
   get extraPaymentNote(): string | undefined {
     const tests = weIloiloIeltsTests(this.ieltsWeeks);
-    return tests ? `雅思课程${this.ieltsWeeks}周，学费含${tests}次官方雅思考试，考试日期按考场安排。` : undefined;
+    return tests ? `雅思课程${this.ieltsWeeks}周，学费含${tests}次官方雅思考试，考试日期和地点按报名的考点安排。` : undefined;
   }
 
   // ---- conditions -------------------------------------------------------------------------------
 
   get visaLabel(): string { return this.visaOptions.find(option => option.value === this.visaType)?.label ?? ''; }
   get minorNote(): string {
-    return '未成年学生的监护和入学安排由顾问向学校确认；家长陪读可报陪读家长课程（只能搭配双人间或三人间）。';
+    return '未成年学生的监护和入学安排由顾问向学校确认；家长陪读可报陪读家长课程（可搭配双人间、三人间或家庭房）。';
   }
 
   // ---- local fees -------------------------------------------------------------------------------
@@ -165,6 +252,8 @@ export class WeIloiloPageStudent implements PhPageStudent {
   get localFees(): SchoolLocalFee[] {
     const plan = this.quotePlan;
     const periods = Math.ceil(plan.roomWeeks / 4);
+    // Water and electricity are the dormitory's; a course-only stay pays neither.
+    const dormPeriods = Math.ceil(this.dormWeeks / 4);
     const extensions = this.visaExtensionCount;
     const longTerm = this.longTermVisa;
     const visaLabel = this.visaLabel;
@@ -188,8 +277,8 @@ export class WeIloiloPageStudent implements PhPageStudent {
       ...create('e-card', longTerm ? 0 : 1, longTerm ? longTermNote : undefined, undefined, undefined, longTerm),
       ...create('visa-extension', extensions, visaNote, visaTotal, visaUnit, longTerm),
       ...create('maintenance', periods),
-      ...create('electricity', periods),
-      ...create('water', periods),
+      ...create('electricity', dormPeriods),
+      ...create('water', dormPeriods),
     ];
   }
 }

@@ -4,6 +4,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ExchangeRateService, isUsableExchangeRates } from '../../../../../services/exchange-rate.service';
+import { AuthService } from '../../../../../services/auth.service';
+import { defaultQuoteConsultantName } from '../../../../../services/signed-in-consultant';
 import { QuoteImageCardData, QuoteImageDownloadButtonComponent } from '../../../../components/quote-image-download-button.component';
 import { SIDA_PHILIPPINES_CONSULTANTS, SidaConsultant } from '../../../../components/sida-consultants';
 import { UkQuoteSheetComponent } from '../../../../components/uk-quote/uk-quote-sheet.component';
@@ -73,7 +75,8 @@ export class GecQuoteCalculatorComponent {
   readonly dateText = ukDateText;
 
   input: GecQuoteInput = defaultGecQuote(this.today);
-  consultantName = this.consultants[0]?.name ?? '';
+  // The signed-in employee's own consultant when in this list (owner decision 2026-12-02), else today's first.
+  consultantName = defaultQuoteConsultantName(this.consultants, inject(AuthService));
 
   private usdToCny: number | null = null;
   private rateDate = '';

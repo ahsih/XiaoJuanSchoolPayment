@@ -366,3 +366,27 @@
 :host .video-share-button--room { left: auto; right: 74px; }
 :host .video-media .video-share-button { top: 12px; left: auto; right: 12px; }
 :host .video-share-notice { position: fixed; left: 50%; bottom: 84px; z-index: 80; max-width: min(92vw, 420px); margin: 0; padding: 10px 16px; border-radius: 12px; background: rgba(15, 35, 30, 0.92); color: #ffffff; font-size: 13.5px; font-weight: 700; line-height: 1.5; text-align: center; word-break: break-all; transform: translateX(-50%); user-select: text; }
+
+/* School-only (profile.pricesPending, WALES New Clark): a pending label instead of a course price, and the notice that replaces the quote. */
+:host .course-line-price--pending { color: #8a5a00; font-size: 13px; font-weight: 800; white-space: nowrap; }
+:host .prices-pending-actions { margin-top: 16px; }
+@media (max-width: 760px) {
+  :host .course-line-price--pending { font-size: 12px; }
+}
+
+/* Optional (profile.agencyCertificate): 思达启航's authorized-agency certificate before the why-Sida section. */
+:host .agency-certificate-card { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; align-items: center; padding: 18px; border: 1px solid #e5ebef; border-radius: 14px; background: #ffffff; box-shadow: 0 6px 18px rgba(21, 35, 52, 0.04); }
+:host .agency-certificate-image { display: block; border: 1px solid #e5ebef; border-radius: 8px; overflow: hidden; }
+:host .agency-certificate-image img { display: block; width: 100%; height: auto; }
+:host .agency-certificate-body h2 { display: flex; gap: 8px; align-items: center; margin: 6px 0 8px; color: #043f2d; font-size: 22px; line-height: 1.35; }
+:host .agency-certificate-body h2 mat-icon { flex: none; color: #0b5a40; }
+:host .agency-certificate-body p { margin: 0 0 12px; color: #314155; font-size: 14.5px; line-height: 1.7; }
+:host .agency-certificate-body dl { display: grid; gap: 6px; margin: 0 0 10px; }
+:host .agency-certificate-body dl div { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px; font-size: 13.5px; line-height: 1.55; }
+:host .agency-certificate-body dt { color: #74827c; }
+:host .agency-certificate-body dd { margin: 0; color: #1d2433; font-weight: 700; }
+:host .agency-certificate-body small { color: #74827c; font-size: 12.5px; line-height: 1.55; }
+@media (max-width: 760px) {
+  :host .agency-certificate-card { grid-template-columns: 1fr; gap: 14px; padding: 12px; }
+  :host .agency-certificate-body h2 { font-size: 19px; }
+}

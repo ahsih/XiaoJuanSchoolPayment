@@ -274,11 +274,18 @@ export const SEO_PAGES: Record<string, SeoPage> = {
     image: '/assets/philippines/monol-sparta/campus-building.webp',
   },
   '/philippines-study/baguio/wales-academy': {
-    title: '菲律宾碧瑶WALES语言学校 | 课程费用住宿与报名咨询',
+    title: '菲律宾碧瑶WALES语言学校 | 课程住宿费用与报价',
     description:
-      '菲律宾碧瑶WALES语言学校页面，整理WALES Academy的EEP、Infinity、IELTS、Junior课程、小校环境、Legarda位置、Studio/Premium/Share/Condo住宿、课程住宿费用和到校费用。',
-    keywords: '菲律宾碧瑶WALES语言学校, WALES Academy, Widest Asian Learners English School, 碧瑶WALES, 碧瑶语言学校, 菲律宾IELTS学校',
-    image: '/assets/philippines/wales-school-building.webp',
+      '菲律宾碧瑶WALES语言学校（Baguio City Academy）介绍：EEP、Infinity、Infinity PRO、雅思、雅思保分班、PTE和青少年课程，Studio/Premium/Condo/Share四种房型，可在线计算报价并保存报价图片；思达启航提供碧瑶游学选校与申请咨询。',
+    keywords: '菲律宾碧瑶WALES语言学校, WALES Baguio City Academy, Widest Asian Learners English School, 碧瑶WALES, WALES费用, WALES报价, 碧瑶语言学校, 菲律宾PTE学校',
+    image: '/assets/wales-baguio/building.jpg',
+  },
+  '/philippines-study/clark/wales-new-clark-academy': {
+    title: '菲律宾克拉克WALES新克拉克校区 | 课程住宿费用与报价',
+    description:
+      'WALES New Clark Academy（新克拉克校区）介绍：2026年11月开学，距克拉克机场约20分钟，Infinity、EEP、托业、家庭营套餐和2027暑期少儿营，宿舍与运动设施，可在线计算报价并保存报价图片；思达启航提供克拉克游学选校与申请咨询。',
+    keywords: 'WALES新克拉克校区, WALES New Clark Academy, 新克拉克城语言学校, 克拉克语言学校, 菲律宾亲子游学, 菲律宾夏令营',
+    image: '/assets/wales-new-clark/building.jpg',
   },
   '/philippines-study/baguio/anj-e-edu-english-academy': {
     title: '菲律宾碧瑶A&J e-Edu语言学校 | 课程费用住宿与报名咨询',
@@ -730,6 +737,7 @@ const BREADCRUMB_LABELS: Record<string, string> = {
   'help-english-longlong-campus': 'HELP English Longlong Campus',
   'aelc-native-focused-clark-schools': '菲律宾克拉克AELC语言学校',
   'hana-academy': '菲律宾克拉克HANA Academy',
+  'wales-new-clark-academy': '菲律宾克拉克WALES新克拉克校区',
   manila: '马尼拉',
   'enderun-extension': '菲律宾马尼拉Enderun语言学校',
   'american-english-skills-development-center': '菲律宾马尼拉American-English-Skill语言学校',

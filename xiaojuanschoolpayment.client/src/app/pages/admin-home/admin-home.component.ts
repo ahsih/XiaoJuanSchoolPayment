@@ -85,7 +85,8 @@ export class AdminHomeComponent implements OnInit {
     const empty = <T>() => of([] as T[]);
     forkJoin({
       applications: this.students.getAll().pipe(catchError(() => { this.loadError = true; return empty<StudentApplicationDTO>(); })),
-      schoolReviews: this.isPublisher ? this.schoolContent.getPendingReviews().pipe(catchError(() => empty<SchoolContentReviewDTO>())) : empty<SchoolContentReviewDTO>(),
+      // 主顾问 review school page changes too; 助理顾问 get 403 here, which reads as nothing to review.
+      schoolReviews: this.schoolContent.getPendingReviews().pipe(catchError(() => empty<SchoolContentReviewDTO>())),
       studentReviews: this.isPublisher ? this.students.getPendingReviews().pipe(catchError(() => empty<StudentApplicationDTO>())) : empty<StudentApplicationDTO>(),
       paymentReviews: this.isPublisher ? this.students.getPendingPaymentReviews().pipe(catchError(() => empty<StudentPaymentDTO>())) : empty<StudentPaymentDTO>(),
       onlinePaymentReviews: this.isPublisher ? this.finance.pendingOnlinePayments().pipe(catchError(() => empty<OnlineOrderPaymentDTO>())) : empty<OnlineOrderPaymentDTO>(),

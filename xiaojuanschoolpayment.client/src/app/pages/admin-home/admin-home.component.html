@@ -58,7 +58,7 @@
     </ul>
   </section>
 
-  <section class="panel" *ngIf="isPublisher && reviewCount">
+  <section class="panel" *ngIf="reviewCount">
     <h2><mat-icon>fact_check</mat-icon>等待你审核</h2>
     <ul class="review-counts">
       <li *ngIf="paymentReviews.length"><a routerLink="/admin/reviews">待确认到账的收款 <b>{{ paymentReviews.length }}</b></a></li>

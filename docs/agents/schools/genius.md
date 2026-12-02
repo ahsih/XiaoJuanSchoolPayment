@@ -17,3 +17,7 @@ The 百问百答 bot reads newest school packs from `G:思达启航学校资料�
 ## Chinese subtitles on the school's other videos (2026-12-01)
 
 Chinese subtitles are now also burned into `genius/videos/business-english.mp4`, `genius/videos/family-program.mp4`, `genius/videos/general-english.mp4`, `genius/videos/kid-reading.mp4`, `genius/videos/toeic.mp4` (same file names). Videos with only music, song lyrics or unusable speech, and videos that already carry Chinese subtitles, were left as they are. The `.srt` files are in `docs/agents/subtitles/`; method and rules in its `README.md`. Promises, superlatives, prices and counts heard in the audio were softened or left out, so the subtitles are not a word-for-word transcript.
+
+## 2027 holiday table (user request 2026-12-02)
+
+Under the holiday-table rule in AGENTS.md the page now has the template's 2027 calendar (`GENIUS_HOLIDAY_CALENDARS`, `copy.planning`, `copy.calendar`): the weekday regular holidays from the school's holidays page (1/1, 3/25, 3/26, 4/9, 8/30, 11/30, 12/24, 12/30), no class and no make-up class as the student rules say; the footnote leaves local and newly proclaimed holidays to government and school notices. The 出勤 card no longer lists the dates: it names the two remaining 2026 holidays (12/25, 12/30) and points to the 2027 table; drop that 2026 sentence after 2026-12-30.

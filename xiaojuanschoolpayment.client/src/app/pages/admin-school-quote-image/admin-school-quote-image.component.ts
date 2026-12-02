@@ -3,7 +3,7 @@ import { connectQuoteRates } from '../../../services/quote-exchange-rates';
 import { cloneLaMerContentConfig, createDefaultLaMerContentConfig, isLaMerSchool, LA_MER_PATH } from '../philippines/la-mer-school/la-mer-content-config';
 import { buildLaMerPreviewQuote } from '../philippines/la-mer-school/la-mer-page-quote';
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit , inject, HostListener } from '@angular/core';
+import { Component, OnDestroy, OnInit , inject, HostListener, Input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -118,6 +118,8 @@ import { cloneMintContentConfig, createDefaultMintContentConfig } from '../phili
   styleUrl: './admin-school-quote-image.component.css',
 })
 export class AdminSchoolQuoteImageComponent implements OnInit, OnDestroy {
+  /** Shown inside the school workspace (`/admin/school`), which supplies the header, school and tabs. */
+  @Input() embedded = false;
   usdToCny = Number.NaN;
   phpPerCny = Number.NaN;
   exchangeRateDate = '';
@@ -168,8 +170,9 @@ export class AdminSchoolQuoteImageComponent implements OnInit, OnDestroy {
   }
   ngOnDestroy(): void { clearTimeout(this.previewTimer); }
 
+  /** 管理, the owner and 主顾问 publish; 助理顾问 only submit (the server decides, per editor load). */
   get canPublish(): boolean {
-    return this.authService.getRoles().some(role => ['admin', 'manager'].includes(role.toLowerCase()));
+    return !!this.editor?.canPublish || this.authService.getRoles().some(role => ['admin', 'manager'].includes(role.toLowerCase()));
   }
   get settings(): CiaQuoteImageSettings {
     if (this.isFellaSelected) return fellaQuoteImageSettings(this.content, this.fellaCampus);
@@ -246,6 +249,10 @@ export class AdminSchoolQuoteImageComponent implements OnInit, OnDestroy {
   selectSchoolId(id: string): void {
     const school = this.schools.find(item => item.id === id);
     if (!school) return;
+    if (!this.embedded) {
+      void this.router.navigate(['/admin/school'], { queryParams: { ...this.route.snapshot.queryParams, schoolId: school.id, tab: 'quote-image' }, replaceUrl: true });
+      return;
+    }
     this.selectedSchool = school;
     if (this.isBeciSelected) {
       const requestedCampus = this.route.snapshot.queryParamMap.get('campus');

@@ -13,15 +13,15 @@ import type {
   GalleryImage,
   HolidayCalendar,
 } from '../cia-school/cia-page-content';
-import type { PhRoomProfile } from '../school-page/ph-school-profile';
+import type { PhOfferCard, PhRoomProfile } from '../school-page/ph-school-profile';
 import { SCHOOL_REFERENCE_NOTE } from '../school-page/school-reference-note';
 
 /** Closes every content section once; the same line as on every Philippine school page. */
 export const WE_ILOILO_REFERENCE_NOTE = SCHOOL_REFERENCE_NOTE;
 
 export const WE_ILOILO_PAGE_TEXT = {
-  heroLead: '伊洛伊洛市 Jaro 区的语言学校，2003年成立，同时是 IDP 官方雅思考点；综合英语、托业、商务、雅思和亲子课程都在一栋教学宿舍楼里。',
-  advisorText: 'WE 既开雅思课程，也是 IDP 官方雅思考点，雅思学生可以在同一个地方上课、模考和参加正式考试，每读满8周含1次官方考试。综合英语分 A 到 D 四档，按每天一对一和小组课的多少来选；周一至周四晚上另有2节免费晚间课。学校步行几分钟就到商场，生活方便，城市游客少，适合想安心学习、预算有限的学生。',
+  heroLead: '伊洛伊洛市 Jaro 区的语言学校，2003年成立，学校旁边就有雅思官方机考考点；综合英语、托业、商务、雅思和亲子课程都在一栋教学宿舍楼里。',
+  advisorText: 'WE 开设雅思课程，学校旁边就有雅思官方机考考点；雅思课程每读满8周含1次官方考试，官方考试在学生报名的考点参加。综合英语分 A 到 D 四档，按每天一对一和小组课的多少来选；周一至周四晚上另有2节免费晚间课。学校步行几分钟就到商场，生活方便，城市游客少，适合想安心学习、预算有限的学生。',
   campusIntro: '教室、宿舍、餐厅、自习室、健身房和室内泳池都在同一栋楼里。',
   galleryIntro: '按区域查看校园、教室、住宿、餐厅和设施；相册内用左右箭头或缩略图切换，点击主图可放大。',
   coursesIntro: '按学习目标分组，每门课下面是每天的课时；点开可看适合人群和说明。每节课50分钟，课间休息10分钟。',
@@ -32,20 +32,20 @@ export const WE_ILOILO_PAGE_TEXT = {
 
 export const WE_ILOILO_QUICK_INFO = [
   { icon: 'location_on', title: '伊洛伊洛 Jaro 区', text: '步行约3分钟到 Robinsons 商场' },
-  { icon: 'history_edu', title: '2003年成立', text: 'IDP 官方雅思考点（机考）' },
+  { icon: 'history_edu', title: '2003年成立', text: '学校旁边有雅思官方机考考点' },
   { icon: 'school', title: '每节50分钟', text: '一对一和小组课；周一至周四2节免费晚间课' },
   { icon: 'workspace_premium', title: '雅思含官方考试', text: '每读满8周含1次官方雅思考试' },
-  { icon: 'bed', title: '单人间到家庭房', text: '含一日三餐和每周两次打扫' },
+  { icon: 'bed', title: '单人间到家庭房', text: '含一日三餐' },
   { icon: 'pool', title: '室内泳池和健身房', text: '课后在楼里就能运动' },
 ];
 
 /** Key facts under the hero title (compact layout); what each area has is in WE_ILOILO_CAMPUS_BUILDINGS. */
 export const WE_ILOILO_OVERVIEW_FACTS: ReadonlyArray<{ icon: string; label: string; value: string }> = [
   { icon: 'location_on', label: '位置', value: '菲律宾班乃岛伊洛伊洛市 Jaro 区；步行约3分钟到 Robinsons，约5分钟到 SM Hypermarket，约20分钟到 SM City' },
-  { icon: 'history_edu', label: '学校', value: '2003年成立；IDP 官方雅思考点（机考），可在学校参加正式雅思考试' },
+  { icon: 'history_edu', label: '学校', value: '2003年成立；学校旁边有雅思官方机考考点' },
   { icon: 'menu_book', label: '课程', value: '综合英语 A–D、托业、商务英语、雅思，以及青少年和陪读家长课程' },
   { icon: 'schedule', label: '课时', value: '每节50分钟；周一至周四17:30–19:00另有2节免费晚间课' },
-  { icon: 'bed', label: '住宿', value: '校内单人间、双人间、三人间和家庭房，含一日三餐和每周两次打扫' },
+  { icon: 'bed', label: '住宿', value: '校内单人间、双人间、三人间和家庭房，含一日三餐' },
   { icon: 'event', label: '入学', value: '每周日入住，课程结束后的周六退房' },
 ];
 
@@ -53,14 +53,14 @@ export const WE_ILOILO_BASIC_INFO: BasicInfoRow[] = [
   { label: '学校', value: 'WE Academy（伊洛伊洛）' },
   { label: '位置', value: '菲律宾伊洛伊洛市 Jaro 区' },
   { label: '成立', value: '2003年' },
-  { label: '考点', value: 'IDP 官方雅思考点（机考）' },
+  { label: '考点', value: '学校旁边有雅思官方机考考点' },
   { label: '课程', value: '综合英语 A–D、托业、商务英语、雅思、青少年和陪读家长课程' },
   { label: '住宿', value: '校内单人间、双人间、三人间和家庭房' },
   { label: '入学', value: '每周日入住' },
 ];
 
 export const WE_ILOILO_SUITABLE_FOR = [
-  '准备雅思、想在官方考点上课和考试的学生',
+  '准备雅思考试的学生',
   '想在安静城市专心学英语、控制预算的成人',
   '想按每天一对一课多少灵活选课的学生',
   '带孩子游学、家长也想一起上课的家庭',
@@ -73,7 +73,7 @@ export const WE_ILOILO_NOT_SUITABLE_FOR = [
 
 export const WE_ILOILO_CAMPUS_BUILDINGS: CampusBuildingCard[] = [
   { code: 'STUDY', title: '教学区', icon: 'school', facilities: ['一对一教室和小组教室', '自习室和图书馆', '可开讲座和活动的大厅'] },
-  { code: 'DORM', title: '宿舍', icon: 'bed', facilities: ['单人间、双人间、三人间和家庭房', '含一日三餐和每周两次打扫'] },
+  { code: 'DORM', title: '宿舍', icon: 'bed', facilities: ['单人间、双人间、三人间和家庭房', '含一日三餐'] },
   { code: 'LIFE', title: '运动设施', icon: 'pool', facilities: ['室内泳池', '两间健身房'] },
   { code: 'DINING', title: '餐厅', icon: 'restaurant', facilities: ['学生餐厅，一日三餐', '一楼咖啡厅'] },
 ];
@@ -164,7 +164,7 @@ export const WE_ILOILO_ALBUM_DESCRIPTIONS = {
   设施: '泳池、健身房与自习室',
 } as const;
 
-const ROOM_SERVICE = '含一日三餐和每周两次打扫；水电和洗衣另付';
+const ROOM_SERVICE = '含一日三餐；水电和洗衣另付';
 const roomProfile = (id: string, label: string, code: string, files: string[], suitable: string, note: string): PhRoomProfile => ({
   id, label, bookingCode: code, location: '校内', service: ROOM_SERVICE, suitable, note,
   image: media(files[0]), gallery: files.map(media), imageAlt: `WE伊洛伊洛${label}实景`,
@@ -204,12 +204,10 @@ export const WE_ILOILO_COURSE_DETAIL_GUIDES: CourseDetailGuide[] = [
     subtitle: '至少4周 · 每读满8周含1次官方雅思考试',
     courseIds: ['ielts'],
     facts: [
-      { label: '考点', value: 'WE 是 IDP 官方雅思考点（机考），上课、模考和正式考试都在学校' },
-      { label: '模考', value: '每周2次全真模考，下午3点开始，约3小时' },
-      { label: '讲评', value: '每月1次模考讲评课' },
+      { label: '考点', value: '学校旁边就有雅思官方机考考点；官方考试在学生报名的考点参加' },
       { label: '官方考试', value: '读8周含1次、16周含2次、24周含3次' },
     ],
-    points: ['官方考试日期和名额按考场安排，报名时由顾问确认。'],
+    points: ['官方考试的日期、名额和地点按学生报名的考点安排，报名时由顾问确认。'],
   },
   {
     icon: 'business_center',
@@ -217,7 +215,6 @@ export const WE_ILOILO_COURSE_DETAIL_GUIDES: CourseDetailGuide[] = [
     subtitle: '每天4节一对一 + 2节小组课',
     courseIds: ['toeic', 'business'],
     facts: [
-      { label: '托业', value: '每月1次托业模考，熟悉考试节奏' },
       { label: '商务英语', value: '每月2次简报练习（周五）；练习职场沟通、商务写作、简报和面试' },
     ],
     points: [],
@@ -229,7 +226,7 @@ export const WE_ILOILO_COURSE_DETAIL_GUIDES: CourseDetailGuide[] = [
     courseIds: ['junior', 'guardian'],
     facts: [
       { label: '青少年', value: '每天6节一对一；成人也可报名' },
-      { label: '陪读家长', value: '每天3节一对一，只能搭配双人间或三人间' },
+      { label: '陪读家长', value: '每天3节一对一，可搭配双人间、三人间或家庭房' },
       { label: '晚间课', value: '有家长陪同的孩子可自行决定是否参加晚间课或自习' },
     ],
     points: [],
@@ -258,7 +255,8 @@ export const WE_ILOILO_PRACTICAL_GUIDES: CampusPracticalGuide[] = [
     title: '抵达与离校',
     facts: [
       { label: '入住', value: '每周日入住，课程结束后的周六退房' },
-      { label: '接机', value: '入学日期确定后，由顾问向学校确认接机安排和费用' },
+      { label: '接机', value: '伊洛伊洛机场接机免费；入学日期和航班确定后，由顾问告诉学校' },
+      { label: '卡利博机场', value: '学校接机1人4,000比索；2人每人2,000比索，3人每人1,500比索，4人及以上每人1,000比索' },
       { label: '送机', value: '需要学校安排送机时，提前1周告诉学校日期和时间' },
       { label: '提前结业', value: '至少提前2周告诉学校' },
     ],
@@ -270,8 +268,7 @@ export const WE_ILOILO_PRACTICAL_GUIDES: CampusPracticalGuide[] = [
     title: '用餐与宿舍',
     facts: [
       { label: '三餐', value: '早餐07:00–07:50，午餐11:50–13:00，晚餐16:50–18:00（以学校实际安排为准）' },
-      { label: '打扫', value: '每周二、五打扫房间' },
-      { label: '洗衣', value: '每周一、三、四8:00–17:00，到办公室买洗衣卡；金额以学校当期收费为准' },
+      { label: '洗衣', value: '每次150比索（5公斤），每多1公斤加30比索；一般每周一、三、四8:00–17:00到办公室买洗衣卡。金额仅供参考，以到校后学校实际收费为准' },
       { label: '水电', value: '电费按电表收取，即使用电少也有基本电费；水费每4周500比索' },
       { label: '其他', value: '能否在房内做饭以学校当期规定为准（可用一楼咖啡厅）；卫生纸、洗发水等个人用品自备；钥匙遗失补办300比索' },
     ],
@@ -345,11 +342,39 @@ export const WE_ILOILO_HOLIDAY_FOOTNOTE = '公共假期停课，课时明显不�
 
 export const WE_ILOILO_FAQS: FaqItem[] = [
   { question: '伊洛伊洛是什么样的城市？', answer: '伊洛伊洛在菲律宾班乃岛，是西米沙鄢地区的老城，2023年加入联合国教科文组织创意城市网络（美食之都）。游客较少、生活节奏慢；WE 在 Jaro 区，步行几分钟就到商场。' },
-  { question: 'WE 适合准备雅思吗？', answer: '适合。WE 是 IDP 官方雅思考点（机考），雅思课程每天4节一对一和2节小组课，每周2次全真模考，每读满8周含1次官方雅思考试。雅思课程至少报4周。' },
+  { question: 'WE 适合准备雅思吗？', answer: '适合。学校旁边就有雅思官方机考考点；雅思课程每天4节一对一和2节小组课，每读满8周含1次官方雅思考试，官方考试在学生报名的考点参加。雅思课程至少报4周。' },
   { question: 'ESL A、B、C、D 怎么选？', answer: '四档的区别是每天一对一和小组课的节数：A 是3节一对一 + 2节小组课，B 是4 + 1，C 是4 + 2，D 是5 + 2；周一至周四另有2节免费晚间课。想多练口语选一对一多的，预算有限可以选 A。' },
   { question: '可以只读1–3周吗？', answer: '可以，雅思课程除外（至少4周）。1–3周按4周价格的40%／65%／90%计，报价器会自动计算。' },
   { question: '页面上的报价包含全部费用吗？', answer: '学校费用包含注册费、课程费和住宿费；到校学杂费（SSP、E-CARD、签证续签、维护费和水电费）单独列出，押金、教材和洗衣另外准备。两者分开显示，不相加。' },
+  { question: '到校后还可以续读吗？', answer: '可以，到校后再决定续读也可以，空房和课程按学校当时安排确认。学校答复续读不需要再交一次SSP和E-CARD；续读期间的签证续签按停留时间另付。' },
   { question: '思达启航会协助签证和入境吗？', answer: '会。通过思达启航报名，顾问会免费协助菲律宾入境和签证相关手续，你只需要按顾问指引准备个人资料。' },
+];
+
+/**
+ * Offers above the quote (user decisions 2026-12-02). Each school card hides itself the day after its last study week;
+ * the shared conditions are in the section intro. The 2026 off-season has no end date from the school.
+ */
+export const WE_ILOILO_OFFERS: PhOfferCard[] = [
+  {
+    icon: 'percent', title: '思达启航折扣', amount: '课程费和住宿费9折',
+    text: '通过思达启航报名、课程4周及以上，课程费和住宿费按原价打9折，可再叠加下面的学校优惠。', promotionIds: ['we-iloilo-sida'],
+  },
+  {
+    icon: 'eco', title: '学校2026淡季优惠', amount: '每4周减250美元', text: '2026/08/23起的上课周；2026/12/28起按第一旺季优惠计。',
+    until: '2026-12-28', promotionIds: ['we-iloilo-off-season-2026'],
+  },
+  {
+    icon: 'celebration', title: '学校第一旺季优惠', amount: '每4周减200美元', text: '2026/12/28–2027/02/21的上课周；限30名，名额满即止。',
+    until: '2027-02-22', promotionIds: ['we-iloilo-first-peak-2027'],
+  },
+  {
+    icon: 'eco', title: '学校2027淡季优惠', amount: '每4周减250美元', text: '2027/02/22–2027/06/20的上课周。',
+    until: '2027-06-21', promotionIds: ['we-iloilo-off-season-2027'],
+  },
+  {
+    icon: 'wb_sunny', title: '学校第二旺季优惠', amount: '每4周减150美元', text: '2027/06/21–2027/08/22的上课周。',
+    until: '2027-08-23', promotionIds: ['we-iloilo-second-peak-2027'],
+  },
 ];
 
 export const WE_ILOILO_FINAL_CTA_BADGES = ['免费选校建议', '确认空房和入学日期', '签证与入境协助'];
