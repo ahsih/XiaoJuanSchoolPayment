@@ -1259,7 +1259,8 @@ const routes: Routes = [
       },
       {
         path: 'reviews',
-        data: { roles: ['admin', 'manager'] },
+        // 主顾问 (staff) review school page changes too; the server decides what each account may see and publish.
+        data: { roles: ['admin', 'manager', 'staff'] },
         canActivate: [RoleGuard],
         loadComponent: () =>
           import('./pages/admin-content-reviews/admin-content-reviews.component').then(

@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterModule } from '@angular/router';
 import { QUOTE_PAGES, QuotePageEntry } from '../../config/quote-pages';
-import { SCHOOL_WORKSPACES } from '../../config/school-workspaces';
+import { schoolWorkspaceForPage } from '../../config/school-workspaces';
 import { AuthService } from '../../../services/auth.service';
 import { SchoolQuoteAccessEntry, SchoolQuoteAccessService } from '../../../services/school-quote-access.service';
 
@@ -73,7 +73,7 @@ export class AdminSchoolQuotesComponent implements OnInit {
 
   /** Schools moved to the school workspace quote inside the back office instead of on the public page. */
   workspaceKey(row: QuotePageRow): string | undefined {
-    return SCHOOL_WORKSPACES.find(entry => entry.publicPath === row.path)?.key;
+    return schoolWorkspaceForPage(row.path)?.key;
   }
 
   quoteUrl(row: QuotePageRow): string {

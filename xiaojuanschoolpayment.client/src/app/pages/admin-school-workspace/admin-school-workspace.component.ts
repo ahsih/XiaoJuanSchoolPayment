@@ -1,7 +1,7 @@
 import { CommonModule, NgComponentOutlet } from '@angular/common';
 import { Component, DoCheck, ElementRef, OnDestroy, OnInit, Type, ViewChild, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Route, Router, RouterModule, Routes } from '@angular/router';
 import { SchoolDTO } from '../../../interfaces/school.dto';
 import { SchoolContentEditorDTO } from '../../../interfaces/school-content.dto';
 import { AuthService } from '../../../services/auth.service';
@@ -9,7 +9,14 @@ import { SchoolContentService } from '../../../services/school-content.service';
 import { SchoolQuoteAccessService } from '../../../services/school-quote-access.service';
 import { SchoolService } from '../../../services/school.service';
 import { QUOTE_PAGES } from '../../config/quote-pages';
-import { SCHOOL_WORKSPACES, SchoolWorkspaceEntry, normalizeWorkspaceName, schoolWorkspaceFor } from '../../config/school-workspaces';
+import {
+  SchoolWorkspaceEntry,
+  SchoolWorkspacePage,
+  normalizeSchoolName,
+  schoolWorkspaceByKey,
+  schoolWorkspaceFor,
+  workspaceQuotePages,
+} from '../../config/school-workspaces';
 import { HasUnsavedChanges } from '../../../guard/unsaved-changes.guard';
 import { AdminSchoolContentComponent } from '../admin-school-content/admin-school-content.component';
 import { AdminSchoolLibraryComponent } from '../admin-school-library/admin-school-library.component';
@@ -23,10 +30,10 @@ interface TabItem { id: WorkspaceTab; label: string; icon: string }
 const CONTENT_TABS: readonly ContentTab[] = ['courses', 'rooms', 'fees', 'rules', 'media'];
 
 /**
- * One window per school (user request 2026-12-02): quote, page content, quote image and school files under one
- * header, so employees no longer jump between separate screens or out to the public page to quote. The quote tab
- * shows the public page's own calculator (published prices), so it works the same when the website's quote is
- * switched to employees only. CIA is the pilot (`config/school-workspaces.ts`).
+ * One window per school (user request 2026-12-02, CIA first, then every school): quote, page content, quote image and
+ * school files under one header, so employees no longer jump between separate screens or out to the public page to
+ * quote. The quote tab shows the public page's own calculator (published prices), so it works the same when the
+ * website's quote is switched to employees only. Which tabs a school has comes from `config/school-workspaces.ts`.
  */
 @Component({
   selector: 'app-admin-school-workspace',
@@ -80,7 +87,12 @@ export class AdminSchoolWorkspaceComponent implements OnInit, DoCheck, OnDestroy
 
   school?: SchoolDTO;
   workspace?: SchoolWorkspaceEntry;
+  /** The school's pages with an online quote; a school with campuses has one per campus. */
+  quotePages: SchoolWorkspacePage[] = [];
+  quotePage?: SchoolWorkspacePage;
   pageComponent?: Type<unknown>;
+  pageLoadFailed = false;
+  private readonly pageComponents = new Map<string, Type<unknown>>();
   editor?: SchoolContentEditorDTO<unknown>;
   employeeOnlyQuote = false;
   tab: WorkspaceTab = 'quote';
@@ -95,16 +107,26 @@ export class AdminSchoolWorkspaceComponent implements OnInit, DoCheck, OnDestroy
   loading = true;
   errorMessage = '';
 
-  get isPublisher(): boolean {
-    return this.auth.getRoles().some(role => ['admin', 'manager'].includes(role.toLowerCase()));
-  }
-
   get contentTab(): ContentTab | undefined {
     return (CONTENT_TABS as readonly string[]).includes(this.tab) ? (this.tab as ContentTab) : undefined;
   }
 
+  get hasQuote(): boolean {
+    return this.quotePages.length > 0;
+  }
+
+  /** 课程、住宿、杂费、优惠、照片视频 and 报价图片 are edited in the unified editors; other schools keep their older tables. */
+  get editable(): boolean {
+    return !!this.workspace?.editable;
+  }
+
+  /** The page 打开官网 opens: the quote campus shown, else the school's main page. */
+  get publicPath(): string | undefined {
+    return this.quotePage?.path ?? this.workspace?.pages[0]?.path;
+  }
+
   get quoteSwitchLocked(): boolean {
-    return !!this.workspace && QUOTE_PAGES.some(page => page.locked && page.path === this.workspace!.publicPath);
+    return !!this.quotePage && QUOTE_PAGES.some(page => page.locked && page.path === this.quotePage!.path);
   }
 
   get schoolInitial(): string {
@@ -112,36 +134,37 @@ export class AdminSchoolWorkspaceComponent implements OnInit, DoCheck, OnDestroy
   }
 
   ngOnInit(): void {
-    const requested = this.route.snapshot.queryParamMap.get('tab') as WorkspaceTab | null;
-    if (requested && this.isTab(requested)) this.tab = requested;
+    const requested = this.route.snapshot.queryParamMap.get('tab');
     const schoolId = this.route.snapshot.queryParamMap.get('schoolId');
-    const key = this.route.snapshot.queryParamMap.get('key');
+    const byKey = schoolWorkspaceByKey(this.route.snapshot.queryParamMap.get('key'));
+    const requestedPage = this.route.snapshot.queryParamMap.get('page');
     this.schoolService.getSchools().subscribe({
       next: schools => {
-        const byKey = SCHOOL_WORKSPACES.find(entry => entry.key === key);
         const school = (schools ?? []).find(item => schoolId
           ? item.id === schoolId
-          : !!byKey && normalizeWorkspaceName(item.name).includes(byKey.nameToken));
+          : !!byKey && byKey.names.some(name => normalizeSchoolName(name) === normalizeSchoolName(item.name)));
         if (!school) {
           this.loading = false;
           this.errorMessage = '没有找到这所学校，请从学校列表重新进入。';
           return;
         }
         const workspace = schoolWorkspaceFor(school.name);
-        if (!workspace) {
-          // Not moved to the new workspace yet: keep using the older screens.
-          void this.router.navigate(['/admin/school-content'], { queryParams: { schoolId: school.id }, replaceUrl: true });
-          return;
-        }
+        const quotePages = workspaceQuotePages(workspace);
+        const tab = requested && this.isTab(requested) && this.tabAvailable(requested, workspace, quotePages)
+          ? requested
+          : quotePages.length ? 'quote' : workspace.editable ? 'courses' : 'library';
         // The embedded editors read the school from ?schoolId=, so show them only once the address carries it.
-        const ready = schoolId
+        const ready = schoolId && tab === requested
           ? Promise.resolve(true)
-          : this.router.navigate([], { relativeTo: this.route, queryParams: { schoolId: school.id, key: null }, queryParamsHandling: 'merge', replaceUrl: true });
+          : this.router.navigate([], { relativeTo: this.route, queryParams: { schoolId: school.id, key: null, tab }, queryParamsHandling: 'merge', replaceUrl: true });
         void ready.then(() => {
           this.school = school;
           this.workspace = workspace;
+          this.quotePages = quotePages;
+          this.tab = tab;
           this.loading = false;
-          void workspace.loadPage().then(component => (this.pageComponent = component));
+          const page = quotePages.find(item => item.path === requestedPage) ?? quotePages[0];
+          if (page) this.showQuotePage(page);
           this.loadStatus();
         });
       },
@@ -154,6 +177,14 @@ export class AdminSchoolWorkspaceComponent implements OnInit, DoCheck, OnDestroy
 
   ngOnDestroy(): void {
     this.tabsObserver?.disconnect();
+  }
+
+  /** 打开报价 of another campus of the same school. */
+  selectQuotePage(page: SchoolWorkspacePage): void {
+    if (page.path === this.quotePage?.path) return;
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { page: page.path }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.showQuotePage(page);
+    this.loadStatus();
   }
 
   selectTab(tab: WorkspaceTab): void {
@@ -174,6 +205,7 @@ export class AdminSchoolWorkspaceComponent implements OnInit, DoCheck, OnDestroy
       else if (this.dirtyEditor?.statusKind === 'error' || this.dirtyEditor?.statusKind === 'warning') this.leaveAfterSave = false;
     }
     // Open the editor the tab needs, unless the other one still has unsaved edits (then the sync card shows).
+    if (!this.editable) return;
     if (this.contentTab && !this.contentOpen && !this.imageHasEdits) {
       this.imageOpen = false;
       this.contentOpen = true;
@@ -267,12 +299,64 @@ export class AdminSchoolWorkspaceComponent implements OnInit, DoCheck, OnDestroy
     return tab === 'quote' || tab === 'quote-image' || tab === 'library' || (CONTENT_TABS as readonly string[]).includes(tab);
   }
 
+  private tabAvailable(tab: WorkspaceTab, workspace: SchoolWorkspaceEntry, quotePages: SchoolWorkspacePage[]): boolean {
+    if (tab === 'quote') return quotePages.length > 0;
+    if (tab === 'library') return true;
+    return workspace.editable;
+  }
+
+  /** The public page's component, found by its route, so every campus page works without a list of imports. */
+  private showQuotePage(page: SchoolWorkspacePage): void {
+    this.quotePage = page;
+    this.pageLoadFailed = false;
+    const cached = this.pageComponents.get(page.path);
+    this.pageComponent = cached;
+    if (cached) return;
+    void loadRouteComponent(this.router.config, page.path.replace(/^\//, '')).then(component => {
+      if (this.quotePage?.path !== page.path) return;
+      if (!component) {
+        this.pageLoadFailed = true;
+        return;
+      }
+      this.pageComponents.set(page.path, component);
+      this.pageComponent = component;
+    }, () => {
+      if (this.quotePage?.path === page.path) this.pageLoadFailed = true;
+    });
+  }
+
   private loadStatus(): void {
     if (!this.school || !this.workspace) return;
-    this.contentService.getEditor<unknown>(this.school.id).subscribe({ next: editor => (this.editor = editor), error: () => undefined });
+    if (this.editable) {
+      this.contentService.getEditor<unknown>(this.school.id).subscribe({ next: editor => (this.editor = editor), error: () => undefined });
+    }
+    const quotePath = this.quotePage?.path;
+    if (!quotePath) return;
     this.quoteAccessService.list(true).subscribe({
-      next: entries => (this.employeeOnlyQuote = entries.some(entry => entry.pagePath === this.workspace!.publicPath && entry.employeeOnly)),
+      next: entries => (this.employeeOnlyQuote = entries.some(entry => entry.pagePath === quotePath && entry.employeeOnly)),
       error: () => undefined,
     });
   }
+}
+
+/** Finds a top-level page route by its full path and loads its standalone component. */
+async function loadRouteComponent(routes: Routes, path: string, prefix = ''): Promise<Type<unknown> | undefined> {
+  const route = findRoute(routes, path, prefix);
+  if (!route) return undefined;
+  if (route.component) return route.component;
+  if (!route.loadComponent) return undefined;
+  const loaded = await route.loadComponent();
+  return (loaded && typeof loaded === 'object' && 'default' in loaded ? loaded.default : loaded) as Type<unknown>;
+}
+
+function findRoute(routes: Routes, path: string, prefix: string): Route | undefined {
+  for (const route of routes) {
+    const full = [prefix, route.path ?? ''].filter(Boolean).join('/');
+    if (full === path && (route.component || route.loadComponent)) return route;
+    if (route.children && (full === '' || path.startsWith(full + '/'))) {
+      const found = findRoute(route.children, path, full);
+      if (found) return found;
+    }
+  }
+  return undefined;
 }

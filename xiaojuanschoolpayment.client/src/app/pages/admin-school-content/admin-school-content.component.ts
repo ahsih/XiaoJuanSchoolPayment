@@ -112,7 +112,6 @@ import { cloneMintContentConfig, createDefaultMintContentConfig } from '../phili
 import type { BeciCampus } from '../philippines/beci-school/beci-content-config';
 import { JicCampus } from '../philippines/jic-school/jic-pricing';
 import { AdminSchoolPhotosComponent } from '../admin-school-photos/admin-school-photos.component';
-import { schoolWorkspaceFor } from '../../config/school-workspaces';
 
 type EditorTab = 'courses' | 'rooms' | 'fees' | 'rules' | 'media';
 
@@ -273,8 +272,9 @@ export class AdminSchoolContentComponent implements OnInit {
     this.loadSchools();
   }
 
+  /** 管理, the owner and 主顾问 publish; 助理顾问 only submit (the server decides, per editor load). */
   get canPublish(): boolean {
-    return this.authService.getRoles().some(role => ['admin', 'manager'].includes(role.toLowerCase()));
+    return !!this.editor?.canPublish || this.authService.getRoles().some(role => ['admin', 'manager'].includes(role.toLowerCase()));
   }
 
   get filteredSchools(): SchoolDTO[] {
@@ -496,9 +496,9 @@ export class AdminSchoolContentComponent implements OnInit {
   }
 
   selectSchool(school: SchoolDTO): void {
-    // A school moved to the one-window workspace (CIA so far) is edited only there, wherever the link came from.
-    if (!this.embedded && schoolWorkspaceFor(school.name)) {
-      void this.router.navigate(['/admin/school'], { queryParams: { schoolId: school.id, tab: this.activeTab }, replaceUrl: true });
+    // Every school is edited in its one-window workspace, wherever the link came from (campus choices travel along).
+    if (!this.embedded) {
+      void this.router.navigate(['/admin/school'], { queryParams: { ...this.route.snapshot.queryParams, schoolId: school.id, tab: this.activeTab }, replaceUrl: true });
       return;
     }
     this.selectedSchool = school;

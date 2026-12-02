@@ -132,6 +132,25 @@
 .tab:hover { color: var(--brand-dark); background: #e9f4f0; }
 .tab.active { color: #fff; background: var(--brand); }
 .primary-tab { border: 1px solid #b9d7cc; }
+a.tab { text-decoration: none; }
+.basic-data { border: 1px dashed #c6d6d0; }
+.basic-data .out { width: 14px; height: 14px; font-size: 14px; opacity: .7; }
+
+/* One school, several campus pages (JIC, BECI, English Fella, SMEAG, QQ, Winning, GITC): pick the campus to quote. */
+.campus-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.campus-tabs button {
+  min-height: 34px;
+  padding: 5px 14px;
+  border: 1px solid #cfe0da;
+  border-radius: 999px;
+  color: #234a3d;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.campus-tabs button.active { border-color: var(--brand); color: #fff; background: var(--brand); }
 .primary-tab.active { border-color: var(--brand); }
 
 /* Quote: the public page's own calculator, nothing else of the page. */

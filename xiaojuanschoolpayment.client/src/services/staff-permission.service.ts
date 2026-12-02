@@ -55,6 +55,11 @@ export class StaffPermissionService {
     return this.http.get<EmployeeDirectoryEntryDTO[]>(`${this.apiUrl}/directory`, { headers: this.authHeaders() });
   }
 
+  /** 主顾问: a 顾问 who is not 助理顾问. With 管理 and the owner they review and publish school page changes. */
+  isMainConsultant(): boolean {
+    return this.mineSubject.value?.employeeType === 'Consultant';
+  }
+
   hasAny(scope: StaffPermissionScope): boolean {
     return this.mineSubject.value?.schools.some(school => school[scope]) ?? false;
   }

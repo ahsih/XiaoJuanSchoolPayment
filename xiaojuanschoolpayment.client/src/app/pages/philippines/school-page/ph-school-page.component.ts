@@ -29,6 +29,8 @@ import { SchoolContentService } from '../../../../services/school-content.servic
 import { QuotePageAccess, SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 import { QUOTE_PAGES, quotePageKey } from '../../../config/quote-pages';
 import { saveQuoteOrderDraft } from '../../../../services/quote-order-draft';
+import { AuthService } from '../../../../services/auth.service';
+import { defaultQuoteConsultantName } from '../../../../services/signed-in-consultant';
 import { ExpandableImageComponent } from '../../../components/expandable-image.component';
 import { QuoteImageDownloadButtonComponent } from '../../../components/quote-image-download-button.component';
 import { SchoolQuotePlanComponent } from '../../../components/school-quote-plan.component';
@@ -165,6 +167,7 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   private readonly schoolContentService = inject(SchoolContentService);
   private readonly route = inject(ActivatedRoute);
   private readonly quoteAccessService = inject(SchoolQuoteAccessService);
+  private readonly authService = inject(AuthService);
   /**
    * The page's quote switch in /admin/school-quotes (user decision 2026-11-30). Public until the browser has read it,
    * so prerendered pages and every page without a stored switch keep the calculator exactly as before.
@@ -811,7 +814,7 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   /**
    * 咨询顾问 chosen in the quote (user request 2026-11-21; layoutVersion 2 images, CIA so far): the quote image shows
    * this consultant's phone and WeChat QR code. ngOnInit picks
-   * today's first consultant.
+   * the signed-in employee's own consultant when there is one (owner decision 2026-12-02), else today's first consultant.
    */
   get usesQuoteConsultant(): boolean { return this.quote.usesContactCard; }
   get quoteConsultantName(): string { return this.quote.contactCard?.consultant.name ?? ''; }
@@ -828,7 +831,7 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   }
 
   ngOnInit(): void {
-    if (this.usesQuoteConsultant) this.quoteConsultantName = this.ctaConsultants[0]?.name ?? '';
+    if (this.usesQuoteConsultant) this.quoteConsultantName = defaultQuoteConsultantName(this.ctaConsultants, this.authService);
     this.loadExtendedPageStyles();
     this.applySessionPreview();
     this.loadPricingFromDatabase();

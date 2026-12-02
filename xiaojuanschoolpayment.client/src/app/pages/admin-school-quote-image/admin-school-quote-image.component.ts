@@ -109,7 +109,6 @@ import { cloneCellaContentConfig, createDefaultCellaContentConfig } from '../phi
 import { cloneFellaContentConfig, createDefaultFellaContentConfig, fellaQuoteImageSettings } from '../philippines/fella-school/fella-content-config';
 import { cloneBtesContentConfig, cloneBlueOceanContentConfig, cloneTargetContentConfig, cloneWalesContentConfig, createDefaultBtesContentConfig, createDefaultBlueOceanContentConfig, createDefaultTargetContentConfig, createDefaultWalesContentConfig } from '../philippines/remaining-content-config';
 import { cloneMintContentConfig, createDefaultMintContentConfig } from '../philippines/english-mint-school/mint-content-config';
-import { schoolWorkspaceFor } from '../../config/school-workspaces';
 
 @Component({
   selector: 'app-admin-school-quote-image',
@@ -171,8 +170,9 @@ export class AdminSchoolQuoteImageComponent implements OnInit, OnDestroy {
   }
   ngOnDestroy(): void { clearTimeout(this.previewTimer); }
 
+  /** 管理, the owner and 主顾问 publish; 助理顾问 only submit (the server decides, per editor load). */
   get canPublish(): boolean {
-    return this.authService.getRoles().some(role => ['admin', 'manager'].includes(role.toLowerCase()));
+    return !!this.editor?.canPublish || this.authService.getRoles().some(role => ['admin', 'manager'].includes(role.toLowerCase()));
   }
   get settings(): CiaQuoteImageSettings {
     if (this.isFellaSelected) return fellaQuoteImageSettings(this.content, this.fellaCampus);
@@ -249,8 +249,8 @@ export class AdminSchoolQuoteImageComponent implements OnInit, OnDestroy {
   selectSchoolId(id: string): void {
     const school = this.schools.find(item => item.id === id);
     if (!school) return;
-    if (!this.embedded && schoolWorkspaceFor(school.name)) {
-      void this.router.navigate(['/admin/school'], { queryParams: { schoolId: school.id, tab: 'quote-image' }, replaceUrl: true });
+    if (!this.embedded) {
+      void this.router.navigate(['/admin/school'], { queryParams: { ...this.route.snapshot.queryParams, schoolId: school.id, tab: 'quote-image' }, replaceUrl: true });
       return;
     }
     this.selectedSchool = school;

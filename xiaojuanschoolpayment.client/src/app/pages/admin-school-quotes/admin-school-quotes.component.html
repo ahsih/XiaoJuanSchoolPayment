@@ -43,7 +43,7 @@
             </ng-template>
           </td>
           <td class="actions">
-            <a *ngIf="workspaceKey(row) as key; else publicQuote" routerLink="/admin/school" [queryParams]="{ key: key, tab: 'quote' }"><mat-icon>calculate</mat-icon>打开报价</a>
+            <a *ngIf="workspaceKey(row) as key; else publicQuote" routerLink="/admin/school" [queryParams]="{ key: key, tab: 'quote', page: row.path }"><mat-icon>calculate</mat-icon>打开报价</a>
             <ng-template #publicQuote><a [href]="quoteUrl(row)" target="_blank" rel="noopener"><mat-icon>calculate</mat-icon>打开报价</a></ng-template>
           </td>
         </tr>

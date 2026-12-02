@@ -27,7 +27,7 @@
           <mat-icon>folder_copy</mat-icon>
           <span>学校资料库</span>
         </a>
-        <a *ngIf="isPublisher" routerLink="/admin/reviews" routerLinkActive="active">
+        <a *ngIf="canReviewSchools" routerLink="/admin/reviews" routerLinkActive="active">
           <mat-icon>fact_check</mat-icon>
           <span>审核与发布</span>
         </a>

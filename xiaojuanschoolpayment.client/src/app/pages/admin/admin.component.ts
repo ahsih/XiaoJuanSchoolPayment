@@ -8,7 +8,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { EditSchoolDialogComponent } from './edit-school-dialog/edit-school-dialog.component';
 import { firstValueFrom } from 'rxjs';
 import { isLaMerSchool } from '../philippines/la-mer-school/la-mer-content-config';
-import { schoolWorkspaceFor } from '../../config/school-workspaces';
 
 type SchoolCity = 'all' | 'cebu' | 'baguio' | 'clark' | 'manila' | 'iloilo' | 'bacolod' | 'other';
 
@@ -214,14 +213,13 @@ export class AdminComponent implements OnInit {
     return this.isCiaSchool(school) || this.isPinesSchool(school) || this.isMonolSchool(school) || this.isEvSchool(school) || this.isSmeagSchool(school) || this.isPhilinterSchool(school) || this.isCgBaniladSchool(school) || this.isCgSpartaSchool(school) || this.isCpiSchool(school) || this.isBCebuSchool(school) || this.isCpilsSchool(school) || this.isGlcSchool(school) || this.isIbreezeSchool(school) || this.isAnjSchool(school) || this.isImsSchool(school) || this.isBeciSchool(school) || this.isJicSchool(school) || this.isIuSchool(school) || this.isIclSchool(school) || this.isCellaSchool(school) || this.isFellaSchool(school) || this.isRemainingQuoteSchool(school);
   }
 
-  managementRoute(school: SchoolDTO): string {
-    if (schoolWorkspaceFor(school.name)) return '/admin/school';
-    return this.isUnifiedSchool(school) ? '/admin/school-content' : '/admin/school-lessons';
+  /** Every school opens in its one-window workspace (user request 2026-12-02); its tabs depend on the school. */
+  managementRoute(_school: SchoolDTO): string {
+    return '/admin/school';
   }
 
-  /** Schools moved to the one-window school workspace (CIA first, user request 2026-12-02). */
-  hasWorkspace(school: SchoolDTO): boolean {
-    return !!schoolWorkspaceFor(school.name);
+  hasWorkspace(_school: SchoolDTO): boolean {
+    return true;
   }
 
   getPopularityRank(school: SchoolDTO): number | null {

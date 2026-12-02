@@ -77,6 +77,22 @@ namespace XiaoJuanSchoolPayment.Server.Services
       return result;
     }
 
+    /// <summary>
+    /// School page changes (user decision 2026-12-02): 助理顾问 only submit; 主顾问 (Staff who are not 助理顾问), 管理 and the
+    /// owner review and publish, as the school library already does. Read from the database on every call, so a changed
+    /// employee type or a deactivated account counts at once.
+    /// </summary>
+    public async Task<bool> CanReviewSchoolContentAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
+    {
+      if (principal.IsInRole("Admin") || principal.IsInRole("Manager")) return true;
+      if (!principal.IsInRole("Staff")) return false;
+      var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+      if (string.IsNullOrWhiteSpace(userId)) return false;
+      return await _context.Users.AsNoTracking().AnyAsync(
+        user => user.Id == userId && !user.IsAssistantConsultant && user.DeactivatedAt == null,
+        cancellationToken);
+    }
+
     public async Task<StaffPermissionUserDTO?> GetMineAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
     {
       var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);

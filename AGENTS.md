@@ -139,7 +139,7 @@ MySQL/MariaDB database
 - `StudentApplication`, `StudentApplicationDocument`, `StudentPayment`, `StudentSubmission`, fee items, student emails, reminders and WeChat reminders: see `docs/agents/student-portal.md`.
 
 API routes have no `/api` prefix (`/auth`, `/school`, `/school-content`, `/student-applications`, `/contact-form/send`, `/quote-email/send`, `/exchange-rates/cny`, `/uploads` and others). The WeChat mini program calls `/auth` and the student endpoints, so keep their request and response shapes compatible. Endpoint details and roles: `docs/agents/api.md`.
-The `/admin` area is the employee backend. Staff (顾问) saves drafts and submits them with a required change summary and can never publish; Manager (管理) and Admin (owner) also publish or return. Visual school editors, their roster and the preview handshake: `docs/agents/employee-backend.md`.
+The `/admin` area is the employee backend. School page changes (user decision 2026-12-02): 助理顾问 (Staff marked `IsAssistantConsultant`) save drafts and submit them with a required change summary and can never publish; 主顾问 (other Staff), Manager (管理) and Admin (owner) also publish or return (`IStaffPermissionService.CanReviewSchoolContentAsync`). Every school opens in one workspace, `/admin/school?schoolId=…`. Visual school editors, their roster and the preview handshake: `docs/agents/employee-backend.md`.
 The Angular services use relative URLs so the development proxy and production same-origin hosting both work. Preserve this unless deployment is intentionally changed.
 
 ## Content/data layers
@@ -208,7 +208,7 @@ Write every new or reworked school page so the WeChat mini program can reuse it 
 1. Change server model/DTO/filter/service/controller layers as appropriate.
 2. Create an EF Core migration; do not rewrite an already-deployed migration.
 3. Update the matching TypeScript interface and service call.
-4. Check authorization explicitly: reads are generally public; employee drafts allow Admin/Manager/Staff, publishing allows only Admin/Manager, and owner account/role management allows only Admin.
+4. Check authorization explicitly: reads are generally public; employee drafts allow Admin/Manager/Staff, publishing allows only Admin/Manager (school pages also 主顾问, never 助理顾问), and owner account/role management allows only Admin.
 5. Build both projects and exercise the endpoint through the Angular proxy.
 
 ### Add an admin feature
