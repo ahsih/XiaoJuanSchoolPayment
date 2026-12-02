@@ -12,7 +12,7 @@ Internal record for the page `/overseas-study-tour/malaysia/gec-global-english-c
 | School messages on placement test and enrolment (pasted by the user) | 2026-11 | 7–12 English for Children, 13+ IEP, 7 levels each (Starter, Level 1–6; True Beginner to Advance), online test results within 48 hours, enrolment steps |
 | `GEC_Bay Suites Apartments.pdf` | 2026-04-27 | Bay Suites studio and 2-bedroom facilities, no washing machine, transport not included |
 | `GEC E-Brochure.pdf` | 2025-04-02 | founded 2011, registered with the Ministry of Education, average class 10 / maximum 15, camps 6–17, homestay meals, level chart (IELTS/TOEFL for upper intermediate and above) |
-| `GEC Pre-Departure Booklet.pdf` | 2025-08-15 | airport about 15 minutes' drive, first-day 8:30 registration, tour list (islands, diving, rafting, Klias river, Mari Mari, city mosque, night market, Kinabalu) |
+| `GEC Pre-Departure Booklet.pdf` | 2025-08-15 | airport about 15 minutes' drive, first-day 8:30 registration, school timetable (classes 9:00–10:30, 10:45–12:00, 14:00–15:00, 15:15–16:00; lunch 12:00–14:00; school open 8:00–21:00, not published), tour list (islands, diving, rafting, Klias river, Mari Mari, city mosque, night market, Kinabalu) |
 | `GEC_JQ Apartments.pdf`, `GEC_JQ Apartments Pickup Location.pdf` | 2024-06-29, 2024-01-15 | JQ facilities, shuttle 8:30 / 16:15 |
 | `GEC_Lunch_Details.pdf`, `GEC_Lunch_Menu.pdf` | 2022 | lunch restaurant opposite the school, staff and teacher supervision |
 | `GEC_Rules_Regulations_Refund Policy.pdf` | 2022-04-14 | deposit refund, room change USD 20, no overnight guests, smoking/drinking, holidays not made up |
