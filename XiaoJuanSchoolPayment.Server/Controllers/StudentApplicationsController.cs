@@ -1160,6 +1160,89 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return "收款账户必须从列表中选择。";
     }
 
+    /// <summary>
+    /// Fills blank details of existing records from the consultants' WeCom registration table (已报名未入学登记表, owner request
+    /// 2026-12-02): phone, email, visa status and the student record's gender, birth date and emergency contact. Only empty
+    /// fields are filled, nothing is overwritten, every filled field is logged, and a record whose own fields changed becomes a
+    /// draft to publish as usual. Owner only, because it skips the usual form checks (phone and passport name required).
+    /// </summary>
+    [Authorize(Roles = "Admin")]
+    [HttpPost("registration-sync")]
+    public async Task<ActionResult<RegistrationSyncResultDTO>> RegistrationSync([FromBody] List<RegistrationSyncItemDTO> items, CancellationToken cancellationToken)
+    {
+      if (items == null || items.Count == 0 || items.Count > 300) return BadRequest("请提供 1 到 300 条记录。");
+      var result = new RegistrationSyncResultDTO();
+      var log = new ChangeLog(_context, User) { Reason = "同步顾问登记表（只补空白）" };
+      void Count(string field) => result.Filled[field] = result.Filled.GetValueOrDefault(field) + 1;
+
+      foreach (var item in items)
+      {
+        var application = await _context.StudentApplications.FirstOrDefaultAsync(x => x.Id == item.ApplicationId, cancellationToken);
+        if (application == null) { result.Missing.Add(item.ApplicationId); continue; }
+        EnsurePublishedSnapshot(application);
+        var changed = false;
+        var phone = Limit(TrimToNull(item.Phone), 32);
+        var email = Limit(TrimToNull(item.Email)?.ToLowerInvariant(), 256);
+        var visa = TrimToNull(item.VisaStatus);
+
+        if (phone != null && string.IsNullOrWhiteSpace(application.StudentPhone))
+        {
+          log.Field(LogApplication, application.Id.ToString(), application.Id, "联系电话", null, phone);
+          application.StudentPhone = phone;
+          changed = true; Count("联系电话");
+        }
+        if (email != null && string.IsNullOrWhiteSpace(application.StudentEmail) && application.StudentUserId == null)
+        {
+          log.Field(LogApplication, application.Id.ToString(), application.Id, "邮箱", null, email);
+          application.StudentEmail = email;
+          changed = true; Count("邮箱");
+        }
+        if (visa != null && AllowedVisaStatuses.Contains(visa) && NormalizeVisaStatus(application.VisaStatus) == "未确认" && visa != "未确认")
+        {
+          log.Field(LogApplication, application.Id.ToString(), application.Id, "签证状态", application.VisaStatus, visa);
+          application.VisaStatus = visa;
+          changed = true; Count("签证状态");
+        }
+
+        var profileChanged = false;
+        var profile = application.StudentProfileId == null ? null
+          : await _context.StudentProfiles.FirstOrDefaultAsync(x => x.Id == application.StudentProfileId, cancellationToken);
+        if (profile != null)
+        {
+          void Fill(string label, string? current, string? value, Action<string> set)
+          {
+            if (value == null || !string.IsNullOrWhiteSpace(current)) return;
+            log.Field("StudentProfile", profile.Id.ToString(), null, label, null, value);
+            set(value);
+            profileChanged = true; Count("档案" + label);
+          }
+          Fill("联系电话", profile.Phone, phone, v => profile.Phone = v);
+          Fill("邮箱", profile.Email, email, v => profile.Email = v);
+          var gender = TrimToNull(item.Gender);
+          Fill("性别", profile.Gender, gender is "男" or "女" ? gender : null, v => profile.Gender = v);
+          Fill("紧急联系人", profile.EmergencyContactName, Limit(TrimToNull(item.EmergencyContactName), 100), v => profile.EmergencyContactName = v);
+          Fill("紧急联系电话", profile.EmergencyContactPhone, Limit(TrimToNull(item.EmergencyContactPhone), 32), v => profile.EmergencyContactPhone = v);
+          if (item.BirthDate is { } birth && profile.BirthDate == null && birth.Year is > 1920 and < 2030)
+          {
+            log.Field("StudentProfile", profile.Id.ToString(), null, "出生日期", null, ChangeLog.Date(birth.Date));
+            profile.BirthDate = birth.Date;
+            profileChanged = true; Count("档案出生日期");
+          }
+          if (profileChanged) profile.LastUpdated = DateTime.UtcNow;
+        }
+
+        if (changed)
+        {
+          application.LastUpdated = DateTime.UtcNow;
+          MarkDraft(application);
+        }
+        if (changed || profileChanged) result.Updated++;
+      }
+
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(result);
+    }
+
     private const string LogApplication = "StudentApplication";
     private const string LogPayment = "StudentPayment";
 

@@ -157,6 +157,10 @@ export class AdminStudentApplicationsComponent implements OnInit {
   private rescheduledIds = new Set<string>();
   schoolFilter = '';
   visaFilter: StudentVisaFilter = 'all';
+  /** 顾问: '' all, '__none' orders without a linked 主顾问, or an employee's user id (as 主顾问 or 助理). */
+  consultantFilter = '';
+  /** 明细表 (one row per order, grouped by 主顾问) for going through students together; 卡片 is the detailed card list. */
+  viewMode: 'table' | 'cards' = 'table';
 
   readonly applicationForm = this.fb.group({
     enrollmentType: ['单人报名' as StudentEnrollmentType, Validators.required],
@@ -872,11 +876,13 @@ export class AdminStudentApplicationsComponent implements OnInit {
       if (this.monthCategory && !this.monthCategoryIds.has(application.id)) return false;
       if (this.schoolFilter && application.schoolId !== this.schoolFilter) return false;
       if (!this.matchesVisaFilter(application, this.visaFilter)) return false;
+      if (!this.matchesConsultant(application)) return false;
       if (!query) return true;
       return [
         application.order?.orderNumber,
         application.studentName,
         application.studentEmail,
+        application.studentPhone,
         application.schoolName,
         application.courseName,
         application.accommodationName,
@@ -943,8 +949,95 @@ export class AdminStudentApplicationsComponent implements OnInit {
   private schoolOptionsSource: StudentApplicationDTO[] | null = null;
   private schoolOptionsCache: Array<{ id: string; name: string }> = [];
 
+  private matchesConsultant(application: StudentApplicationDTO): boolean {
+    if (!this.consultantFilter) return true;
+    if (this.consultantFilter === '__none') return !application.consultantUserId;
+    return application.consultantUserId === this.consultantFilter || application.assistantUserId === this.consultantFilter;
+  }
+
+  /** Every employee linked to a loaded order (主顾问 or 助理), built once per list like the school options. */
+  get consultantFilterOptions(): Array<{ id: string; name: string; count: number }> {
+    if (this.consultantOptionsSource !== this.applications || this.consultantOptionsEmployees !== this.employees) {
+      const counts = new Map<string, number>();
+      this.applications.forEach((application) => {
+        [application.consultantUserId, application.assistantUserId].forEach((id) => {
+          if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+        });
+      });
+      this.consultantOptionsCache = [...counts.entries()]
+        .map(([id, count]) => ({ id, name: this.employeeName(id), count }))
+        .sort((a, b) => b.count - a.count);
+      this.consultantOptionsSource = this.applications;
+      this.consultantOptionsEmployees = this.employees;
+    }
+    return this.consultantOptionsCache;
+  }
+
+  private consultantOptionsSource: StudentApplicationDTO[] | null = null;
+  private consultantOptionsEmployees: EmployeeDirectoryEntryDTO[] | null = null;
+  private consultantOptionsCache: Array<{ id: string; name: string; count: number }> = [];
+
+  /** 明细表: the filtered orders grouped by 主顾问, biggest group first, each sorted by start date (undated last). */
+  get applicationGroups(): Array<{ key: string; label: string; rows: StudentApplicationDTO[] }> {
+    const list = this.filteredApplications;
+    const signature = list.map((application) => application.id + application.lastUpdated).join('|') + '#' + this.employees.length;
+    if (signature !== this.groupSignature) {
+      const groups = new Map<string, { key: string; label: string; rows: StudentApplicationDTO[] }>();
+      list.forEach((application) => {
+        const key = application.consultantUserId || 'none:' + (application.consultantName || '');
+        const label = this.employeeName(application.consultantUserId) || application.consultantName || '未关联顾问';
+        if (!groups.has(key)) groups.set(key, { key, label, rows: [] });
+        groups.get(key)!.rows.push(application);
+      });
+      const time = (value?: string) => (value ? new Date(value).getTime() : Number.MAX_SAFE_INTEGER);
+      this.groupCache = [...groups.values()]
+        .map((group) => ({ ...group, rows: [...group.rows].sort((a, b) => time(a.startDate) - time(b.startDate)) }))
+        .sort((a, b) => b.rows.length - a.rows.length);
+      this.groupSignature = signature;
+    }
+    return this.groupCache;
+  }
+
+  private groupSignature = '';
+  private groupCache: Array<{ key: string; label: string; rows: StudentApplicationDTO[] }> = [];
+
+  trackGroup(_: number, group: { key: string }): string {
+    return group.key;
+  }
+
+  trackApplication(_: number, application: StudentApplicationDTO): string {
+    return application.id;
+  }
+
+  /** Which of the usual files the order already has (明细表 badges). */
+  hasDocument(application: StudentApplicationDTO, kind: 'passport' | 'quote' | 'letter' | 'payment'): boolean {
+    const types: Record<typeof kind, string[]> = {
+      passport: ['护照首页'],
+      quote: ['学生报价单', '报价单'],
+      letter: ['入学通知书'],
+      payment: ['付款凭证'],
+    };
+    return (application.documents ?? []).some((document) => types[kind].includes(document.documentType));
+  }
+
+  /** 应收 (the order's quote) and 已收 (confirmed payments in the quote's currency) for the 明细表. */
+  moneyLine(application: StudentApplicationDTO): { due?: number; paid: number; rest?: number; currency: string } {
+    const currency = application.order?.quoteCurrencyCode || 'CNY';
+    const paid = (application.payments ?? [])
+      .filter((payment) => payment.reviewStatus === 'Confirmed' && payment.currencyCode === currency)
+      .reduce((sum, payment) => sum + payment.amount, 0);
+    const due = application.order?.quoteAmount ?? undefined;
+    return { due, paid, rest: due == null ? undefined : Math.round((due - paid) * 100) / 100, currency };
+  }
+
+  /** ¥ for yuan; other currencies by their Chinese name (美元、欧元…), as on every money line of the site. */
+  currencyPrefix(code: string): string {
+    const names: Record<string, string> = { USD: '美元 ', EUR: '欧元 ', GBP: '英镑 ', PHP: '比索 ', SGD: '新加坡元 ', MYR: '马来西亚林吉特 ' };
+    return code === 'CNY' ? '¥' : names[code] ?? code + ' ';
+  }
+
   get hasRecordFilters(): boolean {
-    return this.activeFilter !== 'all' || this.recordStateFilter !== 'all' || !!this.monthCategory || !!this.schoolFilter || this.visaFilter !== 'all' || !!this.search;
+    return this.activeFilter !== 'all' || this.recordStateFilter !== 'all' || !!this.monthCategory || !!this.schoolFilter || this.visaFilter !== 'all' || !!this.consultantFilter || !!this.search;
   }
 
   get draftCount(): number {
@@ -1123,6 +1216,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.monthCategoryIdsCache = null;
     this.schoolFilter = '';
     this.visaFilter = 'all';
+    this.consultantFilter = '';
     this.search = '';
   }
 

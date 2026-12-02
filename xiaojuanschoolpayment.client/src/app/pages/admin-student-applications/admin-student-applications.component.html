@@ -79,7 +79,7 @@
     </div>
     <label class="search-box">
       <mat-icon>search</mat-icon>
-      <input [(ngModel)]="search" [ngModelOptions]="{ standalone: true }" placeholder="搜索学生、邮箱或学校" />
+      <input [(ngModel)]="search" [ngModelOptions]="{ standalone: true }" placeholder="搜索学生、订单号、电话或学校" />
       <button *ngIf="search" type="button" aria-label="清空搜索" (click)="search = ''"><mat-icon>close</mat-icon></button>
     </label>
   </div>
@@ -117,6 +117,14 @@
 
     <div class="filter-controls">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>顾问</mat-label>
+        <mat-select [(ngModel)]="consultantFilter" [ngModelOptions]="{ standalone: true }">
+          <mat-option value="">全部顾问</mat-option>
+          <mat-option *ngFor="let option of consultantFilterOptions" [value]="option.id">{{ option.name }}（{{ option.count }}）</mat-option>
+          <mat-option value="__none">未关联顾问</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>报名学校</mat-label>
         <mat-select [(ngModel)]="schoolFilter" [ngModelOptions]="{ standalone: true }">
           <mat-option value="">全部学校</mat-option>
@@ -153,7 +161,61 @@
     <button *ngIf="applications.length > 0" mat-stroked-button type="button" (click)="resetFilters()">查看全部记录</button>
   </div>
 
-  <div class="student-grid" *ngIf="!loading && filteredApplications.length > 0">
+  <div class="view-switch" *ngIf="!loading && filteredApplications.length > 0" role="group" aria-label="显示方式">
+    <button type="button" [class.active]="viewMode === 'table'" (click)="viewMode = 'table'"><mat-icon>table_rows</mat-icon>明细表</button>
+    <button type="button" [class.active]="viewMode === 'cards'" (click)="viewMode = 'cards'"><mat-icon>view_agenda</mat-icon>卡片</button>
+    <small>明细表按主顾问分组，组内按入学日期排序；点学生姓名编辑资料，点“资料”看文件和付款。</small>
+  </div>
+
+  <div class="ledger-groups" *ngIf="!loading && filteredApplications.length > 0 && viewMode === 'table'">
+    <section class="ledger-group" *ngFor="let group of applicationGroups; trackBy: trackGroup">
+      <header>
+        <h3><mat-icon>support_agent</mat-icon>{{ group.label }}</h3>
+        <span>{{ group.rows.length }} 单</span>
+      </header>
+      <div class="ledger-scroll">
+        <table class="ledger-table">
+          <thead>
+            <tr>
+              <th>订单号</th><th>学生</th><th>学校 · 课程</th><th>入学 → 结束</th><th>状态</th><th>签证</th>
+              <th class="num">应收</th><th class="num">已收</th><th class="num">未收</th><th>附件</th><th>助理</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let application of group.rows; trackBy: trackApplication" [class.muted]="application.status === '已取消'"
+                [class.review-target]="targetApplicationId === application.id">
+              <td class="mono">{{ application.order?.orderNumber || '—' }}</td>
+              <td>
+                <button type="button" class="name-link" (click)="edit(application)">{{ application.studentName }}</button>
+                <small [class.missing]="!application.studentPhone">{{ application.studentPhone || '电话待补' }}</small>
+              </td>
+              <td><span class="school">{{ application.schoolName }}</span><small>{{ application.courseName || '课程待补' }}</small></td>
+              <td class="dates">
+                <span>{{ application.startDate ? (application.startDate | date: 'yyyy-MM-dd') : '日期待定' }}</span>
+                <small>{{ application.endDate ? (application.endDate | date: 'yyyy-MM-dd') : '' }}{{ application.studyWeeks ? ' · ' + application.studyWeeks + ' 周' : '' }}</small>
+              </td>
+              <td><span class="pill" [attr.data-status]="application.status">{{ application.status }}</span></td>
+              <td><span class="visa" [class.missing]="application.visaStatus === '未确认'">{{ visaStatusLabel(application) }}</span></td>
+              <ng-container *ngIf="moneyLine(application) as money">
+                <td class="num">{{ money.due == null ? '—' : currencyPrefix(money.currency) + (money.due | number: '1.0-2') }}</td>
+                <td class="num">{{ money.paid ? currencyPrefix(money.currency) + (money.paid | number: '1.0-2') : '—' }}</td>
+                <td class="num" [class.owing]="(money.rest ?? 0) > 0">{{ money.rest == null ? '—' : currencyPrefix(money.currency) + (money.rest | number: '1.0-2') }}</td>
+              </ng-container>
+              <td class="badges">
+                <span [class.on]="hasDocument(application, 'passport')" title="护照首页">护照</span>
+                <span [class.on]="hasDocument(application, 'quote')" title="学生报价单">报价</span>
+                <span [class.on]="hasDocument(application, 'letter')" title="入学通知书">通知书</span>
+              </td>
+              <td>{{ employeeName(application.assistantUserId) || '—' }}</td>
+              <td><button type="button" class="row-action" (click)="selectApplication(application)"><mat-icon>folder_open</mat-icon>资料</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="student-grid" *ngIf="!loading && filteredApplications.length > 0 && viewMode === 'cards'">
     <article
       class="student-card"
       *ngFor="let application of filteredApplications"
