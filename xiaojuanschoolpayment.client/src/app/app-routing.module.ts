@@ -1205,6 +1205,13 @@ const routes: Routes = [
       { path: 'school-fees', component: AdminSchoolFeesComponent },
       { path: 'school-notes', component: AdminSchoolNotesComponent },
       {
+        path: 'school',
+        loadComponent: () =>
+          import('./pages/admin-school-workspace/admin-school-workspace.component').then(
+            (m) => m.AdminSchoolWorkspaceComponent,
+          ),
+      },
+      {
         path: 'school-content',
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>

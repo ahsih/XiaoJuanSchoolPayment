@@ -1,0 +1,87 @@
+<div class="workspace-page">
+  <p class="workspace-message" *ngIf="loading">正在打开学校工作台…</p>
+  <p class="workspace-message error" *ngIf="errorMessage"><mat-icon>error</mat-icon>{{ errorMessage }} <a routerLink="/admin/schools">返回学校列表</a></p>
+
+  <ng-container *ngIf="school && workspace">
+    <header class="workspace-header">
+      <a class="back-link" routerLink="/admin/schools"><mat-icon>arrow_back</mat-icon>全部学校</a>
+      <div class="school-title">
+        <span class="school-avatar">{{ schoolInitial }}</span>
+        <div>
+          <h1>{{ school.name }}</h1>
+          <p>{{ workspace.city }} · 报价、网页内容、报价图片和学校资料都在这一页</p>
+        </div>
+      </div>
+      <div class="status-chips">
+        <span class="chip" title="官网当前使用的版本">
+          <mat-icon>public</mat-icon>官网 {{ editor?.published?.version ? 'v' + editor?.published?.version : editor?.published ? '已发布' : '原始数据' }}
+        </span>
+        <span class="chip warn" *ngIf="editor?.pendingReview as pending" [title]="pending.changeSummary || ''">
+          <mat-icon>hourglass_top</mat-icon>待审核 v{{ pending.version }}
+        </span>
+        <span class="chip draft" *ngIf="editor?.draft as draft">
+          <mat-icon>edit_note</mat-icon>草稿 v{{ draft.version }}
+        </span>
+        <span class="chip" [class.lock]="employeeOnlyQuote"
+          [title]="quoteSwitchLocked ? '该学校页面已锁定，官网报价保持公开' : '在“学校报价”里切换'">
+          <mat-icon>{{ employeeOnlyQuote ? 'lock' : 'lock_open' }}</mat-icon>官网报价：{{ employeeOnlyQuote ? '仅员工' : '公开' }}
+        </span>
+        <a class="open-site" [href]="workspace.publicPath" target="_blank" rel="noopener"><mat-icon>open_in_new</mat-icon>打开官网</a>
+      </div>
+    </header>
+
+    <nav class="workspace-tabs" #tabRow aria-label="学校工作台板块">
+      <button type="button" class="tab primary-tab" [class.active]="isActive(quoteTab.id)" (click)="selectTab(quoteTab.id)">
+        <mat-icon>{{ quoteTab.icon }}</mat-icon>{{ quoteTab.label }}
+      </button>
+      <div class="tab-group" role="group" aria-label="网页内容">
+        <span class="group-label">网页内容</span>
+        <button type="button" class="tab" *ngFor="let item of contentTabs" [class.active]="isActive(item.id)" (click)="selectTab(item.id)">
+          <mat-icon>{{ item.icon }}</mat-icon>{{ item.label }}
+        </button>
+      </div>
+      <button type="button" class="tab" [class.active]="isActive(imageTab.id)" (click)="selectTab(imageTab.id)">
+        <mat-icon>{{ imageTab.icon }}</mat-icon>{{ imageTab.label }}
+      </button>
+      <button type="button" class="tab" [class.active]="isActive(libraryTab.id)" (click)="selectTab(libraryTab.id)">
+        <mat-icon>{{ libraryTab.icon }}</mat-icon>{{ libraryTab.label }}
+      </button>
+    </nav>
+
+    <section class="quote-panel" *ngIf="tab === 'quote'">
+      <p class="panel-note">
+        <mat-icon>verified_user</mat-icon>
+        <span>
+          <strong>员工报价</strong>按官网已发布的价格和优惠计算；把官网报价设为“仅员工”后，这里照常可以报价。
+          <ng-container *ngIf="quoteSwitchLocked">CIA 页面已锁定，官网报价保持公开。</ng-container>
+        </span>
+      </p>
+      <div class="quote-embed">
+        <p class="workspace-message" *ngIf="!pageComponent">正在加载报价…</p>
+        <ng-container *ngIf="pageComponent" [ngComponentOutlet]="pageComponent"></ng-container>
+      </div>
+    </section>
+
+    <section class="sync-card" *ngIf="syncBlock as block" role="alert">
+      <mat-icon>sync_problem</mat-icon>
+      <div class="sync-copy">
+        <strong>{{ block === 'content' ? '网页内容还有没保存的修改' : '报价图片还有没保存的修改' }}</strong>
+        <p>网页内容和报价图片用的是同一份草稿，先把{{ block === 'content' ? '网页内容' : '报价图片' }}的修改保存成草稿，再打开{{ block === 'content' ? '报价图片' : '网页内容' }}，两边才不会互相覆盖。修改都还在，没有丢。</p>
+        <p class="sync-status" *ngIf="blockingEditor?.statusMessage as message" [class.error]="blockingEditor?.statusKind === 'error'">{{ message }}</p>
+      </div>
+      <div class="sync-actions">
+        <button type="button" class="primary" (click)="saveBlockingDraft()" [disabled]="blockingEditor?.isSaving">
+          <mat-icon>save</mat-icon>{{ blockingEditor?.isSaving ? '保存中…' : '保存草稿并继续' }}
+        </button>
+        <button type="button" (click)="backToBlockingEditor()"><mat-icon>undo</mat-icon>回去继续修改</button>
+        <button type="button" class="danger" (click)="discardBlockingEdits()"><mat-icon>delete_outline</mat-icon>放弃这些修改</button>
+      </div>
+    </section>
+
+    <app-admin-school-content *ngIf="contentOpen" [class.is-hidden]="!contentTab" [embedded]="true" [embeddedTab]="contentTab"></app-admin-school-content>
+
+    <app-admin-school-quote-image *ngIf="imageOpen" [class.is-hidden]="tab !== 'quote-image'" [embedded]="true"></app-admin-school-quote-image>
+
+    <app-admin-school-library *ngIf="tab === 'library'" [embedded]="true"></app-admin-school-library>
+  </ng-container>
+</div>

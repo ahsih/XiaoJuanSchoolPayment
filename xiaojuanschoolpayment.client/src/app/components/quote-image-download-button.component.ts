@@ -329,7 +329,9 @@ export class QuoteImageDownloadButtonComponent implements OnInit, OnDestroy {
     if (!this.isBrowser || this.mode !== 'download') return;
     const path = this.router.url.split(/[?#]/)[0];
     // The admin quote-image editor shows sample scenarios, and the CIA page is locked (user decision 2026-11-20).
-    if (path.startsWith('/admin') || STUDENT_SAVE_EXCLUDED_PATHS.some((excluded) => path.startsWith(excluded))) return;
+    // The school workspace's quote tab (/admin/school) is a real quote, so employees may file it there.
+    const realAdminQuote = path === '/admin/school';
+    if ((path.startsWith('/admin') && !realAdminQuote) || STUDENT_SAVE_EXCLUDED_PATHS.some((excluded) => path.startsWith(excluded))) return;
     try {
       this.canSaveToStudent = this.authService.isAuthenticated()
         && this.authService.getRoles().some((role) => EMPLOYEE_ROLES.has(role.toLowerCase()));

@@ -5,6 +5,7 @@ import {
   Component,
   ElementRef,
   HostListener,
+  Input,
   OnInit,
   ViewChild,
 } from '@angular/core';
@@ -122,6 +123,26 @@ type EditorTab = 'courses' | 'rooms' | 'fees' | 'rules' | 'media';
   styleUrl: './admin-school-content.component.css',
 })
 export class AdminSchoolContentComponent implements OnInit {
+  /** Shown inside the school workspace (`/admin/school`): the workspace supplies the header, school and tabs. */
+  @Input() embedded = false;
+  /** The workspace's chosen tab; ignored on the standalone page. */
+  @Input() set embeddedTab(tab: EditorTab | undefined) {
+    if (!tab || !this.tabs.some(item => item.id === tab) || tab === this.activeTab) return;
+    if (this.embeddedReady) this.selectTab(tab);
+    else this.activeTab = tab;
+  }
+  private embeddedReady = false;
+  /**
+   * Workspace layout: the page preview starts hidden so the list and the form use the full width; the choice is kept
+   * per browser.
+   */
+  previewHidden = typeof localStorage === 'undefined' || localStorage.getItem('admin-school-preview') !== 'shown';
+
+  togglePreview(): void {
+    this.previewHidden = !this.previewHidden;
+    try { localStorage.setItem('admin-school-preview', this.previewHidden ? 'hidden' : 'shown'); } catch { /* storage off */ }
+    if (!this.previewHidden) setTimeout(() => this.locatePreview());
+  }
   @ViewChild('previewFrame') previewFrame?: ElementRef<HTMLIFrameElement>;
 
   private readonly ciaSchoolName = 'CIA Cebu International Academy';
@@ -549,7 +570,8 @@ export class AdminSchoolContentComponent implements OnInit {
 
   selectTab(tab: EditorTab): void {
     this.activeTab = tab;
-    void this.router.navigate([], {
+    // In the school workspace the workspace owns ?tab=; a hidden editor must not rewrite it.
+    if (!this.embedded) void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { tab },
       queryParamsHandling: 'merge',
@@ -1121,6 +1143,7 @@ export class AdminSchoolContentComponent implements OnInit {
       this.selectedPromotionId = this.content.quoteSettings.promotions[0]?.id ?? '';
       this.persistPreview();
       this.selectTab(this.activeTab);
+      this.embeddedReady = true;
       this.isLoading = false;
       if (this.editorLoadFailed) {
         this.statusKind = 'error';

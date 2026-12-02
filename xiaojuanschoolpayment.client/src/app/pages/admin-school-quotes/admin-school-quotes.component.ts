@@ -2,7 +2,9 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
+import { RouterModule } from '@angular/router';
 import { QUOTE_PAGES, QuotePageEntry } from '../../config/quote-pages';
+import { SCHOOL_WORKSPACES } from '../../config/school-workspaces';
 import { AuthService } from '../../../services/auth.service';
 import { SchoolQuoteAccessEntry, SchoolQuoteAccessService } from '../../../services/school-quote-access.service';
 
@@ -20,7 +22,7 @@ interface QuotePageRow extends QuotePageEntry {
 @Component({
   selector: 'app-admin-school-quotes',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule],
+  imports: [CommonModule, FormsModule, MatIconModule, RouterModule],
   templateUrl: './admin-school-quotes.component.html',
   styleUrl: './admin-school-quotes.component.css',
 })
@@ -67,6 +69,11 @@ export class AdminSchoolQuotesComponent implements OnInit {
         this.errorMessage = '读取报价开关失败，下面的状态可能不准确，请稍后点“刷新”重试。';
       },
     });
+  }
+
+  /** Schools moved to the school workspace quote inside the back office instead of on the public page. */
+  workspaceKey(row: QuotePageRow): string | undefined {
+    return SCHOOL_WORKSPACES.find(entry => entry.publicPath === row.path)?.key;
   }
 
   quoteUrl(row: QuotePageRow): string {

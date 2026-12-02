@@ -8,6 +8,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { EditSchoolDialogComponent } from './edit-school-dialog/edit-school-dialog.component';
 import { firstValueFrom } from 'rxjs';
 import { isLaMerSchool } from '../philippines/la-mer-school/la-mer-content-config';
+import { schoolWorkspaceFor } from '../../config/school-workspaces';
 
 type SchoolCity = 'all' | 'cebu' | 'baguio' | 'clark' | 'manila' | 'iloilo' | 'bacolod' | 'other';
 
@@ -214,7 +215,13 @@ export class AdminComponent implements OnInit {
   }
 
   managementRoute(school: SchoolDTO): string {
+    if (schoolWorkspaceFor(school.name)) return '/admin/school';
     return this.isUnifiedSchool(school) ? '/admin/school-content' : '/admin/school-lessons';
+  }
+
+  /** Schools moved to the one-window school workspace (CIA first, user request 2026-12-02). */
+  hasWorkspace(school: SchoolDTO): boolean {
+    return !!schoolWorkspaceFor(school.name);
   }
 
   getPopularityRank(school: SchoolDTO): number | null {

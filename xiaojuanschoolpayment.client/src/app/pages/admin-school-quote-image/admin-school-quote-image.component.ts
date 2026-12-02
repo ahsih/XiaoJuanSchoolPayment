@@ -3,7 +3,7 @@ import { connectQuoteRates } from '../../../services/quote-exchange-rates';
 import { cloneLaMerContentConfig, createDefaultLaMerContentConfig, isLaMerSchool, LA_MER_PATH } from '../philippines/la-mer-school/la-mer-content-config';
 import { buildLaMerPreviewQuote } from '../philippines/la-mer-school/la-mer-page-quote';
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit , inject, HostListener } from '@angular/core';
+import { Component, OnDestroy, OnInit , inject, HostListener, Input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -118,6 +118,8 @@ import { cloneMintContentConfig, createDefaultMintContentConfig } from '../phili
   styleUrl: './admin-school-quote-image.component.css',
 })
 export class AdminSchoolQuoteImageComponent implements OnInit, OnDestroy {
+  /** Shown inside the school workspace (`/admin/school`), which supplies the header, school and tabs. */
+  @Input() embedded = false;
   usdToCny = Number.NaN;
   phpPerCny = Number.NaN;
   exchangeRateDate = '';
