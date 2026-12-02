@@ -1,9 +1,9 @@
-import { CiaContentConfig, CiaLocalFeeRule } from '../cia-school/cia-content-config';
+import { CiaContentConfig, CiaLocalFeeRule, CiaPromotionRule } from '../cia-school/cia-content-config';
 import { copyContentData } from '../copy-content-data';
 import { IBREEZE_COURSES, IBREEZE_ROOMS } from './ibreeze-catalog';
 import {
-  IBREEZE_NOVEMBER_POLICY_VERSION, IBREEZE_POLICY_VERSION, IBREEZE_PRICE_REGISTRATION_START, IBREEZE_ROOMS_2026, IBREEZE_ROOMS_2027,
-  IBREEZE_TUITION_2026, IBREEZE_TUITION_2027,
+  IBREEZE_DECEMBER_POLICY_VERSION, IBREEZE_NOVEMBER_POLICY_VERSION, IBREEZE_POLICY_VERSION, IBREEZE_PRICE_REGISTRATION_START,
+  IBREEZE_ROOMS_2026, IBREEZE_ROOMS_2027, IBREEZE_SCHOOL_PACK_POLICY_VERSION, IBREEZE_TUITION_2026, IBREEZE_TUITION_2027,
 } from './ibreeze-pricing-2027';
 
 /**
@@ -37,6 +37,34 @@ const IBREEZE_STAY_POLICIES = [
   { label: '退房日期', value: '课程结束后的周六中午前', note: '提前到或延住须由学校确认空房和费用。' },
   { label: '校外公寓', value: '步行约5分钟', note: '周一至周五有接送；含水费和Wi-Fi，电费和公共设施费另计。' },
 ];
+
+/**
+ * Monthly room offers (user 2026-12-02): I.BREEZE issues a new offer every month and the previous month's offer ends
+ * when the next one starts, unless the school gives it a longer validity. Every rule with this `ruleKind` is a room
+ * offer the quote evaluates by its own registration and arrival dates and shows under its own name; only November's
+ * offer leaves out the 2027/01/03–01/23 accommodation weeks (`IBREEZE_PROMOTION_BLACKOUT`). A new month adds two rules.
+ */
+export const IBREEZE_ROOM_OFFER_KIND = 'ibreeze-monthly-room-offer';
+const ROOM_OFFER_RULE = {
+  enabled: true, stackable: true, newStudentsOnly: false, discountType: 'fixed' as const, appliesTo: 'accommodation' as const,
+  waiveRegistration: false, minimumCourseWeeks: 0, minimumAccommodationWeeks: 4, incrementWeeks: 4, coverageTarget: 'none' as const,
+  ruleKind: IBREEZE_ROOM_OFFER_KIND,
+};
+const TWIN_ROOMS = ['twin-main', 'twin-ib2'];
+const MULTI_ROOMS = ['triple-main', 'quad-main', 'quad-ib2'];
+const IBREEZE_ROOM_OFFERS: CiaPromotionRule[] = [
+  { ...ROOM_OFFER_RULE, id: 'november-twin', name: '11月双人间住宿优惠', description: '2026/11/01–11/30报名，最晚2027/05/02入学；IB1/IB2双人间优惠100美元／4周，2027/01/03–01/23住宿不计优惠。', sortOrder: 5, priority: 20, discountValue: 100, incrementValue: 100, eligibleRoomIds: TWIN_ROOMS, registrationStart: '2026-11-01', registrationEnd: '2026-11-30', arrivalEnd: '2027-05-02' },
+  { ...ROOM_OFFER_RULE, id: 'november-multi', name: '11月三/四人间住宿优惠', description: '2026/11/01–11/30报名，最晚2027/05/02入学；IB1三人间及IB1/IB2四人间优惠200美元／4周，2027/01/03–01/23住宿不计优惠。', sortOrder: 6, priority: 21, discountValue: 200, incrementValue: 200, eligibleRoomIds: MULTI_ROOMS, registrationStart: '2026-11-01', registrationEnd: '2026-11-30', arrivalEnd: '2027-05-02' },
+  { ...ROOM_OFFER_RULE, id: 'december-twin', name: '12月双人间住宿优惠', description: '2026/12/01–12/31报名，最晚2027/05/02入学；IB1/IB2双人间优惠100美元／4周，至少住4周。', sortOrder: 7, priority: 20, discountValue: 100, incrementValue: 100, eligibleRoomIds: TWIN_ROOMS, registrationStart: '2026-12-01', registrationEnd: '2026-12-31', arrivalEnd: '2027-05-02' },
+  { ...ROOM_OFFER_RULE, id: 'december-multi', name: '12月三/四人间住宿优惠', description: '2026/12/01–12/31报名，最晚2027/05/02入学；IB1三人间及IB1/IB2四人间优惠200美元／4周，至少住4周。', sortOrder: 8, priority: 21, discountValue: 200, incrementValue: 200, eligibleRoomIds: MULTI_ROOMS, registrationStart: '2026-12-01', registrationEnd: '2026-12-31', arrivalEnd: '2027-05-02' },
+];
+const IBREEZE_CHRISTMAS_DESCRIPTION = '2026/12/27–2027/01/02期间在读，每位学生减100美元，住单人间和公寓也适用；课程须连续覆盖，只有住宿覆盖或课程间断不适用。';
+/** The wording published before the December notice, replaced once by the December upgrade when an employee has not changed it. */
+const NOVEMBER_OFFER_TEXT: Record<string, string> = {
+  'november-twin': '2026/11/01–12/31报名，最晚2027/05/02入学；IB1/IB2双人间优惠100美元／4周，2027/01/03–01/23住宿不计优惠。',
+  'november-multi': '2026/11/01–12/31报名，最晚2027/05/02入学；IB1三人间及IB1/IB2四人间优惠200美元／4周，2027/01/03–01/23住宿不计优惠。',
+  'christmas-2026': '2026/12/27–2027/01/02期间在读，每位学生减100美元；课程须连续覆盖，只有住宿覆盖或课程间断不适用。',
+};
 
 export const createDefaultIbreezeContentConfig = (): CiaContentConfig => ({
   schemaVersion: 1,
@@ -91,10 +119,9 @@ export const createDefaultIbreezeContentConfig = (): CiaContentConfig => ({
       { id: 'sida-discount', name: '思达启航折扣', description: '官方课程费和住宿费合计优惠5%；注册费、当地费用及其他费用不参与。', enabled: true, sortOrder: 0, priority: 10, stackable: true, newStudentsOnly: false, discountType: 'percentage', discountValue: 5, appliesTo: 'tuition-and-accommodation', waiveRegistration: false, minimumCourseWeeks: 0, minimumAccommodationWeeks: 0, coverageTarget: 'none' },
       { id: 'september-twin', name: '9月双人间住宿优惠', description: '2026年9月1日–30日报名、12月27日前抵达；IB1/IB2双人间每完整4周减120美元。', enabled: false, sortOrder: 1, priority: 20, stackable: true, newStudentsOnly: false, discountType: 'fixed', discountValue: 120, appliesTo: 'accommodation', waiveRegistration: false, minimumCourseWeeks: 0, minimumAccommodationWeeks: 4, incrementWeeks: 4, incrementValue: 120, eligibleRoomIds: ['twin-main', 'twin-ib2'], registrationStart: '2026-09-01', registrationEnd: '2026-09-30', arrivalEnd: '2026-12-26', coverageTarget: 'none' },
       { id: 'september-multi', name: '9月三/四人间住宿优惠', description: '2026年9月1日–30日报名、12月27日前抵达；IB1三人间及IB1/IB2四人间每完整4周减200美元。', enabled: false, sortOrder: 2, priority: 21, stackable: true, newStudentsOnly: false, discountType: 'fixed', discountValue: 200, appliesTo: 'accommodation', waiveRegistration: false, minimumCourseWeeks: 0, minimumAccommodationWeeks: 4, incrementWeeks: 4, incrementValue: 200, eligibleRoomIds: ['triple-main', 'quad-main', 'quad-ib2'], registrationStart: '2026-09-01', registrationEnd: '2026-09-30', arrivalEnd: '2026-12-26', coverageTarget: 'none' },
-      { id: 'christmas-2026', name: '圣诞特别优惠', description: '2026/12/27–2027/01/02期间在读，每位学生减100美元；课程须连续覆盖，只有住宿覆盖或课程间断不适用。', enabled: true, sortOrder: 3, priority: 30, stackable: true, newStudentsOnly: false, discountType: 'fixed', discountValue: 100, appliesTo: 'school-total', waiveRegistration: false, minimumCourseWeeks: 0, minimumAccommodationWeeks: 0, coverageStart: '2026-12-27', coverageEnd: '2027-01-02', coverageTarget: 'course' },
+      { id: 'christmas-2026', name: '圣诞特别优惠', description: IBREEZE_CHRISTMAS_DESCRIPTION, enabled: true, sortOrder: 3, priority: 30, stackable: true, newStudentsOnly: false, discountType: 'fixed', discountValue: 100, appliesTo: 'school-total', waiveRegistration: false, minimumCourseWeeks: 0, minimumAccommodationWeeks: 0, coverageStart: '2026-12-27', coverageEnd: '2027-01-02', coverageTarget: 'course' },
       { id: 'returning-registration', name: '老学员免注册费', description: '老学员返校免一次性注册费。', enabled: true, sortOrder: 4, priority: 40, stackable: true, newStudentsOnly: false, discountType: 'none', discountValue: 0, appliesTo: 'school-total', waiveRegistration: true, minimumCourseWeeks: 0, minimumAccommodationWeeks: 0, coverageTarget: 'none' },
-      { id: 'november-twin', name: '11月双人间住宿优惠', description: '2026/11/01–12/31报名，最晚2027/05/02入学；IB1/IB2双人间优惠100美元／4周，2027/01/03–01/23住宿不计优惠。', enabled: true, sortOrder: 5, priority: 20, stackable: true, newStudentsOnly: false, discountType: 'fixed', discountValue: 100, appliesTo: 'accommodation', waiveRegistration: false, minimumCourseWeeks: 0, minimumAccommodationWeeks: 4, incrementWeeks: 4, incrementValue: 100, eligibleRoomIds: ['twin-main', 'twin-ib2'], registrationStart: '2026-11-01', registrationEnd: '2026-12-31', arrivalEnd: '2027-05-02', coverageTarget: 'none' },
-      { id: 'november-multi', name: '11月三/四人间住宿优惠', description: '2026/11/01–12/31报名，最晚2027/05/02入学；IB1三人间及IB1/IB2四人间优惠200美元／4周，2027/01/03–01/23住宿不计优惠。', enabled: true, sortOrder: 6, priority: 21, stackable: true, newStudentsOnly: false, discountType: 'fixed', discountValue: 200, appliesTo: 'accommodation', waiveRegistration: false, minimumCourseWeeks: 0, minimumAccommodationWeeks: 4, incrementWeeks: 4, incrementValue: 200, eligibleRoomIds: ['triple-main', 'quad-main', 'quad-ib2'], registrationStart: '2026-11-01', registrationEnd: '2026-12-31', arrivalEnd: '2027-05-02', coverageTarget: 'none' },
+      ...IBREEZE_ROOM_OFFERS.map(rule => ({ ...rule, eligibleRoomIds: [...(rule.eligibleRoomIds ?? [])] })),
     ],
     localFeeIntro: IBREEZE_LOCAL_FEE_INTRO,
     courseTableTitle: 'I.BREEZE 2026 / 2027年课程费',
@@ -198,6 +225,26 @@ const upgradeToSchoolPack = (cloned: CiaContentConfig, defaults: CiaContentConfi
   cloned.quoteSettings.stayPolicies = copyContentData(defaults.quoteSettings.stayPolicies);
 };
 
+/**
+ * One-time move onto the school's December notice: November's offer ends on 2026/11/30 and the December offer is added;
+ * the Christmas note gains single rooms and condos. Text an employee changed is kept.
+ */
+const upgradeToDecemberNotice = (cloned: CiaContentConfig, defaults: CiaContentConfig) => {
+  const promotions = cloned.quoteSettings.promotions;
+  for (const next of defaults.quoteSettings.promotions) {
+    const rule = promotions.find(item => item.id === next.id);
+    if (!rule) {
+      if (next.ruleKind === IBREEZE_ROOM_OFFER_KIND) promotions.push(copyContentData(next));
+      continue;
+    }
+    if (NOVEMBER_OFFER_TEXT[next.id] !== undefined && rule.description === NOVEMBER_OFFER_TEXT[next.id]) rule.description = next.description;
+    if (next.id.startsWith('november-')) {
+      rule.ruleKind = IBREEZE_ROOM_OFFER_KIND;
+      if (rule.registrationEnd === '2026-12-31') rule.registrationEnd = next.registrationEnd;
+    }
+  }
+};
+
 export const cloneIbreezeContentConfig = (value: CiaContentConfig): CiaContentConfig => {
   const cloned = copyContentData(value);
   if (!cloned.quoteImageSettings.localFeeNotes) cloned.quoteImageSettings.localFeeNotes = {};
@@ -228,10 +275,9 @@ export const cloneIbreezeContentConfig = (value: CiaContentConfig): CiaContentCo
     cloned.quoteSettings.courseTableNote = defaults.quoteSettings.courseTableNote;
     cloned.quoteSettings.roomTableTitle = defaults.quoteSettings.roomTableTitle;
   }
-  if (version < IBREEZE_POLICY_VERSION) {
-    upgradeToSchoolPack(cloned, defaults);
-    cloned.quoteSettings.ibreezePolicyVersion = IBREEZE_POLICY_VERSION;
-  }
+  if (version < IBREEZE_SCHOOL_PACK_POLICY_VERSION) upgradeToSchoolPack(cloned, defaults);
+  if (version < IBREEZE_DECEMBER_POLICY_VERSION) upgradeToDecemberNotice(cloned, defaults);
+  if (version < IBREEZE_POLICY_VERSION) cloned.quoteSettings.ibreezePolicyVersion = IBREEZE_POLICY_VERSION;
   // A legacy employee revision must not re-enable the superseded 10% agency offer.
   const sida = cloned.quoteSettings.promotions.find(item => item.id === 'sida-discount');
   if (sida) {

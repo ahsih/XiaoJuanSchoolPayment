@@ -512,9 +512,12 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   /** Rooms: a price card opens that room's photos and details below its group. */
   selectedRateRoomId = '';
   isNarrowViewport = typeof window !== 'undefined' && window.innerWidth <= 760;
+  /** Up to 1040px the room groups stack in one column (the CIA rule in styles.css), so the panel opens inside a group. */
+  isStackedRoomMatrix = typeof window !== 'undefined' && window.innerWidth <= 1040;
   @HostListener('window:resize')
   updateViewportWidth(): void {
     this.isNarrowViewport = typeof window !== 'undefined' && window.innerWidth <= 760;
+    this.isStackedRoomMatrix = typeof window !== 'undefined' && window.innerWidth <= 1040;
   }
   roomProfileForRate(room: RoomRateOption): PhRoomProfile | undefined {
     // An empty room code never matches: rooms without codes (PINES, HANA) link only through `rateIds`, and only
@@ -538,9 +541,9 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   selectRateRoom(room: RoomRateOption, event?: Event): void {
     const profile = this.roomProfileForRate(room);
     if (!profile) return;
-    // Phones: the open panel moves under the tapped card, so keep that card where the finger left it.
+    // Phones and stacked groups: the open panel moves under the tapped card or its group, so keep that card where it was.
     const card = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
-    const cardTop = this.isNarrowViewport && card ? card.getBoundingClientRect().top : null;
+    const cardTop = this.isStackedRoomMatrix && card ? card.getBoundingClientRect().top : null;
     // Phones: tapping the open room again closes its details.
     if (this.isNarrowViewport && this.selectedRateRoomId === room.id) {
       this.selectedRateRoomId = '';
@@ -564,12 +567,25 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   }
   /**
    * Phones show a room's details right under the tapped card, only after a tap, so the page stays short
-   * and the photos clearly belong to that room; wider screens always show the selected room under the
-   * whole price list. Returns the tapped card's position in the group, or -1 when the panel is elsewhere.
+   * and the photos clearly belong to that room. From 761 to 1040px the groups stack, so the selected room's
+   * details open under its own group's row, before the next group (user request 2026-12-02: under the whole
+   * list they were out of sight). Wider screens put the groups side by side and the details under the list.
+   * Returns the position in the group after which the panel opens, or -1 when the panel is elsewhere.
    */
   roomPanelSplit(group: RoomRateGroup): number {
-    if (!this.compactLayout || !this.isNarrowViewport || !this.selectedRateRoomId) return -1;
-    return group.rooms.findIndex(room => room.id === this.selectedRateRoomId);
+    if (!this.compactLayout) return -1;
+    if (this.isNarrowViewport) return this.selectedRateRoomId ? group.rooms.findIndex(room => room.id === this.selectedRateRoomId) : -1;
+    return this.stackedPanelGroup === group ? group.rooms.length - 1 : -1;
+  }
+  /** The stacked group (761–1040px) whose row the room details open under; none on phones and wide screens. */
+  private get stackedPanelGroup(): RoomRateGroup | undefined {
+    if (!this.compactLayout || this.isNarrowViewport || !this.isStackedRoomMatrix) return undefined;
+    const id = this.activeRateRoomId;
+    return id ? this.roomRateGroups.find(group => group.rooms.some(room => room.id === id)) : undefined;
+  }
+  /** Wide screens, or a stacked list whose selected room has no card: the details stay under the whole list. */
+  get roomPanelUnderMatrix(): boolean {
+    return !this.isNarrowViewport && !this.stackedPanelGroup;
   }
   roomsBeforePanel(group: RoomRateGroup): RoomRateOption[] {
     const split = this.roomPanelSplit(group);

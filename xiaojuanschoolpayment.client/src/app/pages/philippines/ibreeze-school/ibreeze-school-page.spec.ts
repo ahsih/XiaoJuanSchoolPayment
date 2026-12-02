@@ -13,8 +13,8 @@ import { IBREEZE_PAGE_PROFILE } from './ibreeze-page-profile';
 import { IbreezeSchoolPageComponent, ibreezeCourseId, ibreezeRoomId, ibreezeShortStayRatios } from './ibreeze-school-page.component';
 import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
-// The I.BREEZE page on the shared Philippine school template: prices by registration date, the November and
-// Christmas offers, the 思达启航 5%, the minor fee, the 2027 summer condo rule and the 2026-11 local-fee sheets.
+// The I.BREEZE page on the shared Philippine school template: prices by registration date, the monthly room
+// and Christmas offers, the 思达启航 5%, the minor fee, the 2027 summer condo rule and the 2026-11 local-fee sheets.
 describe('I.BREEZE school page on the shared template', () => {
   let page: IbreezeSchoolPageComponent;
 
@@ -43,15 +43,15 @@ describe('I.BREEZE school page on the shared template', () => {
     return s;
   };
 
-  it('prices a 2026 registration with the November room offer and the 5% 思达启航 discount', () => {
+  it('prices a November 2026 registration with the November room offer and the 5% 思达启航 discount', () => {
     const s = setPlan('2026-11-24', '2026-11-29', 4);
     expect(s.tuition).toBe(990);
     expect(s.accommodation).toBe(900);
     expect(s.quoteUsd).toBe(1845.5);
     const labels = s.paymentLines.map(line => `${line.label} ${line.value}`);
-    expect(labels).toEqual(['11月住宿优惠 -100', '思达启航折扣 -94.5']);
+    expect(labels).toEqual(['11月双人间住宿优惠 -100', '思达启航折扣 -94.5']);
     expect(s.promotionDiscountTotal).toBe(194.5);
-    expect(s.discountNames).toBe('11月住宿优惠、思达启航折扣');
+    expect(s.discountNames).toBe('11月双人间住宿优惠、思达启航折扣');
   });
 
   it('keeps mixed-year students independent in a group quote', () => {
@@ -94,20 +94,27 @@ describe('I.BREEZE school page on the shared template', () => {
     expect(page.optionalFeeItems.find(item => item.label.startsWith('房间押金'))!.amount).toBe('5,000 比索');
   });
 
-  it('charges minors Junior tuition, offers the guardian fee only when chosen and includes pickup in it', () => {
+  // User rules 2026-12-02: from 15 any regular course at its own price; a minor without parents pays 25 dollars a week.
+  it('prices minors at the chosen course and charges the 青少年管理费 with pickup only when they come alone', () => {
     const s = setPlan('2027-01-01', '2027-02-07', 4);
     s.selectedAgeGroup = 'minor';
     const [ageBand, guardian] = s.extraChoices!;
     expect(ageBand.visible).toBeTrue();
-    expect(ageBand.value).toBe('16-17');
-    expect(s.tuition).toBe(1290);
-    expect(s.paymentLines.some(line => line.label === '监护管理费')).toBeFalse();
+    expect(ageBand.value).toBe('15-17');
+    expect(s.tuition).toBe(1040);
+    const fee = () => s.paymentLines.find(line => line.label === '青少年管理费');
+    expect(fee()).toBeUndefined();
+    expect(page.optionalFeeItems[0].amount).not.toBe('已含');
     guardian.value = true;
-    expect(s.paymentLines.find(line => line.label === '监护管理费')!.value).toBe(100);
+    expect(fee()!.value).toBe(100);
+    expect(fee()!.note).toContain('25美元／周 × 4周');
+    s.quotePlan.updateWeeks('course', s.quotePlan.courses[0].id, 6);
+    s.quotePlan.updateWeeks('room', s.quotePlan.rooms[0].id, 6);
+    expect(fee()!.value).toBe(150);
     expect(page.optionalFeeItems[0].amount).toBe('已含');
-    ageBand.value = 'under-16';
-    expect(s.quote.selectedAgeGroup).toBe('under-16');
-    expect(s.quoteError).toContain('未满16岁须选择青少年英语课程');
+    ageBand.value = 'under-15';
+    expect(s.quote.selectedAgeGroup).toBe('under-15');
+    expect(s.quoteError).toContain('未满15岁须选择青少年英语课程');
     s.quotePlan.courses[0].optionId = 'junior-english';
     expect(s.quoteError).toBe('');
     s.selectedAgeGroup = 'adult';
@@ -154,8 +161,8 @@ describe('I.BREEZE school page on the shared template', () => {
     for (const room of createDefaultIbreezeContentConfig().rooms) expect(rateIds.has(room.id)).withContext(room.id).toBeTrue();
   });
 
-  it('renders a complete quote image with the November offer', async () => {
-    setPlan('2026-11-24', '2026-12-20', 8);
+  it('renders a complete quote image with the December offer', async () => {
+    setPlan('2026-12-02', '2026-12-20', 8);
     const renderer = TestBed.runInInjectionContext(() => new QuoteImageDownloadButtonComponent());
     renderer.quote = page.quoteImageData;
     const paint: string[] = [];
@@ -166,7 +173,7 @@ describe('I.BREEZE school page on the shared template', () => {
     });
     const blob = await renderer['createQuoteImageBlob'](1);
     expect(blob.type).toBe('image/png');
-    expect(paint).toContain('11月住宿优惠');
+    expect(paint).toContain('12月双人间住宿优惠');
     expect(paint).toContain('圣诞特别优惠');
     expect(paint.some(text => text.includes('退差价'))).toBeFalse();
   }, 30000);

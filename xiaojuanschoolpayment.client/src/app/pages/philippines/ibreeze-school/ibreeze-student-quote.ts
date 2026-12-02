@@ -2,7 +2,7 @@ import { textbookGroups, textbookPeriods } from '../school-textbook-estimate';
 import { SchoolQuotePlan, quoteMoney } from '../../../components/school-quote-plan';
 import { CiaContentConfig, CiaLocalFeeRule, CiaPromotionRule } from '../cia-school/cia-content-config';
 import { IBREEZE_COURSES, IBREEZE_ROOMS } from './ibreeze-catalog';
-import { createDefaultIbreezeContentConfig } from './ibreeze-content-config';
+import { IBREEZE_ROOM_OFFER_KIND, createDefaultIbreezeContentConfig } from './ibreeze-content-config';
 import { IBREEZE_PRICE_REGISTRATION_START, IBREEZE_PROMOTION_BLACKOUT } from './ibreeze-pricing-2027';
 
 const DEFAULT_IBREEZE_CONTENT = createDefaultIbreezeContentConfig();
@@ -59,9 +59,10 @@ export class IbreezeStudentQuote {
   familyTravel = false;
   get uses2027Prices() { return this.selectedRegistrationDate >= IBREEZE_PRICE_REGISTRATION_START; }
   get priceYearText() { return this.uses2027Prices ? '2027价目表' : '2026价目表'; }
-  private ageGroup: 'adult' | '16-17' | 'under-16' = 'adult';
+  /** User rule 2026-12-02: from 15 a student may take any regular course at its own price; 5–14 must take Junior. */
+  private ageGroup: 'adult' | '15-17' | 'under-15' = 'adult';
   get selectedAgeGroup() { return this.ageGroup; }
-  set selectedAgeGroup(value: 'adult' | '16-17' | 'under-16') {
+  set selectedAgeGroup(value: 'adult' | '15-17' | 'under-15') {
     this.ageGroup = value;
     if (value === 'adult') this.minorWithoutParent = false;
   }
@@ -72,7 +73,8 @@ export class IbreezeStudentQuote {
       ? this.courseOptions.map(course => ({ id: course.id, name: course.name, details: course.lessons }))
       : this.roomOptions.map(room => ({ id: room.id, name: room.name, details: room.note })),
     (kind, row) => {
-      const id = kind === 'course' && this.isMinor ? 'junior-english' : row.optionId;
+      // Every age pays the price of the course it takes (minors no longer pay Junior tuition for other courses).
+      const id = row.optionId;
       const course = this.contentConfig.courses.find(item => item.id === id);
       const room = this.contentConfig.rooms.find(item => item.id === id);
       // Under four course weeks the school lists exact short-stay prices; from four weeks every period is proportional.
@@ -91,7 +93,6 @@ export class IbreezeStudentQuote {
   get tuitionForSelectedWeeks() { return this.quotePlan.total('course'); }
   get roomFeeForSelectedWeeks() { return this.quotePlan.total('room'); }
   get isMinor() { return this.selectedAgeGroup !== 'adult'; }
-  get juniorTuitionPerFourWeeks() { return (this.uses2027Prices ? this.contentConfig.courses.find(course => course.id === 'junior-english')?.tuition2027 : this.courseOptions.find(course => course.id === 'junior-english')?.tuition) ?? 1290; }
   get courseAndRoomBase() { return this.tuitionForSelectedWeeks + this.roomFeeForSelectedWeeks; }
   get sidaDiscountAmount() { return this.roundMoney(this.courseAndRoomBase * (1 - this.sidaDiscountRate)); }
   get afterSidaDiscount() { return this.courseAndRoomBase - this.sidaDiscountAmount; }
@@ -122,25 +123,25 @@ export class IbreezeStudentQuote {
     const descriptions = this.septemberRules.filter(item => item.enabled).map(item => item.description);
     return descriptions.join(' ');
   }
-  private get novemberRules() { return this.contentConfig.quoteSettings.promotions.filter(rule => rule.id.startsWith('november-')); }
-  get novemberPromotionText() { return this.novemberRules.filter(rule => rule.enabled).map(rule => rule.description).join(' '); }
-  /** The November offers this plan's dates and rooms qualify for. */
-  private get eligibleNovemberRules() {
-    return this.novemberRules.filter(rule => rule.enabled && this.promotionDateEligible(rule)
-      && this.quotePlan.rooms.some(row => rule.eligibleRoomIds?.includes(row.optionId)));
+  /**
+   * Monthly room offers (user 2026-12-02): each month's rules carry `IBREEZE_ROOM_OFFER_KIND` and apply by their own
+   * registration and arrival dates, so an expired month's offer only reaches students who registered in that month.
+   * Only November's offer leaves out the 2027/01/03–01/23 accommodation weeks.
+   */
+  private roomOfferAmount(rule: CiaPromotionRule): number {
+    if (!rule.enabled || !this.promotionDateEligible(rule) || this.quotePlan.roomWeeks < (rule.minimumAccommodationWeeks || 0)) return 0;
+    const rows = this.quotePlan.rooms.filter(row => rule.eligibleRoomIds?.includes(row.optionId));
+    const blackoutWeeks = rule.id.startsWith('november-')
+      ? this.quotePlan.overlapWeeks(IBREEZE_PROMOTION_BLACKOUT.start, IBREEZE_PROMOTION_BLACKOUT.end, rows) : 0;
+    const weeks = this.quotePlan.weekStarts(rows).length - blackoutWeeks;
+    return this.roundMoney(Math.max(0, weeks) * (rule.incrementValue ?? rule.discountValue) / (rule.incrementWeeks ?? 4));
   }
-  get eligibleNovemberRuleIds() { return this.eligibleNovemberRules.map(rule => rule.id); }
-  /** Descriptions of the November offers this plan's rooms qualify for. */
-  get novemberQuoteNote() { return this.eligibleNovemberRules.map(rule => rule.description).join(' '); }
-  get novemberPromotionDiscount() {
-    if (this.quotePlan.roomWeeks < 4) return 0;
-    return this.roundMoney(this.novemberRules.filter(rule => rule.enabled && this.promotionDateEligible(rule)).reduce((total, rule) => {
-      const rows = this.quotePlan.rooms.filter(row => rule.eligibleRoomIds?.includes(row.optionId));
-      const eligibleWeeks = this.quotePlan.weekStarts(rows).length
-        - this.quotePlan.overlapWeeks(IBREEZE_PROMOTION_BLACKOUT.start, IBREEZE_PROMOTION_BLACKOUT.end, rows);
-      return total + eligibleWeeks * (rule.incrementValue ?? rule.discountValue) / (rule.incrementWeeks ?? 4);
-    }, 0));
+  /** The room offers this student's dates and rooms qualify for, each with its own name, note and amount. */
+  get roomOffers(): Array<{ rule: CiaPromotionRule; amount: number }> {
+    return this.contentConfig.quoteSettings.promotions.filter(rule => rule.ruleKind === IBREEZE_ROOM_OFFER_KIND)
+      .map(rule => ({ rule, amount: this.roomOfferAmount(rule) })).filter(item => item.amount > 0);
   }
+  get roomOfferDiscount() { return this.roundMoney(this.roomOffers.reduce((sum, item) => sum + item.amount, 0)); }
   get christmasPromotionDiscount() {
     const rule = this.promotion('christmas-2026');
     return rule?.enabled && rule.coverageStart && rule.coverageEnd && this.quotePlan.covers(rule.coverageStart, rule.coverageEnd)
@@ -154,27 +155,33 @@ export class IbreezeStudentQuote {
   }
   get seasonalSurcharge() { return this.peakSeasonWeeks * this.seasonalFeePerWeek; }
   get guardianRequired() { return this.isMinor && this.minorWithoutParent; }
-  get minorManagementFee() { return this.guardianRequired ? Math.ceil(this.quotePlan.stayWeeks / 4) * (this.contentConfig?.quoteSettings.minorManagementFeePerPeriod ?? 100) : 0; }
-  get guardianNote() { return '无父母陪同时收取，含接机及每4周一次跳岛费用。'; }
+  /**
+   * 青少年管理费 per week (user decisions 2026-12-02): 25 dollars for every enrolled week, not rounded up to 4-week
+   * blocks, for every student under 18 who comes without parents; a minor with parents pays none. The employee editor
+   * stores it per 4 weeks (未成年管理费（美元/4周）, default 100), so a week is a quarter.
+   */
+  get minorManagementFeePerWeek() { return this.roundMoney((this.contentConfig?.quoteSettings.minorManagementFeePerPeriod ?? 100) / 4); }
+  get minorManagementFee() { return this.guardianRequired ? this.roundMoney(this.quotePlan.stayWeeks * this.minorManagementFeePerWeek) : 0; }
+  get minorManagementFeeRateText() { return `${this.formatUsd(this.minorManagementFeePerWeek)}美元／周 × ${this.quotePlan.stayWeeks}周`; }
+  get guardianNote() { return '无父母陪同时收取，含机场接机和每4周一次跳岛游。'; }
   get quoteError() {
     if (this.quotePlan.error) return this.quotePlan.error;
     if (!this.visaOptions.some(option => option.value === this.visaType)) return '请选择有效的签证类型。';
-    if (this.selectedAgeGroup === 'under-16' && this.quotePlan.courses.some(row => row.optionId !== 'junior-english')) return '未满16岁须选择青少年英语课程，请调整课程安排后再生成报价。';
+    if (this.selectedAgeGroup === 'under-15' && this.quotePlan.courses.some(row => row.optionId !== 'junior-english')) return '未满15岁须选择青少年英语课程，请调整课程安排后再生成报价。';
     if (!this.quotePlan.date(this.selectedRegistrationDate)) return '请选择有效的报名注册日期。';
     if (this.selectedRegistrationDate > this.selectedStartDate) return '报名日不能晚于入学日期，请核对日期。';
+    // Course lengths belong to the course, so they also hold for 15–17-year-olds.
     const courseWeeks = (id: string) => this.quotePlan.courses.filter(row => row.optionId === id).reduce((sum, row) => sum + row.weeks, 0);
-    if (!this.isMinor) {
-      for (const id of ['ielts-target', 'ielts-starter']) {
-        const weeks = courseWeeks(id);
-        if (weeks > 0 && weeks < this.minimumWeeks(id)) return `${this.courseName(id)}最少报名${this.minimumWeeks(id)}周，请调整课程周数。`;
-      }
-      if (courseWeeks('ielts-starter') > 8) return '雅思起步课程最长8周，之后可升入雅思目标课程，请调整课程安排。';
-      if (courseWeeks('general-business-and-bec') > 4) return '商务英语课程最长4周，请调整课程安排。';
+    for (const id of ['ielts-target', 'ielts-starter']) {
+      const weeks = courseWeeks(id);
+      if (weeks > 0 && weeks < this.minimumWeeks(id)) return `${this.courseName(id)}最少报名${this.minimumWeeks(id)}周，请调整课程周数。`;
     }
+    if (courseWeeks('ielts-starter') > 8) return '雅思起步课程最长8周，之后可升入雅思目标课程，请调整课程安排。';
+    if (courseWeeks('general-business-and-bec') > 4) return '商务英语课程最长4周，请调整课程安排。';
     if (this.quotePlan.courseWeeks < 4) {
       const tier = String(this.quotePlan.courseWeeks);
       for (const row of this.quotePlan.courses) {
-        const course = this.contentConfig.courses.find(item => item.id === (this.isMinor ? 'junior-english' : row.optionId));
+        const course = this.contentConfig.courses.find(item => item.id === row.optionId);
         if (!this.shortStayTable(course)?.[tier]) return '所选课程没有该周数的短期价格，请调整课程或周数。';
       }
       for (const row of this.quotePlan.rooms) {
@@ -189,13 +196,13 @@ export class IbreezeStudentQuote {
   }
   private courseName(id: string) { return (this.contentConfig.courses.find(item => item.id === id)?.name ?? id).split(' ')[0]; }
   get courseEligibilityText() {
-    if (this.selectedAgeGroup === 'under-16') return '未满16岁：按青少年课程安排及收费。';
-    if (this.selectedAgeGroup === '16-17') return '16–17岁：可选择其他课程，课程费按青少年英语标准计算。';
+    if (this.selectedAgeGroup === 'under-15') return '5–14岁：须读青少年英语课程。';
+    if (this.selectedAgeGroup === '15-17') return '15–17岁：可选所有常规课程，课程费按所选课程计算。';
     return '18岁及以上：按所选课程收费。';
   }
   get quoteUsd() {
     return Math.max(0, this.roundMoney(this.registrationAmount + this.afterSidaDiscount + this.seasonalSurcharge
-      + this.minorManagementFee - this.septemberPromotionDiscount - this.novemberPromotionDiscount - this.christmasPromotionDiscount));
+      + this.minorManagementFee - this.septemberPromotionDiscount - this.roomOfferDiscount - this.christmasPromotionDiscount));
   }
   get quoteUsdText() { return `${this.formatUsd(this.quoteUsd)} 美元`; }
   get quoteCnyText() { return `约 ${Math.round(this.quoteUsd * this.usdToCny).toLocaleString('zh-CN')} 元`; }
@@ -224,7 +231,7 @@ export class IbreezeStudentQuote {
     return [
       { label: '宿务麦克坦机场接机', amount: this.guardianRequired ? '已含' : `周日${quoteMoney(sundayPickup)}美元／周六${quoteMoney(saturdayPickup)}美元`,
         cnyAmount: this.guardianRequired ? '' : `约人民币 ${Math.round(sundayPickup * this.usdToCny)}／${Math.round(saturdayPickup * this.usdToCny)} 元`,
-        note: this.guardianRequired ? '已包含在未成年管理费中，不重复收费' : '可选，也可自行前往；不计入学杂费合计' },
+        note: this.guardianRequired ? '已包含在青少年管理费中，不重复收费' : '可选，也可自行前往；不计入学杂费合计' },
       { label: '房间押金（可退）', amount: this.formatPhp(this.depositAmount),
         cnyAmount: `约人民币 ${Math.round(this.depositAmount / this.phpPerCny).toLocaleString('zh-CN')} 元`,
         note: '不足8周3,000比索，8周及以上5,000比索；无损坏及无欠费时可退' },
@@ -238,10 +245,10 @@ export class IbreezeStudentQuote {
       { icon: '注', label: '注册费', amount: `${this.formatUsd(this.registrationAmount)} 美元`, note: '一次性费用，老学员返校免费' },
       ...(sidaRule?.enabled === false ? [] : [{ icon: '折', label: '思达启航折扣', amount: `− ${this.formatUsd(this.sidaDiscountAmount)} 美元`, note: `官方课程费和住宿费合计优惠${Math.round((1 - this.sidaDiscountRate) * 100)}%；注册费、当地费用及其他费用不参与。` }]),
       ...(this.septemberPromotionDiscount ? [{ icon: '惠', label: '9月住宿优惠', amount: `− ${this.formatUsd(this.septemberPromotionDiscount)} 美元`, note: this.septemberPromotionText }] : []),
-      ...(this.novemberPromotionDiscount ? [{ icon: '惠', label: '11月住宿优惠', amount: `− ${this.formatUsd(this.novemberPromotionDiscount)} 美元`, note: this.novemberQuoteNote }] : []),
+      ...this.roomOffers.map(({ rule, amount }) => ({ icon: '惠', label: rule.name, amount: `− ${this.formatUsd(amount)} 美元`, note: rule.description })),
       ...(this.christmasPromotionDiscount ? [{ icon: '惠', label: christmasRule?.name ?? '圣诞特别优惠', amount: `− ${this.formatUsd(this.christmasPromotionDiscount)} 美元`, note: this.christmasPromotionText }] : []),
       ...(this.seasonalSurcharge ? [{ icon: '附', label: '暑期附加费', amount: `${this.formatUsd(this.seasonalSurcharge)} 美元`, note: `${this.formatUsd(this.seasonalFeePerWeek)}美元／周，本次覆盖${this.peakSeasonWeeks}周；${peakRanges.map(item => `${item.start.replace(/-/g, '/')}–${item.end.slice(5).replace('-', '/')}${item.label.includes('预估') ? '预估' : '适用'}`).join('；')}` }] : []),
-      ...(this.isMinor ? [{ icon: '监', label: '未成年管理费', amount: `${this.formatUsd(this.minorManagementFee)} 美元`, note: `${this.formatUsd(this.contentConfig.quoteSettings.minorManagementFeePerPeriod ?? 100)}美元／4周；${this.guardianNote}` }] : []),
+      ...(this.guardianRequired ? [{ icon: '青', label: '青少年管理费', amount: `${this.formatUsd(this.minorManagementFee)} 美元`, note: `${this.minorManagementFeeRateText}；${this.guardianNote}` }] : []),
     ];
   }
 

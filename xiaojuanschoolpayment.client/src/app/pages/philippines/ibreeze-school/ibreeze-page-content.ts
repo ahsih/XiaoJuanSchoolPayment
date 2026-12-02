@@ -1,5 +1,6 @@
 // Text and data of the I.BREEZE school page, from the school's 2026-11-20 Chinese introduction, the 2026-10-19
-// school policy, the 2026-10-16 new-student guide and the 2026 and 2027 price lists (received 2026-11-23). The
+// school policy, the 2026-10-16 new-student guide and the 2026 and 2027 price lists (received 2026-11-23), and the
+// school's "Philippine Holidays 2027.png" (received 2026-12-02). The
 // shared Philippine school template reads it through ibreeze-page-profile.ts. Keep it pure data (no Angular, DOM
 // or storage), so the WeChat mini program can reuse it. Never add the school's phone, address, website or social
 // accounts, and write 中国大陆 / 中国台湾, never a bare 中国 beside 中国台湾.
@@ -11,6 +12,7 @@ import type {
   DailyScheduleRow,
   FaqItem,
   GalleryImage,
+  HolidayCalendar,
 } from '../cia-school/cia-page-content';
 import type { PhRoomProfile } from '../school-page/ph-school-profile';
 import { SCHOOL_REFERENCE_NOTE } from '../school-page/school-reference-note';
@@ -63,7 +65,7 @@ export const IBREEZE_SUITABLE_FOR = [
   '想住在市中心、课后生活方便的学生',
   '零基础或基础薄弱、想从头学起的学生',
   '准备雅思或托业考试的学生',
-  '带5–15岁孩子的亲子家庭',
+  '带5–17岁孩子的亲子家庭',
 ];
 
 export const IBREEZE_NOT_SUITABLE_FOR = [
@@ -275,9 +277,9 @@ export const IBREEZE_COURSE_DETAIL_GUIDES: CourseDetailGuide[] = [
     subtitle: '按抵达日的国际年龄计算',
     courseIds: ['junior-english'],
     facts: [
-      { label: '5–15岁', value: '须读青少年英语，可与家长同行，家长选成人课程' },
-      { label: '16–17岁', value: '可选其他课程，课程费仍按青少年英语计算' },
-      { label: '单独就读', value: '另收监护管理费100美元／4周，含免费机场接送和每4周一次跳岛游' },
+      { label: '5–14岁', value: '须读青少年英语，可与家长同行，家长选成人课程' },
+      { label: '15–17岁', value: '可选所有常规课程，课程费按所选课程计算' },
+      { label: '青少年管理费', value: '没有父母陪同的未满18岁学生收25美元／周，按就读周数计算，含机场接机和每4周一次跳岛游；有父母陪同不收' },
       { label: '门禁', value: '每天22:00前回校，外出须有成人陪同' },
     ],
     points: ['青少年学生须遵守学校的青少年管理规定。'],
@@ -383,12 +385,80 @@ export const IBREEZE_PRACTICAL_GUIDES: CampusPracticalGuide[] = [
   },
 ];
 
+/**
+ * The school's 2027 holiday image (Cebu, received 2026-12-02). July and October have none. The image labels
+ * 11/02 "Maundy Thursday" and 11/30 "Good Friday" (both already listed in March); those fixed dates are All Souls'
+ * Day and Bonifacio Day. Eid dates follow the government's proclamation, as on every page.
+ */
+export const IBREEZE_HOLIDAY_CALENDARS: HolidayCalendar[] = [
+  {
+    year: 2027,
+    label: '规划2027年入学时查看',
+    months: [
+      { month: 1, holidays: [{ day: '1日', name: '元旦' }] },
+      {
+        month: 2,
+        holidays: [
+          { day: '6日', name: '春节' },
+          { day: '24日', name: '宿务市宪章日' },
+        ],
+      },
+      {
+        month: 3,
+        holidays: [
+          { day: '10日', name: '开斋节', provisional: true },
+          { day: '25日', name: '濯足节' },
+          { day: '26日', name: '耶稣受难日' },
+          { day: '27日', name: '圣周六' },
+        ],
+      },
+      { month: 4, holidays: [{ day: '9日', name: '勇士日' }] },
+      {
+        month: 5,
+        holidays: [
+          { day: '1日', name: '劳动节' },
+          { day: '17日', name: '宰牲节', provisional: true },
+        ],
+      },
+      { month: 6, holidays: [{ day: '12日', name: '独立日' }] },
+      {
+        month: 8,
+        holidays: [
+          { day: '6日', name: '宿务省宪章日' },
+          { day: '21日', name: '尼诺伊·阿基诺纪念日' },
+          { day: '30日', name: '国家英雄日' },
+        ],
+      },
+      { month: 9, holidays: [{ day: '9日', name: '奥斯梅尼亚日（宿务）' }] },
+      {
+        month: 11,
+        holidays: [
+          { day: '1日', name: '诸圣节' },
+          { day: '2日', name: '万灵节' },
+          { day: '30日', name: '博尼法西奥日' },
+        ],
+      },
+      {
+        month: 12,
+        holidays: [
+          { day: '8日', name: '圣母无染原罪瞻礼' },
+          { day: '24日', name: '平安夜' },
+          { day: '25日', name: '圣诞节' },
+          { day: '30日', name: '黎刹日' },
+          { day: '31日', name: '新年前夜' },
+        ],
+      },
+    ],
+  },
+];
+
 export const IBREEZE_FAQS: FaqItem[] = [
   { question: 'I.BREEZE是斯巴达还是半斯巴达？', answer: '半斯巴达。平日课后可以外出，有课的前一晚22:00前回校；周五、周六和节假日前一晚24:00前回校。每日词汇测试和晚间课自由参加，零基础强化课程须参加词汇测试。' },
   { question: '2027年报名价格会变吗？', answer: '会。2026/12/31前报名按2026年价格，入学在2027年也一样；2027/01/01起报名按2027年价格，强化英语、零基础强化、轻度ESL、雅思起步和部分单人间、双人间调价。报价会按报名日期自动计算。', until: '2027-01-01' },
-  { question: '现在报名有什么优惠？', answer: '2026/11/01–12/31报名、2027/05/02前入学，IB1/IB2双人间每4周减100美元，IB1三人间和IB1/IB2四人间每4周减200美元（至少住4周，2027/01/03–01/23的住宿周不计）；2026/12/27–2027/01/02在读的学生每人再减100美元；思达启航另给课程费和住宿费5%优惠。报价会自动计算。', until: '2027-01-01' },
-  { question: '暑期有附加费吗？', answer: '有。2027/06/27–08/14在读的每周加收40美元，暑期最少报名4周；暑期校外公寓只接受家庭学生。' },
-  { question: '可以带孩子来读吗？', answer: '可以。5–15岁的孩子读青少年英语，家长选成人课程一起入学。16–17岁可以单独来读，课程费按青少年英语计算，另收监护管理费100美元／4周（含免费机场接送和每4周一次跳岛游）。' },
+  { question: '现在报名有什么优惠？', answer: '2026/12/01–12/31报名、2027/05/02前入学，IB1/IB2双人间每4周减100美元，IB1三人间和IB1/IB2四人间每4周减200美元（至少住4周）；2026/12/27–2027/01/02在读的学生每人再减100美元，住单人间和公寓也可以；思达启航另给课程费和住宿费5%优惠。报价会自动计算。', until: '2027-01-01' },
+  { question: '圣诞和元旦期间怎么上课？', answer: '学校的圣诞和新年补课安排：特别补课2026/12/24和12/30，常规补课2027/01/09，以学校实际安排为准。', until: '2027-01-10' },
+  { question: '2027暑期和冬季报名有什么要求？', answer: '暑期2027/06/27–08/14：成人、青少年和家庭学生都可以报名，最少4周，在读的每周加收40美元暑期附加费，校外公寓只接受家庭学生。冬季：成人、青少年和家庭学生都可以报名，学校不设最短周数，雅思起步、雅思目标和商务英语的周数要求不变。' },
+  { question: '可以带孩子来读吗？', answer: '可以。5–14岁的孩子读青少年英语，家长选成人课程一起入学。15岁起可以选所有常规课程，课程费按所选课程计算。未满18岁、没有父母陪同的学生另收青少年管理费25美元／周，按就读周数计算（含机场接机和每4周一次跳岛游）；有父母陪同不收。' },
   { question: '校外公寓和校内宿舍有什么不同？', answer: '校外公寓步行约5分钟，房内有厨房，含水费和Wi-Fi，电费和公共设施费各1,000比索／周／人，平日早晚有接送。校内宿舍分IB1主校区和IB2 Prime校区，公共管理费1,000比索／周、电费500比索／周、水费250比索／周。' },
   { question: '页面上的报价包含全部费用吗？', answer: '学校费用包含注册费、课程费和住宿费，并自动扣除优惠；到校学杂费单独列出，接机和押金另外准备。两者分开显示，不相加。' },
   { question: '思达启航会协助签证和入境吗？', answer: '会。通过思达启航报名，顾问会免费协助菲律宾入境和签证相关手续，你只需要按顾问指引准备个人资料。' },
