@@ -1531,7 +1531,9 @@ dd {
 .ledger-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ledger-table td.owing { color: #b42318; font-weight: 700; }
 .ledger-table .dates { white-space: nowrap; }
-.ledger-table .school { display: block; max-width: 220px; }
+.ledger-table .school { display: block; max-width: 200px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ledger-table small.course { max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ledger-table .name-link, .ledger-table .visa, .ledger-table td small { white-space: nowrap; }
 .ledger-table .name-link { padding: 0; border: 0; background: none; color: #14532d; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
 .ledger-table .name-link:hover { text-decoration: underline; }
 .ledger-table .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #eef4ff; color: #1d3f8f; font-weight: 600; white-space: nowrap; }
@@ -1544,3 +1546,12 @@ dd {
 .ledger-table .badges span.on { background: #e7f6ec; color: #14532d; font-weight: 700; }
 .ledger-table .row-action { display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border: 1px solid #d5dde3; border-radius: 8px; background: #fff; color: #33424d; font: inherit; cursor: pointer; white-space: nowrap; }
 .ledger-table .row-action mat-icon { font-size: 16px; width: 16px; height: 16px; }
+.ledger-table small.order-inline { display: none; }
+/* Phones: the order number moves under the name and the student column stays in view while the row scrolls sideways. */
+@media (max-width: 720px) {
+  .ledger-table th:first-child, .ledger-table td:first-child { display: none; }
+  .ledger-table small.order-inline { display: block; color: #5b6a74; }
+  .ledger-table th:nth-child(2), .ledger-table td:nth-child(2) { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 #e3e8ec; }
+  .ledger-table th:nth-child(2) { z-index: 2; }
+  .view-switch small { flex-basis: 100%; }
+}

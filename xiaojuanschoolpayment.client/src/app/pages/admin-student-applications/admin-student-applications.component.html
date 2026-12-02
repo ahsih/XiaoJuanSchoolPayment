@@ -187,9 +187,10 @@
               <td class="mono">{{ application.order?.orderNumber || '—' }}</td>
               <td>
                 <button type="button" class="name-link" (click)="edit(application)">{{ application.studentName }}</button>
+                <small class="order-inline">{{ application.order?.orderNumber }}</small>
                 <small [class.missing]="!application.studentPhone">{{ application.studentPhone || '电话待补' }}</small>
               </td>
-              <td><span class="school">{{ application.schoolName }}</span><small>{{ application.courseName || '课程待补' }}</small></td>
+              <td [title]="application.schoolName"><span class="school">{{ schoolShort(application.schoolName) }}</span><small class="course">{{ application.courseName || '课程待补' }}</small></td>
               <td class="dates">
                 <span>{{ application.startDate ? (application.startDate | date: 'yyyy-MM-dd') : '日期待定' }}</span>
                 <small>{{ application.endDate ? (application.endDate | date: 'yyyy-MM-dd') : '' }}{{ application.studyWeeks ? ' · ' + application.studyWeeks + ' 周' : '' }}</small>

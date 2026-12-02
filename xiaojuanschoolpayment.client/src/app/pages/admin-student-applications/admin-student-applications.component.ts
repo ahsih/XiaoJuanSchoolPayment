@@ -990,8 +990,13 @@ export class AdminStudentApplicationsComponent implements OnInit {
         groups.get(key)!.rows.push(application);
       });
       const time = (value?: string) => (value ? new Date(value).getTime() : Number.MAX_SAFE_INTEGER);
+      // Current students first, then finished, then cancelled; each by start date.
+      const rank = (status: string) => (status === '已取消' ? 2 : status === '已完成' ? 1 : 0);
       this.groupCache = [...groups.values()]
-        .map((group) => ({ ...group, rows: [...group.rows].sort((a, b) => time(a.startDate) - time(b.startDate)) }))
+        .map((group) => ({
+          ...group,
+          rows: [...group.rows].sort((a, b) => rank(a.status) - rank(b.status) || time(a.startDate) - time(b.startDate)),
+        }))
         .sort((a, b) => b.rows.length - a.rows.length);
       this.groupSignature = signature;
     }
@@ -1000,6 +1005,19 @@ export class AdminStudentApplicationsComponent implements OnInit {
 
   private groupSignature = '';
   private groupCache: Array<{ key: string; label: string; rows: StudentApplicationDTO[] }> = [];
+
+  /** Short school name for the 明细表 (「CPILS」 rather than 「菲律宾宿务CPILS语言学校」); the full name stays in the tooltip. */
+  schoolShort(name: string | undefined): string {
+    if (!name) return '';
+    let short = this.schoolShortCache.get(name);
+    if (short === undefined) {
+      short = name.replace(/^菲律宾\s*(宿务|碧瑶|克拉克|马尼拉|薄荷岛|怡朗|伊洛伊洛|长滩岛|巴科洛德)?\s*/, '').replace(/语言学校$/, '').trim() || name;
+      this.schoolShortCache.set(name, short);
+    }
+    return short;
+  }
+
+  private readonly schoolShortCache = new Map<string, string>();
 
   trackGroup(_: number, group: { key: string }): string {
     return group.key;
