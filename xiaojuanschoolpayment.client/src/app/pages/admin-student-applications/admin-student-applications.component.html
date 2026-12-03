@@ -688,12 +688,13 @@
               <mat-hint>{{ defaultBalanceDue ? '留空 = ' + chineseDate(defaultBalanceDue) + '（尾款提醒周的周五）' : '填了课程开始日期后自动算' }}</mat-hint>
             </mat-form-field>
           </div>
-          <div class="fee-quote-file">
+          <div class="fee-quote-file" appFileDrop="page" fileDropAccept=".pdf,.png,.jpg,.jpeg,.webp" [fileDropMaxBytes]="maxUploadBytes" (filesSelected)="onQuoteFilesPicked($event)" (fileDropError)="onUploadRejected($event)">
             <span><mat-icon>request_quote</mat-icon>报价单</span>
             <small *ngIf="editingQuoteFiles.length">已上传：{{ editingQuoteFiles.join('、') }}</small>
             <small *ngIf="pendingQuoteFile">保存后上传：{{ pendingQuoteFile.name }}</small>
+            <small class="file-drop-hint">可拖到这里，或复制报价图后按 Ctrl/⌘+V 粘贴</small>
             <label class="fee-file-button">{{ pendingQuoteFile || editingQuoteFiles.length ? '换一份' : '选择报价单' }}（PDF／图片）
-              <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" (change)="onQuoteFilePicked($event)" />
+              <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" />
             </label>
           </div>
           <p class="plan-warn fee-warn" *ngIf="quoteTotal != null && itemisedFeesInQuoteCurrency">下面还有逐项登记的{{ currencyName(orderGroup.controls.quoteCurrencyCode.value || 'USD') }}费用，为了不重复计算，这次不按定金/尾款拆分。改用拆分时，请删掉下面同币种的逐项费用。</p>
@@ -932,10 +933,11 @@
           </ng-template>
           <mat-form-field appearance="outline"><mat-label>流水号／备注号（可选）</mat-label><input matInput formControlName="referenceNumber" /></mat-form-field>
           <mat-form-field appearance="outline" class="wide"><mat-label>顾问备注（可选）</mat-label><textarea matInput rows="2" formControlName="note" placeholder="例如：学生分两次支付，这是第一笔定金"></textarea></mat-form-field>
-          <label class="file-picker payment-file">
+          <label class="file-picker payment-file" appFileDrop="page" fileDropAccept=".pdf,.png,.jpg,.jpeg,.webp" [fileDropMaxBytes]="maxUploadBytes" (filesSelected)="onPaymentFilesSelected($event)" (fileDropError)="onUploadRejected($event)">
             <mat-icon>add_photo_alternate</mat-icon>
-            <span>{{ editingPaymentId ? '需要更换凭证时再选择文件' : '选择付款截图或银行回单' }}（PDF／图片，最多15MB）</span>
-            <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" (change)="onPaymentFileSelected($event)" />
+            <span>{{ editingPaymentId ? '需要更换凭证时再选择文件' : '选择付款截图或银行回单' }}（PDF／图片，最多15MB）
+              <small class="file-drop-hint">也可以把文件拖到这里，或复制截图后按 Ctrl/⌘+V 粘贴</small></span>
+            <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" />
             <strong *ngIf="selectedPaymentFile">{{ selectedPaymentFile.name }}</strong>
           </label>
           <div class="payment-form-actions">
@@ -1028,10 +1030,11 @@
           <mat-label>显示名称</mat-label>
           <input matInput formControlName="displayName" placeholder="留空则使用原文件名" />
         </mat-form-field>
-        <label class="file-picker">
+        <label class="file-picker" appFileDrop="page" fileDropAccept=".pdf,.png,.jpg,.jpeg,.docx" [fileDropMaxBytes]="maxUploadBytes" (filesSelected)="onFilesSelected($event)" (fileDropError)="onUploadRejected($event)">
           <mat-icon>upload_file</mat-icon>
-          <span>选择文件（PDF、图片或 DOCX，最多 15MB）</span>
-          <input type="file" accept=".pdf,.png,.jpg,.jpeg,.docx" (change)="onFileSelected($event)" />
+          <span>选择文件（PDF、图片或 DOCX，最多 15MB）
+            <small class="file-drop-hint">也可以把文件拖到这里，或复制截图后按 Ctrl/⌘+V 粘贴</small></span>
+          <input type="file" accept=".pdf,.png,.jpg,.jpeg,.docx" />
           <strong *ngIf="selectedFile">{{ selectedFile.name }}</strong>
         </label>
         <label class="visibility"><input type="checkbox" formControlName="isVisibleToStudent" /> 审核发布后允许学生查看</label>

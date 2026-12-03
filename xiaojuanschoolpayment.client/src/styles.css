@@ -4322,3 +4322,33 @@ app-ev-school-detail .local-fee-total small {
     grid-column: auto;
   }
 }
+
+/* Upload boxes that take a file by button, drag-and-drop or paste (components/file-drop.directive.ts). */
+.file-drop-zone {
+  transition: background-color .15s ease, box-shadow .2s ease, outline-color .15s ease;
+}
+
+.file-drop-zone.file-drop-over {
+  outline: 2px dashed #00a477;
+  outline-offset: -2px;
+  background-color: #e3f5ed !important;
+  box-shadow: 0 0 0 4px rgba(0, 164, 119, .14);
+}
+
+.file-drop-zone.file-drop-flash {
+  box-shadow: 0 0 0 3px rgba(0, 164, 119, .38);
+}
+
+.file-drop-hint {
+  display: block;
+  color: #6b7c76;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .file-drop-hint {
+    display: none;
+  }
+}

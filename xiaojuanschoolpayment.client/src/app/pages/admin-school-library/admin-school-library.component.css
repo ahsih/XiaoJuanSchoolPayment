@@ -29,6 +29,8 @@ input:focus, select:focus { outline: 2px solid #b8dfd0; border-color: #00a477; }
 .visibility label { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; color: #10233d; }
 .file-picker { position: relative; display: flex; align-items: center; gap: 8px; padding: 11px 12px; border: 1px dashed #9fc9b8; border-radius: 9px; background: #f6fbf9; color: #006b4f; cursor: pointer; }
 .file-picker input, .file-button input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.file-picker { min-height: 58px; }
+.file-picker span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .file-button { position: relative; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
@@ -67,7 +69,7 @@ input:focus, select:focus { outline: 2px solid #b8dfd0; border-color: #00a477; }
 .actions a, .actions button { padding: 6px 10px; font-size: 13px; }
 .doc-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
 .doc-tools button, .doc-tools .file-button { padding: 6px 10px; font-size: 13px; }
-.new-version { display: flex; gap: 6px; align-items: center; }
+.new-version { display: flex; gap: 6px; align-items: center; border-radius: 10px; }
 .version-note { width: 200px; padding: 6px 9px; font-size: 13px; }
 .edit-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; margin-top: 10px; padding: 12px; border-radius: 11px; background: #f6f8f9; }
 .edit-form .form-actions { grid-column: 1 / -1; }

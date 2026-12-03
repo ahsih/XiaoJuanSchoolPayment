@@ -9,6 +9,7 @@ import { EmployeeDirectoryEntryDTO } from '../../../interfaces/staff-permission.
 import { ReceivingAccountService } from '../../../services/receiving-account.service';
 import { SchoolService } from '../../../services/school.service';
 import { StaffPermissionService } from '../../../services/staff-permission.service';
+import { FileDropDirective } from '../../components/file-drop.directive';
 
 interface ImportChoice {
   text: string;
@@ -35,7 +36,7 @@ interface ImportPreview {
 @Component({
   selector: 'app-admin-finance-import',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink],
+  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, FileDropDirective],
   templateUrl: './admin-finance-import.component.html',
   styleUrls: ['../admin-finance.css', './admin-finance-import.component.css'],
 })
@@ -66,8 +67,10 @@ export class AdminFinanceImportComponent implements OnInit {
     return this.preview?.schools.filter((school) => !school.choice).length ?? 0;
   }
 
-  onFile(event: Event): void {
-    this.file = (event.target as HTMLInputElement).files?.[0] ?? null;
+  /** The file button, drag-and-drop and paste arrive here after the .xlsx check (FileDropDirective). */
+  onFiles(files: File[]): void {
+    if (!files[0]) return;
+    this.file = files[0];
     this.confirming = false;
     this.preview = null;
     this.result = null;
