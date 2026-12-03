@@ -173,7 +173,14 @@
             </select>
             <ng-template #freeAccount><input [(ngModel)]="paymentDraft.receivingAccount" maxlength="150" /></ng-template>
           </label>
-          <label class="span2">付款截图<input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" (change)="onFile($event)" /></label>
+          <label class="span2">付款截图
+            <span class="drop-file" appFileDrop="page" fileDropAccept=".png,.jpg,.jpeg,.webp,.pdf" [fileDropMaxBytes]="maxPaymentBytes" (filesSelected)="onFiles($event)" (fileDropError)="paymentError = $event">
+              <mat-icon>add_photo_alternate</mat-icon>
+              <span>{{ paymentFile ? paymentFile.name : '选择付款截图或回单（图片或 PDF，最多 15MB）' }}
+                <small class="file-drop-hint">也可以拖到这里，或复制截图后按 Ctrl/⌘+V 粘贴</small></span>
+              <input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" />
+            </span>
+          </label>
           <label class="wide">备注<input [(ngModel)]="paymentDraft.note" maxlength="500" /></label>
           <p class="save-error wide" *ngIf="paymentError" role="alert">{{ paymentError }}</p>
           <div class="wide"><button type="button" class="primary" [disabled]="paymentBusy" (click)="submitPayment()">{{ paymentBusy ? '正在提交…' : '提交给管理确认' }}</button></div>

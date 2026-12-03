@@ -4,6 +4,7 @@ import { Component, Input, OnChanges, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { LIBRARY_ACCEPT, libraryErrorText, libraryFileSize } from '../../services/school-library.service';
+import { FileDropDirective } from './file-drop.directive';
 
 interface SchoolInvoiceFileDTO {
   id: string;
@@ -22,9 +23,9 @@ interface SchoolInvoiceFileDTO {
 @Component({
   selector: 'app-school-invoice-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule],
+  imports: [CommonModule, FormsModule, MatIconModule, FileDropDirective],
   template: `
-    <section class="si" *ngIf="allowed">
+    <section class="si" *ngIf="allowed" appFileDrop="self" [fileDropAccept]="accept" [fileDropMaxBytes]="maxBytes" [fileDropDisabled]="busy" (filesSelected)="upload($event)" (fileDropError)="error = $event">
       <h3><mat-icon>receipt</mat-icon>中介发票 <small>学校开给我们的发票；只有本单主顾问和管理能看，助理顾问和学生看不到</small></h3>
       <ul class="si-list" *ngIf="files.length; else none">
         <li *ngFor="let file of files">
@@ -37,8 +38,9 @@ interface SchoolInvoiceFileDTO {
       <div class="si-upload">
         <input [(ngModel)]="note" maxlength="300" placeholder="说明（可选），例如：学校 12 月账单" aria-label="发票说明" />
         <label class="si-file"><mat-icon>upload_file</mat-icon>上传发票（PDF、图片、Word、Excel，最多 15MB）
-          <input type="file" [accept]="accept" (change)="upload($event)" [disabled]="busy" />
+          <input type="file" [accept]="accept" [disabled]="busy" />
         </label>
+        <small class="file-drop-hint">也可以把发票拖到本栏，或点本栏后按 Ctrl/⌘+V 粘贴</small>
       </div>
       <p class="si-error" *ngIf="error" role="alert">{{ error }}</p>
     </section>
@@ -60,6 +62,7 @@ interface SchoolInvoiceFileDTO {
     .si-upload { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .si-upload input:not([type=file]) { flex: 1 1 220px; min-width: 0; padding: 7px 10px; border: 1px solid #d8e0e4; border-radius: 8px; font: inherit; font-size: 13px; }
     .si-hint { margin: 0 0 10px; color: #697782; font-size: 13px; }
+    .si-upload .file-drop-hint { flex-basis: 100%; }
     .si-error { color: #b42318; font-size: 13px; }
     @media (max-width: 640px) { .si-list li { grid-template-columns: minmax(0, 1fr) auto; } .si-file { white-space: normal; } }
   `],
@@ -70,6 +73,7 @@ export class SchoolInvoicePanelComponent implements OnChanges {
   @Input({ required: true }) applicationId!: string;
 
   readonly accept = LIBRARY_ACCEPT;
+  readonly maxBytes = 15 * 1024 * 1024;
   readonly size = libraryFileSize;
   allowed = false;
   files: SchoolInvoiceFileDTO[] = [];
@@ -94,15 +98,10 @@ export class SchoolInvoicePanelComponent implements OnChanges {
     });
   }
 
-  upload(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-    if (file.size > 15 * 1024 * 1024) {
-      this.error = '文件不能超过 15MB。';
-      return;
-    }
+  /** The file button, drag-and-drop and paste arrive here after the type and 15MB checks (FileDropDirective). */
+  upload(files: File[]): void {
+    const file = files[0];
+    if (!file || this.busy) return;
     const form = new FormData();
     form.append('note', this.note.trim());
     form.append('file', file, file.name);

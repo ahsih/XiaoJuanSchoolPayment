@@ -70,6 +70,7 @@ import {
   weeksForCourse,
   weeksWarning,
 } from './order-plan-library';
+import { FileDropDirective } from '../../components/file-drop.directive';
 
 @Component({
   selector: 'app-admin-student-applications',
@@ -91,6 +92,7 @@ import {
     StudentServicePanelComponent,
     SchoolInvoicePanelComponent,
     SearchSelectComponent,
+    FileDropDirective,
   ],
   templateUrl: './admin-student-applications.component.html',
   styleUrls: ['./admin-student-applications.component.css', './admin-student-extras.css'],
@@ -100,6 +102,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
   readonly statuses = STUDENT_APPLICATION_STATUSES;
   readonly visaStatuses = STUDENT_VISA_STATUSES;
   readonly enrollmentTypes: StudentEnrollmentType[] = ['单人报名', '亲子家庭', '多人同行'];
+  /** 报价单、付款凭证和学生文件都限 15MB（按钮、拖入、粘贴同一检查）。 */
+  readonly maxUploadBytes = 15 * 1024 * 1024;
   readonly paymentTypes = ['定金', '学费/住宿费', '尾款', '签证费', '服务费', '其他'];
   readonly paymentMethods = ['微信支付', '支付宝', '银行转账', '对公账户', '现金', '其他'];
   readonly paymentCurrencies = ['CNY', 'USD', 'PHP', 'EUR', 'GBP', 'MYR'];
@@ -866,16 +870,16 @@ export class AdminStudentApplicationsComponent implements OnInit {
     return total != null && (Number(this.applicationForm.controls.feePlan.controls.deposit.value) || 0) > total;
   }
 
-  onQuoteFilePicked(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0] ?? null;
-    input.value = '';
-    if (file && file.size > 15 * 1024 * 1024) {
-      this.notify('报价单不能超过 15MB。');
-      return;
-    }
+  onQuoteFilesPicked(files: File[]): void {
+    const file = files[0];
+    if (!file) return;
     this.pendingQuoteFile = file;
-    if (file) this.applicationForm.markAsDirty();
+    this.applicationForm.markAsDirty();
+  }
+
+  /** Type or size errors from the file button, drag-and-drop or paste (FileDropDirective). */
+  onUploadRejected(message: string): void {
+    this.notify(message);
   }
 
   /** Loading an order: 定金 / 尾款 / 全款 in the quote's currency fill the split, every other fee item stays in the list. */
@@ -1869,8 +1873,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.paymentBusyId = null;
   }
 
-  onPaymentFileSelected(event: Event): void {
-    this.selectedPaymentFile = (event.target as HTMLInputElement).files?.[0] ?? null;
+  onPaymentFilesSelected(files: File[]): void {
+    if (files[0]) this.selectedPaymentFile = files[0];
   }
 
   submitPayment(): void {
@@ -2008,8 +2012,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
       .join(' / ') || '暂无';
   }
 
-  onFileSelected(event: Event): void {
-    this.selectedFile = (event.target as HTMLInputElement).files?.[0] ?? null;
+  onFilesSelected(files: File[]): void {
+    if (files[0]) this.selectedFile = files[0];
   }
 
   uploadDocument(): void {

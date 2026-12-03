@@ -1412,6 +1412,12 @@ dd {
   cursor: pointer;
 }
 
+.file-picker > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
 .file-picker input {
   width: 1px;
   height: 1px;

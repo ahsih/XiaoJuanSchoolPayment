@@ -56,10 +56,11 @@
         <input matInput formControlName="caption" [placeholder]="mediaType === 'video' ? '例如：CIA 校园参观' : '例如：校园泳池与主楼'" />
       </mat-form-field>
 
-      <label class="file-picker">
+      <label class="file-picker" appFileDrop="page" [fileDropAccept]="acceptedFileTypes" [fileDropMaxBytes]="maxFileBytes" (filesSelected)="onFilesSelected($event)" (fileDropError)="onFileRejected($event)">
         <span><mat-icon>upload_file</mat-icon>选择{{ mediaType === 'video' ? '视频' : '照片' }}文件</span>
         <small>{{ selectedFile?.name || fileHelp }}</small>
-        <input #fileInput type="file" [accept]="acceptedFileTypes" (change)="onFileSelected($event)" />
+        <small class="file-drop-hint">也可以拖到这里，或复制{{ mediaType === 'video' ? '文件' : '图片' }}后按 Ctrl/⌘+V 粘贴</small>
+        <input #fileInput type="file" [accept]="acceptedFileTypes" />
       </label>
 
       <mat-form-field appearance="outline">

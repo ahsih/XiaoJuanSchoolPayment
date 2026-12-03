@@ -20,6 +20,8 @@ interface PhotoCategoryOption {
   label: string;
 }
 
+import { FileDropDirective } from '../../components/file-drop.directive';
+
 @Component({
   selector: 'app-admin-school-photos',
   standalone: true,
@@ -32,6 +34,7 @@ interface PhotoCategoryOption {
     MatInputModule,
     MatSelectModule,
     MatIconModule,
+    FileDropDirective,
   ],
   templateUrl: './admin-school-photos.component.html',
   styleUrl: './admin-school-photos.component.css',
@@ -67,6 +70,10 @@ export class AdminSchoolPhotosComponent implements OnInit, OnChanges {
     return this.mediaType === 'image'
       ? 'image/jpeg,image/png,image/webp,image/gif'
       : 'video/mp4,video/webm,video/quicktime,video/x-m4v';
+  }
+
+  get maxFileBytes(): number {
+    return this.mediaType === 'video' ? 500 * 1024 * 1024 : 10 * 1024 * 1024;
   }
 
   get fileHelp(): string {
@@ -151,24 +158,14 @@ export class AdminSchoolPhotosComponent implements OnInit, OnChanges {
     return media.contentType?.toLowerCase().startsWith('video/') ?? false;
   }
 
-  onFileSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) {
-      this.selectedFile = undefined;
-      return;
-    }
+  /** The file button, drag-and-drop and paste all arrive here after the type and size checks (acceptedFileTypes, maxFileBytes). */
+  onFilesSelected(files: File[]): void {
+    this.selectedFile = files[0] ?? this.selectedFile;
+  }
 
-    const expectsVideo = this.mediaType === 'video';
-    const validKind = expectsVideo ? file.type.startsWith('video/') : file.type.startsWith('image/');
-    const maxBytes = expectsVideo ? 500 * 1024 * 1024 : 10 * 1024 * 1024;
-    if (!validKind || file.size > maxBytes) {
-      this.selectedFile = undefined;
-      input.value = '';
-      this.snackBar.open(expectsVideo ? '请选择不超过 500MB 的视频文件' : '请选择不超过 10MB 的照片文件', '关闭', { duration: 3500 });
-      return;
-    }
-    this.selectedFile = file;
+  onFileRejected(message: string): void {
+    this.selectedFile = undefined;
+    this.snackBar.open(message, '关闭', { duration: 3500 });
   }
 
   async submit(): Promise<void> {

@@ -41,3 +41,9 @@ button:disabled { opacity: .5; cursor: default; }
 }
 td.out { color: #b42318; }
 .toolbar label { white-space: nowrap; }
+
+/* File box that takes a file by button, drag-and-drop or paste (FileDropDirective). */
+.drop-file { position: relative; display: flex; flex: 1 1 320px; align-items: center; gap: 8px; min-width: 0; min-height: 50px; padding: 8px 12px; border: 1px dashed #9fc9b8; border-radius: 9px; background: #f6fbf9; color: #006b4f; font-size: 13px; font-weight: 700; cursor: pointer; box-sizing: border-box; }
+.drop-file > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.drop-file mat-icon { flex: none; width: 20px; height: 20px; font-size: 20px; }
+.drop-file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }

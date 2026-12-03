@@ -22,6 +22,7 @@ Each school has a fixed library of files (规章制度, 新生手册, 假期表,
 - (Superseded by the owner-only rule above: only the owner switches files into or out of 仅内部.)
 - Only 管理 and the owner delete a file from the library (`ArchivedAt`; history and stored files are kept) (confirmed). An uploader may withdraw a version that was never approved; a document left with no version is removed.
 - One waiting version per document: a new version can be uploaded only after the waiting one is approved, returned or withdrawn. Returning needs a reason.
+- Adding a file (2026-12-03): the 上传资料 form takes a file by button, drag-and-drop or paste anywhere on the page while the form is open; a pasted screenshot is named `截图-日期-时间.png`. 上传新版本 uploads at once, so it takes a drop on its button or a paste while its 新版本说明 box has focus. Same types and 30MB limit for all three (`appFileDrop`, see AGENTS.md).
 - 合同已签 can be taken back only by 管理 or the owner, with a reason (confirmed). A cancelled order (已取消) shows no automatic files and cannot be confirmed; files added by hand stay until removed.
 - The order panel warns, but does not block, when the order has no confirmed payment yet.
 - Campus: an order has an optional `Campus` (set in its 学校资料 panel, choosing from the campuses used in that school's library). A file without a campus goes to every 合同已签 order of the school; a file with a campus only to orders with the same campus. An order without a campus gets only school-wide files.

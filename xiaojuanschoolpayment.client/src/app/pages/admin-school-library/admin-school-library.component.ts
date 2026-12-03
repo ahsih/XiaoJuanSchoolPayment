@@ -7,6 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { Observable } from 'rxjs';
 import { SchoolDTO } from '../../../interfaces/school.dto';
 import { SchoolService } from '../../../services/school.service';
+import { FileDropDirective } from '../../components/file-drop.directive';
 import {
   LIBRARY_ACCEPT,
   LIBRARY_CATEGORIES,
@@ -44,7 +45,7 @@ interface EditDraft extends SchoolLibraryFields {
 @Component({
   selector: 'app-admin-school-library',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule],
+  imports: [CommonModule, FormsModule, MatIconModule, FileDropDirective],
   templateUrl: './admin-school-library.component.html',
   styleUrl: './admin-school-library.component.css',
 })
@@ -58,6 +59,7 @@ export class AdminSchoolLibraryComponent implements OnInit {
 
   readonly categories = LIBRARY_CATEGORIES;
   readonly accept = LIBRARY_ACCEPT;
+  readonly maxBytes = LIBRARY_MAX_BYTES;
   readonly fileSize = libraryFileSize;
 
   schools: SchoolDTO[] = [];
@@ -142,8 +144,13 @@ export class AdminSchoolLibraryComponent implements OnInit {
     if (this.showUpload && this.schoolFilter && !this.upload.schoolId) this.upload.schoolId = this.schoolFilter;
   }
 
-  onUploadFile(event: Event): void {
-    this.uploadFile = this.pickFile(event);
+  /** The file button, drag-and-drop and paste all arrive here after the shared type and size checks. */
+  onUploadFiles(files: File[]): void {
+    this.uploadFile = files[0] ?? this.uploadFile;
+  }
+
+  onFileError(message: string): void {
+    this.show('error', message);
   }
 
   submitUpload(): void {
@@ -177,9 +184,9 @@ export class AdminSchoolLibraryComponent implements OnInit {
     });
   }
 
-  uploadVersion(doc: SchoolLibraryDocumentDTO, event: Event): void {
-    const file = this.pickFile(event);
-    if (!file) return;
+  uploadVersion(doc: SchoolLibraryDocumentDTO, files: File[]): void {
+    const file = files[0];
+    if (!file || this.busy) return;
     this.busy = true;
     this.library.uploadVersion(doc.id, (this.versionNotes[doc.id] ?? '').trim(), file).subscribe({
       next: updated => {
@@ -371,17 +378,6 @@ export class AdminSchoolLibraryComponent implements OnInit {
 
   private replace(updated: SchoolLibraryDocumentDTO): void {
     this.documents = this.documents.map(doc => doc.id === updated.id ? updated : doc);
-  }
-
-  private pickFile(event: Event): File | null {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0] ?? null;
-    input.value = '';
-    if (file && file.size > LIBRARY_MAX_BYTES) {
-      this.show('error', '文件不能超过 30MB，请压缩后再上传。');
-      return null;
-    }
-    return file;
   }
 
   private run<T>(call: Observable<T>, done: (value: T) => void, fallback: string): void {

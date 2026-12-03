@@ -222,6 +222,7 @@ Keep `/admin` under `RoleGuard`, use the narrowest server role set required by t
 
 ## Conventions and safe-edit rules
 
+- File uploads (user request 2026-12-03): every file or image field takes a file three ways, the 选择文件 button, drag-and-drop and paste (Ctrl/⌘+V), through the shared `appFileDrop` directive (`components/file-drop.directive.ts`). Put it on the visible upload box around the `<input type="file">`, give it the same `accept` and size limit, and take files from `(filesSelected)` and errors from `(fileDropError)` instead of the input's own `(change)`. Paste mode `page` suits the one upload box of a form or dialog; boxes that upload at once (发票, 上传新版本) use `self`.
 - A `<select>` whose options come from a method or getter that builds new objects (for example `optionGroups()` in `school-quote-plan.component`) needs `trackBy`, or Angular rebuilds every `<option>` on the next check and desktop browsers, including PC WeChat, close the open list at once (colleague report 2026-11-25; phones were unaffected).
 - Quote-image export and layout conventions: `docs/agents/quote-images.md`.
 - SEO tags, JSON-LD, `llms.txt` and build-time prerendering: `docs/agents/seo-and-brand.md`. Pages listed in `prerender-routes.txt` / `prerender-school-routes.txt` must not touch `window`, `localStorage`, `navigator` or `document` during their first render. Never remove the `baidu-site-verification` meta tag.
