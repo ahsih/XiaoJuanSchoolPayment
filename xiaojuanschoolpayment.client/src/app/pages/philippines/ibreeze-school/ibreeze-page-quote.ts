@@ -1,5 +1,5 @@
 // I.BREEZE on the shared Philippine school quote and plan comparison. I.BREEZE's own prices (by registration
-// date), November and Christmas offers, the 思达启航 5%, summer surcharge, minor fee and local fees stay in
+// date), monthly room and Christmas offers, the 思达启航 5%, summer surcharge, minor fee and local fees stay in
 // IbreezeStudentQuote; this file only presents one student the way the template's PhSchoolQuote and
 // PhPlanComparison read it. Keep it free of Angular, DOM and storage access (mini-program-ready).
 import { SCHOOL_VISA_OPTIONS, SchoolLocalFee, SchoolPaymentLine } from '../../../components/school-group-quote';
@@ -32,15 +32,16 @@ export const IBREEZE_COMPARE_COURSE_GROUPS = [
 /** 2027 summer: the off-campus condo takes only family students (IbreezeStudentQuote.quoteError). */
 const CONDO_FAMILY_SUMMER = { start: '2027-06-27', end: '2027-08-14' };
 
-type MinorBand = '16-17' | 'under-16';
+type MinorBand = '15-17' | 'under-15';
 
 const AGE_BAND_OPTIONS: ReadonlyArray<{ value: MinorBand; label: string }> = [
-  { value: '16-17', label: '16–17岁' },
-  { value: 'under-16', label: '5–15岁' },
+  { value: '15-17', label: '15–17岁' },
+  { value: 'under-15', label: '5–14岁' },
 ];
+/** Only a minor who comes without parents pays the 青少年管理费 (user decision 2026-12-02). */
 const GUARDIAN_OPTIONS = [
-  { value: false, label: '有父母陪同' },
-  { value: true, label: '单独就读（监护管理费100美元／4周）' },
+  { value: false, label: '有父母陪同（不收青少年管理费）' },
+  { value: true, label: '单独就读（青少年管理费25美元／周）' },
 ] as const;
 const FAMILY_OPTIONS = [
   { value: false, label: '否' },
@@ -106,7 +107,7 @@ export class IbreezePageStudent implements PhPageStudent {
   readonly visaOptions = SCHOOL_VISA_OPTIONS;
   readonly quote: IbreezeStudentQuote;
   /** Remembered while the student is an adult, so switching back to minor keeps the chosen age band. */
-  private minorBand: MinorBand = '16-17';
+  private minorBand: MinorBand = '15-17';
   /** The minor's age band, the minor fee and summer family travel, shown under 学生情况. */
   readonly extraChoices: readonly PhExtraChoice[];
   /** I.BREEZE's course-length rules (IELTS Starter 3–8 weeks, IELTS Target 4+, Business 4 at most) come through quoteError. */
@@ -120,9 +121,9 @@ export class IbreezePageStudent implements PhPageStudent {
       options: AGE_BAND_OPTIONS,
       get visible() { return student.quote.isMinor; },
       get note() {
-        return student.minorBand === 'under-16'
-          ? '未满16岁须读青少年英语课程，可与家长同行，家长选成人课程。'
-          : '16–17岁可选其他课程，课程费按青少年英语计算。';
+        return student.minorBand === 'under-15'
+          ? '5–14岁须读青少年英语课程，可与家长同行，家长选成人课程。'
+          : '15–17岁可选所有常规课程，课程费按所选课程计算。';
       },
       get value() { return student.minorBand; },
       set value(band: MinorBand) {
@@ -134,7 +135,7 @@ export class IbreezePageStudent implements PhPageStudent {
       label: '父母是否陪同',
       options: GUARDIAN_OPTIONS,
       get visible() { return student.quote.isMinor; },
-      get note() { return student.quote.minorWithoutParent ? '监护管理费含免费机场接送和每4周一次跳岛游。' : ''; },
+      get note() { return student.quote.minorWithoutParent ? '青少年管理费按就读周数计算，含机场接机和每4周一次跳岛游。' : ''; },
       get value() { return student.quote.minorWithoutParent; },
       set value(selected: boolean) { student.quote.minorWithoutParent = selected; },
     };
@@ -172,7 +173,7 @@ export class IbreezePageStudent implements PhPageStudent {
   }
 
   get minorNote(): string {
-    return '未满18岁（国际年龄）按青少年英语课程收费；没有父母陪同的未成年学生另收监护管理费100美元／4周。';
+    return '未满18岁（国际年龄）：15岁起可选所有常规课程，课程费按所选课程计算；没有父母陪同的另收青少年管理费25美元／周，按就读周数计算，有父母陪同不收。';
   }
 
   /** I.BREEZE's prices depend on the registration date (2027 prices from 2027/01/01) and its offers on both dates. */
@@ -200,12 +201,12 @@ export class IbreezePageStudent implements PhPageStudent {
     const quote = this.quote;
     const percent = Math.round((1 - quote.sidaDiscountRate) * 100);
     return [
-      { label: '11月住宿优惠', key: quote.eligibleNovemberRuleIds[0] ?? 'november-twin', amount: quote.novemberPromotionDiscount, note: quote.novemberQuoteNote },
+      ...quote.roomOffers.map(({ rule, amount }) => ({ label: rule.name, key: rule.id, amount, note: rule.description })),
       { label: '圣诞特别优惠', key: 'christmas-2026', amount: quote.christmasPromotionDiscount, note: quote.christmasPromotionText },
       { label: '9月住宿优惠', key: 'september-twin', amount: quote.septemberPromotionDiscount, note: quote.septemberPromotionText },
       {
         label: '思达启航折扣', key: 'sida-discount', amount: quote.sidaDiscountAmount,
-        note: `官方课程费和住宿费合计优惠${percent}%；注册费、暑期附加费、监护管理费和到校学杂费不参与。`,
+        note: `官方课程费和住宿费合计优惠${percent}%；注册费、暑期附加费、青少年管理费和到校学杂费不参与。`,
       },
     ].filter(item => item.amount > 0);
   }
@@ -224,8 +225,8 @@ export class IbreezePageStudent implements PhPageStudent {
         note: `${quote.formatUsd(quote.seasonalFeePerWeek)}美元／周，本次${quote.peakSeasonWeeks}周；同一周课程与住宿只计一次，不参与优惠。`,
       }] : []),
       ...(quote.minorManagementFee ? [{
-        icon: '监', label: '监护管理费', value: quote.minorManagementFee,
-        note: `100美元／4周；${quote.guardianNote}`,
+        icon: '青', label: '青少年管理费', value: quote.minorManagementFee,
+        note: `${quote.minorManagementFeeRateText}；${quote.guardianNote}`,
       }] : []),
       ...this.discounts.map(item => ({ icon: '惠', label: item.label, value: -item.amount, note: item.note, promotionKey: item.key })),
     ];
@@ -261,8 +262,8 @@ function ibreezeOptionalFees(students: readonly IbreezePageStudent[], quote: PhS
       amount: allIncluded ? '已含' : `周日${quote.formatUsd(sunday)}美元／周六${quote.formatUsd(saturday)}美元`,
       cnyAmount: allIncluded ? '' : `约人民币 ${usdCny(sunday)}／${usdCny(saturday)} 元`,
       note: allIncluded
-        ? '已含在监护管理费中，不重复收费。'
-        : `可选，也可自行前往；不计入学杂费合计${withGuardian ? '；单独就读的未成年学生已含在监护管理费中' : ''}${students.length > 1 ? '；多人同行按车辆安排确认，不按人数相加' : ''}。`,
+        ? '已含在青少年管理费中，不重复收费。'
+        : `可选，也可自行前往；不计入学杂费合计${withGuardian ? '；单独就读的未成年学生已含在青少年管理费中' : ''}${students.length > 1 ? '；多人同行按车辆安排确认，不按人数相加' : ''}。`,
     },
     {
       label: '房间押金（可退参考）',

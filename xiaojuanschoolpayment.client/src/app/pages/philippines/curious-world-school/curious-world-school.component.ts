@@ -6,9 +6,23 @@ import { Component, CUSTOM_ELEMENTS_SCHEMA , inject} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterModule } from '@angular/router';
+import {
+  CWA_FOUR_WEEK_FEES,
+  CWA_MAX_WEEKS,
+  CWA_REGISTRATION_FEE,
+  CWA_SUMMER_SURCHARGE_PER_WEEK,
+  CWA_SUMMER_SURCHARGE_RANGE,
+  CwaCourseId,
+  CwaLocalFeeLine,
+  CwaRoomId,
+  CwaVisaType,
+  cwaLocalFeeKnownTotal,
+  cwaLocalFeeLines,
+  cwaPackageFee,
+  cwaWorkcationAllowed,
+} from './cwa-2027-pricing';
 
 type GalleryCategory = '全部' | '校园' | '教室' | '住宿' | '餐厅' | '设施';
-type WeekOption = 1 | 2 | 3 | 4 | 8 | 12;
 
 interface QuickInfo {
   icon: string;
@@ -41,18 +55,17 @@ interface FitItem {
 }
 
 interface RoomOption {
-  id: string;
+  id: CwaRoomId;
   name: string;
   note: string;
 }
 
 interface CourseOption {
-  id: string;
+  id: CwaCourseId;
   name: string;
   type: string;
   lessons: string;
   suitable: string;
-  fourWeekFees: Record<string, number>;
 }
 
 interface ScheduleItem {
@@ -116,15 +129,23 @@ export class CuriousWorldSchoolComponent {
   ];
   selectedGalleryCategory: GalleryCategory = '全部';
 
-  readonly registrationFee = 150;
+  readonly registrationFee = CWA_REGISTRATION_FEE;
   usdToCny = Number.NaN;
   phpPerCny = Number.NaN;
-  readonly weekOptions: WeekOption[] = [1, 2, 3, 4, 8, 12];
+  readonly weekOptions: number[] = Array.from({ length: CWA_MAX_WEEKS }, (_, index) => index + 1);
+  readonly visaOptions: Array<{ value: CwaVisaType; label: string }> = [
+    { value: 'tourist30', label: '30天旅游签证' },
+    { value: 'tourist59', label: '59天旅游签证' },
+  ];
+  readonly summerSurchargeRule = `2027/07/04–08/28 · ${CWA_SUMMER_SURCHARGE_PER_WEEK} 美元／周`;
+  readonly heroQuoteUsd =
+    CWA_REGISTRATION_FEE + cwaPackageFee(CWA_FOUR_WEEK_FEES['esl-standard'].quad, 4);
 
-  selectedCourseId = 'esl-standard';
-  selectedRoomId = 'quad';
-  selectedWeeks: WeekOption = 4;
-  selectedStartDate = '2026-09-07';
+  selectedCourseId: CwaCourseId = 'esl-standard';
+  selectedRoomId: CwaRoomId = 'quad';
+  selectedWeeks = 4;
+  selectedVisa: CwaVisaType = 'tourist30';
+  selectedStartDate = '2027-01-03';
   quoteCalculated = false;
 
   readonly quickInfo: QuickInfo[] = [
@@ -138,7 +159,7 @@ export class CuriousWorldSchoolComponent {
       icon: 'record_voice_over',
       label: '课程重点',
       value: 'ESL / TEST / Business / Working Holiday',
-      note: '课程覆盖ESL标准、密集、超密集，以及IELTS/TOEFL/TOEIC/英检/商务方向',
+      note: '课程覆盖ESL标准、密集、超密集，以及IELTS/TOEFL/TOEIC、商务和打工度假方向',
     },
     {
       icon: 'hotel',
@@ -155,8 +176,8 @@ export class CuriousWorldSchoolComponent {
     {
       icon: 'restaurant',
       label: '餐食',
-      value: '平日3餐 / 周末节假日早餐为主',
-      note: '2026套餐含学费、宿舍与餐食，餐食安排需按当期确认',
+      value: '每日三餐（周一至周日）',
+      note: '2027年套餐价含课程、住宿和每日三餐，菜单以学校实际安排为准',
     },
     {
       icon: 'self_improvement',
@@ -219,7 +240,7 @@ export class CuriousWorldSchoolComponent {
     { label: '周边', value: 'SM City Cebu步行约7-9分钟，市区生活便利' },
     { label: '学校定位', value: '日系运营、宿务市区半斯巴达、高性价比、出发前学习规划' },
     { label: '主要课程', value: 'ESL、TEST、Business English、Working Holiday准备、Workcation Light' },
-    { label: '房型', value: '2026费用按1人房、2人房、3人房、4人房计算' },
+    { label: '房型', value: '2027年费用按1人房、2人房、3人房、4人房计算' },
   ];
 
   readonly highlights: Highlight[] = [
@@ -243,7 +264,7 @@ export class CuriousWorldSchoolComponent {
   readonly suitableFor: FitItem[] = [
     {
       title: '英语初学者或基础重建',
-      text: 'ESL Standard从4节一对一+2节小组开始，适合想系统补听说读写基础的人。',
+      text: 'ESL Standard每天4节一对一+2节小组课，适合想系统补听说读写基础的人。',
     },
     {
       title: '短期想提高一对一密度',
@@ -251,11 +272,11 @@ export class CuriousWorldSchoolComponent {
     },
     {
       title: '考试/商务/打工度假准备',
-      text: 'TEST课程覆盖IELTS、TOEFL、TOEIC、英检和Business方向，可作为下一阶段出国前衔接。',
+      text: 'TEST课程覆盖IELTS、TOEFL、TOEIC，商务和打工度假课程与TEST同价，可作为下一阶段出国前衔接。',
     },
     {
       title: '想住市区且预算可控',
-      text: 'Mabolo位置和2026价格水平让它适合和3D、CELLA、I.BREEZE等市区学校一起比较。',
+      text: 'Mabolo位置和2027年价格水平让它适合和3D、CELLA、I.BREEZE等市区学校一起比较。',
     },
   ];
 
@@ -269,13 +290,13 @@ export class CuriousWorldSchoolComponent {
       text: '管理风格偏半斯巴达和自习支持，强制管理需求可比较CG斯巴达校区、EV、SMEAG。',
     },
     {
-      title: '周末餐食/活动必须固定',
-      text: '餐食和活动安排可能按档期调整，正式报名要逐项确认。',
+      title: '周末活动必须固定',
+      text: '周末和校外活动按学校当期安排，可能调整或不成团，正式报名前可向顾问确认。',
     },
   ];
 
   readonly roomOptions: RoomOption[] = [
-    { id: 'quad', name: '4人房', note: '2026价格最低的常规房型，适合控制预算。' },
+    { id: 'quad', name: '4人房', note: '价格最低的房型，适合控制预算。' },
     { id: 'triple', name: '3人房', note: '预算和居住舒适度折中，需按性别查空房。' },
     { id: 'twin', name: '2人房', note: '适合想要更安静、但不一定住单人房的学生。' },
     { id: 'single', name: '1人房', note: '隐私更好，热门档期通常最需要提前确认。' },
@@ -286,84 +307,83 @@ export class CuriousWorldSchoolComponent {
       id: 'esl-standard',
       name: 'ESL Standard',
       type: '一般英语',
-      lessons: '1:1四节 + 小组两节',
+      lessons: '每天一对一4节 + 小组课2节 + 选修小组课1节',
       suitable: '适合第一次游学、基础重建和想平衡学习与复习时间的学生。',
-      fourWeekFees: { single: 2000, twin: 1600, triple: 1500, quad: 1400 },
     },
     {
       id: 'esl-intensive',
       name: 'ESL Intensive',
       type: '口语强化',
-      lessons: '1:1六节 + 小组一节',
-      suitable: '适合想提高一对一比例、集中补弱项和短期进步更明显的学生。',
-      fourWeekFees: { single: 2200, twin: 1800, triple: 1700, quad: 1600 },
+      lessons: '每天一对一6节 + 小组课1节 + 选修小组课1节',
+      suitable: '适合想提高一对一比例、集中补弱项的学生。',
     },
     {
       id: 'esl-super-intensive',
       name: 'ESL Super Intensive',
       type: '高密度一对一',
-      lessons: '1:1七节',
-      suitable: '适合需要大量输出、希望课程都以个人弱点为核心安排的学生。',
-      fourWeekFees: { single: 2300, twin: 1900, triple: 1800, quad: 1700 },
+      lessons: '每天一对一7节 + 选修小组课1节',
+      suitable: '适合需要大量输出、希望课程以一对一为主的学生。',
     },
     {
       id: 'test-standard',
       name: 'TEST Standard',
       type: '考试 / 商务',
-      lessons: '1:1四节 + 小组两节',
-      suitable: '适合IELTS、TOEFL、TOEIC、英检、商务或工作假期基础准备。',
-      fourWeekFees: { single: 2100, twin: 1700, triple: 1600, quad: 1500 },
+      lessons: '每天一对一4节 + 小组课2节 + 选修小组课1节',
+      suitable: '适合IELTS、TOEFL、TOEIC基础准备；商务和打工度假课程与TEST同价。',
     },
     {
       id: 'test-intensive',
       name: 'TEST Intensive',
       type: '考试强化',
-      lessons: '1:1六节 + 小组一节',
-      suitable: '适合有明确分数目标，需要更高练习量和个人反馈的学生。',
-      fourWeekFees: { single: 2300, twin: 1900, triple: 1800, quad: 1700 },
+      lessons: '每天一对一6节 + 小组课1节 + 选修小组课1节',
+      suitable: '适合有明确考试目标、需要更高练习量和个人反馈的学生。',
     },
     {
       id: 'test-super-intensive',
       name: 'TEST Super Intensive',
       type: '考试高密度',
-      lessons: '1:1七节',
-      suitable: '适合短期冲刺或希望全部课程围绕考试/商务目标定制的学生。',
-      fourWeekFees: { single: 2400, twin: 2000, triple: 1900, quad: 1800 },
+      lessons: '每天一对一7节 + 选修小组课1节',
+      suitable: '适合短期冲刺、希望课程以一对一为主的考试或商务学生。',
     },
     {
       id: 'workcation',
       name: 'Workcation Light',
       type: '淡季轻量',
-      lessons: '1:1三节',
-      suitable: '4-6月、9-1月淡季限定，适合边远程工作边学习。',
-      fourWeekFees: { single: 900, twin: 800, triple: 700, quad: 600 },
+      lessons: '每天一对一3节',
+      suitable: '一般英语轻量课程，仅限淡季（4–6月、9–1月），适合边远程工作边学习。',
     },
   ];
 
   readonly specialFees: SpecialCourseFee[] = [
     {
-      label: '周末加课',
-      lessons: '1日5节 x 2日',
-      four: 'JPY 12,000 / 周参考',
-      note: '可选项目，是否开放需按当期确认。',
-    },
-    {
-      label: '追加一对一',
-      lessons: '1日1节 x 1周',
-      four: 'JPY 6,000 / 周参考',
-      note: '可追加，老师空位和课程安排需确认。',
-    },
-    {
       label: 'Workcation Light',
-      lessons: '1:1三节',
-      four: 'USD 600 / 4周起',
-      note: '淡季限定路线，不适合所有入学日期。',
+      lessons: '每天一对一3节',
+      four: '1,200 美元起／4周',
+      note: '一般英语轻量课程，仅限淡季（4–6月、9–1月）；含住宿和三餐，按房型计价。',
     },
     {
-      label: 'TEST方向',
-      lessons: 'IELTS / TOEFL / TOEIC / 英检 / Business',
-      four: 'USD 1,500 / 4周起',
-      note: '按Standard、Intensive、Super Intensive和房型变化。',
+      label: 'TEST / 商务 / 打工度假',
+      lessons: 'IELTS / TOEFL / TOEIC / Business / Working Holiday',
+      four: '1,500 美元起／4周',
+      note: '同一价格，按Standard、Intensive、Super Intensive和房型计价。',
+    },
+    {
+      label: '亲子游学家长住宿',
+      lessons: '仅住宿，不上课',
+      four: '700 美元起／4周',
+      note: '4人房700、3人房800、2人房900、1人房1,400美元／4周；是否含餐待学校确认。',
+    },
+    {
+      label: '到校后更换课程',
+      lessons: '到校后申请',
+      four: '1,000 比索',
+      note: '到校后更换课程时在学校另付。',
+    },
+    {
+      label: '提前入住／延住',
+      lessons: '入学前一晚或课程结束后',
+      four: '2,000 比索／晚',
+      note: '按学校当期空房安排。',
     },
   ];
 
@@ -401,18 +421,18 @@ export class CuriousWorldSchoolComponent {
   ];
 
   readonly localFees: LocalFee[] = [
-    { item: '注册费', amount: 'USD 100-150', note: '注册费可能为100或150美元，报价暂按150美元估算' },
-    { item: 'SSP', amount: 'PHP 7,800', note: '特别学习许可，通常首次办理' },
-    { item: 'SSP E-Card', amount: 'PHP 4,500', note: '与SSP同时办理' },
-    { item: 'ACR I-Card', amount: 'PHP 4,500', note: '通常9周以上需确认' },
-    { item: 'ID Card', amount: 'PHP 500', note: '学生证参考费用' },
-    { item: '电费', amount: 'PHP 800 / 4周', note: '2026参考金额，实际按学校政策计算' },
-    { item: '水费', amount: 'PHP 300 / 4周', note: '2026参考金额' },
-    { item: '设施管理费', amount: 'PHP 600 / 4周', note: '清扫/床品等管理费用参考' },
-    { item: '机场接机', amount: 'PHP 1,500', note: '抵达时接机参考，家庭或特殊时段需确认' },
-    { item: '押金', amount: 'PHP 1,500', note: '退房时扣除实际费用后结算' },
-    { item: '签证延长', amount: 'PHP 5,130起', note: '5-8周起通常产生，周数越长费用越高' },
-    { item: '延泊/前泊', amount: 'PHP 2,000 / 晚', note: '是否可安排需看房型空位' },
+    { item: 'SSP（特别学习许可）', amount: '7,800 比索', note: '每位学生办理一次' },
+    { item: 'SSP E-Card', amount: '4,500 比索', note: '与SSP同时办理' },
+    { item: 'ACR I-Card', amount: '4,500 比索', note: '与第一次签证延期一起收取：30天签证入境第5周起，59天签证入境第9周起' },
+    { item: 'ID卡', amount: '500 比索', note: '学生证' },
+    { item: '电费', amount: '900 比索／周', note: '按学习周数计算' },
+    { item: '水费', amount: '400 比索／周', note: '按学习周数计算' },
+    { item: '清洁管理费', amount: '700 比索／周', note: '按学习周数计算' },
+    { item: '机场接机', amount: '1,600 比索', note: '学校到校学杂费表内默认计入' },
+    { item: '押金', amount: '1,500 比索', note: '退还方式以学校到校说明为准' },
+    { item: '签证延期（59天签证入境）', amount: '9–12周 5,130 比索', note: '13–16周 11,530、17–20周 16,960、21–24周 21,390比索（累计）' },
+    { item: '签证延期（30天签证入境）', amount: '待学校确认', note: '第5周起需要延期，金额以学校现场收取为准' },
+    { item: '教材费', amount: '未列入价格表', note: '以学校到校实际安排为准' },
   ];
 
   readonly serviceSteps: ProcessStep[] = [
@@ -424,7 +444,7 @@ export class CuriousWorldSchoolComponent {
     {
       icon: 'fact_check',
       title: '确认课程和房型',
-      text: '核对ESL/TEST强度、1-4人房、性别空位、入学日和当前餐食口径。',
+      text: '核对ESL/TEST强度、1-4人房、性别空位、入学日和入境签证天数。',
     },
     {
       icon: 'payments',
@@ -449,7 +469,7 @@ export class CuriousWorldSchoolComponent {
   ];
 
   readonly trustBadges = [
-    { icon: 'description', label: '2026费用逐项核验' },
+    { icon: 'description', label: '2027费用逐项核验' },
     { icon: 'verified_user', label: '课程与房型提前确认' },
     { icon: 'payments', label: '套餐与当地费分开算' },
     { icon: 'apartment', label: '深圳总部 + 宿务驻点' },
@@ -486,9 +506,10 @@ export class CuriousWorldSchoolComponent {
     'Mactan周末活动',
   ];
   readonly notes = [
-    '这里的费用为2026美元套餐价，注册费和餐食安排可能调整，正式报价以学校最新报价单和入学说明为准。',
-    'Workcation Light为淡季限定，不能直接当作全年最低价。',
-    '周末加课、追加一对一、活动和前后泊安排都需要提前确认是否开放。',
+    '本页为学校2027年美元价格（含增值税），适用于2027年1月1日起报名的学生；2026年12月31日前报名的按学校2026年价格执行，请向顾问确认。',
+    '学习期间与2027年7月4日–8月28日重叠的，每个重叠学习周另加60美元暑期附加费。',
+    'Workcation Light仅限淡季（4–6月、9–1月），不能当作全年最低价。',
+    '到校后更换课程需在学校另付1,000比索；提前入住或延住每晚2,000比索。',
     '如果目标是强制管理或海边度假，应同步比较CG斯巴达校区/EV/SMEAG或CIA/Genius/CBOA。',
   ];
   readonly faqs: FaqItem[] = [
@@ -500,7 +521,7 @@ export class CuriousWorldSchoolComponent {
     {
       question: '页面上的费用包含全部费用吗？',
       answer:
-        '不包含全部。报价器主要估算课程住宿套餐和注册费；SSP、SSP E-Card、签证、押金、水电、教材、接机、ID和个人生活费需另行确认。',
+        '不包含全部。美元部分为课程住宿套餐（含每日三餐）、注册费和暑期附加费（如有）；SSP、SSP E-Card、ACR、签证延期、ID卡、水电、清洁管理费、接机和押金为比索到校学杂费，两部分分开计算。教材费和个人生活费另计。',
     },
     {
       question: 'CWA适合英语初学者吗？',
@@ -510,12 +531,12 @@ export class CuriousWorldSchoolComponent {
     {
       question: 'CWA适合考试或商务英语吗？',
       answer:
-        '可以比较。课程有TEST Standard/Intensive/Super Intensive，覆盖IELTS、TOEFL、TOEIC、英检和Business方向。',
+        '可以比较。TEST Standard/Intensive/Super Intensive覆盖IELTS、TOEFL、TOEIC，商务和打工度假课程与TEST同价。',
     },
     {
       question: 'CWA的住宿有什么要确认？',
       answer:
-        '需确认实际房型、性别空位、同楼住宿规则、餐食、清扫洗衣、门禁、自习室时段和周末外出/外泊规则。',
+        '需确认实际房型、性别空位、同楼住宿规则、清扫洗衣、门禁、自习室时段和周末外出/外泊规则。',
     },
   ];
   readonly sideNav: SideNavItem[] = [
@@ -563,11 +584,8 @@ export class CuriousWorldSchoolComponent {
     );
   }
 
-  feeFor(courseId: string, roomId: string, weeks: WeekOption = 4): number {
-    const course = this.courseOptions.find((item) => item.id === courseId);
-    const fourWeekFee = course?.fourWeekFees[roomId] ?? 0;
-
-    return Math.round(fourWeekFee * this.durationMultiplier(weeks));
+  feeFor(courseId: CwaCourseId, roomId: CwaRoomId, weeks = 4): number {
+    return cwaPackageFee(CWA_FOUR_WEEK_FEES[courseId]?.[roomId] ?? 0, weeks);
   }
 
   get filteredGalleryImages(): GalleryImage[] {
@@ -596,6 +614,14 @@ export class CuriousWorldSchoolComponent {
     return this.feeFor(this.selectedCourseId, this.selectedRoomId, this.selectedWeeks);
   }
 
+  /** Workcation Light is low-season only; other dates block its quote. */
+  get workcationBlocked(): boolean {
+    return (
+      this.selectedCourseId === 'workcation' &&
+      !cwaWorkcationAllowed(this.selectedStartDate, this.selectedWeeks)
+    );
+  }
+
   get peakSeasonSurcharge(): number {
     const start = new Date(`${this.selectedStartDate}T00:00:00`);
     if (Number.isNaN(start.getTime())) return 0;
@@ -605,8 +631,8 @@ export class CuriousWorldSchoolComponent {
       return value.getTime();
     });
     return calculateAssociationPeakSurcharge('CWA', weekStarts, [
-      { start: '2027-07-04', end: '2027-08-28', enabled: true },
-    ], 60).total;
+      { ...CWA_SUMMER_SURCHARGE_RANGE, enabled: true },
+    ], CWA_SUMMER_SURCHARGE_PER_WEEK).total;
   }
 
   get quoteUsd(): number {
@@ -614,55 +640,65 @@ export class CuriousWorldSchoolComponent {
   }
 
   get quoteUsdText(): string {
-    return `USD ${this.formatUsd(this.quoteUsd)} 起`;
+    return this.workcationBlocked ? '仅限淡季报名' : `${this.formatUsd(this.quoteUsd)} 美元`;
   }
 
   get quoteCnyText(): string {
+    if (this.workcationBlocked) return '请改选淡季日期或其他课程';
     const rounded = Math.round((this.quoteUsd * this.usdToCny) / 100) * 100;
 
-    return `约 ${rounded.toLocaleString('zh-CN')} 元起`;
+    return Number.isFinite(rounded)
+      ? `约 ${quoteCurrencyText(rounded)} 元人民币`
+      : '人民币金额：汇率待更新';
+  }
+
+  get localFeeLines(): CwaLocalFeeLine[] {
+    return cwaLocalFeeLines(this.selectedWeeks, this.selectedVisa);
+  }
+
+  get localFeePending(): boolean {
+    return this.localFeeLines.some((line) => line.amount === null);
+  }
+
+  get localFeeText(): string {
+    const total = this.formatUsd(cwaLocalFeeKnownTotal(this.localFeeLines));
+
+    return this.localFeePending ? `${total} 比索 + 签证延期费` : `${total} 比索`;
+  }
+
+  get localFeeCnyText(): string {
+    const rounded = Math.round(cwaLocalFeeKnownTotal(this.localFeeLines) / this.phpPerCny / 10) * 10;
+    if (!Number.isFinite(rounded)) return '人民币金额：汇率待更新';
+
+    return this.localFeePending
+      ? `约 ${quoteCurrencyText(rounded)} 元人民币（签证延期费待学校确认）`
+      : `约 ${quoteCurrencyText(rounded)} 元人民币`;
+  }
+
+  localFeeAmountText(line: CwaLocalFeeLine): string {
+    return line.amount === null ? '待学校确认' : `${this.formatUsd(line.amount)} 比索`;
   }
 
   get seasonalNote(): string {
     const start = new Date(`${this.selectedStartDate}T00:00:00`);
 
     if (Number.isNaN(start.getTime())) {
-      return '入学日期需要和学校确认，旺季加价、假期和空房会影响最终报价。';
+      return '请选择入学日期（周日入学、周六离校）。';
+    }
+
+    if (this.workcationBlocked) {
+      return 'Workcation Light仅限淡季（4–6月、9–1月），所选学习期间不在淡季，请改选日期或其他课程。';
     }
 
     if (this.peakSeasonSurcharge > 0) {
-      return `已按2027/07/04–08/28实际重叠学习周计入旺季附加费 ${this.peakSeasonSurcharge} 美元（60美元／周）。`;
+      return `学习期间与2027/07/04–08/28重叠，已计入暑期附加费 ${this.formatUsd(this.peakSeasonSurcharge)} 美元（${CWA_SUMMER_SURCHARGE_PER_WEEK}美元／周）。`;
     }
 
-    const isPeakSeason = this.isBetween(start, '2026-06-29', '2026-08-30');
-
-    return isPeakSeason
-      ? '当前日期可能落在夏季旺季区间，可能另有约5,000日元/周旺季加价。'
-      : '当前日期暂未落在已知旺季区间，但仍需按学校当期日历确认。';
+    return '所选学习期间不在2027年暑期附加费区间（2027/07/04–08/28）。';
   }
 
   formatUsd(amount: number): string {
     return amount.toLocaleString('en-US');
-  }
-
-  private durationMultiplier(weeks: WeekOption): number {
-    const multipliers: Record<WeekOption, number> = {
-      1: 0.4,
-      2: 0.6,
-      3: 0.8,
-      4: 1,
-      8: 2,
-      12: 3,
-    };
-
-    return multipliers[weeks];
-  }
-
-  private isBetween(date: Date, from: string, to: string): boolean {
-    const start = new Date(`${from}T00:00:00`);
-    const end = new Date(`${to}T23:59:59`);
-
-    return date >= start && date <= end;
   }
 
   private readonly quoteRateSync = connectQuoteRates(this, inject(ExchangeRateService));

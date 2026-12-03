@@ -303,3 +303,48 @@
     aspect-ratio: 4 / 3;
   }
 }
+
+/* Group camps after the quote (profile.camps, BTES): one card per camp with a photo, dates, price and short facts. */
+:host .school-camps .section-heading { margin-bottom: 14px; }
+:host .camp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+:host .camp-card { display: flex; flex-direction: column; overflow: hidden; border: 1px solid #e5ebef; border-radius: 14px; background: #ffffff; box-shadow: 0 6px 18px rgba(21, 35, 52, 0.04); }
+:host .camp-card img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+:host .camp-body { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; }
+:host .camp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+:host .camp-head h3 { margin: 0; color: #043f2d; font-size: 16px; font-weight: 900; line-height: 1.4; }
+:host .camp-badge { padding: 2px 8px; border-radius: 999px; background: #e8f4ee; color: #0b5a40; font-size: 12px; font-weight: 800; }
+:host .camp-dates { display: flex; gap: 6px; align-items: flex-start; margin: 0; color: #526176; font-size: 13.5px; line-height: 1.55; }
+:host .camp-dates mat-icon { flex: none; width: 18px; height: 18px; font-size: 18px; color: #0b5a40; }
+:host .camp-price { color: #e65d1d; font-size: 15px; font-weight: 900; }
+:host .camp-facts { display: grid; gap: 6px; margin: 4px 0 0; }
+:host .camp-facts div { display: grid; grid-template-columns: 3.6em 1fr; gap: 8px; }
+:host .camp-facts dt { color: #7a8a84; font-size: 12.5px; font-weight: 800; line-height: 1.55; }
+:host .camp-facts dd { margin: 0; color: #314155; font-size: 13px; line-height: 1.55; }
+@media (max-width: 760px) {
+  :host .camp-grid { grid-template-columns: 1fr; gap: 10px; }
+  :host .camp-body { padding: 12px 12px 14px; }
+}
+
+/* School-only (profile.pricesPending, WALES New Clark): a pending label instead of a course price, and the notice that replaces the quote. */
+:host .course-line-price--pending { color: #8a5a00; font-size: 13px; font-weight: 800; white-space: nowrap; }
+:host .prices-pending-actions { margin-top: 16px; }
+@media (max-width: 760px) {
+  :host .course-line-price--pending { font-size: 12px; }
+}
+
+/* Optional (profile.agencyCertificate): 思达启航's authorized-agency certificate before the why-Sida section. */
+:host .agency-certificate-card { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; align-items: center; padding: 18px; border: 1px solid #e5ebef; border-radius: 14px; background: #ffffff; box-shadow: 0 6px 18px rgba(21, 35, 52, 0.04); }
+:host .agency-certificate-image { display: block; border: 1px solid #e5ebef; border-radius: 8px; overflow: hidden; }
+:host .agency-certificate-image img { display: block; width: 100%; height: auto; }
+:host .agency-certificate-body h2 { display: flex; gap: 8px; align-items: center; margin: 6px 0 8px; color: #043f2d; font-size: 22px; line-height: 1.35; }
+:host .agency-certificate-body h2 mat-icon { flex: none; color: #0b5a40; }
+:host .agency-certificate-body p { margin: 0 0 12px; color: #314155; font-size: 14.5px; line-height: 1.7; }
+:host .agency-certificate-body dl { display: grid; gap: 6px; margin: 0 0 10px; }
+:host .agency-certificate-body dl div { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px; font-size: 13.5px; line-height: 1.55; }
+:host .agency-certificate-body dt { color: #74827c; }
+:host .agency-certificate-body dd { margin: 0; color: #1d2433; font-weight: 700; }
+:host .agency-certificate-body small { color: #74827c; font-size: 12.5px; line-height: 1.55; }
+@media (max-width: 760px) {
+  :host .agency-certificate-card { grid-template-columns: 1fr; gap: 14px; padding: 12px; }
+  :host .agency-certificate-body h2 { font-size: 19px; }
+}

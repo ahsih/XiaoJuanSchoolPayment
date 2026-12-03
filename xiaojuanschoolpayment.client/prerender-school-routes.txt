@@ -15,6 +15,7 @@
 /overseas-study-tour/uk/st-giles/eastbourne
 /overseas-study-tour/ireland/atc-language-schools
 /overseas-study-tour/singapore/canadian-education-college
+/overseas-study-tour/malaysia/gec-global-english-centre
 /philippines-study/cebu/elsa-international-language-school
 /philippines-study/cebu/ethos-language-school
 /philippines-study/cebu/ims-academy
@@ -54,6 +55,7 @@
 /philippines-study/boracay/boracay-coco-english-academy
 /philippines-study/boracay/paradise-english-boracay-language-institute
 /philippines-study/iloilo/gitc-college-international-language-center
+/philippines-study/cebu/gitc-college-cebu-campus
 /philippines-study/iloilo/polyglot-international-academy
 /philippines-study/iloilo/we-academy
 /philippines-study/baguio/pines-international-academy
@@ -74,6 +76,8 @@
 /philippines-study/clark/help-english-clark
 /philippines-study/clark/aelc-native-focused-clark-schools
 /philippines-study/clark/hana-academy
+/philippines-study/clark/bela-e4u-academy
+/philippines-study/clark/wales-new-clark-academy
 /philippines-study/manila/enderun-extension
 /philippines-study/manila/american-english-skills-development-center
 /philippines-study/manila/berlitz-philippines

@@ -88,7 +88,7 @@ function qqCopy(campus: QqCampus): PhPageCopy {
       peakTitle: '2027年旺季',
       peakIntro: 'QQ English没有旺季附加费；7/11–8/14有用餐和陪同的特别规定，7/25–8/7入学最少报名2周。',
       peakNote: '旺季房间紧张，请尽早确认空房。',
-      footnote: '政府可能临时增加或调整假期，以学校当期通知为准。',
+      footnote: '',
     },
     videos: {
       eyebrow: 'SCHOOL VIDEOS',

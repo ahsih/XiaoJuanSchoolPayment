@@ -5,7 +5,9 @@
 // standard template part (`kind`); the mini program decides order, titles and folding. A part the school
 // has no content for is left out. Pure data code, bundled and run in Node at build time.
 import type { CiaContentConfig } from '../pages/philippines/cia-school/cia-content-config';
+import type { HolidayCalendar } from '../pages/philippines/cia-school/cia-page-content';
 import type { PhSchoolProfile } from '../pages/philippines/school-page/ph-school-profile';
+import { HOLIDAY_CALENDAR_NOTE, holidayDayWithWeekday } from '../pages/philippines/school-page/holiday-calendar-note';
 import {
   MiniBlock,
   MiniDetailItem,
@@ -213,13 +215,39 @@ function videosSection(profile: PhSchoolProfile): MiniSection | null {
   return items.length ? { kind: 'videos', intro: profile.copy.videos.intro, blocks: [{ type: 'videos', items }] } : null;
 }
 
-/** 旺季附加费 when the school has an enabled peak range in 2027. */
+/** The holiday table as a date list: months with holidays, each date with its weekday (user rule 2026-12-02). */
+function holidayDatesBlock(calendar: HolidayCalendar, provisionalLabel: string): MiniBlock {
+  return {
+    type: 'dates',
+    title: `${calendar.year}年学校假期表`,
+    groups: calendar.months.filter(month => month.holidays.length).map(month => ({
+      title: `${month.month}月`,
+      dates: month.holidays.map(holiday => ({
+        day: holidayDayWithWeekday(calendar.year, month.month, holiday.day),
+        text: holiday.name,
+        note: holiday.provisional ? provisionalLabel : undefined,
+      })),
+    })),
+  };
+}
+
+/**
+ * 旺季附加费 when the school has an enabled peak range in 2027, then the school's holiday table (2027 first, as on
+ * the website) with the shared holiday note and the school's own footnote.
+ */
 function calendarSection(profile: PhSchoolProfile, content: CiaContentConfig): MiniSection | null {
   const calendar = profile.copy.calendar;
+  if (!calendar) return null;
   const has2027 = content.quoteSettings.peakSeasonRanges.some(range => range.enabled !== false && range.start.startsWith('2027-'));
-  return calendar && has2027
-    ? { kind: 'calendar', eyebrow: calendar.eyebrow, title: calendar.title, intro: calendar.intro, blocks: [{ type: 'pricing', part: 'peakSeason' }] }
-    : null;
+  const holidays = profile.holidayCalendars.find(item => item.year === 2027) ?? profile.holidayCalendars[0];
+  const peak: MiniBlock = { type: 'pricing', part: 'peakSeason' };
+  const blocks: MiniBlock[] = [
+    ...(has2027 ? [peak] : []),
+    ...(holidays
+      ? [holidayDatesBlock(holidays, calendar.provisionalLabel ?? '待定'), note(HOLIDAY_CALENDAR_NOTE), ...noteBlocks(calendar.footnote)]
+      : []),
+  ];
+  return blocks.length ? { kind: 'calendar', eyebrow: calendar.eyebrow, title: calendar.title, intro: calendar.intro, blocks } : null;
 }
 
 function policySections(profile: PhSchoolProfile): MiniSection[] {

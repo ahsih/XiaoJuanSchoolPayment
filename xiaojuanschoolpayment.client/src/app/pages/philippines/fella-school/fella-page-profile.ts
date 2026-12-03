@@ -93,7 +93,7 @@ function fellaCopy(campus: FellaCampus): PhPageCopy {
       peakIntro: 'English Fella不收旺季附加费。',
       peakNote: '旺季房间紧张，请尽早确认空房。',
       provisionalLabel: '日期待官方确认',
-      footnote: '开斋节、宰牲节日期待官方确认；政府可能临时增加或调整假期，以学校当期通知为准。',
+      footnote: '开斋节、宰牲节日期待官方确认。',
     },
     videos: {
       eyebrow: 'SCHOOL VIDEOS',

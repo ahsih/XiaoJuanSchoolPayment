@@ -138,6 +138,15 @@
 .ws-fee small { display: block; margin-top: 3px; font-size: 13px; line-height: 1.55; color: var(--ws-muted); }
 .ws-fee > span { font-weight: 900; color: var(--ws-green); white-space: nowrap; text-align: right; }
 
+/* Cancellation and refund (optional) */
+.ws-refund { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.ws-refund-group { padding: 20px; border-radius: var(--ws-radius); background: #fff; border: 1px solid var(--ws-line); }
+.ws-refund-group h3 { font-size: 18px; color: var(--ws-green); margin-bottom: 6px; }
+.ws-refund-group dl > div { padding: 10px 0; border-bottom: 1px solid var(--ws-line); }
+.ws-refund-group dl > div:last-child { border-bottom: 0; padding-bottom: 0; }
+.ws-refund-group dt { font-size: 15px; font-weight: 800; color: var(--ws-orange-dark); line-height: 1.5; }
+.ws-refund-group dd { margin: 3px 0 0; font-size: 14px; line-height: 1.7; color: #45534b; }
+
 /* Feature (e.g. study and work) */
 .ws-section--feature { background: linear-gradient(135deg, #0f4a2f 0%, #17633f 100%); color: #fff; }
 .ws-feature { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 36px; align-items: center; }
@@ -173,6 +182,13 @@
 .ws-junior h2 { font-size: clamp(22px, 2.6vw, 28px); color: var(--ws-green); font-weight: 900; }
 .ws-junior > div > p { margin: 10px 0 14px; line-height: 1.8; color: #45534b; }
 .ws-junior .ws-btn { margin-top: 16px; }
+.ws-junior-more { display: grid; gap: 18px; margin-top: 24px; }
+.ws-junior-more h3 { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 800; color: var(--ws-green); margin-bottom: 10px; }
+.ws-junior-more h3 mat-icon { font-size: 20px; width: 20px; height: 20px; color: var(--ws-orange); }
+.ws-junior-modes, .ws-junior-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ws-junior-modes article, .ws-junior-groups > div { padding: 14px 16px; border-radius: var(--ws-radius); background: #fff; border: 1px solid var(--ws-line); }
+.ws-junior-modes strong { display: block; margin-bottom: 4px; font-size: 16px; color: var(--ws-orange-dark); }
+.ws-junior-modes p { font-size: 14px; line-height: 1.65; color: #45534b; }
 
 /* Calendar */
 .ws-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
@@ -278,7 +294,7 @@
   .ws-course-grid, .ws-stay-grid, .ws-trust-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ws-why-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ws-monthly { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .ws-feature, .ws-junior { grid-template-columns: minmax(0, 1fr); }
+  .ws-feature, .ws-junior, .ws-refund { grid-template-columns: minmax(0, 1fr); }
   .ws-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -305,7 +321,7 @@
   .ws-head { margin-bottom: 18px; }
   .ws-head p { font-size: 15px; }
   .ws-promo-grid, .ws-campus-grid, .ws-video-grid, .ws-course-grid, .ws-stay-grid, .ws-trust-grid,
-  .ws-fee-list, .ws-dates, .ws-fit, .ws-why-grid, .ws-feature-points { grid-template-columns: minmax(0, 1fr); }
+  .ws-fee-list, .ws-dates, .ws-fit, .ws-why-grid, .ws-feature-points, .ws-junior-modes, .ws-junior-groups { grid-template-columns: minmax(0, 1fr); }
   .ws-trust-grid article { padding: 16px; }
   .ws-campus-body { padding: 16px; }
   .ws-facts div { grid-template-columns: 84px minmax(0, 1fr); }

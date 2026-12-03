@@ -76,6 +76,12 @@ export interface UkQuoteSheet {
   issues: string[];
   /** Non-blocking reminders shown on the page and, as notes, in the image. */
   warnings: string[];
+  /**
+   * Shorter quote image (GEC, user request 2026-12-02): the consultant line (电话/微信) and WeChat QR code sit in the
+   * title band, as on the Philippine quote images, instead of a card at the bottom; the info cards become one list;
+   * rows are tighter and a short row note sits beside its label. Schools that leave it unset keep the original layout.
+   */
+  compact?: boolean;
 }
 
 export const UK_QUOTE_WEBSITE = 'sidaqihang.com';

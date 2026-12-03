@@ -455,6 +455,11 @@ export const mainNavigation: NavigationItem[] = [
             label: '菲律宾宿务Philinter语言学校',
             route: '/philippines-study/cebu/philinter-academy',
           },
+          {
+            id: 'gitc-college-cebu-campus',
+            label: '菲律宾宿务GITC College宿务校区',
+            route: '/philippines-study/cebu/gitc-college-cebu-campus',
+          },
         ],
       },
       {
@@ -561,6 +566,16 @@ export const mainNavigation: NavigationItem[] = [
             label: '菲律宾克拉克HANA Academy',
             route: '/philippines-study/clark/hana-academy',
           },
+          {
+            id: 'bela-e4u-academy',
+            label: '菲律宾克拉克BELA语言学校',
+            route: '/philippines-study/clark/bela-e4u-academy',
+          },
+          {
+            id: 'wales-new-clark-academy',
+            label: '菲律宾克拉克WALES新克拉克校区',
+            route: '/philippines-study/clark/wales-new-clark-academy',
+          },
         ],
       },
       {
@@ -650,24 +665,6 @@ export const mainNavigation: NavigationItem[] = [
             id: 'e-room-language-center',
             label: '菲律宾巴科洛德E-Room Language Center',
             route: '/philippines-study/bacolod/e-room-language-center',
-          },
-        ],
-      },
-      {
-        id: 'more-philippines-cities',
-        label: '更多菲律宾城市',
-        route: placeholderRoute,
-        type: '城市页',
-        children: [
-          {
-            id: 'davao-study',
-            label: '达沃游学',
-            route: '/philippines-study/davao',
-          },
-          {
-            id: 'subic-study',
-            label: '苏比克游学',
-            route: '/philippines-study/subic',
           },
         ],
       },
@@ -883,6 +880,18 @@ export const mainNavigation: NavigationItem[] = [
         label: '马来西亚游学',
         route: '/overseas-study-tour/malaysia',
         type: '国家页',
+        children: [
+          {
+            id: 'malaysia-tour-overview',
+            label: '马来西亚游学总览',
+            route: '/overseas-study-tour/malaysia',
+          },
+          {
+            id: 'gec-global-english-centre',
+            label: 'GEC英语学校（亚庇）',
+            route: '/overseas-study-tour/malaysia/gec-global-english-centre',
+          },
+        ],
       },
       {
         id: 'canada-tour',

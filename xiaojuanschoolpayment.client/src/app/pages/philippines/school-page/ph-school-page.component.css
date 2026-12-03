@@ -1195,6 +1195,14 @@
   font-weight: 900;
 }
 
+:host .holiday-month-grid time em {
+  margin-left: 4px;
+  color: #6b7d73;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+}
+
 :host .holiday-month-grid li small {
   grid-column: 2;
   color: #9b6d44;

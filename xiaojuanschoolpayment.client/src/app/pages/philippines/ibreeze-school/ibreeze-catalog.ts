@@ -8,13 +8,13 @@ export const IBREEZE_COURSES = [
     id: 'intensive-speaking', name: '密集口语 Intensive Speaking', tuition: 770,
     lessons: '每天4节一对一（无小组课）',
     suitable: '喜欢一对一、想在短时间内提升口语的学生',
-    note: '一对一内容：口语、对话、语法、阅读。16岁以上（国际年龄）。',
+    note: '一对一内容：口语、对话、语法、阅读。15岁以上（国际年龄）。',
   },
   {
     id: 'light-esl', name: '轻度ESL Light ESL', tuition: 840,
     lessons: '每天4节一对一 + 2节小组课',
     suitable: '想按平衡节奏提升英语的长期学习者',
-    note: '一对一：口语、阅读、听力、语法；小组课：日常对话、辩论、讨论和实用表达。16岁以上（国际年龄）。',
+    note: '一对一：口语、阅读、听力、语法；小组课：日常对话、辩论、讨论和实用表达。15岁以上（国际年龄）。',
   },
   {
     id: 'general-business-and-bec', name: '商务英语 General Business & BEC', tuition: 890,
@@ -55,7 +55,7 @@ export const IBREEZE_COURSES = [
   {
     id: 'junior-english', name: '青少年英语 Junior ESL & YLE', tuition: 1290,
     lessons: '每天4节一对一 + 2节小组课',
-    suitable: '5–15岁与家长同行的孩子，以及单独来读的未成年学生',
+    suitable: '5–14岁与家长同行的孩子，以及单独来读的未成年学生',
     note: '一对一：Bricks阅读、口语、写作与语法、自然拼读与词汇、YLE；小组课：词汇和写作活动。每月水平测试，每周给家长发学习周报；没有家长陪同、单独来读的学生每月一次跳岛游。',
   },
 ];

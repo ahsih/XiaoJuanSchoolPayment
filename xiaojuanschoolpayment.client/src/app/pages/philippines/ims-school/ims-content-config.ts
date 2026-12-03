@@ -3,7 +3,8 @@
 // employee editors all read it. Keep it pure data (no Angular, DOM or storage), so the WeChat mini program can bundle
 // it. Sources: IMS's IMS-CHINA Drive pack and the 2026-11-19 notice on the off-season 2+2 offer, received 2026-11-25
 // (2026 China price list, 2026-07-01 local-fee sheet, 2026 Chinese brochure, stay-in and walk-in regulations, the
-// 2026-09-30 off-season and long-stay offers, the 2027 calendar); see docs/ims-update-2026-11-25.md.
+// 2026-09-30 off-season and long-stay offers, the 2027 calendar), and the family off-season notice and poster with the
+// school's answer of 2026-12-03; see docs/ims-update-2026-11-25.md.
 import type {
   CiaContentConfig,
   CiaCourseContent,
@@ -17,8 +18,11 @@ import { IMS_ADDITIONAL_CLASSES, IMS_COURSES, IMS_REGISTRATION_FEE, IMS_ROOMS } 
 /** Deep copy of plain content data. Not structuredClone, which the WeChat mini program runtime lacks. */
 const copyJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
-/** Version 1 (2026-11-25): moves a saved document onto the template page's names, notes, fees and offers once. */
-export const IMS_POLICY_VERSION = 1;
+/**
+ * Version 1 (2026-11-25): moves a saved document onto the template page's names, notes, fees and offers once.
+ * Version 2 (2026-12-03): adds the family off-season offer and the family-course texts.
+ */
+export const IMS_POLICY_VERSION = 2;
 type ImsQuoteSettings = CiaQuoteSettings & { imsPolicyVersion?: number };
 
 export const IMS_SIDA_RULE_ID = 'ims-sida-95';
@@ -26,6 +30,7 @@ export const IMS_TWO_PLUS_TWO_RULE_ID = 'ims-two-plus-two';
 export const IMS_LOW_SEASON_RULE_ID = 'ims-low-season-300';
 export const IMS_LONG_STAY_RULE_ID = 'ims-long-stay';
 export const IMS_CLASS_EXCHANGE_RULE_ID = 'ims-class-exchange';
+export const IMS_FAMILY_RULE_ID = 'ims-family-off-season';
 
 /** Guarantee courses are fixed packages of 12, 16, 20 or 24 weeks with their own prices. */
 export const IMS_GUARANTEE_COURSE_IDS: readonly string[] = ['ielts-guarantee', 'toeic-guarantee'];
@@ -37,6 +42,16 @@ export const IMS_REGISTRATION_NOTE = '每位学生一次性费用，老学员也
 
 /** Months that are never off-season for the 2+2 and 300-dollar offers (school offer sheet 2026-09-30). */
 export const IMS_PEAK_MONTHS: readonly number[] = [1, 6, 7, 8];
+
+/**
+ * Class dates of the family off-season offer (IMS family-course poster and notice, 2026-12-03): a child on a Junior
+ * course takes 300 dollars off per four weeks. A week counts when its Wednesday falls in a period, so the week from
+ * 2027/05/30 counts and the week from 2027/01/31 belongs to February.
+ */
+export const IMS_FAMILY_OFFER_PERIODS: ReadonlyArray<{ start: string; end: string }> = [
+  { start: '2026-11-01', end: '2026-12-31' },
+  { start: '2027-02-01', end: '2027-06-04' },
+];
 
 interface ImsCourseText { name: string; schedule: string; suitable: string; note: string; minimumWeeks?: number }
 
@@ -66,10 +81,10 @@ const COURSE_TEXT: Readonly<Record<string, ImsCourseText>> = {
   sat: { name: 'SAT 考试班', schedule: '每天6节一对一，另有SAT晚课', suitable: '准备SAT考试的学生', note: '入学须达到IMS 4级；15岁以上；至少读4周。', minimumWeeks: 4 },
   'mommy-tesol': { name: 'Mommy TESOL 父母TESOL', schedule: '每天4节一对一', suitable: '想学习怎样在家教孩子英语的父母', note: '所有级别；20岁以上；至少读4周。', minimumWeeks: 4 },
   'tesol-light': { name: 'TESOL Light 轻量TESOL', schedule: '每天5节一对一', suitable: '想了解英语教学方法的学生', note: '入学须达到IMS 4级；20岁以上；至少读4周。', minimumWeeks: 4 },
-  'junior-esl-6': { name: 'Junior ESL 6 少儿英语', schedule: '每天6节一对一 + 3节团体游戏', suitable: '7–14岁、和家长一起来的孩子', note: '家长报Parents ESL时，可把家长的3节一对一转给孩子，孩子每天最多9节。' },
-  'junior-esl-8': { name: 'Junior ESL 8 少儿英语', schedule: '每天8节一对一 + 1节团体游戏', suitable: '7–14岁、想多上一对一的孩子', note: '不能再接收家长转来的课。' },
-  'junior-esl-9': { name: 'Junior ESL 9 少儿英语', schedule: '每天9节一对一', suitable: '7–14岁、想多上一对一的孩子', note: '每天9节是学校上限，不能再接收家长转来的课。' },
-  'parents-esl': { name: 'Parents ESL 家长英语', schedule: '每天3节一对一 + 1节小组课', suitable: '陪孩子来、自己也想学英语的家长（20岁以上）', note: '陪孩子来的家长须本人报名这门课；3节一对一可转给一起来的Junior ESL 6孩子。' },
+  'junior-esl-6': { name: 'Junior ESL 6 少儿英语', schedule: '每天6节一对一 + 3节团体游戏', suitable: '4–14岁、和家长一起来的孩子', note: '家长报Parents ESL时，可把家长的3节一对一转给孩子，孩子每天最多9节。' },
+  'junior-esl-8': { name: 'Junior ESL 8 少儿英语', schedule: '每天8节一对一 + 1节团体游戏', suitable: '4–14岁、想多上一对一的孩子', note: '不能再接收家长转来的课。' },
+  'junior-esl-9': { name: 'Junior ESL 9 少儿英语', schedule: '每天9节一对一', suitable: '4–14岁、想多上一对一的孩子', note: '每天9节是学校上限，不能再接收家长转来的课。' },
+  'parents-esl': { name: 'Parents ESL 家长英语', schedule: '每天3节一对一 + 1节小组课', suitable: '陪孩子来、自己也想学英语的家长（20岁以上）', note: '陪孩子来的家长可以报这门课一起上，也可以只陪读不上课；3节一对一可转给一起来的Junior ESL 6孩子。' },
 };
 
 /** Display order of the course list and quote select. */
@@ -184,6 +199,9 @@ export const IMS_TWO_PLUS_TWO_TASKS: readonly string[] = [
   '最后一周配合学校拍3–5分钟的采访视频，要本人出镜',
 ];
 
+const TWO_PLUS_TWO_V1 = `淡季（1、6、7、8月以外）的前4周只付2周的课程费和住宿费；要求：${IMS_TWO_PLUS_TWO_TASKS.join('；')}`;
+const LOW_SEASON_V1 = '读4周以上，淡季（1、6、7、8月以外）每4周减300美元，不满4周的淡季周每周减75美元；参加2+2的4周不再减';
+
 const createPromotions = (): CiaPromotionRule[] => [
   promotion({
     id: IMS_SIDA_RULE_ID, name: '思达启航折扣', sortOrder: 0, discountType: 'percentage', discountValue: 5,
@@ -191,19 +209,23 @@ const createPromotions = (): CiaPromotionRule[] => [
   }),
   promotion({
     id: IMS_TWO_PLUS_TWO_RULE_ID, name: '2+2达人活动', sortOrder: 1, ruleKind: 'ims-two-plus-two', minimumCourseWeeks: 4,
-    description: `淡季（1、6、7、8月以外）的前4周只付2周的课程费和住宿费；要求：${IMS_TWO_PLUS_TWO_TASKS.join('；')}`,
+    description: `淡季（1、6、7、8月以外）的前4周只付2周的课程费和住宿费；少儿课程的孩子不能参加，一起上课的家长可以；要求：${IMS_TWO_PLUS_TWO_TASKS.join('；')}`,
   }),
   promotion({
     id: IMS_LOW_SEASON_RULE_ID, name: '淡季优惠', sortOrder: 2, ruleKind: 'ims-low-season-300', discountType: 'per-course-week', discountValue: 75, minimumCourseWeeks: 4,
-    description: '读4周以上，淡季（1、6、7、8月以外）每4周减300美元，不满4周的淡季周每周减75美元；参加2+2的4周不再减',
+    description: '读4周以上，淡季（1、6、7、8月以外）每4周减300美元，不满4周的淡季周每周减75美元；参加2+2的4周不再减；亲子课程的家长不享受，孩子按亲子淡季优惠计算',
   }),
   promotion({
-    id: IMS_LONG_STAY_RULE_ID, name: '长期优惠', sortOrder: 3, ruleKind: 'ims-long-stay', appliesTo: 'tuition',
+    id: IMS_FAMILY_RULE_ID, name: '亲子淡季优惠', sortOrder: 3, ruleKind: 'ims-family-off-season', discountType: 'per-course-week', discountValue: 75, minimumCourseWeeks: 4,
+    description: '读Junior少儿课程的孩子，2026/11/01–12/31和2027/02/01–06/04上课，读4周以上每4周减300美元（优惠期内不满4周的课程周每周减75美元），按孩子人数计算；家长不享受，孩子不能参加2+2',
+  }),
+  promotion({
+    id: IMS_LONG_STAY_RULE_ID, name: '长期优惠', sortOrder: 4, ruleKind: 'ims-long-stay', appliesTo: 'tuition',
     discountTiers: { 8: 50, 12: 100, 16: 200, 20: 300, 24: 400 },
     description: '全年适用；按付费课程周数（2+2的4周算2周）一次减50／100／200／300／400美元（8／12／16／20／24周起）',
   }),
   promotion({
-    id: IMS_CLASS_EXCHANGE_RULE_ID, name: '小组课换一对一', sortOrder: 4, discountType: 'none', ruleKind: 'ims-class-exchange',
+    id: IMS_CLASS_EXCHANGE_RULE_ID, name: '小组课换一对一', sortOrder: 5, discountType: 'none', ruleKind: 'ims-class-exchange',
     description: '2026/12/31前和2027/02/01–05/30，2节小组课可换1节一对一，学费不变',
     coverageStart: '2026-01-01', coverageEnd: '2027-05-30',
   }),
@@ -291,9 +313,8 @@ const OLD_IMAGE_COPY = {
  * the walk-in choice is added, local fees and offers are replaced by the 2026-07-01 sheet and the 2026-11-19 notice,
  * and table texts and untouched image lines take the new defaults. Rows an employee added stay.
  */
-function upgradeImsPolicy(clone: CiaContentConfig, defaults: CiaContentConfig): void {
+function upgradeToTemplatePage(clone: CiaContentConfig, defaults: CiaContentConfig): void {
   const settings = clone.quoteSettings as ImsQuoteSettings;
-  if ((settings.imsPolicyVersion ?? 0) >= IMS_POLICY_VERSION) return;
   const merge = <T extends { id: string; sortOrder: number }>(saved: T[], fresh: T[], keep: (from: T, to: T) => void): T[] => {
     const rows = fresh.map(item => {
       const old = saved.find(row => row.id === item.id);
@@ -352,6 +373,47 @@ function upgradeImsPolicy(clone: CiaContentConfig, defaults: CiaContentConfig): 
       for (const id of [IMS_TWO_PLUS_TWO_RULE_ID, IMS_LOW_SEASON_RULE_ID, IMS_LONG_STAY_RULE_ID, IMS_SIDA_RULE_ID]) delete image.promotionNotes[id];
     }
   }
+}
+
+/** Course lines of version 1 that the family notice of 2026-12-03 changed; an employee's own wording stays. */
+const FAMILY_COURSE_TEXT_V1: Readonly<Record<string, Partial<Record<'suitable' | 'note', string>>>> = {
+  'junior-esl-6': { suitable: '7–14岁、和家长一起来的孩子' },
+  'junior-esl-8': { suitable: '7–14岁、想多上一对一的孩子' },
+  'junior-esl-9': { suitable: '7–14岁、想多上一对一的孩子' },
+  'parents-esl': { note: '陪孩子来的家长须本人报名这门课；3节一对一可转给一起来的Junior ESL 6孩子。' },
+};
+
+/**
+ * Version 2: adds the family off-season offer after the off-season offer, and moves the 2+2 and off-season texts
+ * and the family-course lines onto the 2026-12-03 notice where they still hold the version 1 defaults.
+ */
+function addFamilyOffer(clone: CiaContentConfig, defaults: CiaContentConfig): void {
+  const promotions = clone.quoteSettings.promotions;
+  const fresh = (id: string) => defaults.quoteSettings.promotions.find(rule => rule.id === id)!;
+  if (!promotions.some(rule => rule.id === IMS_FAMILY_RULE_ID)) {
+    const after = promotions.findIndex(rule => rule.id === IMS_LOW_SEASON_RULE_ID);
+    promotions.splice(after < 0 ? promotions.length : after + 1, 0, copyJson(fresh(IMS_FAMILY_RULE_ID)));
+    promotions.forEach((rule, index) => { rule.sortOrder = index; });
+  }
+  for (const [id, old] of [[IMS_TWO_PLUS_TWO_RULE_ID, TWO_PLUS_TWO_V1], [IMS_LOW_SEASON_RULE_ID, LOW_SEASON_V1]] as const) {
+    const rule = promotions.find(item => item.id === id);
+    if (rule?.description === old) rule.description = fresh(id).description;
+  }
+  for (const [id, old] of Object.entries(FAMILY_COURSE_TEXT_V1)) {
+    const course = clone.courses.find(item => item.id === id);
+    const next = defaults.courses.find(item => item.id === id);
+    if (!course || !next) continue;
+    if (old.suitable && course.suitable === old.suitable) course.suitable = next.suitable;
+    if (old.note && course.note === old.note) course.note = next.note;
+  }
+}
+
+function upgradeImsPolicy(clone: CiaContentConfig, defaults: CiaContentConfig): void {
+  const settings = clone.quoteSettings as ImsQuoteSettings;
+  const version = settings.imsPolicyVersion ?? 0;
+  if (version >= IMS_POLICY_VERSION) return;
+  if (version < 1) upgradeToTemplatePage(clone, defaults);
+  if (version < 2) addFamilyOffer(clone, defaults);
   settings.imsPolicyVersion = IMS_POLICY_VERSION;
 }
 

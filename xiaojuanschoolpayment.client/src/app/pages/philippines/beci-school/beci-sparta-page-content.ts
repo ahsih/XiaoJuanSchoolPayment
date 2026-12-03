@@ -21,7 +21,7 @@ export const BECI_SPARTA_PAGE: BeciCampusPageContent = {
     ],
     overviewTitle: '30 秒看懂 BECI 斯巴达校区',
     advisorTitle: '顾问怎么看斯巴达校区',
-    advisorText: '斯巴达校区适合喜欢规律、能接受高强度安排的学生：周一至周五不能外出，每天8节正课后还有必修夜间课、自习和单词测试，全校只说英语。24 ESL 有每天1节 SP 口语诊断课，雅思和托业课程每天2小时模拟考；需要分数的可以报雅思保分班（最低12周）。3+1 房由3名不同国家和地区的学生和1名菲律宾老师同住，课后也在用英语。',
+    advisorText: '斯巴达校区适合喜欢规律、能接受高强度安排的学生：周一至周五不能外出，每天8节正课后还有必修夜间课、自习和单词测试，全校只说英语。24 ESL 有每天1节 SP 口语诊断课，雅思和托业课程每天2节模拟考；需要分数的可以报雅思保分班（最低12周）。3+1 房由3名不同国家和地区的学生和1名菲律宾老师同住，课后也在用英语。',
     campusTitle: 'BECI 斯巴达校区介绍',
     campusIntro: '教学楼、宿舍和餐厅在同一个校区；校内有健身房、SP 口语诊断中心、测验中心和小卖部，露台可以看到碧瑶市景。',
     galleryTitle: '按区域查看 BECI 斯巴达校区环境',
@@ -143,7 +143,7 @@ export const BECI_SPARTA_PAGE: BeciCampusPageContent = {
   afternoonFrom: '13:00',
   courseGroups: [
     { icon: 'rule', title: '斯巴达 ESL', text: '每天有 SP 口语诊断课', courseIds: ['sparta-24-esl'] },
-    { icon: 'workspace_premium', title: '考试课程与保分班', text: '雅思、托业每天2小时模拟考；保分班最低12周', courseIds: ['sparta-ielts', 'sparta-toeic', 'sparta-ielts-guarantee'] },
+    { icon: 'workspace_premium', title: '考试课程与保分班', text: '雅思、托业每天2节模拟考；保分班最低12周', courseIds: ['sparta-ielts', 'sparta-toeic', 'sparta-ielts-guarantee'] },
   ],
   courseDetailGuides: [
     {

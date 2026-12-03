@@ -154,6 +154,10 @@ export interface WestJunior {
   points: string[];
   video?: WestVideo;
   note: string;
+  /** Optional cards under the section, for example how to join with or without parents. */
+  modes?: { title: string; items: Array<{ title: string; text: string }> };
+  /** Optional detail lists under the cards (activities, camp care, enrolment). */
+  groups?: Array<{ title: string; icon: string; items: string[] }>;
 }
 
 export interface WestCalendarRow {
@@ -165,6 +169,23 @@ export interface WestCalendarRow {
 export interface WestFaq {
   q: string;
   a: string;
+}
+
+/** One line of an optional cancellation and refund section: when it applies, then the rule. */
+export interface WestRefundRule {
+  when: string;
+  text: string;
+}
+
+/**
+ * Optional cancellation and refund section shown after the other fees. A school that fills it opens with
+ * a 报名与入学前 group carrying 思达启航's deposit and date-change rules word for word (AGENTS.md).
+ */
+export interface WestRefund {
+  title: string;
+  intro: string;
+  groups: Array<{ title: string; rules: WestRefundRule[] }>;
+  note: string;
 }
 
 export interface WestAnchor {
@@ -193,6 +214,7 @@ export interface WestSchoolProfile {
   stay: { title: string; intro: string; items: WestStayCard[]; rules: string[] };
   quote: { title: string; intro: string; points: string[] };
   fees: { title: string; intro: string; rows: WestFeeRow[]; note: string };
+  refund?: WestRefund;
   feature?: WestFeature;
   life: { title: string; intro: string; weekly: WestActivity[]; monthly: WestActivity[]; note: string };
   junior?: WestJunior;

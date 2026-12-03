@@ -98,7 +98,7 @@
                 <mat-icon>chevron_right</mat-icon>
               </a>
 
-              <div class="philippines-city-link philippines-city-link--more">
+              <div class="philippines-city-link philippines-city-link--more" *ngIf="getMorePhilippinesCities(item).length">
                 <span class="philippines-city-icon"><mat-icon>explore</mat-icon></span>
                 <span class="philippines-city-copy">
                   <strong>更多城市</strong>

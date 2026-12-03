@@ -7,6 +7,10 @@
 // 思达启航 5% on tuition and room, except the four 2+2 weeks, which IMS's offer sheet says take no 5%; then the 2+2
 // offer, the off-season 300 dollars per four weeks (75 per off-season week, as the sheet's examples count leftover
 // weeks) and the long-stay tier on paid course weeks. Registration (100 dollars) is charged to every student.
+//
+// Family courses (IMS notice and the school's answer of 2026-12-03): only the child takes 300 dollars off per four
+// weeks, in the family offer's own class dates; Junior and Parents ESL weeks take no off-season offer; children never
+// join 2+2, while a parent on Parents ESL may. Children are 4–14 with a parent, 7–14 alone with the school's guardian.
 import { SCHOOL_VISA_OPTIONS, SchoolLocalFee, SchoolPaymentLine } from '../../../components/school-group-quote';
 import { nextQuoteSunday, QuotePlanKind, QuotePlanRow, SchoolQuotePlan } from '../../../components/school-quote-plan';
 import { quoteCurrencyText } from '../../../../services/quote-currency-text';
@@ -17,10 +21,13 @@ import { PhComparePricing, PhPlanComparison } from '../school-page/ph-plan-compa
 import { PhOptionalFeeItem, PhSchoolQuote } from '../school-page/ph-school-quote';
 import type { PhExtraChoice, PhPageStudent } from '../school-page/ph-school-profile';
 import {
+  IMS_FAMILY_OFFER_PERIODS,
+  IMS_FAMILY_RULE_ID,
   IMS_GUARANTEE_COURSE_IDS,
   IMS_JUNIOR_COURSE_IDS,
   IMS_LONG_STAY_RULE_ID,
   IMS_LOW_SEASON_RULE_ID,
+  IMS_PARENTS_COURSE_ID,
   IMS_PEAK_MONTHS,
   IMS_REGISTRATION_NOTE,
   IMS_SIDA_RULE_ID,
@@ -33,6 +40,8 @@ import { IMS_QUOTE_IMAGE_HERO } from './ims-page-content';
 const DAY = 86400000;
 /** Courses for students aged 20 or older (brochure course table); Senior ESL is for 50 and older. */
 const ADULT_ONLY_COURSE_IDS: readonly string[] = ['toeic-speaking', 'opic', 'mommy-tesol', 'tesol-light', 'parents-esl', 'senior-esl'];
+/** Family-course weeks take no general off-season offer: children have the family offer, parents none. */
+const FAMILY_COURSE_IDS: readonly string[] = [...IMS_JUNIOR_COURSE_IDS, IMS_PARENTS_COURSE_ID];
 
 /** Everything IMS's quote reads; the page component is one. */
 export interface ImsQuotePricing extends PhComparePricing {
@@ -57,7 +66,8 @@ const roundCents = (value: number): number => Math.round(value * 100) / 100;
 const formatPhp = (value: number): string => `${Math.round(value).toLocaleString('en-US')} 比索`;
 const formatUsd = (value: number): string => value.toLocaleString('en-US', { maximumFractionDigits: 2 });
 
-type ImsMinorAge = '15-17' | '7-14';
+type ImsMinorAge = '15-17' | '7-14' | '4-6';
+type ImsCompanion = 'with-parent' | 'without-parent';
 type ImsMinorService = 'none' | 'guardian-service' | 'school-management';
 
 /** One IMS student: plan, conditions and every amount the template and quote image show. */
@@ -72,6 +82,7 @@ export class ImsPageStudent implements PhPageStudent {
 
   private readonly twoPlusTwoChoice: PhExtraChoice;
   private readonly minorAgeChoice: PhExtraChoice;
+  private readonly companionChoice: PhExtraChoice;
   private readonly minorServiceChoice: PhExtraChoice;
   readonly extraChoices: readonly PhExtraChoice[];
 
@@ -90,15 +101,23 @@ export class ImsPageStudent implements PhPageStudent {
       options: [{ value: false, label: '不参加' }, { value: true, label: '参加（前4周付2周）' }],
       inComparison: false,
       value: false,
-      get visible() { return student.twoPlusTwoRuleEnabled; },
+      get visible() { return student.twoPlusTwoRuleEnabled && !student.isChild; },
       get note() { return student.twoPlusTwoNote; },
     };
     this.minorAgeChoice = {
       label: '未成年学生年龄',
-      options: [{ value: '15-17', label: '15–17岁' }, { value: '7-14', label: '7–14岁' }],
+      options: [{ value: '15-17', label: '15–17岁' }, { value: '7-14', label: '7–14岁' }, { value: '4-6', label: '4–6岁' }],
       value: '15-17',
       get visible() { return student.selectedAgeGroup === 'minor'; },
       note: '',
+    };
+    this.companionChoice = {
+      label: '家长是否同行',
+      options: [{ value: 'with-parent', label: '家长同行' }, { value: 'without-parent', label: '家长不同行（学校监护）' }],
+      inComparison: false,
+      value: 'with-parent',
+      get visible() { return student.isChild; },
+      get note() { return student.companionNote; },
     };
     this.minorServiceChoice = {
       label: '未成年服务（可选）',
@@ -112,13 +131,17 @@ export class ImsPageStudent implements PhPageStudent {
       get visible() { return student.selectedAgeGroup === 'minor'; },
       get note() { return student.minorServiceNote; },
     };
-    this.extraChoices = [this.twoPlusTwoChoice, this.minorAgeChoice, this.minorServiceChoice];
+    this.extraChoices = [this.twoPlusTwoChoice, this.minorAgeChoice, this.companionChoice, this.minorServiceChoice];
   }
 
   get joinsTwoPlusTwo(): boolean { return this.twoPlusTwoChoice.value === true; }
   set joinsTwoPlusTwo(value: boolean) { this.twoPlusTwoChoice.value = value; }
   get minorAge(): ImsMinorAge { return this.minorAgeChoice.value as ImsMinorAge; }
   set minorAge(value: ImsMinorAge) { this.minorAgeChoice.value = value; }
+  get companion(): ImsCompanion { return this.companionChoice.value as ImsCompanion; }
+  set companion(value: ImsCompanion) { this.companionChoice.value = value; }
+  /** A child of 4–14 (document age under 15), who reads the Junior courses. */
+  get isChild(): boolean { return this.selectedAgeGroup === 'minor' && this.minorAge !== '15-17'; }
   get minorService(): ImsMinorService { return this.minorServiceChoice.value as ImsMinorService; }
   set minorService(value: ImsMinorService) { this.minorServiceChoice.value = value; }
 
@@ -158,23 +181,28 @@ export class ImsPageStudent implements PhPageStudent {
     return '';
   }
 
-  /** Age rules of the brochure's course table: Junior 7–14, most courses 15+, some 20+ (Senior ESL 50+). */
+  /** Age rules: Junior 4–14 (2026-12-03 family notice), most courses 15+, some 20+ (Senior ESL 50+). */
   private get ageError(): string {
     const courses = this.quotePlan.courses.map(row => row.optionId);
     const junior = courses.filter(id => IMS_JUNIOR_COURSE_IDS.includes(id));
     if (this.selectedAgeGroup === 'adult') {
-      return junior.length ? 'Junior少儿课程只收7–14岁的孩子，请把年龄段选为“未满18岁”。' : '';
+      return junior.length ? 'Junior少儿课程只收4–14岁的孩子，请把年龄段选为“未满18岁”。' : '';
     }
-    if (this.minorAge === '7-14') {
-      return junior.length === courses.length ? '' : '7–14岁的孩子请选Junior少儿课程，由家长陪同报名。';
+    if (this.isChild) {
+      return junior.length === courses.length ? '' : `${this.minorAge === '4-6' ? '4–6' : '7–14'}岁的孩子请选Junior少儿课程。`;
     }
-    if (junior.length) return 'Junior少儿课程只收7–14岁的孩子。';
+    if (junior.length) return 'Junior少儿课程只收4–14岁的孩子。';
     const adultOnly = courses.find(id => ADULT_ONLY_COURSE_IDS.includes(id));
     return adultOnly ? `${this.course(adultOnly)?.name ?? '这门课'}只收成年学生，请换一门课程。` : '';
   }
 
   private get minorServiceError(): string {
-    if (this.selectedAgeGroup !== 'minor' || this.minorService === 'none') return '';
+    if (this.selectedAgeGroup !== 'minor') return '';
+    if (this.isChild && this.companion === 'without-parent') {
+      if (this.minorAge === '4-6') return '4–6岁的孩子须有家长同行。';
+      if (this.minorService === 'none') return '家长不同行的孩子须在“未成年服务”里选一项，由学校安排监护。';
+    }
+    if (this.minorService === 'none') return '';
     if (this.quotePlan.courseWeeks < 4) return '未成年服务按4周起计，请选4周以上或改为不需要。';
     if (this.minorService === 'guardian-service' && this.peakCourseWeeks > 0) return '监护服务只在淡季提供，1、6、7、8月不能选。';
     return '';
@@ -186,7 +214,13 @@ export class ImsPageStudent implements PhPageStudent {
   }
 
   get minorNote(): string {
-    return '15–17岁可以报标注15岁以上的课程；7–14岁的孩子报Junior少儿课程，家长陪同时须报Parents ESL。家长外出时学校17:30–20:30免费照看孩子。';
+    return '15–17岁可以报标注15岁以上的课程；4–14岁（证件年龄未满15周岁）的孩子报Junior少儿课程。家长外出时学校17:30–20:30免费照看孩子。';
+  }
+
+  private get companionNote(): string {
+    return this.companion === 'without-parent'
+      ? '只收7–14岁的孩子，另付监护费，由学校安排监护。'
+      : '家长可以报Parents ESL一起上课（报价器里另加一位学生），也可以只陪读；只陪读时家长的住宿等费用待学校确认，报价器不计算。';
   }
 
   private get minorServiceNote(): string {
@@ -201,6 +235,18 @@ export class ImsPageStudent implements PhPageStudent {
   private monthOf(weekStart: number): number { return new Date(weekStart + 3 * DAY).getUTCMonth() + 1; }
   private isOffSeason(weekStart: number): boolean { return !IMS_PEAK_MONTHS.includes(this.monthOf(weekStart)); }
   private get courseWeekStarts(): number[] { return this.quotePlan.weekStarts(this.quotePlan.courses); }
+  /** Course weeks in date order, each with its course. */
+  private get courseWeekRows(): Array<{ start: number; courseId: string }> {
+    return this.quotePlan.courses
+      .flatMap(row => this.quotePlan.weekStarts([row]).map(start => ({ start, courseId: row.optionId })))
+      .sort((a, b) => a.start - b.start);
+  }
+  /** A week is in the family offer when its Wednesday falls in one of the offer's class periods. */
+  private inFamilyPeriod(weekStart: number): boolean {
+    const wednesday = new Date(weekStart + 3 * DAY).toISOString().slice(0, 10);
+    return IMS_FAMILY_OFFER_PERIODS.some(period => wednesday >= period.start && wednesday <= period.end);
+  }
+  private get takesParentsCourse(): boolean { return this.quotePlan.courses.some(row => row.optionId === IMS_PARENTS_COURSE_ID); }
   private get peakCourseWeeks(): number { return this.courseWeekStarts.filter(start => !this.isOffSeason(start)).length; }
 
   // ---- offers -----------------------------------------------------------------------------------
@@ -214,6 +260,7 @@ export class ImsPageStudent implements PhPageStudent {
   /** Why the first four weeks cannot take 2+2, or '' when they can. */
   private get twoPlusTwoBlocker(): string {
     const plan = this.quotePlan;
+    if (plan.courses.some(row => IMS_JUNIOR_COURSE_IDS.includes(row.optionId))) return '少儿课程的孩子不能参加。';
     if (plan.courseWeeks < 4) return '要读满4周才能参加。';
     const firstCourse = plan.courses[0], firstRoom = plan.rooms[0];
     if (!firstCourse || !firstRoom || firstCourse.weeks < 4 || firstRoom.weeks < 4) return '前4周要读同一门课、住同一种房型。';
@@ -227,7 +274,11 @@ export class ImsPageStudent implements PhPageStudent {
   }
 
   private get twoPlusTwoNote(): string {
-    if (!this.joinsTwoPlusTwo) return '淡季前4周只付2周的课程费和住宿费，要在社交平台发学习体验；不想发的同学可以选淡季减300美元。';
+    if (!this.joinsTwoPlusTwo) {
+      return this.takesParentsCourse
+        ? '淡季前4周只付2周的课程费和住宿费，要在社交平台发学习体验；亲子课程的家长不享受淡季减300美元。'
+        : '淡季前4周只付2周的课程费和住宿费，要在社交平台发学习体验；不想发的同学可以选淡季减300美元。';
+    }
     const blocker = this.twoPlusTwoBlocker;
     if (blocker) return `本次不能参加2+2：${blocker}`;
     return `要求：${IMS_TWO_PLUS_TWO_TASKS.join('；')}。这4周不再享思达启航95折和淡季减免。`;
@@ -254,12 +305,26 @@ export class ImsPageStudent implements PhPageStudent {
     return roundCents(Math.max(0, this.tuition + this.accommodation - this.twoPlusTwoBlock.gross) * rule.discountValue / 100);
   }
 
-  /** Off-season course weeks outside the 2+2 block. */
+  /** Off-season course weeks outside the 2+2 block and outside the family courses. */
   get lowSeasonWeeks(): number {
     const rule = this.enabledRule(IMS_LOW_SEASON_RULE_ID);
     if (!rule || this.quotePlan.courseWeeks < rule.minimumCourseWeeks) return 0;
     const skip = this.twoPlusTwoApplies ? 4 : 0;
-    return this.courseWeekStarts.slice(skip).filter(start => this.isOffSeason(start)).length;
+    return this.courseWeekRows.slice(skip)
+      .filter(week => !FAMILY_COURSE_IDS.includes(week.courseId) && this.isOffSeason(week.start)).length;
+  }
+
+  /** Junior course weeks in the family offer's class periods. */
+  get familyOfferWeeks(): number {
+    const rule = this.enabledRule(IMS_FAMILY_RULE_ID);
+    if (!rule || this.quotePlan.courseWeeks < rule.minimumCourseWeeks) return 0;
+    return this.courseWeekRows
+      .filter(week => IMS_JUNIOR_COURSE_IDS.includes(week.courseId) && this.inFamilyPeriod(week.start)).length;
+  }
+
+  get familyOfferDiscount(): number {
+    const rule = this.enabledRule(IMS_FAMILY_RULE_ID);
+    return rule ? this.familyOfferWeeks * rule.discountValue : 0;
   }
 
   get lowSeasonDiscount(): number {
@@ -286,6 +351,10 @@ export class ImsPageStudent implements PhPageStudent {
       {
         id: IMS_LOW_SEASON_RULE_ID, amount: this.lowSeasonDiscount,
         note: rule => `淡季每周减${rule.discountValue}美元（每4周${rule.discountValue * 4}美元）；本次${this.lowSeasonWeeks}周淡季`,
+      },
+      {
+        id: IMS_FAMILY_RULE_ID, amount: this.familyOfferDiscount,
+        note: rule => `少儿课程每4周减${rule.discountValue * 4}美元；本次${this.familyOfferWeeks}周在优惠期内`,
       },
       {
         id: IMS_LONG_STAY_RULE_ID, amount: this.longStayDiscount,

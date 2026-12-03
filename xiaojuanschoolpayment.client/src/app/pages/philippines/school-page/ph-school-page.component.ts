@@ -33,6 +33,7 @@ import { PlanCompareTableComponent } from '../../../components/plan-compare/plan
 import type { PlanCompareSheet } from '../../../components/plan-compare/plan-compare-sheet';
 import type { QuoteImageCardData } from '../../../components/quote-image-types';
 import type { CtaConsultant } from '../cia-school/cia-page-content';
+import { HOLIDAY_CALENDAR_NOTE, holidayWeekday } from './holiday-calendar-note';
 import { consultantsInTodaysOrder, quoteContactCard } from '../../../components/sida-consultants';
 import {
   CiaContentConfig,
@@ -68,6 +69,8 @@ import type { PhCompareFocus, PhPlanComparison } from './ph-plan-compare';
 import type { PhSchoolQuote } from './ph-school-quote';
 import type {
   PhAlbumCategory,
+  PhAgencyCertificate,
+  PhCampCard,
   PhOfferCard,
   PhPageStudent,
   PhRoomProfile,
@@ -126,7 +129,7 @@ interface HeroAlbumItem {
 /** Compact layout: one month of the calendar table. */
 interface CalendarMonthRow {
   month: number;
-  holidays: ReadonlyArray<{ day: string; name: string; provisional?: boolean }>;
+  holidays: ReadonlyArray<{ day: string; name: string; provisional?: boolean; weekday: string }>;
   exams: readonly number[];
   peak: boolean;
 }
@@ -304,7 +307,16 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   /** Compact layout on phones: the timetable shows one day column at a time. */
   scheduleDayIndex = 0;
   readonly studyModes = this.profile.studyModes;
-  readonly holidayCalendars = this.profile.holidayCalendars;
+  /** Each holiday with its weekday (周X), shown beside the date in both calendar layouts. */
+  readonly holidayCalendars = this.profile.holidayCalendars.map(calendar => ({
+    ...calendar,
+    months: calendar.months.map(month => ({
+      ...month,
+      holidays: month.holidays.map(holiday => ({ ...holiday, weekday: holidayWeekday(calendar.year, month.month, holiday.day) })),
+    })),
+  }));
+  /** The same note under every school's holiday table (user decision 2026-12-02). */
+  readonly holidayCalendarNote = HOLIDAY_CALENDAR_NOTE;
   private readonly offerCards = this.profile.offers ?? [];
   /** Offers above the quote that have not ended and whose promotion rules the applied content still enables. */
   get visibleOffers(): readonly PhOfferCard[] {
@@ -313,6 +325,29 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     return this.offerCards.filter(card => (!card.until || today < card.until)
       && (!card.promotionIds?.length || card.promotionIds.some(id => this.promotions.some(rule => rule.id === id && rule.enabled))));
+  }
+  /** Set only for a school without published regular prices; see PhSchoolProfile.pricesPending. */
+  readonly pricesPending = this.profile.pricesPending;
+  /**
+   * The text shown instead of a course line's price, or null for the normal amount: every course while the whole
+   * price list is pending; a school overrides it for single courses it cannot price yet (WALES New Clark).
+   */
+  coursePriceLabel(_fee: CourseFee): string | null { return this.pricesPending?.courseLabel ?? null; }
+  /** 思达启航's authorized-agency certificate (profile.agencyCertificate) while it is valid. */
+  get agencyCertificate(): PhAgencyCertificate | undefined {
+    const certificate = this.profile.agencyCertificate;
+    if (!certificate?.until) return certificate;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return today < certificate.until ? certificate : undefined;
+  }
+  private readonly campCards = this.profile.camps ?? [];
+  /** Group camps after the quote that have not started yet (profile.camps; BTES). */
+  get visibleCamps(): readonly PhCampCard[] {
+    if (!this.campCards.length) return this.campCards;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return this.campCards.filter(card => !card.until || today < card.until);
   }
   readonly ieltsComputerExamDates2027 = this.profile.ieltsComputerExamDates2027;
   readonly courseDetailGuides = this.profile.courseDetailGuides;
@@ -492,9 +527,12 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   /** Rooms: a price card opens that room's photos and details below its group. */
   selectedRateRoomId = '';
   isNarrowViewport = typeof window !== 'undefined' && window.innerWidth <= 760;
+  /** Up to 1040px the room groups stack in one column (the CIA rule in styles.css), so the panel opens inside a group. */
+  isStackedRoomMatrix = typeof window !== 'undefined' && window.innerWidth <= 1040;
   @HostListener('window:resize')
   updateViewportWidth(): void {
     this.isNarrowViewport = typeof window !== 'undefined' && window.innerWidth <= 760;
+    this.isStackedRoomMatrix = typeof window !== 'undefined' && window.innerWidth <= 1040;
   }
   roomProfileForRate(room: RoomRateOption): PhRoomProfile | undefined {
     // An empty room code never matches: rooms without codes (PINES, HANA) link only through `rateIds`, and only
@@ -518,9 +556,9 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   selectRateRoom(room: RoomRateOption, event?: Event): void {
     const profile = this.roomProfileForRate(room);
     if (!profile) return;
-    // Phones: the open panel moves under the tapped card, so keep that card where the finger left it.
+    // Phones and stacked groups: the open panel moves under the tapped card or its group, so keep that card where it was.
     const card = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
-    const cardTop = this.isNarrowViewport && card ? card.getBoundingClientRect().top : null;
+    const cardTop = this.isStackedRoomMatrix && card ? card.getBoundingClientRect().top : null;
     // Phones: tapping the open room again closes its details.
     if (this.isNarrowViewport && this.selectedRateRoomId === room.id) {
       this.selectedRateRoomId = '';
@@ -544,12 +582,25 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   }
   /**
    * Phones show a room's details right under the tapped card, only after a tap, so the page stays short
-   * and the photos clearly belong to that room; wider screens always show the selected room under the
-   * whole price list. Returns the tapped card's position in the group, or -1 when the panel is elsewhere.
+   * and the photos clearly belong to that room. From 761 to 1040px the groups stack, so the selected room's
+   * details open under its own group's row, before the next group (user request 2026-12-02: under the whole
+   * list they were out of sight). Wider screens put the groups side by side and the details under the list.
+   * Returns the position in the group after which the panel opens, or -1 when the panel is elsewhere.
    */
   roomPanelSplit(group: RoomRateGroup): number {
-    if (!this.compactLayout || !this.isNarrowViewport || !this.selectedRateRoomId) return -1;
-    return group.rooms.findIndex(room => room.id === this.selectedRateRoomId);
+    if (!this.compactLayout) return -1;
+    if (this.isNarrowViewport) return this.selectedRateRoomId ? group.rooms.findIndex(room => room.id === this.selectedRateRoomId) : -1;
+    return this.stackedPanelGroup === group ? group.rooms.length - 1 : -1;
+  }
+  /** The stacked group (761–1040px) whose row the room details open under; none on phones and wide screens. */
+  private get stackedPanelGroup(): RoomRateGroup | undefined {
+    if (!this.compactLayout || this.isNarrowViewport || !this.isStackedRoomMatrix) return undefined;
+    const id = this.activeRateRoomId;
+    return id ? this.roomRateGroups.find(group => group.rooms.some(room => room.id === id)) : undefined;
+  }
+  /** Wide screens, or a stacked list whose selected room has no card: the details stay under the whole list. */
+  get roomPanelUnderMatrix(): boolean {
+    return !this.isNarrowViewport && !this.stackedPanelGroup;
   }
   roomsBeforePanel(group: RoomRateGroup): RoomRateOption[] {
     const split = this.roomPanelSplit(group);
@@ -1305,6 +1356,7 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
 
   /** A room card's price: “1,234 美元”, or for a school whose course price holds a base room “+50 美元” / its label. */
   roomPriceText(id: string): string {
+    if (this.pricesPending) return this.pricesPending.roomLabel;
     const fee = this.roomFeeFor(id);
     const baseLabel = this.copy.rooms.supplementBaseLabel;
     if (baseLabel === undefined) return `${this.formatUsd(fee)} 美元`;
@@ -1313,6 +1365,7 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
 
   /** The “/ 4周” after a room card's price; left out where the card shows the base-room label. */
   roomPriceHasUnit(id: string): boolean {
+    if (this.pricesPending) return false;
     return this.copy.rooms.supplementBaseLabel === undefined || this.roomFeeFor(id) > 0;
   }
 

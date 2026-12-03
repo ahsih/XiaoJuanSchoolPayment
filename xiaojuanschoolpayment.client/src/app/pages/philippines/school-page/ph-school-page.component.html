@@ -465,7 +465,8 @@
             <details class="course-line" data-cia-preview-kind="course" [attr.data-cia-preview-id]="fee.id" [class.cia-preview-highlight]="isPreviewHighlighted('course', fee.id)">
               <summary>
                 <strong class="course-line-title">{{ courseLineName(fee.name, mode) }}<em class="course-line-badge" *ngIf="courseHighlights[fee.id] as highlight"><mat-icon>{{ highlight.icon || 'card_giftcard' }}</mat-icon>{{ highlight.badge }}</em></strong>
-                <span class="course-line-price"><b>{{ formatUsd(listPrice(fee)) }}</b> 美元<small>{{ coursePriceUnit(fee) }}</small></span>
+                <span class="course-line-price" *ngIf="coursePriceLabel(fee) === null; else pendingCoursePrice"><b>{{ formatUsd(listPrice(fee)) }}</b> 美元<small>{{ coursePriceUnit(fee) }}</small></span>
+                <ng-template #pendingCoursePrice><span class="course-line-price course-line-price--pending">{{ coursePriceLabel(fee) }}</span></ng-template>
                 <mat-icon class="course-line-chevron">expand_more</mat-icon>
                 <span class="course-line-schedule"><span *ngFor="let part of scheduleParts(fee.schedule); let first = first" [class.is-key]="first">{{ part }}</span></span>
               </summary>
@@ -689,7 +690,8 @@
         <div class="room-price-matrix" [attr.aria-label]="roomTableTitle" [style.--room-matrix-columns]="roomMatrixColumns">
           <section *ngFor="let group of roomRateGroups">
             <h3>{{ group.title }}</h3>
-            <!-- Phones: the tapped room's photos open right under its own card, so the rest of the group continues below them. -->
+            <!-- Phones: the tapped room's photos open right under its own card, so the rest of the group continues below them.
+                 761–1040px: the groups stack, so the selected room's photos open under its own group's row. -->
             <div
               class="room-price-matrix-grid"
               [class.is-split]="roomPanelSplit(group) >= 0"
@@ -711,7 +713,7 @@
             <p class="room-group-note" *ngIf="roomGroupNotes[group.title]"><mat-icon>event_available</mat-icon>{{ roomGroupNotes[group.title] }}</p>
           </section>
         </div>
-        <ng-container *ngIf="compactLayout && roomComparisonProfiles.length && !isNarrowViewport">
+        <ng-container *ngIf="compactLayout && roomComparisonProfiles.length && roomPanelUnderMatrix">
           <ng-container *ngTemplateOutlet="roomProfilePanel"></ng-container>
         </ng-container>
         <ng-template #roomRateCard let-room>
@@ -1089,7 +1091,30 @@
       <p class="section-reference-note" *ngIf="copy.referenceNote"><mat-icon>info</mat-icon>{{ copy.referenceNote }}</p>
     </section>
 
-    <section class="quote-results-section group-quote" id="quote">
+    <!-- School-only (profile.pricesPending, WALES New Clark): no published regular prices yet, so a notice replaces the quote. -->
+    <section class="cia-section school-offers prices-pending" id="quote" *ngIf="pricesPending" aria-labelledby="prices-pending-title">
+      <div class="section-heading">
+        <span class="section-eyebrow">{{ pricesPending.eyebrow }}</span>
+        <h2 id="prices-pending-title">{{ pricesPending.title }}</h2>
+        <p>{{ pricesPending.intro }}</p>
+      </div>
+      <div class="offer-grid">
+        <article class="offer-card" *ngFor="let card of pricesPending.cards">
+          <span class="offer-icon"><mat-icon>{{ card.icon }}</mat-icon></span>
+          <div>
+            <h3>{{ card.title }}</h3>
+            <p>{{ card.text }}</p>
+          </div>
+        </article>
+      </div>
+      <div class="hero-actions prices-pending-actions">
+        <a class="primary-action" routerLink="/about-sida/contact">咨询顾问<mat-icon>support_agent</mat-icon></a>
+        <a class="secondary-action" *ngIf="copy.camps && visibleCamps.length" href="#camps" (click)="scrollToSection('camps', $event)">查看营期与营费<mat-icon>event</mat-icon></a>
+      </div>
+      <p class="section-reference-note" *ngIf="copy.referenceNote"><mat-icon>info</mat-icon>{{ copy.referenceNote }}</p>
+    </section>
+
+    <section class="quote-results-section group-quote" id="quote" *ngIf="!pricesPending">
       <div class="quote-form-card">
         <h2 data-cia-preview-kind="section" data-cia-preview-id="quote" [class.cia-preview-highlight]="isPreviewHighlighted('section', 'quote')">{{ quoteView === 'compare' ? schoolName + ' 方案对比' : quoteHeading }}</h2>
         <div class="quote-mode" role="group" aria-label="报价方式">
@@ -1284,6 +1309,51 @@
         </div>
       </section>
       <p class="section-reference-note" *ngIf="copy.referenceNote"><mat-icon>info</mat-icon>{{ copy.referenceNote }}</p>
+    </section>
+
+    <!-- School-only (profile.camps, BTES): group camps with fixed dates and an all-in price, outside the quote; a camp hides itself from its first day. -->
+    <section class="cia-section school-camps" id="camps" *ngIf="copy.camps && visibleCamps.length" aria-labelledby="school-camps-title">
+      <div class="section-heading">
+        <span class="section-eyebrow">{{ copy.camps.eyebrow }}</span>
+        <h2 id="school-camps-title">{{ copy.camps.title }}</h2>
+        <p>{{ copy.camps.intro }}</p>
+      </div>
+      <div class="camp-grid">
+        <article class="camp-card" *ngFor="let camp of visibleCamps">
+          <img *ngIf="camp.image" [src]="camp.image" [alt]="camp.imageAlt || camp.title" loading="lazy" decoding="async" />
+          <div class="camp-body">
+            <div class="camp-head">
+              <h3>{{ camp.title }}</h3>
+              <span class="camp-badge" *ngIf="camp.badge">{{ camp.badge }}</span>
+            </div>
+            <p class="camp-dates"><mat-icon>event</mat-icon>{{ camp.dates }}</p>
+            <strong class="camp-price">{{ camp.price }}</strong>
+            <dl class="camp-facts">
+              <div *ngFor="let fact of camp.facts"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
+            </dl>
+          </div>
+        </article>
+      </div>
+      <p class="offer-note" *ngIf="copy.camps.note"><mat-icon>info</mat-icon>{{ copy.camps.note }}</p>
+      <p class="section-reference-note" *ngIf="copy.referenceNote"><mat-icon>info</mat-icon>{{ copy.referenceNote }}</p>
+    </section>
+
+    <!-- Optional (profile.agencyCertificate; WALES first, user decision 2026-12-02): 思达启航's authorized-agency certificate from this school. -->
+    <section class="cia-section agency-certificate" id="agency-certificate" *ngIf="agencyCertificate as certificate" aria-labelledby="agency-certificate-title">
+      <div class="agency-certificate-card">
+        <a class="agency-certificate-image" [href]="certificate.image" target="_blank" rel="noopener">
+          <img [src]="certificate.image" [alt]="certificate.imageAlt" loading="lazy" decoding="async" />
+        </a>
+        <div class="agency-certificate-body">
+          <span class="section-eyebrow">{{ certificate.eyebrow }}</span>
+          <h2 id="agency-certificate-title"><mat-icon>verified</mat-icon>{{ certificate.title }}</h2>
+          <p>{{ certificate.text }}</p>
+          <dl>
+            <div *ngFor="let fact of certificate.facts"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
+          </dl>
+          <small *ngIf="certificate.note">{{ certificate.note }}</small>
+        </div>
+      </div>
     </section>
 
     <section class="cia-section sida-cia-section" id="service-process">
@@ -1627,12 +1697,13 @@
           <div class="compact-calendar-row" role="row" *ngFor="let month of calendarMonths" [class.is-peak]="month.peak">
             <span class="cal-month" role="rowheader">{{ month.month }}月<em *ngIf="month.peak">旺季</em></span>
             <span class="cal-holidays" role="cell">
-              <span *ngFor="let holiday of month.holidays"><b>{{ holiday.day }}</b>{{ holiday.name }}<small *ngIf="holiday.provisional">待定</small></span>
+              <span *ngFor="let holiday of month.holidays"><b>{{ holiday.day }}</b><em *ngIf="holiday.weekday">{{ holiday.weekday }}</em>{{ holiday.name }}<small *ngIf="holiday.provisional">待定</small></span>
               <i *ngIf="!month.holidays.length">—</i>
             </span>
             <span class="cal-exams" role="cell" *ngIf="copy.ielts">{{ month.exams.length ? month.exams.join('、') + '日' : '—' }}</span>
           </div>
         </div>
+        <p class="calendar-footnote" *ngIf="calendarMonths.length"><mat-icon>event_busy</mat-icon>{{ holidayCalendarNote }}</p>
         <p class="calendar-footnote" *ngIf="copy.calendar.footnote"><mat-icon>info</mat-icon>{{ copy.calendar.footnote }}</p>
         <p class="calendar-footnote" *ngIf="copy.ielts"><mat-icon>edit_calendar</mat-icon><span>{{ copy.ielts.intro }} <a [href]="copy.ielts.officialUrl" target="_blank" rel="noopener noreferrer">{{ copy.ielts.officialLinkLabel }}</a></span></p>
       </section>
@@ -1685,7 +1756,7 @@
                 <h4><span>{{ month.month }}</span>月</h4>
                 <ul>
                   <li *ngFor="let holiday of month.holidays">
-                    <time>{{ holiday.day }}</time>
+                    <time>{{ holiday.day }}<em *ngIf="holiday.weekday">{{ holiday.weekday }}</em></time>
                     <span>{{ holiday.name }}</span>
                     <small *ngIf="holiday.provisional">{{ copy.calendar.provisionalLabel }}</small>
                   </li>
@@ -1695,6 +1766,10 @@
           </details>
         </div>
 
+        <p class="calendar-footnote" *ngIf="holidayCalendars.length">
+          <mat-icon>event_busy</mat-icon>
+          {{ holidayCalendarNote }}
+        </p>
         <p class="calendar-footnote" *ngIf="copy.calendar.footnote">
           <mat-icon>info</mat-icon>
           {{ copy.calendar.footnote }}
@@ -1808,7 +1883,7 @@
     <div class="mobile-bottom-actions" [attr.aria-label]="schoolName + ' 手机端固定操作'">
       <a href="#quote" (click)="scrollToSection('quote', $event)">
         <mat-icon>calculate</mat-icon>
-        计算费用
+        {{ pricesPending ? pricesPending.mobileLabel : '计算费用' }}
       </a>
       <a routerLink="/about-sida/contact">
         <mat-icon>support_agent</mat-icon>

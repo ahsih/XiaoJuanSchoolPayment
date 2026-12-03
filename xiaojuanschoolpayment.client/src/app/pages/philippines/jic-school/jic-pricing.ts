@@ -58,6 +58,12 @@ export const JIC_POLICY_VERSION = 20261123;
  */
 export const JIC_SCHOOL_PACK_VERSION = 20261126;
 
+/**
+ * The off-season offer is counted per study week (user decision 2026-12-03: each qualifying week earns a quarter of
+ * the four-week amount, so six twin-room weeks give 75 dollars). Saved documents take the new offer text once.
+ */
+export const JIC_OFF_SEASON_COPY_VERSION = 20261203;
+
 const DAY = 86400000;
 /** JIC starts a term every second Sunday (2027 calendar: 1/10, 1/24 … 12/26; 2026: 11/29, 12/13, 12/27). */
 const TERM_ANCHOR = Date.parse('2026-11-29T00:00:00Z');
@@ -193,7 +199,7 @@ export const JIC_ROOM_FEES: JicRoomFee[] = [
 
 export const JIC_PROMOTION_COPY = {
   peak: '2026/06/28–08/22每周40美元，2027/06/27–08/22每周60美元；同一周课程和住宿只算一次，不参与任何优惠。',
-  offSeason: '按学习周计算：落在活动期内、又不在旺季的学习周每满4周减一次；最少读4周，在校延长不适用，可以和长期、圣诞优惠同用。2026/08/23–2027/01/09：四人间减150美元，单人、双人间减50美元；2027/02/21–06/26和2027/08/22–2028/01/08：四人间减100美元，双人间减50美元，单人间只有Premium单人雅房减50美元。',
+  offSeason: '按学习周计算：落在活动期内、又不在旺季的学习周按周折算，每周减下列每4周金额的四分之一（如双人间6周减75美元）；最少读4周，在校延长不适用，可以和长期、圣诞优惠同用。2026/08/23–2027/01/09：每4周四人间减150美元，单人、双人间减50美元；2027/02/21–06/26和2027/08/22–2028/01/08：每4周四人间减100美元，双人间减50美元，单人间只有Premium单人雅房减50美元。',
   longTerm: '2026/03/08起报名并入学、读12周以上：12／16／20／24周分别减300／400／500／600美元，之后每多4周再多减100美元；旺季和在校延长也可以用，可以和其他优惠同用。',
   besa: 'BESA优惠要求报名日为2026/04/01–06/30、到校日为2026/08/23–12/13且至少4周；每完整4周减100美元，6周仅减100美元；不适用于在校延长，可叠加淡季优惠。',
   holiday: '在指定开学日入学、住双人或四人间并读满4周：2026/11/29、12/13、12/27和2027/01/10入学一次减200美元；2027/11/28、12/12、12/26和2028/01/09入学一次减150美元。在校延长不适用；旺季也可以用，可以和其他优惠同用。',

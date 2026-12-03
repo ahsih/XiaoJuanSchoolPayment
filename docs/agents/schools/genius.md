@@ -13,3 +13,7 @@ The user resent the same pack (brochure, September 2026–2027 price list, famil
 ## 百问百答 materials (2026-11-26)
 
 The 百问百答 bot reads newest school packs from `G:思达启航学校资料包学校最新资料（YYYY-MM）<city><school>` (`tools/school-knowledge-pack`, branch `claude/materials-qa-bot-fdf09f`, not yet on main). This PC has no G: drive, so the 2026-11-26 Genius files (four PDFs, both offer posters and `Genius 补充说明 2026-11-26.txt` with the age rules, no peak surcharge and the holiday list) were saved to `OneDrive思达启航学校资料包学校最新资料（2026-11）宿务Genius` for the user to copy over.
+
+## 2027 holiday table (user request 2026-12-02)
+
+Under the holiday-table rule in AGENTS.md the page now has the template's 2027 calendar (`GENIUS_HOLIDAY_CALENDARS`, `copy.planning`, `copy.calendar`): the weekday regular holidays from the school's holidays page (1/1, 3/25, 3/26, 4/9, 8/30, 11/30, 12/24, 12/30), no class and no make-up class as the student rules say; the footnote leaves local and newly proclaimed holidays to government and school notices. The 出勤 card no longer lists the dates: it names the two remaining 2026 holidays (12/25, 12/30) and points to the 2027 table; drop that 2026 sentence after 2026-12-30.

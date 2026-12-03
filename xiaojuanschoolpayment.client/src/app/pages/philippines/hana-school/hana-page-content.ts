@@ -519,7 +519,7 @@ export const HANA_HOLIDAY_CALENDARS: HolidayCalendar[] = [
   },
 ];
 
-export const HANA_HOLIDAY_FOOTNOTE = '假期停课，原则上不补课；政府之后新增的假期学校另行通知。2026年末：在校度过12/24、12/25、12/31和2027/1/1全部假期的学生，12/14–12/18每天加1节菲师一对一补课，共5节。';
+export const HANA_HOLIDAY_FOOTNOTE = '2026年末：在校度过12/24、12/25、12/31和2027/1/1全部假期的学生，12/14–12/18每天加1节菲师一对一补课，共5节。';
 
 /** Peak seasons without a surcharge, marked on the calendar. */
 export const HANA_PEAK_SEASON_RANGES = HANA_PEAK_SEASONS;

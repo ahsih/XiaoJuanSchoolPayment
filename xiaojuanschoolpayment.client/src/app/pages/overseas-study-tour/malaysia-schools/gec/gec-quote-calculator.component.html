@@ -1,0 +1,102 @@
+<div class="gq">
+  <div class="gq-grid gq-student">
+    <label>学生称呼（可选）
+      <input type="text" [(ngModel)]="input.studentName" maxlength="20" placeholder="例如：张同学" />
+    </label>
+    <label>开课时年龄
+      <select [ngModel]="input.age" (ngModelChange)="changeAge($event)">
+        <option *ngFor="let age of ages" [ngValue]="age.id">{{ age.name }}</option>
+      </select>
+      <small>按开课那年减出生年份算</small>
+    </label>
+    <label>同行人数（含学生）
+      <select [(ngModel)]="input.party">
+        <option *ngFor="let count of partyOptions" [ngValue]="count">{{ count }}人</option>
+      </select>
+      <small>陪读家人同住酒店或公寓不另收住宿费；机场接送1–4人{{ fees.airportTransfer }}美元，每多1人加{{ fees.transferExtraPerson }}美元</small>
+    </label>
+    <label>报价顾问
+      <select [(ngModel)]="consultantName"><option *ngFor="let item of consultants" [ngValue]="item.name">{{ item.name }} · {{ item.title }}</option></select>
+    </label>
+  </div>
+
+  <div class="gq-plans" [class.two]="input.plans.length > 1">
+    <section class="gq-plan" *ngFor="let plan of input.plans; let index = index; trackBy: trackIndex">
+      <header>
+        <strong>{{ input.plans.length > 1 ? planTags[index] : '报价方案' }}</strong>
+        <button type="button" class="gq-link" *ngIf="input.plans.length > 1" (click)="removePlan(index)">
+          <mat-icon>close</mat-icon>删除
+        </button>
+      </header>
+
+      <div class="gq-grid">
+        <label>课程
+          <select [(ngModel)]="plan.course">
+            <option *ngFor="let course of courseOptions[input.age]" [ngValue]="course.id">{{ course.name }} · {{ course.weekly }}美元／周</option>
+          </select>
+          <small>{{ courseNote(plan) }}</small>
+        </label>
+
+        <label>开课日期（周一）
+          <select [(ngModel)]="plan.start">
+            <option *ngFor="let date of starts" [ngValue]="date">{{ dateText(date) }}</option>
+          </select>
+        </label>
+
+        <label>课程周数
+          <select [ngModel]="plan.weeks" (ngModelChange)="changeWeeks(plan, $event)">
+            <option *ngFor="let weeks of weekOptions" [ngValue]="weeks">{{ weeks }}周 · {{ coursePrice(plan, weeks) }}</option>
+          </select>
+        </label>
+
+        <label>住宿
+          <select [ngModel]="plan.stay" (ngModelChange)="changeStay(plan, $event)">
+            <option *ngFor="let stay of stays" [ngValue]="stay.id">{{ stay.name }}</option>
+            <option ngValue="none">不需要住宿</option>
+          </select>
+        </label>
+        <label *ngIf="plan.stay !== 'none'">住宿周数（每周7晚）
+          <select [(ngModel)]="plan.stayWeeks">
+            <option *ngFor="let weeks of stayWeeksFor(plan)" [ngValue]="weeks">{{ weeks }}周 · {{ stayPrice(plan.stay, weeks) }}</option>
+          </select>
+          <small>{{ plan.stay === 'courtyard' ? 'Courtyard酒店只按4、8、12、24周订' : '价目表没有列出的周数按4周价格的每周均价计算' }}</small>
+        </label>
+
+        <label *ngIf="showShuttle(plan) && plan.stay === 'none'">学校班车路线
+          <select [(ngModel)]="plan.shuttleRoute">
+            <option ngValue="jq">Jesselton Quay线</option>
+            <option ngValue="bay">K Avenue线</option>
+          </select>
+        </label>
+
+        <label>学生签证（学校代办）
+          <select [(ngModel)]="plan.visa">
+            <option ngValue="none">暂不办理</option>
+            <option ngValue="3">3个月 · {{ visaFees.application3 }}美元＋体检{{ visaFees.medicalExam }}美元</option>
+            <option ngValue="6">6个月 · {{ visaFees.application6 }}美元＋体检＋保险</option>
+          </select>
+        </label>
+
+        <div class="gq-checks">
+          <label class="check" *ngIf="plan.stay !== 'none'"><input type="checkbox" [(ngModel)]="plan.transfer" />机场接送（接机＋送机，1–4人{{ fees.airportTransfer }}美元）</label>
+          <span class="gq-fixed-note" *ngIf="plan.stay === 'none'">不住学校安排的住宿，学校不提供接机</span>
+          <label class="check" *ngIf="!lunchRequired"><input type="checkbox" [(ngModel)]="plan.lunch" />学校午餐（每周{{ fees.lunchWeekly }}美元）</label>
+          <span class="gq-fixed-note" *ngIf="lunchRequired">17岁以下必订学校午餐（每周{{ fees.lunchWeekly }}美元）</span>
+          <label class="check" *ngIf="showShuttle(plan)"><input type="checkbox" [(ngModel)]="plan.shuttle" />{{ shuttleLabel(plan) }}</label>
+        </div>
+      </div>
+    </section>
+
+    <button type="button" class="gq-add" *ngIf="input.plans.length < 2" (click)="addPlan()">
+      <mat-icon>add</mat-icon>添加方案二，并排对比（例如换个住宿）
+    </button>
+  </div>
+
+  <app-uk-quote-sheet [sheet]="sheet"></app-uk-quote-sheet>
+
+  <div class="gq-actions">
+    <app-quote-image-download-button [quote]="quoteImage" [disabled]="!canExport" [previewBeforeDownload]="true"
+      label="预览／保存报价图片" buttonClass="primary-action"></app-quote-image-download-button>
+    <p *ngIf="sheet.issues.length">请先按上面的提示修改，再保存报价图片。</p>
+  </div>
+</div>

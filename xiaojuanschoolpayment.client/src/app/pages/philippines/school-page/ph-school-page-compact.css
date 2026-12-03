@@ -1032,6 +1032,13 @@
   color: #102033;
 }
 
+:host .cal-holidays em {
+  margin-right: 6px;
+  color: #64748b;
+  font-size: 12px;
+  font-style: normal;
+}
+
 :host .cal-holidays small {
   margin-left: 4px;
   color: #b45309;

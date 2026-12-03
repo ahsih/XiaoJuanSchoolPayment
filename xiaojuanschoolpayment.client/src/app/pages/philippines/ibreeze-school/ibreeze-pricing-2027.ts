@@ -62,8 +62,13 @@ export const IBREEZE_ROOMS_2026: Record<string, Record<string, number>> = {
   'off-campus-family': shortStay([370, 550, 740, 890]),
 };
 
-/** 20261110: November offer and 2027 tables. 20261123: school pack of 2026-11-20 (weekly local fees, condo electricity, course text). */
+/**
+ * 20261110: November offer and 2027 tables. 20261123: school pack of 2026-11-20 (weekly local fees, condo electricity,
+ * course text). 20261202: the school's December notice (the room offer renamed 12月, Christmas also for singles and condos).
+ */
 export const IBREEZE_NOVEMBER_POLICY_VERSION = 20261110;
-export const IBREEZE_POLICY_VERSION = 20261123;
+export const IBREEZE_SCHOOL_PACK_POLICY_VERSION = 20261123;
+export const IBREEZE_DECEMBER_POLICY_VERSION = 20261202;
+export const IBREEZE_POLICY_VERSION = IBREEZE_DECEMBER_POLICY_VERSION;
 export const IBREEZE_PRICE_REGISTRATION_START = '2027-01-01';
 export const IBREEZE_PROMOTION_BLACKOUT = { start: '2027-01-03', end: '2027-01-23' };

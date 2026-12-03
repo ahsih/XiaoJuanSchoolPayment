@@ -8,6 +8,8 @@ import { SchoolService } from '../../../../services/school.service';
 import {
   cloneImsContentConfig,
   createDefaultImsContentConfig,
+  IMS_FAMILY_RULE_ID,
+  IMS_LOW_SEASON_RULE_ID,
   IMS_POLICY_VERSION,
   IMS_TWO_PLUS_TWO_RULE_ID,
 } from './ims-content-config';
@@ -117,7 +119,59 @@ describe('IMS Academy page on the shared template', () => {
     page.quotePlan.courses[0].optionId = 'junior-esl-6';
     expect(page.quote.quoteError).toBe('');
     student().selectedAgeGroup = 'adult';
-    expect(page.quote.quoteError).toContain('7–14岁');
+    expect(page.quote.quoteError).toContain('4–14岁');
+  });
+
+  // Family notice and the school's answer of 2026-12-03.
+  const child = (age: '7-14' | '4-6' = '7-14') => {
+    student().selectedAgeGroup = 'minor';
+    student().minorAge = age;
+    page.quotePlan.courses[0].optionId = 'junior-esl-6';
+  };
+
+  it('takes 300 dollars per four weeks off a child in the family offer, never 2+2', () => {
+    child();
+    student().joinsTwoPlusTwo = true;
+    // 100 + 1,300 + 650 − 5% of 1,950 − 4 × 75 (family offer, not the general off-season offer)
+    expect(page.quote.quoteError).toBe('');
+    expect(page.quote.quoteUsd).toBe(1652.5);
+    expect(payment('亲子淡季优惠')).toBeDefined();
+    expect(payment('淡季优惠')).toBeUndefined();
+    expect(payment('2+2达人活动')).toBeUndefined();
+  });
+
+  it('counts the family offer by class week, from the week of 2027/01/31 to the week of 2027/05/30', () => {
+    child('4-6');
+    page.selectedStartDate = '2027-05-16';
+    // Weeks from 05/16, 05/23 and 05/30 (Wednesday 06/02) are in; the week from 06/06 is not.
+    expect(student().familyOfferWeeks).toBe(3);
+    page.selectedStartDate = '2027-01-10';
+    // Three January weeks are out; the week from 01/31 belongs to February.
+    expect(student().familyOfferWeeks).toBe(1);
+    page.selectedStartDate = '2027-06-06';
+    expect(payment('亲子淡季优惠')).toBeUndefined();
+  });
+
+  it('gives a parent on Parents ESL no off-season offer, but lets them join 2+2', () => {
+    page.quotePlan.courses[0].optionId = 'parents-esl';
+    // 100 + 800 + 650 − 5% of 1,450
+    expect(page.quote.quoteUsd).toBe(1477.5);
+    expect(payment('淡季优惠')).toBeUndefined();
+    student().joinsTwoPlusTwo = true;
+    // 100 + 1,450 − (1,450 − 60% of 1,450)
+    expect(page.quote.quoteUsd).toBe(970);
+  });
+
+  it('needs a parent for children under 7 and the school guardian for children without one', () => {
+    child('4-6');
+    expect(page.quote.quoteError).toBe('');
+    student().companion = 'without-parent';
+    expect(page.quote.quoteError).toContain('4–6岁');
+    student().minorAge = '7-14';
+    expect(page.quote.quoteError).toContain('未成年服务');
+    student().minorService = 'guardian-service';
+    expect(page.quote.quoteError).toBe('');
+    expect(payment('监护服务 Guardian Service')?.amount).toContain('450');
   });
 
   it('adds the optional guardian service only in the off-season', () => {
@@ -194,5 +248,20 @@ describe('IMS Academy page on the shared template', () => {
     expect(course.tuition2027).toBe(900);
     expect(upgraded.quoteSettings.promotions.some(rule => rule.id === IMS_TWO_PLUS_TWO_RULE_ID)).toBeTrue();
     expect((upgraded.quoteSettings as { imsPolicyVersion?: number }).imsPolicyVersion).toBe(IMS_POLICY_VERSION);
+    expect(upgraded.quoteSettings.promotions.some(rule => rule.id === IMS_FAMILY_RULE_ID)).toBeTrue();
+  });
+
+  it('adds the family offer to a version 1 document and keeps an employee\'s own wording', () => {
+    const saved = createDefaultImsContentConfig();
+    (saved.quoteSettings as { imsPolicyVersion?: number }).imsPolicyVersion = 1;
+    saved.quoteSettings.promotions = saved.quoteSettings.promotions.filter(rule => rule.id !== IMS_FAMILY_RULE_ID);
+    saved.quoteSettings.promotions.find(rule => rule.id === IMS_LOW_SEASON_RULE_ID)!.description = '员工改过的说明';
+    saved.courses.find(course => course.id === 'junior-esl-6')!.suitable = '7–14岁、和家长一起来的孩子';
+    const upgraded = cloneImsContentConfig(saved);
+    const ids = upgraded.quoteSettings.promotions.map(rule => rule.id);
+    expect(ids.indexOf(IMS_FAMILY_RULE_ID)).toBe(ids.indexOf(IMS_LOW_SEASON_RULE_ID) + 1);
+    expect(upgraded.quoteSettings.promotions.find(rule => rule.id === IMS_LOW_SEASON_RULE_ID)?.description).toBe('员工改过的说明');
+    expect(upgraded.courses.find(course => course.id === 'junior-esl-6')?.suitable).toBe('4–14岁、和家长一起来的孩子');
+    expect((upgraded.quoteSettings as { imsPolicyVersion?: number }).imsPolicyVersion).toBe(2);
   });
 });

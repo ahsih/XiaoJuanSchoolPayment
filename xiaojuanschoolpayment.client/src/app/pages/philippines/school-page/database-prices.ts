@@ -7,6 +7,7 @@
 export const CONTENT_ONLY_PRICE_SCHOOL_CODES: readonly string[] = [
   'ANJ',
   'BECI',
+  'BTES',
   'BLUE-OCEAN',
   'CELLA-UNI',
   'CELLA-PREMIUM',
@@ -29,6 +30,7 @@ export const CONTENT_ONLY_PRICE_SCHOOL_CODES: readonly string[] = [
   'PINES',
   'SMEAG-ENCANTO',
   'TARGET',
+  'WALES',
 ];
 
 /** Whether the school's page and editor fill missing prices from the database (every school not listed above). */

@@ -14,6 +14,8 @@ import {
   stGilesCourseRate,
 } from './st-giles-pricing';
 
+import { HOLIDAY_CALENDAR_NOTE } from '../../../philippines/school-page/holiday-calendar-note';
+
 export interface StGilesPhoto {
   src: string;
   category: string;
@@ -554,10 +556,31 @@ export const ST_GILES_CAMPUS_PROFILES: Record<StGilesCampusId, StGilesCampusProf
   },
 };
 
+/**
+ * Days without lessons on the year-round adult courses, the same at all five campuses: the school's public holidays
+ * (ST_GILES_FEES.holidays, which the quote also uses) and its Christmas closure from 2027-12-27 to 12-31.
+ */
+export const ST_GILES_HOLIDAYS = {
+  eyebrow: '学校假期',
+  title: '2027年不上课的日子',
+  intro: '全年成人课程这些日子不上课，5个校区相同。',
+  rows: [
+    { date: '2026年12月28日（周一）', name: '公共假日' },
+    { date: '2027年1月1日（周五）', name: '元旦' },
+    { date: '3月26日（周五）', name: '耶稣受难日' },
+    { date: '3月29日（周一）', name: '复活节周一' },
+    { date: '5月3日（周一）', name: '五月初公共假日' },
+    { date: '5月31日（周一）', name: '春季公共假日' },
+    { date: '8月30日（周一）', name: '夏季公共假日' },
+    { date: '12月27日–31日（周一至周五）', name: '圣诞停课' },
+  ],
+  note: `${HOLIDAY_CALENDAR_NOTE}只报1周通用英语课程的，假日不收学费。`,
+};
+
 export const ST_GILES_COMMON_FAQ = [
   { title: '多久开课？', text: '成人课程全年每周一开课（零基础班和剑桥考试班有固定日期）。住宿周日入住、周日离开。' },
   { title: '暑期为什么更贵？', text: '6月21日–8月20日小组课程每周加31英镑（大学预备英语方向不加）；住宿6月20日–8月22日按暑期价格。' },
-  { title: '哪些日子不上课？', text: '2026年12月28日，2027年1月1日、3月26日、3月29日、5月3日、5月31日、8月30日为公共假日；2027年12月27日–31日圣诞停课。只报1周通用英语课程的，假日不收学费；其他课程缺的课不补也不退费。' },
+  { title: '哪些日子不上课？', text: '英国公共假日和圣诞停课不上课；日期和假日学费怎么算，见“2027年不上课的日子”。' },
   { title: '长期课程可以中途休假吗？', text: '9–23周课程可在上满8周后休1周；24周以上每12周可休1周。' },
   { title: '需要什么签证？', text: '6个月以内的英语课程一般办标准访问签证；16岁以上读6–11个月英语课程可办短期学习签证。具体以签证要求为准，顾问会协助准备材料。' },
   { title: '怎么付款？', text: '成人课程报名时先付注册费、课程订金100英镑，订住宿的再付住宿安排费和1周房费，开课前21天付清；青少年夏校每周100英镑订金，开课前28天付清；亲子课程订金每人100英镑。具体付款方式顾问会告知。' },

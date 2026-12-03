@@ -51,6 +51,16 @@ export class MalaysiaTourComponent {
       '对国际学校、英联邦体系或亚洲升学路径感兴趣。',
       '需要和菲律宾、新加坡项目做预算和课程强度对比。',
     ],
+    schools: [
+      {
+        name: 'GEC英语学校（Global English Centre）',
+        route: '/overseas-study-tour/malaysia/gec-global-english-centre',
+        image: '/assets/gec/school-reception.jpg',
+        text: '沙巴州亚庇的英语学校，IEP综合英语、雅思托福备考和7–12岁儿童英语每周一开课、1周起报，学校对面有学生酒店，可以全家一起读。',
+        tags: ['1周起报', '亲子同校', '学校对面住宿', '在线报价'],
+        cta: '查看课程、住宿和在线报价',
+      },
+    ],
     sources: [
       { label: 'Education Malaysia Global Services', url: 'https://educationmalaysia.gov.my/' },
       { label: 'Malaysia Truly Asia', url: 'https://www.malaysia.travel/' },

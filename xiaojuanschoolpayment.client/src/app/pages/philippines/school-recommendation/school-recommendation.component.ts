@@ -270,6 +270,197 @@ const recommendationPages: Record<string, RecommendationPage> = {
       '如果第一次游学且抗压较弱，可以先考虑半斯巴达。',
     ],
   },
+  // Semi-Sparta, facilities and beach pages: added 2026-12-02 at the user's request for the 菲律宾游学
+  // hub; each school's line follows how its city guide describes it.
+  semiSparta: {
+    title: '半斯巴达学校推荐',
+    englishTitle: 'Semi-Sparta School Recommendations',
+    route: '/philippines-study/recommendations/semi-sparta-schools',
+    intro:
+      '半斯巴达学校在课程和出勤上有管理，课后和周末的安排比斯巴达学校宽松，适合想要学习推动、又希望保留一定生活自由度的学生，也是第一次菲律宾游学常见的选择。门禁、自习和外出规定以各校最新规定为准。',
+    keywords: '半斯巴达、平日门禁、晚自习、口语强化、第一次游学',
+    selectionFocus: '平日门禁和外出规定、晚自习是否必须参加、每天一对一课时、同校是否另有斯巴达路线',
+    highlights: [
+      {
+        icon: 'rule',
+        title: '有管理，也有自由',
+        text: '上课出勤有要求，课后和周末外出通常比斯巴达宽松，门禁和请假规则以学校规定为准。',
+      },
+      {
+        icon: 'swap_horiz',
+        title: '同校可比较两种强度',
+        text: '部分学校同时开斯巴达和半斯巴达路线，可以在同一所学校里比较课时和管理强度。',
+      },
+      {
+        icon: 'record_voice_over',
+        title: '适合口语和综合英语',
+        text: '没有明确考试分数目标、想多开口练习的学生，半斯巴达的节奏更容易长期坚持。',
+      },
+      {
+        icon: 'flight_takeoff',
+        title: '第一次游学更易适应',
+        text: '担心适应不了全天封闭管理，可以先选半斯巴达，再按学习情况调整。',
+      },
+    ],
+    recommendedSchools: [
+      {
+        name: 'EV Academy',
+        city: '宿务',
+        fit: '斯巴达与半斯巴达可选',
+        reason: 'SP1斯巴达和SP2半斯巴达两条路线可选，适合想在同一所学校比较两种管理强度的学生。',
+      },
+      {
+        name: 'CPI',
+        city: '宿务',
+        fit: '半斯巴达度假村校园',
+        reason: '设施完善的半斯巴达校园，兼顾考试课程、亲子与生活体验。',
+      },
+      {
+        name: 'PINES',
+        city: '碧瑶',
+        fit: '半斯巴达为主',
+        reason: '以半斯巴达管理为主，也可选强化管理，适合想在凉爽安静的城市长期学习的学生。',
+      },
+      {
+        name: 'BECI EOP校区',
+        city: '碧瑶',
+        fit: '半斯巴达口语沉浸',
+        reason: '半斯巴达管理加全英文口语环境，适合想集中练口语、多开口的学生。',
+      },
+    ],
+    checklist: [
+      '问清楚平日门禁时间、外出申请和请假规则。',
+      '确认晚自习和单词测试是自愿参加还是必须参加。',
+      '有明确考试分数目标时，可以同时比较同校的斯巴达路线。',
+      '第一次游学、担心适应不了全天管理，可以先选半斯巴达。',
+    ],
+  },
+  facility: {
+    title: '环境设施好的学校推荐',
+    englishTitle: 'Campus & Facilities Recommendations',
+    route: '/philippines-study/recommendations/facility-schools',
+    intro:
+      '环境设施好的学校多是新校区或度假村式校园，住宿、餐厅和休闲设施集中在校园里，适合重视居住环境、带家人同行或第一次出国的学生。这类学校价格一般较高，房型和设施以学校最新说明为准。',
+    keywords: '度假村式校区、新校区、校内泳池、亲子友好、生活配套',
+    selectionFocus: '房型和床位数、校内或校外住宿、泳池和健身房等设施、校区位置和价格',
+    highlights: [
+      {
+        icon: 'apartment',
+        title: '课后不出校也能生活',
+        text: '宿舍、餐厅和休闲设施通常集中在校园里，课后时间不用花在通勤上。',
+      },
+      {
+        icon: 'bed',
+        title: '房型决定居住体验',
+        text: '同一所学校，单人房和多人房的体验差别很大。报名确认的是房型和床位数，楼栋、楼层和室友由学校分配。',
+      },
+      {
+        icon: 'pool',
+        title: '设施开放以学校安排为准',
+        text: '泳池、健身房等设施的开放时间和是否另外收费，以学校最新规定为准。',
+      },
+      {
+        icon: 'payments',
+        title: '价格一般较高',
+        text: '新校区和度假村式校园价格通常更高，可以和性价比学校一起比较再决定。',
+      },
+    ],
+    recommendedSchools: [
+      {
+        name: 'CIA',
+        city: '宿务',
+        fit: '度假村式新校区',
+        reason: '2022年启用的度假村式新校区，课程、住宿与生活配套均衡，校内设IDP雅思官方考场。',
+      },
+      {
+        name: 'CPI',
+        city: '宿务',
+        fit: '度假村校园',
+        reason: '设施完善的校园，兼顾考试课程、亲子与生活体验。',
+      },
+      {
+        name: 'GLC',
+        city: '宿务',
+        fit: '大型综合校',
+        reason: '课程选择丰富、设施完整，覆盖成人考试、商务和亲子路线。',
+      },
+      {
+        name: 'WE Academy',
+        city: '克拉克',
+        fit: '度假式校区',
+        reason: '度假式校区，亲子友好，适合重视生活环境的成人和家庭。',
+      },
+    ],
+    checklist: [
+      '问清楚房型的床位数，以及住在校内还是校外。',
+      '确认泳池、健身房等设施的开放时间，以及是否另外收费。',
+      '对比学校最新照片，翻新后的房间和旧照片可能不同。',
+      '先定预算，再在环境好的学校里比较课程和房型。',
+    ],
+  },
+  beach: {
+    title: '海景学校推荐',
+    englishTitle: 'Beachfront School Recommendations',
+    route: '/philippines-study/recommendations/beach-schools',
+    intro:
+      '宿务麦克坦岛有多所海边学校，校区在海滨或海边度假村，适合想把英语学习和海岛生活结合起来的成人、家庭和短期游学学生。海景房和能否看到海由学校分配，以学校实际安排为准。',
+    keywords: '麦克坦岛、海滨校区、海边度假村、亲子游学、短期游学',
+    selectionFocus: '校区位置、课程强度、房型、到宿务市区的交通时间和亲子营开课时间',
+    highlights: [
+      {
+        icon: 'beach_access',
+        title: '学习和海岛生活兼顾',
+        text: '课后和周末可以安排海边活动，适合想在轻松环境里练英语的学生。',
+      },
+      {
+        icon: 'directions_car',
+        title: '进市区要算交通时间',
+        text: '麦克坦岛在宿务市区对面，进城需要过桥，周末购物和活动要把路上时间算进去。',
+      },
+      {
+        icon: 'self_improvement',
+        title: '先想清楚学习强度',
+        text: '海边环境更放松，需要督促的学生可以选同时开半斯巴达或斯巴达课程的学校。',
+      },
+      {
+        icon: 'event',
+        title: '亲子营看开课时间',
+        text: '部分海边校区的亲子营只在寒暑假开，先确认出发日期能不能报上。',
+      },
+    ],
+    recommendedSchools: [
+      {
+        name: 'Cebu Blue Ocean',
+        city: '宿务 · 麦克坦',
+        fit: '海边度假型',
+        reason: 'PINES姊妹校，海边校区，开设综合英语、雅思、商务和青少年课程。',
+      },
+      {
+        name: 'Genius English',
+        city: '宿务 · 麦克坦',
+        fit: '海边多国籍',
+        reason: '麦克坦岛海边学校，校内有海滩和泳池；本地老师一对一加外教小组课。',
+      },
+      {
+        name: 'SMEAG Encanto 海滨校区',
+        city: '宿务 · 麦克坦',
+        fit: '海滨度假村亲子',
+        reason: '海滨度假村校区，寒暑假开亲子营，淡季开亲子和成人ESL课程。',
+      },
+      {
+        name: 'QQ English Beach Front校区',
+        city: '宿务 · 麦克坦',
+        fit: '海滨新校区',
+        reason: '海滨新校区，以菲律宾老师一对一为主，住宿方案灵活。',
+      },
+    ],
+    checklist: [
+      '海景房和能否看到海由学校分配，报名确认的是房型和床位数。',
+      '算好从学校到宿务市区的交通时间。',
+      '海边活动多，先确认每天一对一课时和是否有晚自习。',
+      '亲子营和青少年营先确认开营日期和孩子年龄要求。',
+    ],
+  },
   juniorCamp: {
     title: '青少年夏令营',
     englishTitle: 'Junior English Camp',
@@ -320,8 +511,8 @@ const recommendationPages: Record<string, RecommendationPage> = {
         reason: '适合低龄学生、第一次海外营队或需要更温和适应节奏的家庭。',
       },
       {
-        name: 'Clark / Subic Junior Options',
-        city: '克拉克 / 苏比克',
+        name: 'Clark Junior Options',
+        city: '克拉克',
         fit: '外教口语与舒适环境',
         reason: '适合重视外教口语、生活环境和安全感的青少年项目。',
       },

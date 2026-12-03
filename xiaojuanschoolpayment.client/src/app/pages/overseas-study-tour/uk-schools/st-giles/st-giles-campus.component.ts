@@ -12,6 +12,7 @@ import {
   ST_GILES_COMMON_FAQ,
   ST_GILES_CONSULTANTS,
   ST_GILES_CONTACT,
+  ST_GILES_HOLIDAYS,
   ST_GILES_HUB,
   ST_GILES_JUNIOR_NOTES,
   ST_GILES_REFERENCE_NOTE,
@@ -64,6 +65,7 @@ export class StGilesCampusComponent {
   readonly tierLabels = ST_GILES_TIER_LABELS;
   readonly oneToOneLabels = ST_GILES_ONE_TO_ONE_TIER_LABELS;
   readonly fees = ST_GILES_FEES;
+  readonly holidays = ST_GILES_HOLIDAYS;
   readonly campusLinks = ST_GILES_CAMPUS_ORDER.map(id => ({ id, name: ST_GILES_CAMPUS_PROFILES[id].name }));
 
   campusId: StGilesCampusId = 'london-central';

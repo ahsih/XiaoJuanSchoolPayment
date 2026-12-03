@@ -10,6 +10,7 @@ import type {
   CourseDetailGuide,
   DailyScheduleRow,
   FaqItem,
+  HolidayCalendar,
 } from '../cia-school/cia-page-content';
 import type { PhOfferCard, PhStudyMode } from '../school-page/ph-school-profile';
 import { SCHOOL_REFERENCE_NOTE } from '../school-page/school-reference-note';
@@ -240,7 +241,7 @@ export const GENIUS_COURSE_DETAIL_GUIDES: CourseDetailGuide[] = [
     ],
     points: [
       '在线系统可以随时看自己的出勤、每周成绩和学习时数。',
-      '近期平日的菲律宾法定假日：2026年11月30日、12月25日、12月30日；2027年1月1日、3月25–26日、4月9日、8月30日、11月30日、12月24日、12月30日。临时增加的假日和地方假日以菲律宾政府公告和学校通知为准。',
+      '2026年12月25日、12月30日也不上课；2027年的假日见下方“2027年学校假期”。',
     ],
   },
 ];
@@ -401,6 +402,29 @@ export const GENIUS_OFFERS_COPY = {
   intro: '报价器会按你的日期和选择自动计算。',
 };
 
+
+/**
+ * Genius's 2027 holidays from the school's holidays page (read 2026-11-26, docs/genius-source-2026-11-25.md): the weekday
+ * regular holidays only; May 1 and June 12 fall on a Saturday. The student rules say there is no class and no make-up
+ * class on national and local holidays. The page lists no local holidays, so the footnote leaves them to school notices.
+ */
+export const GENIUS_HOLIDAY_CALENDARS: HolidayCalendar[] = [
+  {
+    year: 2027,
+    label: '规划2027年入学时优先查看',
+    months: [
+      { month: 1, holidays: [{ day: '1日', name: '元旦' }] },
+      { month: 3, holidays: [{ day: '25日', name: '濯足节' }, { day: '26日', name: '耶稣受难日' }] },
+      { month: 4, holidays: [{ day: '9日', name: '勇士日' }] },
+      { month: 8, holidays: [{ day: '30日', name: '国家英雄日' }] },
+      { month: 11, holidays: [{ day: '30日', name: '博尼法西奥日' }] },
+      { month: 12, holidays: [{ day: '24日', name: '平安夜' }, { day: '30日', name: '黎刹日' }] },
+    ],
+  },
+];
+
+export const GENIUS_HOLIDAY_FOOTNOTE =
+  '表里只列平日的假日；5月1日和6月12日是周六，本来就不上课。地方假日和台风停课以菲律宾政府公告和学校通知为准。';
 
 export const GENIUS_FAQS: FaqItem[] = [
   { question: 'Genius 在哪里？', answer: '在宿务麦克坦岛拉普拉普市的 Maribago，学校在海边，离海滩几步路；机场接机每人18美元。' },

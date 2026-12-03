@@ -16,7 +16,7 @@
             </p>
             <div class="hero-tags" aria-label="Curious World Academy特点">
               <span><mat-icon>location_city</mat-icon>Mabolo市区校区</span>
-              <span><mat-icon>record_voice_over</mat-icon>1:1四至七节</span>
+              <span><mat-icon>record_voice_over</mat-icon>一对一3至7节</span>
               <span><mat-icon>psychology</mat-icon>出发前学习规划</span>
               <span><mat-icon>assignment</mat-icon>IELTS / TOEIC / Business</span>
             </div>
@@ -37,7 +37,7 @@
             <p class="trust-note">
               <mat-icon>verified</mat-icon>
               先告诉顾问你的学习目标、周数、房型、是否考试/商务/Workcation，思达启航会帮你确认CWA当期空房、
-              正式报价、注册费口径、餐食和到校费用。
+              正式报价和到校学杂费。
             </p>
           </div>
 
@@ -54,16 +54,16 @@
             </div>
             <aside class="hero-price-card">
               <span>4周参考</span>
-              <strong>{{ quoteUsdText }}</strong>
+              <strong>{{ formatUsd(heroQuoteUsd) }} 美元起</strong>
               <p>ESL Standard + 4人房 + 注册费</p>
               <ul>
                 <li>
                   <mat-icon>check_circle</mat-icon>
-                  2026参考价：套餐1,400美元 + 注册费150美元
+                  2027年价格：套餐1,400美元（含每日三餐）+ 注册费150美元
                 </li>
                 <li>
                   <mat-icon>info</mat-icon>
-                  SSP、SSP E-Card、签证、押金、水电、教材、接机和注册费口径需另行确认
+                  SSP、签证、水电、接机、押金等到校学杂费以比索另付
                 </li>
               </ul>
             </aside>
@@ -143,7 +143,7 @@
             <p>
               CWA和CIA都能做宿务综合型比较。CIA更偏Mactan大型半斯巴达新校区；
               CWA更偏Cebu City市区便利、日系运营、预习规划和一对一课量弹性。
-              报名时最容易漏算的是注册费口径、SSP E-Card、签证延长和旺季加价。
+              报名时最容易漏算的是按周计算的水电和清洁管理费、签证延期和2027年暑期附加费。
             </p>
             <div class="advisor-card">
               <div class="advisor-avatar">S</div>
@@ -219,13 +219,14 @@
         <section class="split-layout" id="course-fees">
           <div class="section-block">
             <div class="section-heading">
-              <span>CWA 2026参考价</span>
+              <span>CWA 2027年价格</span>
               <h2>课程住宿套餐价：按课程、房型和周数看</h2>
               <p>
-                以下为2026美元套餐价，通常含授课、住宿和餐食；注册费、SSP、签证、押金、水电、教材和接机需另外确认。
+                以下为学校2027年美元套餐价（含增值税，2027年1月1日起报名适用），含课程、住宿和每日三餐；注册费150美元另计，
+                到校学杂费以比索另付。8周起享学校长期优惠，已计入下表。
               </p>
             </div>
-            <div class="data-table course-fee-table" role="table" aria-label="CWA 2026课程住宿套餐">
+            <div class="data-table course-fee-table" role="table" aria-label="CWA 2027课程住宿套餐">
               <div class="table-row table-head" role="row">
                 <span role="columnheader">课程 / 房型</span>
                 <span role="columnheader">1周</span>
@@ -236,22 +237,22 @@
               <ng-container *ngFor="let course of courseOptions.slice(0, 6)">
                 <div class="table-row" role="row" *ngFor="let room of roomOptions">
                   <span role="cell">{{ course.name }} / {{ room.name }}</span>
-                  <span role="cell">USD {{ formatUsd(feeFor(course.id, room.id, 1)) }}</span>
-                  <span role="cell">USD {{ formatUsd(feeFor(course.id, room.id, 4)) }}</span>
-                  <span role="cell">USD {{ formatUsd(feeFor(course.id, room.id, 8)) }}</span>
-                  <span role="cell">USD {{ formatUsd(feeFor(course.id, room.id, 12)) }}</span>
+                  <span role="cell">{{ formatUsd(feeFor(course.id, room.id, 1)) }} 美元</span>
+                  <span role="cell">{{ formatUsd(feeFor(course.id, room.id, 4)) }} 美元</span>
+                  <span role="cell">{{ formatUsd(feeFor(course.id, room.id, 8)) }} 美元</span>
+                  <span role="cell">{{ formatUsd(feeFor(course.id, room.id, 12)) }} 美元</span>
                 </div>
               </ng-container>
             </div>
-            <div class="mobile-card-list mobile-course-fees" aria-label="CWA 2026套餐手机卡片">
+            <div class="mobile-card-list mobile-course-fees" aria-label="CWA 2027套餐手机卡片">
               <ng-container *ngFor="let course of courseOptions.slice(0, 6)">
                 <article *ngFor="let room of roomOptions">
                   <span>{{ course.name }}</span>
                   <strong>{{ room.name }}</strong>
-                  <div><em>1周</em><b>USD {{ formatUsd(feeFor(course.id, room.id, 1)) }}</b></div>
-                  <div><em>4周</em><b>USD {{ formatUsd(feeFor(course.id, room.id, 4)) }}</b></div>
-                  <div><em>8周</em><b>USD {{ formatUsd(feeFor(course.id, room.id, 8)) }}</b></div>
-                  <div><em>12周</em><b>USD {{ formatUsd(feeFor(course.id, room.id, 12)) }}</b></div>
+                  <div><em>1周</em><b>{{ formatUsd(feeFor(course.id, room.id, 1)) }} 美元</b></div>
+                  <div><em>4周</em><b>{{ formatUsd(feeFor(course.id, room.id, 4)) }} 美元</b></div>
+                  <div><em>8周</em><b>{{ formatUsd(feeFor(course.id, room.id, 8)) }} 美元</b></div>
+                  <div><em>12周</em><b>{{ formatUsd(feeFor(course.id, room.id, 12)) }} 美元</b></div>
                   <p>{{ course.lessons }}。{{ room.note }}</p>
                 </article>
               </ng-container>
@@ -278,17 +279,17 @@
         <section class="split-layout" id="special-fees">
           <div class="section-block">
             <div class="section-heading">
-              <span>可选 / 特殊费用参考</span>
-              <h2>Workcation、周末加课和追加一对一要单独确认</h2>
+              <span>其他课程与费用（2027年）</span>
+              <h2>Workcation、考试商务课程、家长住宿和其他费用</h2>
               <p>
-                这些项目不一定每个档期都开放，报名时由顾问逐项确认。
+                以下为学校2027年价格表中的其他项目，报名时由顾问向学校确认空位和适用日期。
               </p>
             </div>
             <div class="data-table special-fee-table" role="table" aria-label="CWA特殊课程参考">
               <div class="table-row table-head" role="row">
                 <span role="columnheader">项目</span>
-                <span role="columnheader">课时</span>
-                <span role="columnheader">参考价</span>
+                <span role="columnheader">内容</span>
+                <span role="columnheader">价格</span>
                 <span role="columnheader">备注</span>
               </div>
               <div class="table-row" role="row" *ngFor="let fee of specialFees">
@@ -299,8 +300,8 @@
               </div>
             </div>
             <ul class="check-list">
-              <li>Workcation Light只适合淡季和轻量学习，不建议当作全年常规ESL最低价。</li>
-              <li>考试、商务、英检和Working Holiday方向需按教材、老师和级别确认。</li>
+              <li>Workcation Light仅限淡季（4–6月、9–1月），不建议当作全年常规ESL最低价。</li>
+              <li>考试、商务和打工度假课程的分班以学校到校测试和实际安排为准。</li>
               <li>周末活动、SDGs Fieldwork和校外活动以成团和现场安排为准。</li>
             </ul>
           </div>
@@ -309,7 +310,7 @@
             <div class="section-heading">
               <span>CWA费用快速报价</span>
               <h2>默认参考：4周ESL Standard + 4人房</h2>
-              <p>前期支付参考 = 注册费 + 课程住宿套餐。到校费用需另行准备。</p>
+              <p>美元部分在报名时支付；到校学杂费以比索在学校另付，两部分分开计算。</p>
             </div>
             <div class="quote-form" aria-label="CWA费用快速报价选项">
               <label>
@@ -331,25 +332,42 @@
                 </select>
               </label>
               <label>
-                预计入学日
+                预计入学日（周日）
                 <input type="date" [(ngModel)]="selectedStartDate" />
+              </label>
+              <label>
+                入境签证
+                <select [(ngModel)]="selectedVisa">
+                  <option *ngFor="let visa of visaOptions" [value]="visa.value">{{ visa.label }}</option>
+                </select>
               </label>
             </div>
             <div class="quote-breakdown">
-              <div><span>注册费参考</span><strong>USD {{ registrationFee }}</strong></div>
-              <div><span>课程住宿套餐</span><strong>USD {{ formatUsd(selectedPackageFee) }}</strong></div>
-              <div><span>2027旺季附加费</span><strong>USD {{ formatUsd(peakSeasonSurcharge) }}</strong></div>
+              <div><span>注册费</span><strong>{{ registrationFee }} 美元</strong></div>
+              <div><span>课程住宿套餐（{{ selectedWeeks }}周）</span><strong>{{ workcationBlocked ? '仅限淡季' : formatUsd(selectedPackageFee) + ' 美元' }}</strong></div>
+              <div><span>2027暑期附加费</span><strong>{{ formatUsd(peakSeasonSurcharge) }} 美元</strong></div>
               <div><span>当前课程</span><strong>{{ selectedCourse.name }}</strong></div>
               <div><span>当前房型</span><strong>{{ selectedRoom.name }}</strong></div>
-              <div><span>旺季规则</span><strong>2027/07/04–08/28 · USD 60/周</strong></div>
+              <div><span>暑期附加费规则</span><strong>{{ summerSurchargeRule }}</strong></div>
             </div>
             <div class="quote-result">
-              <span>前期支付参考</span>
+              <span>学校费用（美元）</span>
               <strong>{{ quoteUsdText }}</strong>
               <em>{{ quoteCnyText }}</em>
               <p *ngIf="quoteCalculated">
-                已按当前选择更新。正式报价仍需确认房型、性别、入学日、旺季、注册费口径、优惠和当地费用。
+                已按当前选择更新。房型空位和入学日期以学校确认为准。
               </p>
+            </div>
+            <div class="quote-breakdown cwa-local-breakdown">
+              <h3 class="quote-breakdown-heading">到校学杂费（比索，到校另付）</h3>
+              <div *ngFor="let line of localFeeLines">
+                <span>{{ line.item }}</span><strong>{{ localFeeAmountText(line) }}</strong>
+              </div>
+            </div>
+            <div class="quote-result cwa-local-result">
+              <span>到校学杂费（{{ selectedWeeks }}周）</span>
+              <strong>{{ localFeeText }}</strong>
+              <em>{{ localFeeCnyText }}</em>
             </div>
             <div class="quote-actions">
               <button type="button" class="primary-action" (click)="calculateQuote()">
@@ -360,7 +378,7 @@
               </a>
             </div>
             <p class="fee-alert">
-              除课程住宿套餐外，到校后通常还需确认SSP、SSP E-Card、签证、ACR、押金、水电、教材、ID、接机和个人生活费。
+              到校学杂费按学校2027年到校学杂费表估算（2027年1月3日起适用），在到校说明会时支付，实际金额以学校收取为准；教材费和个人生活费另计。
             </p>
             <p class="season-note">{{ seasonalNote }}</p>
           </section>
@@ -371,7 +389,7 @@
             <span>到校支付费用参考</span>
             <h2>套餐之外，还要准备当地费用</h2>
             <p>
-              以下金额会因周数、签证时长、房型和学校政策不同而变化，以学校实际收取为准。
+              学校2027年到校学杂费（2027年1月3日起适用），到校后在说明会时以比索支付；金额会因周数和签证天数不同而变化，以学校实际收取为准。
             </p>
           </div>
           <div class="local-fee-grid desktop-local-fees">
@@ -398,7 +416,8 @@
           <div>
             <h2>价格更新时间与说明</h2>
             <p>
-              价格更新时间：2026年8月。学校价格、注册费、住宿空位、当地费用和汇率可能调整，以顾问向学校确认的正式报价为准。
+              价格更新时间：2026年11月（学校2027年价格表）。2027年1月1日起报名的学生按此价格执行，2026年12月31日前报名的按学校2026年价格执行；
+              到校学杂费和汇率以学校实际收取为准。
             </p>
           </div>
         </section>
@@ -416,7 +435,7 @@
             <ul class="check-list">
               <li>ESL、TEST、Business、Working Holiday和Workcation路线匹配</li>
               <li>1人房、2人房、3人房、4人房空房确认</li>
-              <li>注册费、旺季、餐食、周末加课和追加一对一规则确认</li>
+              <li>注册费、2027年暑期附加费和Workcation淡季日期确认</li>
               <li>前期支付与到校支付费用清单</li>
             </ul>
           </div>

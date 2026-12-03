@@ -30,7 +30,8 @@ December 2026 holiday notice and the BESA pickup poster.
 - Registration: 100 dollars with an equal `思达启航注册费减免` line for every new student; returning students show
   0 and no waiver line. The total is the same either way.
 - Off-season (`jic-off-season-*`): counted by study week, not arrival date. Room weeks wholly inside a window and
-  not in a peak week are grouped by four; each complete four weeks earns the room's rate. 2026/08/23–2027/01/09:
+  not in a peak week each earn a quarter of the room's four-week rate (user decision 2026-12-03: counted per week,
+  six twin weeks give 75; before, only complete four-week blocks counted). The stay must be at least four weeks. 2026/08/23–2027/01/09:
   quad 150, twin and single 50. 2027/02/21–06/26 and 2027/08/22–2028/01/08: quad 100, twin 50, single only the
   Premium 单人雅房 50 (fixes the old bug that gave Challenger singles 50 in 2027). Not for in-school extensions.
 - Peak: BESA 2027/06/27–08/22 at 60 dollars a week (2026 at 40). The week starting 2027/08/22 is both the first

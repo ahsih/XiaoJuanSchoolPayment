@@ -105,7 +105,7 @@ const CIP_COPY: PhPageCopy = {
     eyebrow: 'ACADEMIC CALENDAR',
     title: 'CIP 2027年假期',
     intro: '学校每月保证至少19天课程，假期导致不足时会安排补课。用于规划入学日期和周数。',
-    footnote: '开斋节、宰牲节以官方公布的日期为准；10月还有两个邦板牙省节日（La Naval、Tigtigan Terakan King Dalan）停课，日期待公布。政府和当地也可能临时调整假期。',
+    footnote: '开斋节、宰牲节以官方公布的日期为准；10月还有两个邦板牙省节日（La Naval、Tigtigan Terakan King Dalan）停课，日期待公布。',
     peakEyebrow: '',
     peakTitle: '',
     peakIntro: '',

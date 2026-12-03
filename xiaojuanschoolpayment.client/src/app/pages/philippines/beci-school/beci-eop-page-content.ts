@@ -42,7 +42,7 @@ export const BECI_EOP_PAGE: BeciCampusPageContent = {
     { icon: 'forum', title: 'EOP 英语环境', text: '课堂、宿舍和日常交流都鼓励只说英语' },
     { icon: 'person', title: '一对一为主', text: '每天2–5节一对一，夜间课按等级选' },
     { icon: 'record_voice_over', title: 'SP 口语诊断', text: '每周五录口语测试，老师逐句反馈' },
-    { icon: 'school', title: '考试课程', text: '雅思、托业课程每天2小时模拟考' },
+    { icon: 'school', title: '考试课程', text: '雅思、托业课程每天2节模拟考' },
     { icon: 'bed', title: '两处宿舍', text: '校内宿舍和步行约40秒的 Mansion 宿舍' },
     { icon: 'family_restroom', title: '青少年课程', text: '14岁及以下须由监护人陪同' },
   ],
@@ -190,7 +190,7 @@ export const BECI_EOP_PAGE: BeciCampusPageContent = {
   afternoonFrom: '13:00',
   courseGroups: [
     { icon: 'forum', title: '综合英语 ESL', text: '从轻松到斯巴达，一对一为主', courseIds: ['eop-lite-esl', 'eop-speed-esl', 'eop-sparta-esl'] },
-    { icon: 'workspace_premium', title: '考试课程', text: '雅思和托业，每天2小时模拟考', courseIds: ['eop-ielts', 'eop-toeic'] },
+    { icon: 'workspace_premium', title: '考试课程', text: '雅思和托业，每天2节模拟考', courseIds: ['eop-ielts', 'eop-toeic'] },
     { icon: 'family_restroom', title: '青少年课程', text: '14岁及以下须监护人陪同', courseIds: ['eop-junior-esl', 'eop-junior-ielts'] },
   ],
   courseDetailGuides: [

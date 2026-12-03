@@ -39,13 +39,13 @@ import { TranslatePipe } from './pipes/translate.pipe';
 import { NavbarComponent } from './components/navbar/navbar.component';
 import { WhyPhilippinesStudyComponent } from './pages/philippines/why-philippines-study/why-philippines-study.component';
 import { CitySchoolsComponent } from './pages/philippines/city-schools/city-schools.component';
-import { RegionalCityStudyComponent } from './pages/philippines/regional-city-study/regional-city-study.component';
 import { SchoolRecommendationComponent } from './pages/philippines/school-recommendation/school-recommendation.component';
 import { SchoolLibraryComponent } from './pages/philippines/school-library/school-library.component';
 import { PhilippinesInfoPageComponent } from './pages/philippines/info-page/philippines-info-page.component';
 import { IrelandInfoPageComponent } from './pages/ireland/info-page/ireland-info-page.component';
 import { ScrollToDirective } from './directives/scroll-to.directive';
 import { IrelandPageContentComponent } from './pages/ireland/page-content/ireland-page-content.component';
+import { SidaWhySectionComponent } from './components/sida-why-section.component';
 
 @NgModule({
   declarations: [
@@ -68,7 +68,6 @@ import { IrelandPageContentComponent } from './pages/ireland/page-content/irelan
     NavbarComponent,
     WhyPhilippinesStudyComponent,
     CitySchoolsComponent,
-    RegionalCityStudyComponent,
     SchoolRecommendationComponent,
     SchoolLibraryComponent,
     PhilippinesInfoPageComponent,
@@ -98,6 +97,7 @@ import { IrelandPageContentComponent } from './pages/ireland/page-content/irelan
     MatCardModule,
     ScrollToDirective,
     IrelandPageContentComponent,
+    SidaWhySectionComponent,
   ],
   providers: [
     { provide: HTTP_INTERCEPTORS, useClass: AuthSessionInterceptor, multi: true },

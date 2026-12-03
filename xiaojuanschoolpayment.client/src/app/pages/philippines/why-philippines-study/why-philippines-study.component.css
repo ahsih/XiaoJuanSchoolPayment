@@ -1,333 +1,1407 @@
 :host {
+  --ink: #0b1b3a;
+  --text: #4a5a6e;
+  --muted: #74839a;
+  --line: #e3e9ef;
+  --soft: #f4f8f6;
+  --green: #138a4b;
+  --green-dark: #0d6a39;
+  --green-soft: #e8f5ee;
+  --orange: #ff5b00;
+  --navbar: 68px;
   display: block;
   background: #ffffff;
+  color: var(--text);
 }
 
 .why-page {
-  width: min(1180px, calc(100% - 48px));
-  margin: 0 auto;
-  padding: 2.4rem 0 4rem;
   text-align: left;
 }
 
-.why-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 2rem;
-  align-items: stretch;
+.shell {
+  width: min(1180px, calc(100% - 48px));
+  margin: 0 auto;
 }
 
-.why-hero__copy {
-  padding: 2.4rem 0;
-}
-
-.section-kicker {
-  display: inline-flex;
-  margin-bottom: 0.7rem;
-  color: #168246;
-  font-size: 0.78rem;
-  font-weight: 900;
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
-
-.why-hero h1,
-.section-heading h2,
-.decision-copy h2,
-.source-section h2 {
+h1,
+h2,
+h3 {
   margin: 0;
-  color: #07173a;
+  color: var(--ink);
   font-weight: 950;
   letter-spacing: 0;
 }
 
-.why-hero h1 {
-  max-width: 780px;
-  font-size: clamp(2.5rem, 5vw, 4.6rem);
-  line-height: 1.08;
+.kicker {
+  display: inline-block;
+  margin-bottom: 0.6rem;
+  color: var(--green);
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
-.why-hero p,
-.section-heading p,
-.reason-card p,
-.city-card p,
-.decision-copy p,
-.source-section p,
-.check-item {
-  color: #465469;
-  line-height: 1.75;
+/* Every section opens with the same centred heading. */
+.section-head {
+  max-width: 720px;
+  margin: 0 auto 1.2rem;
+  text-align: center;
 }
 
-.why-hero p {
-  max-width: 780px;
-  margin: 1.2rem 0 0;
-  font-size: 1.05rem;
+.section-head h2,
+.directory__head h2 {
+  font-size: clamp(1.75rem, 3vw, 2.35rem);
+  line-height: 1.25;
 }
 
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.9rem;
-  margin-top: 1.6rem;
+.section-head p,
+.directory__head p {
+  margin: 0.5rem 0 0;
+  font-size: 1rem;
+  line-height: 1.8;
 }
 
-.primary-action,
-.secondary-action {
-  min-height: 48px;
+.btn {
+  min-height: 52px;
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0 1.25rem;
-  border-radius: 8px;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0 1.5rem;
+  border-radius: 999px;
+  font-size: 1rem;
   font-weight: 900;
   text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
 
-.primary-action {
-  background: #ff5b00;
-  color: #ffffff;
-  box-shadow: 0 12px 25px rgba(255, 91, 0, 0.2);
-}
-
-.secondary-action {
-  border: 1px solid #5a9b77;
-  color: #167144;
-  background: #ffffff;
-}
-
-.primary-action mat-icon,
-.secondary-action mat-icon {
+.btn mat-icon {
   width: 20px;
   height: 20px;
   font-size: 20px;
 }
 
-.why-hero__panel {
-  display: grid;
-  gap: 0.9rem;
-  padding: 1rem;
-  border-radius: 8px;
-  background:
-    linear-gradient(145deg, rgba(7, 24, 61, 0.94), rgba(15, 122, 66, 0.9)),
-    #07183d;
+.btn--primary {
+  background: var(--orange);
   color: #ffffff;
+  box-shadow: 0 12px 26px rgba(255, 91, 0, 0.26);
 }
 
-.metric {
-  padding: 1rem;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.1);
+.btn--primary:hover {
+  background: #e85200;
+  transform: translateY(-1px);
 }
 
-.metric strong {
+.btn--outline {
+  border: 1.5px solid #bcd9c8;
+  background: #ffffff;
+  color: var(--green-dark);
+}
+
+.btn--outline:hover {
+  border-color: var(--green);
+}
+
+/* ---------- 1. Hero ---------- */
+
+.hero {
+  overflow: hidden;
+  padding: 1.6rem 0 1.6rem;
+  background:
+    radial-gradient(circle at 92% 6%, rgba(19, 138, 75, 0.1), transparent 34%),
+    linear-gradient(180deg, #eef6f1 0%, #ffffff 100%);
+}
+
+.hero__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
+  gap: 2.6rem;
+  align-items: center;
+}
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.crumbs a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.crumbs a:hover {
+  color: var(--green);
+}
+
+.pill {
+  display: inline-flex;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  font-size: 0.82rem;
+  font-weight: 900;
+}
+
+.hero h1 {
+  margin-top: 0.8rem;
+  font-size: clamp(2.6rem, 5vw, 4.1rem);
+  line-height: 1.12;
+}
+
+.hero h1 span {
   display: block;
-  font-size: 2.1rem;
+  color: var(--green);
+}
+
+.lead {
+  max-width: 520px;
+  margin: 1rem 0 0;
+  font-size: 1.06rem;
+  line-height: 1.85;
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin-top: 1.5rem;
+}
+
+.hero__trust {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.4rem;
+  margin: 1.3rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hero__trust li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.hero__trust mat-icon {
+  width: 19px;
+  height: 19px;
+  font-size: 19px;
+  color: var(--green);
+}
+
+/* Hero wall: eight schools from several cities and the 全部学校 tile, 3 x 3. */
+.wall {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.wall__item,
+.wall__more {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 16px;
+  text-decoration: none;
+}
+
+.wall__item {
+  background: #dfe8e3;
+  box-shadow: 0 12px 28px rgba(11, 27, 58, 0.12);
+}
+
+.wall__item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.5s ease;
+}
+
+.wall__item:hover img {
+  transform: scale(1.06);
+}
+
+.wall__item::after {
+  content: "";
+  position: absolute;
+  inset: 60% 0 0;
+  background: linear-gradient(180deg, rgba(11, 27, 58, 0), rgba(11, 27, 58, 0.78));
+  pointer-events: none;
+}
+
+.wall__tag {
+  position: absolute;
+  z-index: 1;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 900;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wall__more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  background: linear-gradient(135deg, #0b1b3a, #12305f);
+  color: #ffffff;
+  text-align: center;
+  box-shadow: 0 12px 28px rgba(11, 27, 58, 0.18);
+  transition: transform 0.15s ease;
+}
+
+.wall__more:hover {
+  transform: translateY(-2px);
+}
+
+.wall__more strong {
+  font-size: 2rem;
   font-weight: 950;
+  line-height: 1.05;
 }
 
-.metric span {
-  color: rgba(255, 255, 255, 0.82);
-  line-height: 1.55;
+.wall__more span {
+  font-size: 0.82rem;
+  font-weight: 800;
 }
 
-.reason-section,
-.city-section,
-.decision-section,
-.source-section {
-  margin-top: 2.5rem;
+.wall__more small {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin-top: 0.35rem;
+  color: #8fe0b0;
+  font-size: 0.78rem;
+  font-weight: 900;
 }
 
-.section-heading {
-  max-width: 760px;
-  margin-bottom: 1.2rem;
+.wall__more mat-icon {
+  width: 15px;
+  height: 15px;
+  font-size: 15px;
 }
 
-.section-heading h2,
-.decision-copy h2,
-.source-section h2 {
-  font-size: clamp(1.8rem, 3vw, 2.5rem);
-  line-height: 1.18;
-}
+/* ---------- 2. Why the Philippines ---------- */
 
-.section-heading p {
-  margin: 0.55rem 0 0;
+.reasons {
+  padding: 1.8rem 0 2.2rem;
 }
 
 .reason-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.2rem;
+}
+
+.reason {
+  padding: 1.4rem 1.3rem;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #ffffff;
+}
+
+.reason__icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 0.85rem;
+  border-radius: 14px;
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.reason h3 {
+  font-size: 1.12rem;
+  line-height: 1.4;
+}
+
+.reason p {
+  margin: 0.55rem 0 0;
+  font-size: 0.93rem;
+  line-height: 1.75;
+}
+
+/* ---------- 3. Cities and schools ---------- */
+
+.directory {
+  padding: 2.2rem 0;
+  background: var(--soft);
+}
+
+.directory__anchor {
+  scroll-margin-top: calc(var(--navbar) + 12px);
+}
+
+.directory__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.2rem 2rem;
+  margin-bottom: 1.2rem;
+}
+
+.directory__head > div {
+  max-width: 640px;
+}
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: min(360px, 100%);
+  height: 50px;
+  padding: 0 0.6rem 0 1rem;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: #ffffff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.search:focus-within {
+  border-color: var(--green);
+  box-shadow: 0 0 0 4px rgba(19, 138, 75, 0.12);
+}
+
+.search > mat-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 0.6rem;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search__clear {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.search__clear mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+.city-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.city-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 46px;
+  padding: 0 0.7rem 0 1.15rem;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.98rem;
+  font-weight: 850;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.city-tab:hover {
+  border-color: var(--green);
+}
+
+.city-tab__count {
+  min-width: 28px;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  font-size: 0.78rem;
+  font-weight: 900;
+  text-align: center;
+}
+
+.city-tab.is-active {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.city-tab.is-active .city-tab__count {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.city-panel {
+  margin-top: 1rem;
+  padding: 1.5rem;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 14px 40px rgba(11, 27, 58, 0.07);
+}
+
+.city-panel[hidden] {
+  display: none;
+}
+
+.city-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.2rem 2rem;
+  padding-bottom: 1.1rem;
+  margin-bottom: 1.2rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.city-head__copy {
+  max-width: 760px;
+}
+
+.city-head__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+}
+
+.city-head h3 {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.city-head h3 small,
+.result-group h3 small {
+  margin-left: 0.45rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.city-head__tag {
+  padding: 0.28rem 0.75rem;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  font-size: 0.82rem;
+  font-weight: 900;
+}
+
+.city-head p {
+  margin: 0.7rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.8;
+}
+
+.fit-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.85rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fit-list li {
+  padding: 0.22rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 750;
+}
+
+.fit-list li::before {
+  content: '适合 · ';
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.city-head__guide {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 42px;
+  padding: 0 1.05rem;
+  border: 1.5px solid #bcd9c8;
+  border-radius: 999px;
+  color: var(--green-dark);
+  font-size: 0.9rem;
+  font-weight: 900;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.city-head__guide:hover {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
+.city-head__guide mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+.school-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.school-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #ffffff;
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.school-card:hover {
+  border-color: #bcd9c8;
+  box-shadow: 0 14px 30px rgba(11, 27, 58, 0.1);
+  transform: translateY(-2px);
+}
+
+.school-card__media {
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: #e4ece7;
+}
+
+.school-card__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.4s ease;
+}
+
+.school-card:hover .school-card__media img {
+  transform: scale(1.05);
+}
+
+/* School without a checked campus photo: its name fills the tile instead of a grey icon. */
+.school-card__name-tile {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.8rem;
+  overflow: hidden;
+  background: linear-gradient(135deg, #eef6f1, #d6ecdf);
+  color: var(--green-dark);
+  font-size: 1.15rem;
+  font-weight: 950;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.school-card--text .school-card__body strong {
+  color: var(--green);
+  font-size: 0.9rem;
+}
+
+.school-card__body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.8rem 0.95rem;
+}
+
+/* Long English names stop at two lines so the cards stay even. */
+.school-card__body strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 0.98rem;
+  font-weight: 900;
+  line-height: 1.35;
+}
+
+.school-card__body mat-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+  color: var(--green);
+  transition: transform 0.15s ease;
+}
+
+.school-card:hover .school-card__body mat-icon {
+  transform: translateX(3px);
+}
+
+.school-grid > li[hidden] {
+  display: none;
+}
+
+/* Last slot of the first two rows: the city's school count, opens the rest in place. */
+.school-all {
+  width: 100%;
+  height: 100%;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0b1b3a, #12305f);
+  color: #ffffff;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.school-all:hover {
+  box-shadow: 0 14px 30px rgba(11, 27, 58, 0.18);
+  transform: translateY(-2px);
+}
+
+.school-all strong {
+  font-size: 2rem;
+  font-weight: 950;
+  line-height: 1.05;
+}
+
+.school-all span {
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.school-all small {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  margin-top: 0.4rem;
+  color: #8fe0b0;
+  font-size: 0.82rem;
+  font-weight: 900;
+}
+
+.school-all mat-icon,
+.school-collapse mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+.school-collapse {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin: 1rem auto 0;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--green-dark);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 850;
+  cursor: pointer;
+}
+
+.school-collapse:hover {
+  border-color: var(--green);
+}
+
+/* Cities with one to three schools: the cards sit beside the city text, not under it. */
+.city-panel--compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1.6rem;
+  align-items: center;
+}
+
+.city-panel--compact .city-head {
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.city-panel--compact .school-grid[data-cards="1"] {
+  grid-template-columns: 270px;
+}
+
+.city-panel--compact .school-grid[data-cards="2"] {
+  grid-template-columns: repeat(2, 240px);
+}
+
+.city-panel--compact .school-grid[data-cards="3"] {
+  grid-template-columns: repeat(3, 220px);
+}
+
+.search-note {
+  margin: 0 0 1.2rem;
+  color: var(--ink);
+  font-weight: 850;
+}
+
+.search-note--empty {
+  padding: 1.4rem;
+  border-radius: 16px;
+  background: #ffffff;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.search-note a {
+  color: var(--green);
+  font-weight: 900;
+}
+
+.result-group {
+  padding: 1.4rem;
+  border-radius: 20px;
+  background: #ffffff;
+}
+
+.result-group + .result-group {
+  margin-top: 1rem;
+}
+
+.result-group h3 {
+  margin-bottom: 1rem;
+  font-size: 1.2rem;
+}
+
+/* ---------- 4. By need: eight compact cards, two rows of four ---------- */
+
+.goals {
+  padding: 2.2rem 0;
+}
+
+.goal-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.goal-card {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.95rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #ffffff;
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.goal-card:hover {
+  border-color: #bcd9c8;
+  box-shadow: 0 12px 26px rgba(11, 27, 58, 0.09);
+  transform: translateY(-2px);
+}
+
+.goal-card__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.goal-card__text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.goal-card__text strong {
+  color: var(--ink);
+  font-size: 1.02rem;
+  font-weight: 950;
+  line-height: 1.35;
+}
+
+.goal-card__text span {
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.goal-card__more {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+  color: var(--green);
+  transition: transform 0.15s ease;
+}
+
+.goal-card:hover .goal-card__more {
+  transform: translateX(3px);
+}
+
+.goal-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem 1.4rem;
+  margin: 1rem 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.goal-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--ink);
+  font-weight: 900;
+  text-decoration: none;
+}
+
+.goal-links a:hover {
+  color: var(--green);
+}
+
+.goal-links mat-icon {
+  width: 19px;
+  height: 19px;
+  font-size: 19px;
+  color: var(--green);
+}
+
+/* ---------- 5. Why 思达启航 ---------- */
+
+/* The shared section (components/sida-why-section) brings its own heading and design, as on CIA. */
+.sida {
+  padding: 1.4rem 0 2.2rem;
+  border-top: 1px solid var(--line);
+}
+
+/* ---------- 6. Consultation ---------- */
+
+.consult {
+  scroll-margin-top: var(--navbar);
+  padding: 2.4rem 0 2.2rem;
+  background:
+    radial-gradient(circle at 12% 0%, rgba(19, 138, 75, 0.35), transparent 40%),
+    linear-gradient(135deg, #0b1b3a 0%, #12305f 100%);
+}
+
+.section-head--light .kicker {
+  color: #8fe0b0;
+}
+
+.section-head--light h2 {
+  color: #ffffff;
+}
+
+.section-head--light p {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.consultant-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 1rem;
 }
 
-.reason-card,
-.city-card,
-.decision-section,
-.source-section {
-  border: 1px solid #e1e8ee;
-  border-radius: 8px;
+.consultant {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1.5rem 1.1rem 1.3rem;
+  border-radius: 18px;
   background: #ffffff;
-  box-shadow: 0 6px 18px rgba(17, 32, 56, 0.06);
+  text-align: center;
 }
 
-.reason-card {
-  padding: 1.2rem;
-}
-
-.reason-icon {
-  width: 48px;
-  height: 48px;
-  display: grid;
-  place-items: center;
+.consultant__avatar {
+  width: 76px;
+  height: 76px;
   border-radius: 50%;
-  background: #eef7f2;
-  color: #168246;
+  object-fit: cover;
+  background: #f6e9ec;
 }
 
-.reason-icon mat-icon {
-  width: 26px;
-  height: 26px;
-  font-size: 26px;
+.consultant__who {
+  display: grid;
+  gap: 0.15rem;
+  margin-top: 0.75rem;
 }
 
-.reason-card h3,
-.city-card h3 {
-  margin: 0.85rem 0 0.45rem;
-  color: #07173a;
+.consultant__who strong {
+  color: var(--ink);
   font-size: 1.12rem;
   font-weight: 950;
 }
 
-.reason-card p,
-.city-card p {
-  margin: 0;
+.consultant__who span {
+  color: var(--green);
+  font-size: 0.82rem;
+  font-weight: 900;
 }
 
-.city-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem;
+.consultant__text {
+  flex: 1;
+  margin: 0.6rem 0 0;
+  font-size: 0.84rem;
+  line-height: 1.65;
 }
 
-.city-card {
-  padding: 1.1rem;
+.consultant__qr {
+  margin: 1rem 0 0;
+  text-align: center;
 }
 
-.city-card span {
-  display: inline-flex;
-  padding: 0.22rem 0.55rem;
-  border-radius: 999px;
-  background: #f3f6fa;
-  color: #56647a;
+.consultant__qr img {
+  display: block;
+  width: 128px;
+  height: 128px;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.consultant__qr figcaption {
+  margin-top: 0.35rem;
+  color: var(--muted);
   font-size: 0.78rem;
-  font-weight: 850;
+  font-weight: 800;
 }
 
-.decision-section {
-  display: grid;
-  grid-template-columns: 0.75fr 1fr;
-  gap: 1.4rem;
-  padding: 1.4rem;
-  background: #fbfcfd;
-}
-
-.decision-copy p {
-  margin: 0.8rem 0 0;
-}
-
-.checklist {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.check-item {
-  display: grid;
-  grid-template-columns: 24px 1fr;
-  gap: 0.7rem;
-  align-items: start;
-  padding: 0.85rem;
-  border-radius: 8px;
-  background: #ffffff;
-}
-
-.check-item mat-icon {
-  color: #168246;
-}
-
-.source-section {
-  display: grid;
-  grid-template-columns: 0.75fr 1fr;
-  gap: 1.4rem;
-  padding: 1.4rem;
-}
-
-.source-section p {
-  margin: 0.7rem 0 0;
-}
-
-.source-links {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.7rem;
-}
-
-.source-links a {
-  min-height: 42px;
+.consultant__contact {
   display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
-  padding: 0 0.85rem;
-  border: 1px solid #dfe7ee;
-  border-radius: 8px;
-  color: #0b244d;
-  font-weight: 850;
+  gap: 0.3rem;
+  margin-top: 0.7rem;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 900;
   text-decoration: none;
 }
 
-.source-links a:hover {
-  border-color: #168246;
-  color: #168246;
+.consultant__contact mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+  color: var(--green);
 }
 
-.source-links mat-icon {
-  width: 17px;
-  height: 17px;
-  font-size: 17px;
+.consult__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2rem 2rem;
+  margin-top: 1.2rem;
 }
 
-@media (max-width: 980px) {
-  .why-hero,
-  .reason-grid,
-  .city-grid,
-  .decision-section,
-  .source-section {
+.tool-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem 0.2rem;
+}
+
+.tool-links a {
+  padding: 0.3rem 0.75rem;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.92rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.tool-links a + a {
+  border-left: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.tool-links a:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1100px) {
+  .reason-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .goal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .consultant-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .consultant {
+    grid-column: span 2;
+  }
+
+  .consultant:nth-child(4) {
+    grid-column: 2 / span 2;
+  }
+}
+
+@media (max-width: 900px) {
+  .hero {
+    padding-bottom: 1.4rem;
+  }
+
+  .hero__inner {
+    grid-template-columns: 1fr;
+    gap: 1.8rem;
+  }
+
+  .directory__head {
+    align-items: stretch;
+  }
+
+  .search {
+    width: 100%;
+  }
+
+  /* The tabs scroll sideways instead of wrapping. */
+  .city-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 -24px;
+    padding: 0 24px 4px;
+    scroll-padding-inline: 24px;
+    scrollbar-width: none;
+  }
+
+  .city-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .city-tab {
+    flex: none;
+  }
+
+  .city-head {
+    flex-direction: column;
+  }
+
+  .school-grid {
+    gap: 0.8rem;
+  }
+
+  .school-card__name-tile {
+    font-size: 0.98rem;
+  }
+
+  .school-all {
+    min-height: 0;
+  }
+
+  .school-all strong {
+    font-size: 1.6rem;
+  }
+
+  /* One to three schools: the cards go under the city text and fill the row. */
+  .city-panel--compact {
+    display: block;
+  }
+
+  .city-panel--compact .city-head {
+    margin-bottom: 1rem;
+  }
+
+  .city-panel--compact .school-grid[data-cards="1"] {
     grid-template-columns: 1fr;
   }
 
-  .why-hero__copy {
-    padding-bottom: 0;
+  .city-panel--compact .school-grid[data-cards="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .city-panel--compact .school-grid[data-cards="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* A single school is a wide card: photo left, name right. */
+  .city-panel--compact .school-grid[data-cards="1"] .school-card {
+    flex-direction: row;
+  }
+
+  .city-panel--compact .school-grid[data-cards="1"] .school-card__media {
+    flex: 0 0 46%;
+  }
+
+  .city-panel--compact .school-grid[data-cards="1"] .school-card__body {
+    flex: 1;
   }
 }
 
 @media (max-width: 620px) {
-  .why-page {
-    width: 100%;
-    padding: 1.4rem 14px 3rem;
-    overflow-x: hidden;
+  .shell {
+    width: calc(100% - 32px);
   }
 
-  .why-hero h1 {
-    font-size: 2.15rem;
+  .reasons,
+  .directory,
+  .goals,
+  .consult {
+    padding: 1.8rem 0;
   }
 
-  .hero-actions,
-  .source-links {
+  .sida {
+    padding: 0.6rem 0 1.8rem;
+  }
+
+  .section-head {
+    margin-bottom: 1rem;
+  }
+
+  .hero {
+    padding: 1rem 0 1.4rem;
+  }
+
+  .hero h1 {
+    font-size: 2.35rem;
+  }
+
+  .lead {
+    font-size: 1rem;
+  }
+
+  .hero__actions .btn {
+    flex: 1 1 100%;
+  }
+
+  .hero__trust {
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .wall {
+    gap: 8px;
+  }
+
+  .wall__item,
+  .wall__more {
+    border-radius: 12px;
+  }
+
+  .wall__tag {
+    left: 7px;
+    right: 7px;
+    bottom: 6px;
+    font-size: 0.7rem;
+  }
+
+  .wall__more strong {
+    font-size: 1.45rem;
+  }
+
+  .wall__more span,
+  .wall__more small {
+    font-size: 0.68rem;
+  }
+
+  .wall__more mat-icon {
+    display: none;
+  }
+
+  /* Reasons and goals turn into rows: icon left, text right. */
+  .reason-grid {
     grid-template-columns: 1fr;
+    gap: 0.8rem;
   }
 
-  .primary-action,
-  .secondary-action {
+  .reason {
+    display: grid;
+    grid-template-columns: 46px 1fr;
+    column-gap: 0.9rem;
+    padding: 1.1rem;
+  }
+
+  .reason__icon {
+    grid-row: span 2;
+    width: 46px;
+    height: 46px;
+    margin: 0;
+  }
+
+  .reason p {
+    margin-top: 0.3rem;
+  }
+
+  .city-tabs {
+    margin: 0 -16px;
+    padding: 0 16px 4px;
+    scroll-padding-inline: 16px;
+  }
+
+  .city-panel {
+    padding: 1.2rem;
+    border-radius: 18px;
+  }
+
+  .city-head h3 {
+    font-size: 1.4rem;
+  }
+
+  .city-head__guide {
+    align-self: stretch;
     justify-content: center;
+  }
+
+  .school-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem;
+  }
+
+  .school-card__body {
+    padding: 0.65rem 0.7rem;
+  }
+
+  .school-card__body strong {
+    font-size: 0.9rem;
+  }
+
+  .school-card__body mat-icon {
+    display: none;
+  }
+
+  .result-group {
+    padding: 1rem;
+  }
+
+  .goal-grid {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+
+  .goal-card {
+    padding: 0.8rem 0.9rem;
+  }
+
+  .goal-links {
+    justify-content: flex-start;
+  }
+
+  /* Consultants: avatar and name, description, contact, with the QR code on the right. */
+  .consultant-grid {
+    grid-template-columns: 1fr;
+    gap: 0.8rem;
+  }
+
+  .consultant,
+  .consultant:nth-child(4) {
+    grid-column: auto;
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) 96px;
+    grid-template-areas:
+      'avatar who qr'
+      'text text qr'
+      'contact contact qr';
+    column-gap: 0.8rem;
+    align-items: start;
+    padding: 1rem;
+    text-align: left;
+  }
+
+  .consultant__avatar {
+    grid-area: avatar;
+    width: 52px;
+    height: 52px;
+  }
+
+  .consultant__who {
+    grid-area: who;
+    align-self: center;
+    margin: 0;
+  }
+
+  .consultant__text {
+    grid-area: text;
+    margin-top: 0.55rem;
+    font-size: 0.82rem;
+  }
+
+  .consultant__qr {
+    grid-area: qr;
+    margin: 0;
+  }
+
+  .consultant__qr img {
+    width: 96px;
+    height: 96px;
+  }
+
+  .consultant__contact {
+    grid-area: contact;
+    margin-top: 0.45rem;
+  }
+
+  .consult__foot .btn {
     width: 100%;
   }
 }

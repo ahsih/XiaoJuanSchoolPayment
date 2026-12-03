@@ -580,7 +580,7 @@ export const PHILINTER_HOLIDAY_CALENDARS: HolidayCalendar[] = [
   },
 ];
 
-export const PHILINTER_HOLIDAY_FOOTNOTE = '标“待定”的日期等政府公布。学校每月提供19天课程（12月除外），不足19天时在周六开团体课，自愿报名，不报名不另补课；以学校当期通知为准。';
+export const PHILINTER_HOLIDAY_FOOTNOTE = '标“待定”的日期等政府公布。学校每月提供19天课程（12月除外），不足19天时在周六开团体课，自愿报名，不报名不另补课。';
 
 export const PHILINTER_LICENSE = {
   title: '办学资质已核验',

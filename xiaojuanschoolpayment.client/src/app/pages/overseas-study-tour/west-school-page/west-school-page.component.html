@@ -265,6 +265,25 @@
     </div>
   </section>
 
+  <!-- Cancellation and refund (optional) -->
+  <section class="ws-section ws-section--tint" id="refund" *ngIf="p.refund as refund">
+    <div class="ws-wrap">
+      <div class="ws-head">
+        <h2>{{ refund.title }}</h2>
+        <p>{{ refund.intro }}</p>
+      </div>
+      <div class="ws-refund">
+        <article class="ws-refund-group" *ngFor="let group of refund.groups">
+          <h3>{{ group.title }}</h3>
+          <dl>
+            <div *ngFor="let rule of group.rules"><dt>{{ rule.when }}</dt><dd>{{ rule.text }}</dd></div>
+          </dl>
+        </article>
+      </div>
+      <p class="ws-ref">{{ refund.note }}</p>
+    </div>
+  </section>
+
   <!-- School-specific feature block -->
   <section class="ws-section ws-section--feature" [id]="p.feature.id" *ngIf="p.feature">
     <div class="ws-wrap ws-feature">
@@ -325,6 +344,20 @@
           <p>{{ video.text }}</p>
         </figcaption>
       </figure>
+    </div>
+    <div class="ws-wrap ws-junior-more" *ngIf="p.junior.modes || p.junior.groups?.length">
+      <div *ngIf="p.junior.modes as modes">
+        <h3>{{ modes.title }}</h3>
+        <div class="ws-junior-modes">
+          <article *ngFor="let mode of modes.items"><strong>{{ mode.title }}</strong><p>{{ mode.text }}</p></article>
+        </div>
+      </div>
+      <div class="ws-junior-groups" *ngIf="p.junior.groups?.length">
+        <div *ngFor="let group of p.junior.groups">
+          <h3><mat-icon>{{ group.icon }}</mat-icon>{{ group.title }}</h3>
+          <ul class="ws-points"><li *ngFor="let item of group.items">{{ item }}</li></ul>
+        </div>
+      </div>
     </div>
   </section>
 

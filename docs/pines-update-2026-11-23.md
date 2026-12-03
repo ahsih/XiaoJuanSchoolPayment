@@ -36,7 +36,7 @@ The Cebu Blue Ocean material in the same message was handled in another session.
 - **Which list applies.** Tuition, rooms and promotions follow the **registration date**: the 2026 list through 2027-01-31 and the 2027 list from 2027-02-01. Local fees follow the **entry date**, the Monday class start after the Sunday arrival. The school's 2026-11-24 notice puts every entry from 2027-02-01 on 2027 fees, whenever the student registered, so a Sunday 2027-01-31 arrival already pays them.
 - **Registration through 2027-01-31:**
   - Sida registration waiver.
-  - 150 dollars per four non-peak course weeks.
+  - 150 dollars from four non-peak course weeks, then 37.5 dollars (the same average) for every further non-peak week (user rule 2026-11-30; before that the page gave only 150 per full four weeks, so 5–7 weeks got 150).
   - 100 dollars at 12 weeks.
   - 100 dollars at 16 weeks, plus 25 for every further two weeks.
 - **Registration 2027-02-01 to 06-30, arriving from 2027-02-01:**
