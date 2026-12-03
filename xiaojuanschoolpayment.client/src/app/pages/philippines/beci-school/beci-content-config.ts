@@ -26,8 +26,10 @@ const copyJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
  *     until 2026-12-31, the 2027 off-season, long-stay and early-bird offers and the 2027 local fees.
  * 2 = the 2027 price table (sent 2026-12-03): daily class lines of TOEIC, IELTS, IELTS Guarantee, the Junior courses
  *     and Unlimited ESL (BECI_CLASS_LINE_IDS); prices unchanged.
+ * 3 = the school's 2026-12-01 price list: Studio Single shared by two 750 a person, Native ESL textbooks 1,500 pesos
+ *     per 4 weeks, the Mansion single rooms' bathroom and living-room note (BECI_2026_12_01_ROWS).
  */
-export const BECI_POLICY_VERSION = 2;
+export const BECI_POLICY_VERSION = 3;
 type BeciQuoteSettings = CiaQuoteSettings & { beciPolicyVersion?: number };
 
 /** Registrations from this date pay the 2027 price list; earlier ones keep the 2026 list (the school's transition rule). */
@@ -90,7 +92,7 @@ const createCourses = (): BeciCourseContent[] => [
   course('eop', 'eop-junior-ielts', 'Junior IELTS 青少年雅思', 'EOP课程', 1400, '每天5节一对一 + 3节夜间必修课及考试', '准备雅思的青少年学生', `${JUNIOR_NOTE}${JUNIOR_AGE}`, 6),
   // City campus (2027 price list; Native and Unlimited ESL rose for registrations from 2027-01-01).
   course('city', 'city-lite-esl', 'Lite ESL 轻松课程', 'City课程', 670, '每天2节一对一 + 2节团体课 + 2节选修课', '想兼顾学习、放松或工作的学生', '学习之余留有较多自己的时间。', 100, { textbookPer4w: 1000 }),
-  course('city', 'city-native-esl', 'Native ESL 外教课程', 'City课程', 950, '每天4节一对一 + 2节团体课 + 2节选修课', '想上外教课的学生', '包含外教课程的英语学习组合。', 101, { price2026: 900 }),
+  course('city', 'city-native-esl', 'Native ESL 外教课程', 'City课程', 950, '每天4节一对一 + 2节团体课 + 2节选修课', '想上外教课的学生', '包含外教课程的英语学习组合。', 101, { price2026: 900, textbookPer4w: 1500 }),
   course('city', 'city-unlimited-esl', 'Unlimited ESL 自选一对一', 'City课程', 1000, '每天最多8节一对一 + 2节选修课', '有明确学习需求、想自己组合一对一科目的学生', '一对一可选科目包括 ESL、IELTS、TOEIC、Business，不含外教课（Native class）。', 102, { price2026: 900 }),
   course('city', 'city-junior-esl', 'Junior ESL 青少年英语', 'City课程', 1300, '每天6节一对一 + 2节选修课', '青少年学生', JUNIOR_AGE, 103),
   // Sparta campus (2027 price list).
@@ -117,14 +119,14 @@ const createRooms = (): BeciRoomContent[] => [
   room('eop', 'eop-twin', 'Twin 双人间（限男生）', 'EOP 校内宿舍', '校内', 750, '校内双人间，仅限男生。', 1),
   room('eop', 'eop-triple', 'Triple 三人间', 'EOP 校内宿舍', '校内', 670, '校内三人间，男生、女生分房安排。', 2),
   room('eop', 'eop-quad-female', 'Quad 四人间（限女生）', 'EOP 校内宿舍', '校内', 570, '校内四人间，仅限女生。', 3),
-  room('eop', 'eop-master-single', 'Mansion Master Single 豪华单人间', 'Mansion 校外宿舍', '校外', 1150, 'Mansion宿舍（距校区步行约40秒），男生、女生均可。', 4, { price2026: 1100 }),
-  room('eop', 'eop-mansion-regular-single', 'Mansion Regular Single 单人间（限男生）', 'Mansion 校外宿舍', '校外', 950, 'Mansion宿舍单人间，仅限男生。', 5),
+  room('eop', 'eop-master-single', 'Mansion Master Single 豪华单人间', 'Mansion 校外宿舍', '校外', 1150, 'Mansion宿舍（距校区步行约40秒），男生、女生均可；独立卫浴，客厅为共用空间。', 4, { price2026: 1100 }),
+  room('eop', 'eop-mansion-regular-single', 'Mansion Regular Single 单人间（限男生）', 'Mansion 校外宿舍', '校外', 950, 'Mansion宿舍单人间，仅限男生；卫浴与客厅均为共用空间。', 5),
   room('eop', 'eop-mansion-twin', 'Mansion Twin 双人间（限女生）', 'Mansion 校外宿舍', '校外', 750, 'Mansion宿舍双人间，仅限女生。', 6),
   room('eop', 'eop-mansion-triple', 'Mansion Triple 三人间（限女生）', 'Mansion 校外宿舍', '校外', 670, 'Mansion宿舍三人间，仅限女生。', 7),
   room('eop', 'eop-mansion-quad', 'Mansion Quad 四人间（限女生）', 'Mansion 校外宿舍', '校外', 570, 'Mansion宿舍四人间，仅限女生。', 8),
   // City campus rooms.
   room('city', 'city-studio-single', 'Studio Single 单人房', 'City Studio 房型', '校内', 1250, 'Studio单人房，一人入住。', 100),
-  room('city', 'city-studio-single-pair', 'Studio Single 两人合住（情侣或朋友）', 'City Studio 房型', '校内', 800, PAIR, 101, { pairRoom: true, single: false }),
+  room('city', 'city-studio-single-pair', 'Studio Single 两人合住（情侣或朋友）', 'City Studio 房型', '校内', 750, PAIR, 101, { pairRoom: true, single: false }),
   room('city', 'city-studio-twin', 'Studio Double 双人房', 'City Studio 房型', '校内', 800, 'Studio双人房，室友由学校安排。', 102),
   room('city', 'city-studio-twin-pair', 'Studio Double 两人同住（情侣或朋友）', 'City Studio 房型', '校内', 750, PAIR, 103, { pairRoom: true }),
   room('city', 'city-studio-quad', 'Studio Quad 四人房', 'City Studio 房型', '校内', 600, 'Studio四人房，室友由学校安排。', 104),
@@ -147,7 +149,7 @@ const createLocalFees = (): CiaLocalFeeRule[] => [
   }),
   fee({ id: 'acr-i-card', name: 'ACR I-Card 外国人居留证', amount: 4000, billingRule: 'first-visa-extension', waiveForLongTermVisa: true, includeInTotal: true, note: '停留超过59天的学生办理。', sortOrder: 3 }),
   fee({ id: 'student-id', name: '学生证', amount: 200, billingRule: 'once', includeInTotal: true, note: '一次性费用，含拍照。', sortOrder: 4 }),
-  fee({ id: 'books', name: '教材费', amount: 2000, billingRule: 'per-course-period', periodWeeks: 4, rounding: 'ceil', includeInTotal: true, note: '每4周：Lite ESL 1,000比索，Speed ESL 1,500比索，其他课程2,000比索；不足4周按4周。', sortOrder: 5 }),
+  fee({ id: 'books', name: '教材费', amount: 2000, billingRule: 'per-course-period', periodWeeks: 4, rounding: 'ceil', includeInTotal: true, note: '每4周：Lite ESL 1,000比索，Speed ESL、Native ESL 1,500比索，其他课程2,000比索；不足4周按4周。', sortOrder: 5 }),
   fee({ id: 'utilities', name: '水电费', amount: 3000, billingRule: 'per-accommodation-period', periodWeeks: 4, rounding: 'proportional', includeInTotal: true, note: '按住宿周数计算，每4周3,000比索（每周750）。', sortOrder: 6 }),
   fee({ id: 'maintenance', name: '维护费', amount: 1000, billingRule: 'per-accommodation-period', periodWeeks: 4, rounding: 'proportional', includeInTotal: true, note: '校内教学楼及其他设施维护，每4周1,000比索（每周250）。', sortOrder: 7 }),
   fee({ id: 'laundry', name: '洗衣费', amount: 1500, billingRule: 'per-accommodation-period', periodWeeks: 4, rounding: 'ceil', includeInTotal: true, note: '每4周1,500比索，不足4周按4周；周一至周四可送洗（含洗涤、烘干和折叠）。', sortOrder: 8 }),
@@ -269,6 +271,23 @@ const BECI_CLASS_LINE_IDS = [
   'eop-toeic', 'eop-ielts', 'eop-junior-esl', 'eop-junior-ielts', 'city-unlimited-esl', 'city-junior-esl', 'sparta-toeic', 'sparta-ielts', 'sparta-ielts-guarantee',
 ];
 
+/** Rows the school's 2026-12-01 price list changed (version 3), with the fields taken from the defaults. */
+const BECI_2026_12_01_ROWS: Record<string, readonly string[]> = {
+  'city-studio-single-pair': ['fee'],
+  'city-native-esl': ['textbookPer4w'],
+  'eop-master-single': ['note'],
+  'eop-mansion-regular-single': ['note'],
+};
+
+/** Copies the fields BECI_2026_12_01_ROWS lists from each default row onto the saved row with the same id. */
+function takeListedFields<T extends { id: string }>(rows: T[], fresh: T[]): void {
+  for (const row of rows) {
+    const source = fresh.find(item => item.id === row.id) as unknown as Record<string, unknown> | undefined;
+    const target = row as unknown as Record<string, unknown>;
+    for (const key of (source && BECI_2026_12_01_ROWS[row.id]) ?? []) target[key] = source![key];
+  }
+}
+
 /** Moves a saved document through each BECI policy version it has not taken yet (BECI_POLICY_VERSION). */
 function upgradeBeciPolicy(clone: CiaContentConfig, defaults: CiaContentConfig): void {
   const settings = clone.quoteSettings as BeciQuoteSettings;
@@ -281,6 +300,13 @@ function upgradeBeciPolicy(clone: CiaContentConfig, defaults: CiaContentConfig):
       const fresh = BECI_CLASS_LINE_IDS.includes(row.id) ? defaults.courses.find(item => item.id === row.id) : undefined;
       if (fresh) Object.assign(row, { schedule: fresh.schedule, note: fresh.note });
     }
+  }
+  if (version < 3) {
+    // Version 3: the 2026-12-01 price list; only the listed fields of these rows and the textbook note change.
+    takeListedFields(clone.courses, defaults.courses);
+    takeListedFields(clone.rooms, defaults.rooms);
+    const books = clone.localFees.find(rule => rule.id === 'books');
+    if (books) books.note = defaults.localFees.find(rule => rule.id === 'books')!.note;
   }
   settings.beciPolicyVersion = BECI_POLICY_VERSION;
 }

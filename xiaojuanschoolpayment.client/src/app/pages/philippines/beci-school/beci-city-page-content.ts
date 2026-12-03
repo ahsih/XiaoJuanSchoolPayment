@@ -123,7 +123,7 @@ export const BECI_CITY_PAGE: BeciCampusPageContent = {
   roomProfiles: [
     {
       id: 'studio-single', rateIds: ['city-studio-single', 'city-studio-single-pair'], label: 'Studio Single 单人房', location: '校内', service: SERVICE,
-      suitable: '想要独立空间的学生；同行的情侣或朋友', note: '一人入住按单人价；两名学生（情侣或朋友）合住同一间时每人每4周800美元。',
+      suitable: '想要独立空间的学生；同行的情侣或朋友', note: '一人入住按单人价；两名学生（情侣或朋友）合住同一间时每人每4周750美元。',
       image: img('studio-single-1'),
       gallery: [img('studio-single-1'), img('studio-single-2'), img('studio-single-3'), img('studio-single-4'), img('studio-single-5')],
       imageAlt: 'BECI City校区Studio单人房实景',
@@ -264,7 +264,7 @@ export const BECI_CITY_PAGE: BeciCampusPageContent = {
   faqs: [
     { question: 'City 校区管得严吗？', answer: '比较宽松：平日不设门禁，可以自由外出；在校外过夜要在每周四16:00前提交外宿申请。想要严格管理可以考虑 Sparta 校区。' },
     { question: 'Unlimited ESL 怎么上？', answer: '每天最多8节一对一，加2节选修课；一对一可以在 ESL、雅思、托业和商务英语之间组合，入学后按测试结果和需要安排。' },
-    { question: '两个人一起来可以住一间吗？', answer: '可以。两名学生（情侣或朋友）合住 Studio 单人房，每人每4周800美元；一起入住 Studio 双人房，每人每4周750美元。请用多人报价，两人选同一房型和日期。' },
+    { question: '两个人一起来可以住一间吗？', answer: '可以。两名学生（情侣或朋友）合住 Studio 单人房或一起入住 Studio 双人房，每人每4周都是750美元。请用多人报价，两人选同一房型和日期。' },
     { question: '可以边上课边远程工作吗？', answer: '可以。图书馆、Zoom 会议室、Meow Work Lounge 和下课后的一对一教室都24小时开放；Zoom 会议室一次限一人，使用前要预约。' },
   ],
 };
