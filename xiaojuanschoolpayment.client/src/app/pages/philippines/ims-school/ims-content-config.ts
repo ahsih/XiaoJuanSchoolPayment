@@ -84,7 +84,7 @@ const COURSE_TEXT: Readonly<Record<string, ImsCourseText>> = {
   'junior-esl-6': { name: 'Junior ESL 6 少儿英语', schedule: '每天6节一对一 + 3节团体游戏', suitable: '4–14岁、和家长一起来的孩子', note: '家长报Parents ESL时，可把家长的3节一对一转给孩子，孩子每天最多9节。' },
   'junior-esl-8': { name: 'Junior ESL 8 少儿英语', schedule: '每天8节一对一 + 1节团体游戏', suitable: '4–14岁、想多上一对一的孩子', note: '不能再接收家长转来的课。' },
   'junior-esl-9': { name: 'Junior ESL 9 少儿英语', schedule: '每天9节一对一', suitable: '4–14岁、想多上一对一的孩子', note: '每天9节是学校上限，不能再接收家长转来的课。' },
-  'parents-esl': { name: 'Parents ESL 家长英语', schedule: '每天3节一对一 + 1节小组课', suitable: '陪孩子来、自己也想学英语的家长（20岁以上）', note: '陪孩子来的家长可以报这门课一起上，也可以只陪读不上课；3节一对一可转给一起来的Junior ESL 6孩子。' },
+  'parents-esl': { name: 'Parents ESL 家长英语', schedule: '每天3节一对一 + 1节小组课', suitable: '陪孩子来、自己也想学英语的家长（20岁以上）', note: '陪孩子来的家长可以报这门课一起上；淡季（1、6、7、8月以外）也可以只陪读不上课。3节一对一可转给一起来的Junior ESL 6孩子。' },
 };
 
 /** Display order of the course list and quote select. */
@@ -216,8 +216,8 @@ const createPromotions = (): CiaPromotionRule[] => [
     description: '读4周以上，淡季（1、6、7、8月以外）每4周减300美元，不满4周的淡季周每周减75美元；参加2+2的4周不再减；亲子课程的家长不享受，孩子按亲子淡季优惠计算',
   }),
   promotion({
-    id: IMS_FAMILY_RULE_ID, name: '亲子淡季优惠', sortOrder: 3, ruleKind: 'ims-family-off-season', discountType: 'per-course-week', discountValue: 75, minimumCourseWeeks: 4,
-    description: '读Junior少儿课程的孩子，2026/11/01–12/31和2027/02/01–06/04上课，读4周以上每4周减300美元（优惠期内不满4周的课程周每周减75美元），按孩子人数计算；家长不享受，孩子不能参加2+2',
+    id: IMS_FAMILY_RULE_ID, name: '亲子淡季优惠', sortOrder: 3, ruleKind: 'ims-family-off-season', discountType: 'per-course-week', discountValue: 75, minimumCourseWeeks: 0,
+    description: '读Junior少儿课程的孩子，2026/11/01–12/31和2027/02/01–06/04上课，每4周减300美元，不满4周的课程周每周减75美元（读1–3周也减），按孩子人数计算；家长不享受，孩子不能参加2+2',
   }),
   promotion({
     id: IMS_LONG_STAY_RULE_ID, name: '长期优惠', sortOrder: 4, ruleKind: 'ims-long-stay', appliesTo: 'tuition',
