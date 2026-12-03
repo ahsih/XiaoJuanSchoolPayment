@@ -326,18 +326,6 @@
       "en": "Bacolod",
       "fit": "生活成本低 · 环境安静",
       "path": "/philippines-study/bacolod"
-    },
-    {
-      "name": "达沃",
-      "en": "Davao",
-      "fit": "南部城市 · 城市指南",
-      "path": "/philippines-study/davao"
-    },
-    {
-      "name": "苏比克",
-      "en": "Subic",
-      "fit": "亲子游学 · 生活环境",
-      "path": "/philippines-study/subic"
     }
   ],
   "seaCountries": [

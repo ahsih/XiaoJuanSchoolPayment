@@ -35,6 +35,7 @@ Davao (达沃) and Subic (苏比克) have no school pages, so the user had every
 - The navbar's 更多菲律宾城市 group (`more-philippines-cities` in `navigation.config.ts`) was removed; the navbar's 更多城市 box now shows only when that group has cities (`*ngIf` in `navbar.component.html`).
 - 按城市找学校 (`city-schools`) lost both cities and its 特色城市 group (8 cities, two groups). The by-style 半斯巴达学校 card links to the 斯巴达学校推荐 page instead of Davao, and the school library, junior recommendations and the WE Iloilo page no longer name Subic as an option.
 - Their SEO entries, sitemap lines (`Program.cs`) and prerender lines are gone, and the 按城市找学校 SEO description no longer names them.
+- The mini program's 更多城市 cards (`phMoreCities` in `public/content/content.json`, added on another branch on 2026-12-01) no longer list them either (removed 2026-12-03 after the branches were merged).
 - Kept: school pages that mention 苏比克湾 as a weekend trip (HANA, WALES New Clark), because that is the school's own activity, not a study city.
 
 If a school in either city is added later, bring the city back as a full city (`WHY_PH_CITIES`, a navbar city group, its guide page) rather than restoring the old 更多城市 entry.
