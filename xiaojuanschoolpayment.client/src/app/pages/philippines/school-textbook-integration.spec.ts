@@ -31,10 +31,10 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { EMPTY, of } from 'rxjs';
+import { of } from 'rxjs';
 import { SchoolContentService } from '../../../services/school-content.service';
 import { SchoolService } from '../../../services/school.service';
-import { ExchangeRateService } from '../../../services/exchange-rate.service';
+import { chinaToday, ExchangeRateService } from '../../../services/exchange-rate.service';
 import { SchoolQuotePlan, QuotePlanKind, quoteMoney } from '../../components/school-quote-plan';
 import { SchoolQuotePlanComponent } from '../../components/school-quote-plan.component';
 import { TargetSchoolPageComponent } from './target-school/target-school-page.component';
@@ -118,7 +118,8 @@ describe('Textbook webpage and exported image audit', () => {
     provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
     { provide: SchoolService, useValue: { getSchools: () => of([]) } },
     { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
-    { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => EMPTY } },
+    // A usable rate: the quote image renderer refuses quotes whose 人民币 amounts are NaN.
+    { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
     { provide: ActivatedRoute, useValue: { snapshot: { data: {}, queryParamMap: { get: () => null }, paramMap: { get: () => null } }, data: of({}), queryParams: of({}) } },
     { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
   ] }));
@@ -156,7 +157,7 @@ describe('Textbook webpage and exported image audit', () => {
     it(school.name + ': production PNG renderer paints each textbook amount', async () => {
       const page=initialize(school.create);
       setPeriods(page,[4,4]);
-      const quote=page.quoteImageData, renderer=new QuoteImageDownloadButtonComponent();
+      const quote=page.quoteImageData, renderer=TestBed.runInInjectionContext(()=>new QuoteImageDownloadButtonComponent());
       renderer.quote=quote;
       const paints: string[]=[];
       const original=CanvasRenderingContext2D.prototype.fillText;
