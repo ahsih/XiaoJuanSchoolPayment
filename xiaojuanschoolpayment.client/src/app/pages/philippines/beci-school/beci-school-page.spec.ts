@@ -161,6 +161,22 @@ describe('BECI 2027 quote rules', () => {
     expect(cloneBeciContentConfig(upgraded).courses.find(item => item.id === 'city-native-esl')!.tuition).toBe(960);
   });
 
+  it('a version-1 document takes the 2027 daily class lines once and keeps its prices', () => {
+    const saved = createDefaultBeciContentConfig();
+    (saved.quoteSettings as { beciPolicyVersion?: number }).beciPolicyVersion = 1;
+    const guarantee = saved.courses.find(item => item.id === 'sparta-ielts-guarantee')!;
+    guarantee.schedule = '每天课时待学校确认';
+    guarantee.tuition = 1050;
+    saved.courses.find(item => item.id === 'city-junior-esl')!.schedule = '每天5节一对一 + 1节SP口语诊断课 + 2节选修课';
+    const upgraded = cloneBeciContentConfig(saved);
+    const course = (id: string) => upgraded.courses.find(item => item.id === id)!;
+    expect(course('sparta-ielts-guarantee').schedule).toBe('每天4节一对一 + 2节团体课 + 1节晚间词汇课 + 2节模拟考试');
+    expect(course('sparta-ielts-guarantee').tuition).toBe(1050);
+    expect(course('city-junior-esl').schedule).toBe('每天6节一对一 + 2节选修课');
+    course('city-junior-esl').schedule = 'employee text';
+    expect(cloneBeciContentConfig(upgraded).courses.find(item => item.id === 'city-junior-esl')!.schedule).toBe('employee text');
+  });
+
   it('shows the 2027 off-season card only on EOP and City', () => {
     expect(beciOffers('sparta').some(card => card.title === '2027淡季九折')).toBeFalse();
     expect(beciOffers('eop').some(card => card.title === '2027淡季九折')).toBeTrue();

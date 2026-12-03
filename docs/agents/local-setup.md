@@ -56,3 +56,13 @@ Useful local URLs:
 - HTTP API fallback: `http://localhost:5023`
 
 On API startup, `Program.cs` retries database access, applies pending migrations, creates the `Admin`, `Staff`, `User`, and `Student` roles, and runs the insert-only `DataInitialize.SeedAsync`. The initializer adds missing baseline records but preserves all existing rows and values. A reachable database is therefore required for normal startup, and manual `dotnet ef database update` is usually unnecessary.
+
+## Angular tests on the user's Mac (2026-12-03)
+
+The Mac has no Google Chrome; Microsoft Edge is installed and runs the Karma tests (Edge is Chromium-based). Point Karma's Chrome launcher at it and use the Node 22 in `~/.local/node22`:
+
+```bash
+cd xiaojuanschoolpayment.client && PATH=$HOME/.local/node22/bin:$PATH CHROME_BIN="/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" NG_CLI_ANALYTICS=false node node_modules/@angular/cli/bin/ng.js test --watch=false --browsers=ChromeHeadlessNoSandbox --progress=false
+```
+
+Add a page's `--ts-config` and `--include` from its record to run only that page's tests.
