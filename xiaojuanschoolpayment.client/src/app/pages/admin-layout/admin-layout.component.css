@@ -105,6 +105,15 @@
   color: #087343;
 }
 
+/* A short sub-label under a menu name (线下订单 游学 · 留学, 2026-12-03). */
+.sidebar-navigation a span small {
+  display: block;
+  margin-top: 1px;
+  color: #8a9a92;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
 .sidebar-navigation a.active {
   background: #e9f5ee;
   color: #08613f;
@@ -239,6 +248,10 @@
     width: auto;
     white-space: nowrap;
     padding: 9px 11px;
+  }
+
+  .sidebar-navigation a span small {
+    display: none;
   }
 
   .logout-button {

@@ -40,6 +40,23 @@ export interface StudentOrderFieldsDTO {
   openChecks?: string[];
   /** Non-blocking warnings, such as a passport valid for less than a year at entry (read-only). */
   warnings?: string[];
+  /** Read-only here (POST /student-applications/{id}/reminders): 提醒学员 items a consultant marked as sent. */
+  reminderMarks?: OrderReminderMarkDTO[];
+  /** Read-only, from 报名服务: a SIM tracking number is filled in, the entry QR is uploaded, the flight's arrival time. */
+  simShipped?: boolean;
+  entryQrUploaded?: boolean;
+  arrivalAt?: string | null;
+}
+
+/** 提醒学员 (user request 2026-12-03): 收款, 签证, 入境二维码, 手机卡. */
+export type OrderReminderKind = 'payment' | 'visa' | 'entry' | 'sim';
+
+export interface OrderReminderMarkDTO {
+  kind: OrderReminderKind;
+  remindedAt: string;
+  remindedByName?: string;
+  /** The course start the reminder was for; after a 改期 the reminder comes back. */
+  forStartDate?: string;
 }
 
 export const ORDER_COUNTRIES = ['菲律宾', '爱尔兰', '英国', '新加坡', '马来西亚', '加拿大', '美国', '澳大利亚', '新西兰', '马耳他', '其他'] as const;

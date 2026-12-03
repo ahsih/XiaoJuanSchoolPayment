@@ -25,3 +25,7 @@ The user found the school back office confusing: page content, quote image, scho
 - The quote hides the public page's 获取顾问确认报价 link (it goes to the public contact page; employees are the consultants).
 - Who publishes (user decision 2026-12-02, every school): 助理顾问 (Iris, Lisa) only submit; 主顾问 (Perrin, Lemon), 管理 and the owner review and publish. The server decides per request (`CanReviewSchoolContentAsync`), the editor read returns `canPublish`, 审核与发布 is in the menu for 主顾问 (school changes only; student records and payments stay with 管理), and 我的待办 shows them 待发布的学校内容. A school with no saved version still needs a 主顾问 or 管理 to save it once before 助理顾问 can save (`saveDraft`'s initial-version check); the owner saved CIA once on 2026-12-02.
 - The quote's 咨询顾问 defaults to the signed-in employee (see `ph-template.md`).
+
+## Menu (user request 2026-12-03)
+
+学校管理 no longer lists 学校资料库: each school's files are the 资料 tab of its workspace (the `/admin/school-library` page stays for the review links in 我的待办). Under 学生与订单, 报名订单 is renamed 线下订单 with the sub-label 游学 · 留学, and 线上订单 has the sub-label 线上英语课; sub-labels are hidden in the one-row phone menu. Order page details: `finance.md` ("线下订单 tidy-up").

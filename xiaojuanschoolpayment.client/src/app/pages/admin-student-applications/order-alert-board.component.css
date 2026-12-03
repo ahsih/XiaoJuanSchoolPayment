@@ -1,0 +1,46 @@
+:host { display: block; }
+
+.alert-board { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+
+.alert-tile {
+  display: grid; align-content: start; gap: 4px; min-width: 0; min-height: 118px; padding: 12px 14px;
+  border: 1px solid #e3e9ec; border-radius: 14px; background: #fff; color: #6b7b85;
+  font: inherit; text-align: left; cursor: pointer; transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+.alert-tile:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(20, 50, 60, .08); }
+
+.tile-head { display: flex; align-items: center; gap: 6px; color: #4b5b65; font-size: 14px; font-weight: 750; }
+.tile-head mat-icon { flex: none; width: 20px; height: 20px; font-size: 20px; }
+.tile-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; font-size: 13px; font-weight: 650; }
+.tile-count b { font-size: 30px; line-height: 1.1; font-weight: 800; }
+.tile-count em { padding: 1px 7px; border-radius: 999px; background: #fde2e1; color: #a61b1b; font-size: 12px; font-style: normal; font-weight: 750; }
+.tile-names { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: #33424d; font-size: 13px; font-weight: 650; line-height: 1.45; }
+.tile-names.empty { color: #a3afb6; font-weight: 500; }
+.alert-tile small { color: #8795a0; font-size: 12px; line-height: 1.4; }
+
+/* Something to do today: orange, the count in bold. */
+.alert-tile[data-tone='todo'].has-items { border-color: #f4c7a3; background: #fff7f0; }
+.alert-tile[data-tone='todo'].has-items .tile-head,
+.alert-tile[data-tone='todo'].has-items .tile-count b { color: #c2410c; }
+.alert-tile[data-tone='todo'].has-items .tile-names { color: #5b2f10; }
+.alert-tile[data-tone='todo']:not(.has-items) .tile-count b { color: #b6c0c7; }
+
+/* This month: blue. */
+.alert-tile[data-tone='month'] { border-color: #cfe0f5; background: #f3f8ff; }
+.alert-tile[data-tone='month'] .tile-head,
+.alert-tile[data-tone='month'] .tile-count b { color: #1d4f91; }
+
+.alert-tile.active { border-color: currentColor; box-shadow: 0 0 0 2px #ef6b32 inset; }
+.alert-tile[data-tone='month'].active { box-shadow: 0 0 0 2px #2563eb inset; }
+
+@media (max-width: 1180px) {
+  .alert-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .alert-board { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .alert-tile { min-height: 0; padding: 10px 11px; }
+  .tile-head { font-size: 13px; }
+  .tile-count b { font-size: 24px; }
+  .alert-tile small { display: none; }
+}

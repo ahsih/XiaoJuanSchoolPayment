@@ -2115,6 +2115,9 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.Property<Guid?>("ReferrerProfileId")
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("ReminderMarksJson")
+                        .HasColumnType("longtext");
+
                     b.Property<string>("RequestedDocumentsJson")
                         .HasColumnType("longtext");
 

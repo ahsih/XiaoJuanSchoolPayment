@@ -2,7 +2,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, from, switchMap } from 'rxjs';
 import { watermarkIdentityFile } from './id-watermark';
-import { OrderMonthSummaryDTO } from '../interfaces/student-order.dto';
+import { OrderMonthSummaryDTO, OrderReminderKind } from '../interfaces/student-order.dto';
 import {
   ChangeLogEntryDTO,
   CreateStudentApplicationDTO,
@@ -51,6 +51,11 @@ export class StudentApplicationService {
   /** 订单按月查看: 本月报名 (first confirmed payment), 入学, 已收款, 代收款, 改期 and 取消, plus every order ever rescheduled. */
   getMonthlySummary(month: string): Observable<OrderMonthSummaryDTO> {
     return this.http.get<OrderMonthSummaryDTO>(`${this.apiUrl}/monthly`, { headers: this.authHeaders(), params: { month } });
+  }
+
+  /** 提醒学员: mark a reminder as sent (or take the mark back); saved at once, internal only. */
+  markReminder(id: string, kind: OrderReminderKind, reminded: boolean): Observable<StudentApplicationDTO> {
+    return this.http.post<StudentApplicationDTO>(`${this.apiUrl}/${id}/reminders`, { kind, reminded }, { headers: this.authHeaders() });
   }
 
   getChangeLog(id: string): Observable<ChangeLogEntryDTO[]> {
