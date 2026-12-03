@@ -59,3 +59,11 @@ Not published: the nationality chart, Wi-Fi passwords, the handbook's sensitive-
 
 - `tsconfig.philinter.spec.json`: 13 focused tests (prices, offers, 2026 prices for 2027 arrivals and the optional 2027 switch, surcharge, fixed lengths, age rules, both local-fee sheets, long-term visa, upgrade of saved content).
 - `school-quote-rules.spec.ts` and `unified-school-content-config.spec.ts` pass. In `school-textbook-integration.spec.ts` every school, Philinter included, fails only the PNG renderer test with an `ExchangeRateService` injection error that also happens on unchanged code.
+
+## Check 2026-12-03: 2027 prices not yet in force
+
+The user reported that the page still shows 2026 prices. The Drive folder 2027年課程簡章與價格表 now also holds “TUITION FEE UPDATE.png” (starting 1 January 2027: no tuition increase; registration and accommodation fees increase). The 2027 price list (updated 2026-11-04) matches the content document: registration 150; campus single, double and triple 1,600, 1,030 and 830; Azon 1,690, 1,100 and 890 (unchanged); every course tuition the same as 2026. The 2026-10-19 local-fee notice and the 2027 peak-surcharge notice match the page.
+
+User decision 2026-12-03: the 2027 prices are not yet officially in force; keep the 2026 prices and wait for the school's notice. Nothing on the page changed.
+
+When the notice comes: set `priceSwitchArrival` to the first Sunday arrival it names (2027-01-03 for a 1 January start) in the defaults and, through a policy-version upgrade, in saved documents; change the room note (2027 prices from that arrival, 2026 campus prices before it) and the FAQ “2027年入学按什么价格？”; update the spec's 2027 cases (4 weeks General ESL campus triple from 2027-01-03 = 150 + 900 + 830 − 173 = 1,707; 12 weeks = 4,821; 2027-07-04 with the peak = 1,947). Ask the school at the same time how the 2027 weeks of a stay starting in 2026 are charged, and whether the 120-dollar cancellation fee becomes 150.

@@ -17,9 +17,10 @@ const copyJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
  * Raised when saved documents must inherit a school notice once (cloneCpiContentConfig):
  * 1 = 2027 price list, Premium Residence and the 2026-11-04 promotion notice (added 2026-11-21);
  * 2 = exam-course class lines in the school's wording (all one-to-one classes cover the exam's
- *     subjects) and textbooks estimated per 12 weeks as the orientation's fee table (2026-11-21).
+ *     subjects) and textbooks estimated per 12 weeks as the orientation's fee table (2026-11-21);
+ * 3 = the off-season offers need a course start inside their window (user correction 2026-12-03).
  */
-export const CPI_POLICY_VERSION = 2;
+export const CPI_POLICY_VERSION = 3;
 type CpiQuoteSettings = CiaQuoteSettings & { cpiPolicyVersion?: number };
 
 export const CPI_IELTS_GUARANTEE_ID = 'ielts-guarantee';
@@ -131,10 +132,10 @@ const createLocalFees = (): CiaLocalFeeRule[] => [
 
 const createPromotions = (): CiaPromotionRule[] => [
   promotion({ id: 'cpi-sida-90', name: '思达启航折扣', description: '课程费和住宿费享9折', sortOrder: 0, discountType: 'percentage', discountValue: 10, appliesTo: 'tuition-and-accommodation', coverageTarget: 'none' }),
-  promotion({ id: 'cpi-off-season', name: '2026下半年淡季优惠', description: '2026/08/24–2027/01/01期间每个学习周减25美元，不限报名周数', sortOrder: 1, coverageStart: '2026-08-23', coverageEnd: '2027-01-02' }),
+  promotion({ id: 'cpi-off-season', name: '2026下半年淡季优惠', description: '2026/08/24–2027/01/01开课，此期间每个学习周减25美元，不限报名周数', sortOrder: 1, arrivalStart: '2026-08-23', arrivalEnd: '2026-12-31', coverageStart: '2026-08-23', coverageEnd: '2027-01-02' }),
   promotion({ id: 'cpi-december', name: '2026年12月特别优惠', description: '2026/11/30–2027/01/01期间每个学习周再减25美元，可与淡季优惠同享', sortOrder: 2, coverageStart: '2026-11-29', coverageEnd: '2027-01-02' }),
-  promotion({ id: 'cpi-off-season-2027-h1', name: '2027上半年淡季优惠', description: '2027/02/22–06/04期间每个学习周减25美元，不限报名周数', sortOrder: 3, coverageStart: '2027-02-21', coverageEnd: '2027-06-05' }),
-  promotion({ id: 'cpi-off-season-2027-h2', name: '2027下半年淡季优惠', description: '2027/08/30–12/31期间每个学习周减25美元，不限报名周数', sortOrder: 4, coverageStart: '2027-08-29', coverageEnd: '2028-01-01' }),
+  promotion({ id: 'cpi-off-season-2027-h1', name: '2027上半年淡季优惠', description: '2027/02/22–06/04开课，此期间每个学习周减25美元，不限报名周数', sortOrder: 3, arrivalStart: '2027-02-21', arrivalEnd: '2027-06-03', coverageStart: '2027-02-21', coverageEnd: '2027-06-05' }),
+  promotion({ id: 'cpi-off-season-2027-h2', name: '2027下半年淡季优惠', description: '2027/08/30–12/31开课，此期间每个学习周减25美元，不限报名周数', sortOrder: 4, arrivalStart: '2027-08-29', arrivalEnd: '2027-12-30', coverageStart: '2027-08-29', coverageEnd: '2028-01-01' }),
   promotion({ id: 'cpi-december-2027', name: '2027年12月特别优惠', description: '2027/11/29–12/31期间每个学习周再减25美元，可与淡季优惠同享', sortOrder: 5, coverageStart: '2027-11-28', coverageEnd: '2028-01-01' }),
   promotion({ id: 'cpi-premium-opening-2026', name: 'Premium公寓开幕优惠', description: '入住Premium公寓每周减25美元（2026/08/31–2027/01/01），可与淡季优惠同享；限10间，先到先得', sortOrder: 6, appliesTo: 'accommodation', eligibleRoomIds: [...CPI_PREMIUM_ROOM_IDS], coverageTarget: 'course-and-accommodation', coverageStart: '2026-08-30', coverageEnd: '2027-01-02' }),
   promotion({ id: 'cpi-premium-opening-2027', name: 'Premium公寓开幕优惠', description: '入住Premium公寓每周减25美元（2027/02/01–07/02），可与淡季优惠同享；限10间，先到先得', sortOrder: 7, appliesTo: 'accommodation', eligibleRoomIds: [...CPI_PREMIUM_ROOM_IDS], coverageTarget: 'course-and-accommodation', coverageStart: '2027-01-31', coverageEnd: '2027-07-03' }),
@@ -255,7 +256,14 @@ function upgradeCpiPolicy(clone: CiaContentConfig, defaults: CiaContentConfig): 
   const version = settings.cpiPolicyVersion ?? 0;
   if (version >= CPI_POLICY_VERSION) return;
   if (version < 1) upgradeToVersion1(clone, defaults);
-  // Version 2: exam-course class lines in the school's wording, textbooks per 12 weeks.
+  if (version < 2) upgradeToVersion2(clone, defaults);
+  upgradeOffSeasonStarts(clone, defaults);
+  settings.cpiPolicyVersion = CPI_POLICY_VERSION;
+}
+
+/** Version 2: exam-course class lines in the school's wording, textbooks per 12 weeks. */
+function upgradeToVersion2(clone: CiaContentConfig, defaults: CiaContentConfig): void {
+  const settings = clone.quoteSettings as CpiQuoteSettings;
   const defaultCourses = new Map(defaults.courses.map(item => [item.id, item]));
   for (const item of clone.courses ?? []) {
     const fresh = defaultCourses.get(item.id);
@@ -267,7 +275,25 @@ function upgradeCpiPolicy(clone: CiaContentConfig, defaults: CiaContentConfig): 
   const freshBooks = defaults.localFees.find(rule => rule.id === 'books')!;
   if (books && books.amount === 2000 && books.periodWeeks === 8) Object.assign(books, { periodWeeks: 12, note: freshBooks.note });
   if (OLD_LOCAL_FEE_INTROS.includes(settings.localFeeIntro)) settings.localFeeIntro = LOCAL_FEE_INTRO;
-  settings.cpiPolicyVersion = CPI_POLICY_VERSION;
+}
+
+/** Off-season offers saved before version 3 counted weeks only, so a January start got its late-February weeks. */
+const OFF_SEASON_IDS = ['cpi-off-season', 'cpi-off-season-2027-h1', 'cpi-off-season-2027-h2'];
+const OLD_OFF_SEASON_DESCRIPTIONS = [
+  '2026/08/24–2027/01/01期间每个学习周减25美元，不限报名周数',
+  '2027/02/22–06/04期间每个学习周减25美元，不限报名周数',
+  '2027/08/30–12/31期间每个学习周减25美元，不限报名周数',
+];
+
+/** Version 3: an off-season offer needs a course start inside its window; other edits are kept. */
+function upgradeOffSeasonStarts(clone: CiaContentConfig, defaults: CiaContentConfig): void {
+  for (const id of OFF_SEASON_IDS) {
+    const rule = clone.quoteSettings.promotions.find(item => item.id === id);
+    const fresh = defaults.quoteSettings.promotions.find(item => item.id === id)!;
+    if (!rule) continue;
+    if (!rule.arrivalStart && !rule.arrivalEnd) Object.assign(rule, { arrivalStart: fresh.arrivalStart, arrivalEnd: fresh.arrivalEnd });
+    if (OLD_OFF_SEASON_DESCRIPTIONS.includes(rule.description)) rule.description = fresh.description;
+  }
 }
 
 /** Version 1: the 2027 price list, Premium Residence and the 2026-11-04 promotion notice. */
