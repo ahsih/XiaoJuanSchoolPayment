@@ -49,6 +49,9 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<ReferralAgent> ReferralAgents { get; set; }
     public DbSet<StudentAccessLink> StudentAccessLinks { get; set; }
     public DbSet<StudentFeedback> StudentFeedbacks { get; set; }
+    public DbSet<SchoolPayeeAccount> SchoolPayeeAccounts { get; set; }
+    public DbSet<SchoolPaymentRequest> SchoolPaymentRequests { get; set; }
+    public DbSet<StudentRefund> StudentRefunds { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -135,6 +138,35 @@ namespace XiaoJuanSchoolPayment.Server.Data
         .WithMany()
         .HasForeignKey(x => x.StudentApplicationId)
         .OnDelete(DeleteBehavior.Restrict);
+      // Money requests and school receiving accounts (user decision 2026-12-03).
+      builder.Entity<SchoolPayeeAccount>()
+        .HasOne(x => x.School)
+        .WithMany()
+        .HasForeignKey(x => x.SchoolId)
+        .OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<SchoolPayeeAccount>().HasIndex(x => new { x.SchoolId, x.IsArchived });
+      builder.Entity<SchoolPaymentRequest>()
+        .HasOne(x => x.StudentApplication)
+        .WithMany()
+        .HasForeignKey(x => x.StudentApplicationId)
+        .OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<SchoolPaymentRequest>()
+        .HasOne(x => x.SchoolPayeeAccount)
+        .WithMany()
+        .HasForeignKey(x => x.SchoolPayeeAccountId)
+        .OnDelete(DeleteBehavior.SetNull);
+      builder.Entity<SchoolPaymentRequest>().HasIndex(x => new { x.Status, x.SubmittedAt });
+      builder.Entity<StudentRefund>()
+        .HasOne(x => x.StudentApplication)
+        .WithMany()
+        .HasForeignKey(x => x.StudentApplicationId)
+        .OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<StudentRefund>()
+        .HasOne(x => x.StudentPayment)
+        .WithMany(x => x.Refunds)
+        .HasForeignKey(x => x.StudentPaymentId)
+        .OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<StudentRefund>().HasIndex(x => new { x.Status, x.SubmittedAt });
       builder.Entity<PayrollAdjustment>().HasIndex(x => new { x.EmployeeUserId, x.Month });
       builder.Entity<PayrollRun>().HasIndex(x => new { x.EmployeeUserId, x.Month }).IsUnique();
       builder.Entity<FinanceBalance>().HasIndex(x => x.Number).IsUnique();

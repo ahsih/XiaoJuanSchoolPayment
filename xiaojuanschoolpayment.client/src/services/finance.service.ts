@@ -113,7 +113,8 @@ export class FinanceService {
     return this.http.get<SchoolPaymentDTO[]>('/finance/school-payments', { headers: this.authHeaders(), params: { applicationId } });
   }
 
-  addSchoolPayment(payment: Partial<SchoolPaymentDTO>): Observable<SchoolPaymentDTO> {
+  /** With schoolPaymentRequestId it pays that 付学校申请 (2026-12-03). */
+  addSchoolPayment(payment: Partial<SchoolPaymentDTO> & { schoolPaymentRequestId?: string }): Observable<SchoolPaymentDTO> {
     return this.http.post<SchoolPaymentDTO>('/finance/school-payments', payment, { headers: this.authHeaders() });
   }
 

@@ -1,6 +1,7 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, tap } from 'rxjs';
+import { SetMoneyRightsDTO } from '../interfaces/money.dto';
 import {
   EmployeeDirectoryEntryDTO,
   EmployeeType,
@@ -46,6 +47,11 @@ export class StaffPermissionService {
   }
 
   /** Deactivate (false) or restore (true) an employee; Admin only. */
+  /** Only the owner opens money rights (user decision 2026-12-03). */
+  setMoneyRights(userId: string, rights: SetMoneyRightsDTO): Observable<StaffPermissionUserDTO> {
+    return this.http.put<StaffPermissionUserDTO>(`${this.apiUrl}/${userId}/money-rights`, rights, { headers: this.authHeaders() });
+  }
+
   setActive(userId: string, active: boolean): Observable<StaffPermissionUserDTO> {
     return this.http.put<StaffPermissionUserDTO>(`${this.apiUrl}/${userId}/active`, { active }, { headers: this.authHeaders() });
   }

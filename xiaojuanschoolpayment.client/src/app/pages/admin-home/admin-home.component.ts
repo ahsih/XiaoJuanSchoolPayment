@@ -2,13 +2,15 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, forkJoin, of, switchMap } from 'rxjs';
 import { StudentApplicationDTO, StudentPaymentDTO } from '../../../interfaces/student-application.dto';
 import { SchoolContentReviewDTO } from '../../../interfaces/school-content.dto';
 import { AuthService } from '../../../services/auth.service';
 import { SchoolContentService } from '../../../services/school-content.service';
 import { StudentApplicationService } from '../../../services/student-application.service';
 import { FinanceService } from '../../../services/finance.service';
+import { MoneyService } from '../../../services/money.service';
+import { MoneyQueueDTO } from '../../../interfaces/money.dto';
 import { SchoolLibraryService, SchoolLibraryTodoDTO } from '../../../services/school-library.service';
 import { ReferralService } from '../../../services/referral.service';
 import { OnlineOrderPaymentDTO } from '../../../interfaces/student-order.dto';
@@ -46,6 +48,9 @@ export class AdminHomeComponent implements OnInit {
   private readonly students = inject(StudentApplicationService);
   private readonly schoolContent = inject(SchoolContentService);
   private readonly finance = inject(FinanceService);
+  private readonly moneyApi = inject(MoneyService);
+  /** 付学校申请 and 退款申请 waiting for the signed-in employee (user decision 2026-12-03). */
+  moneyQueue: MoneyQueueDTO = { schoolPaymentRequests: [], refunds: [] };
   private readonly schoolLibrary = inject(SchoolLibraryService);
   private readonly referrals = inject(ReferralService);
   private readonly service = inject(StudentServiceService);
@@ -87,7 +92,8 @@ export class AdminHomeComponent implements OnInit {
   }
 
   get reviewCount(): number {
-    return this.schoolReviews.length + this.studentReviews.length + this.paymentReviews.length + this.onlinePaymentReviews.length;
+    return this.schoolReviews.length + this.studentReviews.length + this.paymentReviews.length + this.onlinePaymentReviews.length
+      + this.moneyQueue.schoolPaymentRequests.length + this.moneyQueue.refunds.length;
   }
 
   get nothingToDo(): boolean {
@@ -109,14 +115,19 @@ export class AdminHomeComponent implements OnInit {
       error: () => { this.thisMonth = null; this.buildTiles(); },
     });
     const empty = <T>() => of([] as T[]);
-    forkJoin({
+    // Money waits for the owner, or for an employee the owner opened that kind to (user decision 2026-12-03).
+    this.moneyApi.rights().pipe(switchMap((rights) => forkJoin({
       applications: this.students.getAll().pipe(catchError(() => { this.loadError = true; return empty<StudentApplicationDTO>(); })),
       // 主顾问 review school page changes too; 助理顾问 get 403 here, which reads as nothing to review.
       schoolReviews: this.schoolContent.getPendingReviews().pipe(catchError(() => empty<SchoolContentReviewDTO>())),
       studentReviews: this.isPublisher ? this.students.getPendingReviews().pipe(catchError(() => empty<StudentApplicationDTO>())) : empty<StudentApplicationDTO>(),
-      paymentReviews: this.isPublisher ? this.students.getPendingPaymentReviews().pipe(catchError(() => empty<StudentPaymentDTO>())) : empty<StudentPaymentDTO>(),
-      onlinePaymentReviews: this.isPublisher ? this.finance.pendingOnlinePayments().pipe(catchError(() => empty<OnlineOrderPaymentDTO>())) : empty<OnlineOrderPaymentDTO>(),
-    }).subscribe(result => {
+      paymentReviews: rights.receipts ? this.students.getPendingPaymentReviews().pipe(catchError(() => empty<StudentPaymentDTO>())) : empty<StudentPaymentDTO>(),
+      onlinePaymentReviews: rights.receipts ? this.finance.pendingOnlinePayments().pipe(catchError(() => empty<OnlineOrderPaymentDTO>())) : empty<OnlineOrderPaymentDTO>(),
+      moneyQueue: rights.schoolPayments || rights.refunds
+        ? this.moneyApi.queue().pipe(catchError(() => of<MoneyQueueDTO>({ schoolPaymentRequests: [], refunds: [] })))
+        : of<MoneyQueueDTO>({ schoolPaymentRequests: [], refunds: [] }),
+    }))).subscribe(result => {
+      this.moneyQueue = result.moneyQueue;
       this.applications = result.applications;
       this.buildTiles();
       this.balance = balanceTodos(result.applications, this.today);

@@ -43,5 +43,9 @@ export interface StaffPermissionUserDTO {
   active: boolean;
   deactivatedAt?: string;
   deactivatedBy?: string;
+  /** Money rights the owner opened to this employee (user decision 2026-12-03). */
+  canConfirmReceipts?: boolean;
+  canPaySchools?: boolean;
+  canConfirmRefunds?: boolean;
   schools: StaffSchoolPermissionDTO[];
 }

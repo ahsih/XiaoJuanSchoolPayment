@@ -716,16 +716,23 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return Ok(ToDocumentDto(document));
     }
 
-    [Authorize(Roles = "Admin,Manager")]
+    /// <summary>Payments waiting for confirmation: the owner, and employees the owner opened receipts to (only their own orders for a 顾问).</summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
     [HttpGet("payment-reviews")]
     public async Task<ActionResult<IList<StudentPaymentDTO>>> GetPendingPaymentReviews(CancellationToken cancellationToken)
     {
-      var payments = await _context.StudentPayments.AsNoTracking()
+      if (!await MoneyRights.CanAsync(_context, User, MoneyRights.Receipts, cancellationToken)) return Forbid();
+      var query = _context.StudentPayments.AsNoTracking()
         .Include(payment => payment.StudentApplication)
         .ThenInclude(application => application!.School)
-        .Where(payment => payment.ReviewStatus == PendingPaymentStatus)
-        .OrderBy(payment => payment.SubmittedAt)
-        .ToListAsync(cancellationToken);
+        .Where(payment => payment.ReviewStatus == PendingPaymentStatus);
+      if (!SeesAllStudents())
+      {
+        var userId = await GetCurrentUserIdAsync() ?? string.Empty;
+        var visible = _context.StudentApplications.Where(StudentOwnership.VisibleTo(userId)).Select(application => application.Id);
+        query = query.Where(payment => visible.Contains(payment.StudentApplicationId));
+      }
+      var payments = await query.OrderBy(payment => payment.SubmittedAt).ToListAsync(cancellationToken);
       return Ok(payments.Select(ToPaymentDto).ToList());
     }
 
@@ -759,7 +766,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         PaymentType = request.PaymentType.Trim(),
         Amount = decimal.Round(request.Amount, 2),
         CurrencyCode = request.CurrencyCode.Trim().ToUpperInvariant(),
-        PaidAt = request.PaidAt.Date,
+        PaidAt = MoneyRights.ToMinute(request.PaidAt),
         PaymentMethod = request.PaymentMethod.Trim(),
         ReceivingAccount = Limit(TrimToNull(request.ReceivingAccount), 150),
         ReferenceNumber = Limit(TrimToNull(request.ReferenceNumber), 100),
@@ -827,7 +834,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       payment.PaymentType = request.PaymentType.Trim();
       payment.Amount = decimal.Round(request.Amount, 2);
       payment.CurrencyCode = request.CurrencyCode.Trim().ToUpperInvariant();
-      payment.PaidAt = request.PaidAt.Date;
+      payment.PaidAt = MoneyRights.ToMinute(request.PaidAt);
       payment.PaymentMethod = request.PaymentMethod.Trim();
       payment.ReceivingAccount = Limit(TrimToNull(request.ReceivingAccount), 150);
       payment.ReferenceNumber = Limit(TrimToNull(request.ReferenceNumber), 100);
@@ -865,7 +872,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return Ok(ToPaymentDto(payment));
     }
 
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = "Admin,Manager,Staff")]
     [HttpPost("{applicationId:guid}/payments/{paymentId:guid}/confirm")]
     public async Task<ActionResult<StudentPaymentDTO>> ConfirmPayment(
       Guid applicationId,
@@ -873,8 +880,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       [FromBody] StudentPaymentReviewDTO? request,
       CancellationToken cancellationToken)
     {
+      if (!await MoneyRights.CanAsync(_context, User, MoneyRights.Receipts, cancellationToken)) return StatusCode(403, MoneyRights.Denied);
       var application = await BaseQuery().FirstOrDefaultAsync(item => item.Id == applicationId, cancellationToken);
       if (application == null) return NotFound();
+      if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
       var payment = application.Payments.FirstOrDefault(item => item.Id == paymentId);
       if (payment == null) return NotFound();
       if (payment.ReviewStatus != PendingPaymentStatus) return BadRequest("只有待审核付款可以确认到账。");
@@ -924,7 +933,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return Ok(paymentDto);
     }
 
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = "Admin,Manager,Staff")]
     [HttpPost("{applicationId:guid}/payments/{paymentId:guid}/return")]
     public async Task<ActionResult<StudentPaymentDTO>> ReturnPayment(
       Guid applicationId,
@@ -932,8 +941,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       [FromBody] ReturnStudentPaymentReviewDTO request,
       CancellationToken cancellationToken)
     {
+      if (!await MoneyRights.CanAsync(_context, User, MoneyRights.Receipts, cancellationToken)) return StatusCode(403, MoneyRights.Denied);
       var application = await BaseQuery().FirstOrDefaultAsync(item => item.Id == applicationId, cancellationToken);
       if (application == null) return NotFound();
+      if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
       var payment = application.Payments.FirstOrDefault(item => item.Id == paymentId);
       if (payment == null) return NotFound();
       if (payment.ReviewStatus != PendingPaymentStatus) return BadRequest("只有待审核付款可以退回修改。");
@@ -1148,7 +1159,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     }
 
     private IQueryable<StudentApplication> BaseQuery() => _context.StudentApplications
-      .Include(x => x.StudentUser).Include(x => x.School).Include(x => x.StudentProfile).Include(x => x.ReferralAgent).Include(x => x.Documents).Include(x => x.Payments)
+      .Include(x => x.StudentUser).Include(x => x.School).Include(x => x.StudentProfile).Include(x => x.ReferralAgent).Include(x => x.Documents).Include(x => x.Payments).ThenInclude(x => x.Refunds)
       .Include(x => x.Submissions).AsSplitQuery();
 
     private async Task<string?> GetCurrentUserIdAsync()
@@ -1707,6 +1718,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         PayerName = payment.PayerName,
         PaymentType = payment.PaymentType,
         Amount = payment.Amount,
+        RefundedAmount = payment.Refunds.Where(refund => refund.Status == "Confirmed").Sum(refund => refund.Amount),
         CurrencyCode = payment.CurrencyCode,
         PaidAt = payment.PaidAt,
         PaymentMethod = payment.PaymentMethod,
@@ -1805,9 +1817,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var summaries = new List<StudentFeeSummaryDTO>();
       foreach (var group in feeItems.GroupBy(item => item.CurrencyCode.ToUpperInvariant()))
       {
-        var paid = confirmedPayments
+        var paid = Math.Max(0, confirmedPayments
           .Where(payment => payment.CurrencyCode.ToUpperInvariant() == group.Key)
-          .Sum(payment => payment.Amount);
+          .Sum(payment => payment.Amount - payment.RefundedAmount));
         var totalDue = group.Sum(item => item.Amount);
         var remaining = Math.Max(0, totalDue - paid);
         DateTime? nextDueDate = null;
@@ -1850,9 +1862,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var unpaid = new List<UnpaidFeeItem>();
       foreach (var group in feeItems.GroupBy(item => item.CurrencyCode.ToUpperInvariant()))
       {
-        var paidLeft = confirmedPayments
+        var paidLeft = Math.Max(0, confirmedPayments
           .Where(payment => payment.CurrencyCode.ToUpperInvariant() == group.Key)
-          .Sum(payment => payment.Amount);
+          .Sum(payment => payment.Amount - payment.RefundedAmount));
         foreach (var item in group.OrderBy(item => item.DueDate ?? DateTime.MaxValue))
         {
           var covered = Math.Min(paidLeft, item.Amount);

@@ -53,6 +53,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
   public class SaveSchoolPaymentDTO
   {
     public Guid StudentApplicationId { get; set; }
+    /// <summary>The 付学校申请 this payment pays, if any (user decision 2026-12-03).</summary>
+    public Guid? SchoolPaymentRequestId { get; set; }
     public DateTime Date { get; set; }
     [Required, MaxLength(20)]
     public required string Stage { get; set; }

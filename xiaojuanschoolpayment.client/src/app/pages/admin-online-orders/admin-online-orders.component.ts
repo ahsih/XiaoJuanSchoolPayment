@@ -24,6 +24,8 @@ import { StaffPermissionService } from '../../../services/staff-permission.servi
 import { StudentProfilePickerComponent } from '../../components/student-profile-picker.component';
 import { HasUnsavedChanges } from '../../../guard/unsaved-changes.guard';
 import { FileDropDirective } from '../../components/file-drop.directive';
+import { MoneyService } from '../../../services/money.service';
+import { moneyTime, nowParts } from '../../../interfaces/money.dto';
 
 type OnlineFilter = 'all' | 'active' | 'pending' | 'unpaid' | 'closed-account' | 'cancelled';
 
@@ -44,6 +46,10 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
   private readonly staff = inject(StaffPermissionService);
   private readonly route = inject(ActivatedRoute);
   readonly canPublish = inject(AuthService).getRoles().some((role) => ['admin', 'manager'].includes(role.toLowerCase()));
+  /** Who confirms receipts (user decision 2026-12-03): the owner, or an employee the owner opened it to. */
+  canConfirmReceipts = false;
+  readonly paidTime = moneyTime;
+  private readonly moneyApi = inject(MoneyService);
   readonly partners = ONLINE_PARTNERS;
   readonly statuses = ONLINE_STATUSES;
   readonly courseTypes = TALK11_COURSE_TYPES;
@@ -131,6 +137,7 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
   }
 
   ngOnInit(): void {
+    this.moneyApi.rights().subscribe({ next: (rights) => (this.canConfirmReceipts = rights.receipts) });
     this.search$.pipe(debounceTime(250)).subscribe(() => this.load());
     this.staff.getDirectory().subscribe({ next: (employees) => (this.employees = employees), error: () => (this.employees = []) });
     this.staff.loadMine().subscribe({ next: (me) => (this.isAssistant = me.employeeType === 'Assistant'), error: () => (this.isAssistant = false) });
@@ -350,7 +357,7 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
       stage: draft.stage,
       amount: String(draft.amount),
       currencyCode: draft.currencyCode,
-      paidAt: draft.paidAt,
+      paidAt: `${draft.paidAt}T${draft.paidTime || '00:00'}`,
       receivingAccount: draft.receivingAccount,
       note: draft.note.trim(),
     }, this.paymentFile).subscribe({
@@ -368,7 +375,7 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
   }
 
   confirm(payment: OnlineOrderPaymentDTO): void {
-    if (!this.current || this.paymentBusy) return;
+    if (!this.current || this.paymentBusy || !this.canConfirmReceipts) return;
     let cny: { cnyAmount: number; rateDate?: string; rateSource?: string } | undefined;
     if (payment.currencyCode === 'CNY') {
       if (!window.confirm(`确认已收到 ${this.money(payment.amount, 'CNY')}？确认后会生成一条收款流水。`)) return;
@@ -387,7 +394,7 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
   }
 
   returnPayment(payment: OnlineOrderPaymentDTO): void {
-    if (!this.current) return;
+    if (!this.current || !this.canConfirmReceipts) return;
     const reason = window.prompt('请填写退回原因，例如：金额与截图不一致：')?.trim();
     if (!reason) return;
     this.runPayment(this.finance.returnOnlinePayment(this.current.id, payment.id, reason));
@@ -460,13 +467,15 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
   }
 
   private emptyPayment() {
-    const today = new Date();
+    const now = nowParts();
     return {
       payerName: '',
       stage: '全款',
       amount: null as number | null,
       currencyCode: 'CNY',
-      paidAt: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`,
+      paidAt: now.date,
+      /** When the student paid (user decision 2026-12-03); opens at the current minute. */
+      paidTime: now.time,
       receivingAccount: '',
       note: '',
     };

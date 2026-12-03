@@ -60,13 +60,26 @@
         </div>
       </div>
 
+      <div class="money-rights">
+        <span class="section-label">收付款确认（老板开放）</span>
+        <p>默认只有老板能确认收款、付学校和确认退款。{{ isOwner ? '需要时可以开放给这位员工，可以随时关闭。' : '只有老板能修改这里。' }}</p>
+        <div class="money-choices">
+          <label><input type="checkbox" [checked]="!!selected.canConfirmReceipts" [disabled]="!isOwner || isSaving" (change)="setMoneyRight('canConfirmReceipts', $any($event.target).checked)" />
+            <span><strong>确认学生收款</strong><small>线下和线上订单的收款确认到账或退回{{ selected.employeeType === 'Manager' ? '' : '（只限自己能看到的学生）' }}</small></span></label>
+          <label [class.off]="selected.employeeType === 'Assistant'"><input type="checkbox" [checked]="!!selected.canPaySchools" [disabled]="!isOwner || isSaving || selected.employeeType === 'Assistant'" (change)="setMoneyRight('canPaySchools', $any($event.target).checked)" />
+            <span><strong>付学校款</strong><small>{{ selected.employeeType === 'Assistant' ? '助理顾问看不到付学校，不能开放' : '按付学校申请付款、登记和修改付学校款' }}</small></span></label>
+          <label><input type="checkbox" [checked]="!!selected.canConfirmRefunds" [disabled]="!isOwner || isSaving" (change)="setMoneyRight('canConfirmRefunds', $any($event.target).checked)" />
+            <span><strong>确认退款</strong><small>退款后确认，生成学生退款流水</small></span></label>
+        </div>
+      </div>
+
       <div class="access-summary">
         <span class="section-label">实际可用权限</span>
         <div class="access-grid">
           <article><mat-icon>apartment</mat-icon><div><strong>全部学校页面</strong><small>{{ selected.schools.length }} 所学校的页面、价格、报价和媒体都可以编辑</small></div></article>
           <article><mat-icon>folder_shared</mat-icon><div><strong>{{ roleInfo[selected.employeeType].studentsTitle }}</strong><small>{{ roleInfo[selected.employeeType].studentsText }}</small></div></article>
           <article><mat-icon>send</mat-icon><div><strong>{{ selected.canPublish ? '修改留痕' : '提交审核' }}</strong><small>{{ selected.canPublish ? '直接发布也必须填写本次修改说明' : '学校和学生档案修改都必须写清说明' }}</small></div></article>
-          <article [class.highlight]="selected.canPublish"><mat-icon>{{ selected.canPublish ? 'publish' : 'lock' }}</mat-icon><div><strong>{{ selected.canPublish ? '发布、审核和财务' : '不能直接发布' }}</strong><small>{{ selected.canPublish ? '可审核、发布或退回；确认收款和财务登记也由管理负责' : '官网和学生账号都要等待管理审核；收款由管理确认' }}</small></div></article>
+          <article [class.highlight]="selected.canPublish"><mat-icon>{{ selected.canPublish ? 'publish' : 'lock' }}</mat-icon><div><strong>{{ selected.canPublish ? '发布、审核和财务' : '不能直接发布' }}</strong><small>{{ selected.canPublish ? '可审核、发布或退回；收付款由老板确认，或按上面开放的权限' : '官网和学生账号都要等待管理审核；收付款由老板确认' }}</small></div></article>
         </div>
       </div>
 

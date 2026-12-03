@@ -1,10 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { EmployeeType, StaffPermissionUserDTO } from '../../../interfaces/staff-permission.dto';
 import { StaffPermissionService } from '../../../services/staff-permission.service';
+import { AuthService } from '../../../services/auth.service';
 
 interface RoleInfo { label: string; icon: string; tone: string; short: string; summary: string; studentsTitle: string; studentsText: string }
 
@@ -45,7 +46,39 @@ export class AdminStaffPermissionsComponent implements OnInit {
   message = '';
   messageKind: 'success' | 'error' | '' = '';
 
+  /** Only the owner opens money rights (user decision 2026-12-03); 管理 sees them read-only. */
+  readonly isOwner = inject(AuthService).getRoles().some(role => role.toLowerCase() === 'admin');
+
   constructor(private readonly permissions: StaffPermissionService) {}
+
+  /** Opens or closes one money right of the selected employee. */
+  setMoneyRight(key: 'canConfirmReceipts' | 'canPaySchools' | 'canConfirmRefunds', value: boolean): void {
+    const user = this.selected;
+    if (!user || !this.isOwner || this.isSaving) return;
+    const rights = {
+      canConfirmReceipts: !!user.canConfirmReceipts,
+      canPaySchools: !!user.canPaySchools,
+      canConfirmRefunds: !!user.canConfirmRefunds,
+      [key]: value,
+    };
+    this.isSaving = true;
+    this.message = '';
+    this.permissions.setMoneyRights(user.userId, rights)
+      .pipe(finalize(() => this.isSaving = false))
+      .subscribe({
+        next: updated => {
+          const index = this.staff.findIndex(item => item.userId === user.userId);
+          if (index >= 0) this.staff[index] = updated;
+          this.selected = updated;
+          this.messageKind = 'success';
+          this.message = `已保存 ${user.name} 的收付款确认权限，对方刷新页面后生效。`;
+        },
+        error: error => {
+          this.messageKind = 'error';
+          this.message = typeof error?.error === 'string' ? error.error : '权限保存失败，请稍后重试。';
+        },
+      });
+  }
 
   ngOnInit(): void { this.load(); }
 

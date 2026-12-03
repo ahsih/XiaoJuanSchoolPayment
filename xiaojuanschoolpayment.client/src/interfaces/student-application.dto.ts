@@ -15,6 +15,8 @@ export type StudentPaymentReviewStatus = 'PendingReview' | 'Confirmed' | 'Return
 
 export interface StudentPaymentDTO {
   id: string;
+  /** Confirmed refunds of this payment (2026-12-03); totals count amount − refundedAmount. */
+  refundedAmount?: number;
   studentApplicationId: string;
   studentName: string;
   schoolName: string;

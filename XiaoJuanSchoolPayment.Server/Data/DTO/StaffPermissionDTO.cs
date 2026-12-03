@@ -21,6 +21,10 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public bool Active { get; set; } = true;
     public DateTime? DeactivatedAt { get; set; }
     public string? DeactivatedBy { get; set; }
+    /// <summary>Money rights the owner opened to this employee (user decision 2026-12-03); the owner sets them.</summary>
+    public bool CanConfirmReceipts { get; set; }
+    public bool CanPaySchools { get; set; }
+    public bool CanConfirmRefunds { get; set; }
     public IList<StaffSchoolPermissionDTO> Schools { get; set; } = [];
   }
 

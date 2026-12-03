@@ -18,6 +18,19 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public bool IsAssistantConsultant { get; set; }
 
     /// <summary>
+    /// Money confirmation (user decision 2026-12-03): only the owner (Admin) confirms student receipts, pays schools and confirms
+    /// refunds, unless the owner opens one of these to a 管理 or 顾问 here. A 助理顾问 can be given receipts and refunds only,
+    /// because they never see school payments. Read from the database on every check, so a change counts at once.
+    /// </summary>
+    public bool CanConfirmReceipts { get; set; }
+
+    /// <inheritdoc cref="CanConfirmReceipts"/>
+    public bool CanPaySchools { get; set; }
+
+    /// <inheritdoc cref="CanConfirmReceipts"/>
+    public bool CanConfirmRefunds { get; set; }
+
+    /// <summary>
     /// Set when Admin deactivates an employee who has left (user decision 2026-11-30). A deactivated account cannot sign in, its
     /// tokens stop working at once, and everything it created or changed stays on record.
     /// </summary>

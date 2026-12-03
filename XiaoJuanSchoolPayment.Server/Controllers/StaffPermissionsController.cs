@@ -26,6 +26,22 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     }
 
     /// <summary>Deactivate (active: false) or restore an employee who has left; Admin only (user decision 2026-11-30).</summary>
+    /// <summary>Only the owner opens money rights to an employee (user decision 2026-12-03).</summary>
+    [Authorize(Roles = "Admin")]
+    [HttpPut("{userId}/money-rights")]
+    public async Task<ActionResult<StaffPermissionUserDTO>> SetMoneyRights(string userId, SetMoneyRightsDTO request, CancellationToken cancellationToken)
+    {
+      try
+      {
+        var result = await _permissions.SetMoneyRightsAsync(userId, request, User, cancellationToken);
+        return result == null ? NotFound("没有找到该员工账号。") : Ok(result);
+      }
+      catch (ArgumentException ex)
+      {
+        return BadRequest(ex.Message);
+      }
+    }
+
     [Authorize(Roles = "Admin,Manager")]
     [HttpPut("{userId}/active")]
     public async Task<ActionResult<StaffPermissionUserDTO>> SetActive(string userId, UpdateEmployeeActiveDTO request, CancellationToken cancellationToken)

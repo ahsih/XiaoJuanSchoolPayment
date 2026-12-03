@@ -1,24 +1,29 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, OnChanges, inject } from '@angular/core';
+import { Component, Input, OnChanges, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { studentCurrencyName, studentMoney } from '../../interfaces/student-application.dto';
 import { FinanceBalanceDTO, SchoolPaymentDTO } from '../../interfaces/student-order.dto';
 import { CnyRates, FinanceService } from '../../services/finance.service';
 import { ReceivingAccountService } from '../../services/receiving-account.service';
+import { SchoolPaymentRequestDTO } from '../../interfaces/money.dto';
+import { SchoolPaymentRequestsComponent } from './school-payment-requests.component';
 
 /**
- * 付学校款 for one offline order (finance phase 2, 管理 only). The original amount is required; a foreign-currency payment carries a
+ * 付学校款 for one offline order (finance phase 2). Since 2026-12-03 (user decision) the owner, 管理 and the order's 主顾问 see it; the
+ * 主顾问 asks for payments with 付学校申请, and only the owner, or an employee the owner opened 付学校款 to, pays (canPay). The original amount is required; a foreign-currency payment carries a
  * yuan estimate at today's live rate (暂估) until the actual deduction is filled in. A 尾款 or 全款 payment means the school is paid
  * in full, which lets the order's final commission be computed.
  */
 @Component({
   selector: 'app-school-payments-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule],
+  imports: [CommonModule, FormsModule, MatIconModule, SchoolPaymentRequestsComponent],
   template: `
-    <section class="sp">
-      <h3><mat-icon>account_balance</mat-icon>付学校款 <small>只有管理能看到；登记尾款或全款后才算最终提成</small></h3>
+    <section class="sp" *ngIf="allowed">
+      <h3><mat-icon>account_balance</mat-icon>付学校款 <small>老板、管理和主顾问能看到；由老板付款，登记尾款或全款后才算最终提成</small></h3>
+      <app-school-payment-requests #requests [applicationId]="applicationId" [schoolId]="schoolId" [canPay]="canPay"
+        [canManageAccounts]="canManage" (pay)="startPay($event)"></app-school-payment-requests>
       <p class="sp-hint" *ngIf="loading">正在读取…</p>
       <ul class="sp-list" *ngIf="!loading && payments.length">
         <li *ngFor="let payment of payments">
@@ -26,24 +31,29 @@ import { ReceivingAccountService } from '../../services/receiving-account.servic
             <strong>{{ payment.stage }} {{ money(payment.amount, payment.currencyCode) }}</strong>
             <small>{{ payment.date | date: 'yyyy-MM-dd' }} · {{ payment.balanceNumber ? '余额抵扣 ' + payment.balanceNumber : (payment.account || '未填账户') + ' · 流水 ' + payment.ledgerNumber }}{{ payment.note ? ' · ' + payment.note : '' }}</small>
           </div>
-          <div class="sp-cny" *ngIf="payment.currencyCode !== 'CNY'">
+          <div class="sp-cny" *ngIf="canPay && payment.currencyCode !== 'CNY'">
             <span *ngIf="payment.cnyActual != null">实扣 {{ money(payment.cnyActual, 'CNY') }}</span>
             <span *ngIf="payment.cnyActual == null" class="estimate">暂估 {{ money(payment.cnyEstimate, 'CNY') }}</span>
             <input type="number" min="0" [(ngModel)]="actualDrafts[payment.id]" placeholder="实际扣款（元）" [attr.aria-label]="'实际扣款人民币'" />
             <button type="button" (click)="saveActual(payment)" [disabled]="busy || !actualDrafts[payment.id]">保存实扣</button>
           </div>
-          <button type="button" class="sp-delete" (click)="remove(payment)" [disabled]="busy" aria-label="删除这笔付学校款"><mat-icon>delete</mat-icon></button>
+          <button type="button" class="sp-delete" *ngIf="canPay" (click)="remove(payment)" [disabled]="busy" aria-label="删除这笔付学校款"><mat-icon>delete</mat-icon></button>
         </li>
       </ul>
       <p class="sp-hint" *ngIf="!loading && !payments.length">还没有登记付学校款。</p>
-      <div class="sp-bill" (keydown.enter)="$event.preventDefault()">
+      <div class="sp-bill" *ngIf="canManage" (keydown.enter)="$event.preventDefault()">
         <span>学校账单应付</span>
         <input type="number" min="0" [(ngModel)]="bill.amount" placeholder="按学校账单" aria-label="学校账单应付金额" />
         <select [(ngModel)]="bill.currencyCode" aria-label="学校账单币种"><option *ngFor="let code of currencies" [value]="code">{{ currencyName(code) }}</option></select>
         <button type="button" (click)="saveBill()" [disabled]="busy">保存账单</button>
         <small>和已付的学校款差超过约 1 美元时，会进异常待办。</small>
       </div>
-      <div class="sp-form" (keydown.enter)="$event.preventDefault()">
+      <p class="sp-paying" *ngIf="canPay && paying">
+        <mat-icon>info</mat-icon>
+        <span>正在按申请付款：{{ paying.stage }} {{ money(paying.amount, paying.currencyCode) }} · {{ paying.payeeAccountSnapshot.split('\n').slice(0, 3).join(' · ') }}</span>
+        <button type="button" (click)="cancelPay()">不按申请</button>
+      </p>
+      <div class="sp-form" *ngIf="canPay" (keydown.enter)="$event.preventDefault()">
         <label>日期<input type="date" [(ngModel)]="draft.date" /></label>
         <label>款项
           <select [(ngModel)]="draft.stage"><option *ngFor="let stage of stages" [value]="stage">{{ stage }}</option></select>
@@ -94,6 +104,9 @@ import { ReceivingAccountService } from '../../services/receiving-account.servic
     .sp button:disabled { opacity: .5; cursor: default; }
     .sp button.sp-delete { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; color: #697782; background: transparent; }
     .sp-hint { margin: 8px 0 0; color: #697782; font-size: 12px; }
+    .sp-paying { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: #e8eefc; color: #2d3f86; font-size: 13px; font-weight: 600; }
+    .sp-paying mat-icon { width: 18px; height: 18px; font-size: 18px; }
+    .sp-paying span { flex: 1 1 240px; overflow-wrap: anywhere; }
     .sp-error { margin: 8px 0 0; color: #b42318; }
     @media (max-width: 640px) { .sp-list li { grid-template-columns: 1fr auto; } .sp-cny { grid-column: 1 / -1; } .sp-form .wide { grid-column: auto; } }
   `],
@@ -102,6 +115,16 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
   private readonly finance = inject(FinanceService);
   private readonly receivingAccounts = inject(ReceivingAccountService);
   @Input({ required: true }) applicationId!: string;
+  @Input({ required: true }) schoolId!: string;
+  /** The owner, or an employee given 付学校款 (MoneyRights): pays, corrects and deletes school payments. */
+  @Input() canPay = false;
+  /** 管理 and the owner: the school bill and the default school account. */
+  @Input() canManage = false;
+  @ViewChild('requests') requestsPanel?: SchoolPaymentRequestsComponent;
+  /** Hidden until the server lets this employee read the order's school payments. */
+  allowed = false;
+  /** The 付学校申请 being paid with the form, if any. */
+  paying: SchoolPaymentRequestDTO | null = null;
 
   readonly stages = ['定金', '尾款', '全款', '违约金', '其他'];
   readonly currencies = ['USD', 'PHP', 'CNY', 'EUR', 'GBP', 'SGD', 'MYR'];
@@ -117,17 +140,34 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
   error = '';
   draft = this.empty();
 
-  constructor() {
-    this.receivingAccounts.list().subscribe({ next: (accounts) => (this.accounts = accounts.filter((a) => a.active).map((a) => a.name)) });
-    this.finance.cnyRates().subscribe({ next: (rates) => (this.rates = rates) });
-    this.finance.balances().subscribe({ next: (balances) => (this.balances = balances) });
-  }
+  private payerDataLoaded = false;
 
   ngOnChanges(): void {
+    this.paying = null;
     this.load();
-    this.finance.schoolBill(this.applicationId).subscribe({
-      next: (bill) => (this.bill = { amount: bill.amount ?? null, currencyCode: bill.currencyCode ?? 'USD' }),
-    });
+    if (this.canPay && !this.payerDataLoaded) {
+      this.payerDataLoaded = true;
+      this.receivingAccounts.list().subscribe({ next: (accounts) => (this.accounts = accounts.filter((a) => a.active).map((a) => a.name)) });
+      this.finance.cnyRates().subscribe({ next: (rates) => (this.rates = rates) });
+      this.finance.balances().subscribe({ next: (balances) => (this.balances = balances), error: () => (this.balances = []) });
+    }
+    if (this.canManage) {
+      this.finance.schoolBill(this.applicationId).subscribe({
+        next: (bill) => (this.bill = { amount: bill.amount ?? null, currencyCode: bill.currencyCode ?? 'USD' }),
+      });
+    }
+  }
+
+  /** Fills the form from a 付学校申请; saving it marks the request paid. */
+  startPay(request: SchoolPaymentRequestDTO): void {
+    this.paying = request;
+    this.draft = { ...this.empty(), stage: request.stage, amount: request.amount, currencyCode: request.currencyCode };
+    this.estimate();
+  }
+
+  cancelPay(): void {
+    this.paying = null;
+    this.draft = this.empty();
   }
 
   /** Open balances in the payment's currency with money left (余额抵扣). */
@@ -146,12 +186,15 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
     this.loading = true;
     this.finance.schoolPayments(this.applicationId).subscribe({
       next: (payments) => {
+        this.allowed = true;
         this.payments = payments;
         this.loading = false;
       },
-      error: () => {
+      error: (error) => {
         this.loading = false;
-        this.error = '付学校款读取失败。';
+        // 403: 助理顾问, or a 顾问 who is not this order's 主顾问.
+        this.allowed = error?.status !== 403;
+        this.error = this.allowed ? '付学校款读取失败。' : '';
       },
     });
   }
@@ -180,8 +223,11 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
       account: this.draft.balanceId ? undefined : this.draft.account || undefined,
       note: this.draft.note.trim() || undefined,
       financeBalanceId: this.draft.balanceId || undefined,
+      schoolPaymentRequestId: this.paying?.id,
     }), () => {
       this.draft = this.empty();
+      this.paying = null;
+      this.requestsPanel?.load();
       this.finance.balances().subscribe({ next: (balances) => (this.balances = balances) });
     });
   }

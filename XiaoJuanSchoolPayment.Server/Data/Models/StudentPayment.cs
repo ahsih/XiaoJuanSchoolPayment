@@ -70,6 +70,9 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
 
     public long SizeBytes { get; set; }
     public bool IsVisibleToStudent { get; set; } = true;
+
+    /// <summary>Refunds of this payment (user decision 2026-12-03); confirmed ones come off what the student has paid.</summary>
+    public ICollection<StudentRefund> Refunds { get; set; } = [];
     public DateTime CreatedAt { get; set; }
     public DateTime LastUpdated { get; set; }
   }

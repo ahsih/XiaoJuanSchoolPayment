@@ -267,6 +267,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
   public class StudentPaymentDTO
   {
     public Guid Id { get; set; }
+    /// <summary>Confirmed refunds of this payment (user decision 2026-12-03); totals count Amount − RefundedAmount.</summary>
+    public decimal RefundedAmount { get; set; }
     public Guid StudentApplicationId { get; set; }
     public required string StudentName { get; set; }
     public required string SchoolName { get; set; }

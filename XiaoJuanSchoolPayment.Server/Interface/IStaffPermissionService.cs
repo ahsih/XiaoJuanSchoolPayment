@@ -24,6 +24,7 @@ namespace XiaoJuanSchoolPayment.Server.Interface
     Task<StaffPermissionUserDTO?> UpdateAsync(string userId, IList<StaffSchoolPermissionDTO> schools, CancellationToken cancellationToken);
     Task<StaffPermissionUserDTO?> UpdateEmployeeTypeAsync(string userId, string employeeType, ClaimsPrincipal actor, CancellationToken cancellationToken);
     Task<IList<EmployeeDirectoryEntryDTO>> GetDirectoryAsync(CancellationToken cancellationToken);
+    Task<StaffPermissionUserDTO?> SetMoneyRightsAsync(string userId, SetMoneyRightsDTO request, ClaimsPrincipal actor, CancellationToken cancellationToken);
     Task<StaffPermissionUserDTO?> SetActiveAsync(string userId, bool active, ClaimsPrincipal actor, CancellationToken cancellationToken);
   }
 }

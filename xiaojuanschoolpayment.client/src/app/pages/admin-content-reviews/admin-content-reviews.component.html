@@ -21,7 +21,7 @@
   <div *ngIf="errorMessage" class="message error">{{ errorMessage }}</div>
   <div *ngIf="isLoading" class="state-card">正在加载待审核修改…</div>
 
-  <section *ngIf="!isLoading && !reviews.length && !studentReviews.length && !paymentReviews.length" class="state-card empty">
+  <section *ngIf="!isLoading && !reviews.length && !studentReviews.length && !paymentReviews.length && !schoolPaymentRequests.length && !refunds.length" class="state-card empty">
     <mat-icon>task_alt</mat-icon>
     <h2>目前没有待审核内容</h2>
     <p>顾问提交审核后，会自动出现在这里。</p>
@@ -94,7 +94,7 @@
 
   <section *ngIf="!isLoading && paymentReviews.length" class="review-list review-section payment-review-list">
     <div class="list-heading">
-      <div><h2>学生付款待审核</h2><span>{{ paymentReviews.length }} 笔</span></div>
+      <div><h2>学生付款待确认</h2><span>{{ paymentReviews.length }} 笔</span></div>
       <small>查看金额与付款凭证，确认到账后才计入收款记录</small>
     </div>
 
@@ -112,7 +112,7 @@
         <div class="section-tags">
           <span>付款人：{{ payment.payerName }}</span>
           <span>方式：{{ payment.paymentMethod }}</span>
-          <span>付款日期：{{ payment.paidAt | date:'yyyy-MM-dd' }}</span>
+          <span>付款时间：{{ time(payment.paidAt) }}</span>
         </div>
       </div>
 
@@ -121,6 +121,68 @@
         [queryParams]="{ applicationId: payment.studentApplicationId, paymentId: payment.id }"
       >
         查看凭证并审核
+        <mat-icon>arrow_forward</mat-icon>
+      </a>
+    </article>
+  </section>
+
+  <section *ngIf="!isLoading && schoolPaymentRequests.length" class="review-list review-section payment-review-list">
+    <div class="list-heading">
+      <div><h2>付学校申请待付款</h2><span>{{ schoolPaymentRequests.length }} 笔</span></div>
+      <small>主顾问按中介发票提交；付款前核对学校收款账户，新账户或改过的账户请先和学校确认</small>
+    </div>
+
+    <article *ngFor="let request of schoolPaymentRequests" class="review-card payment-card">
+      <div class="school-block">
+        <span class="version payment-version">{{ request.stage }}</span>
+        <h3>{{ request.studentName }}</h3>
+        <p><mat-icon>school</mat-icon>{{ request.schoolName }}{{ request.orderNumber ? ' · ' + request.orderNumber : '' }}</p>
+        <p><mat-icon>schedule</mat-icon>{{ time(request.submittedAt) }}</p>
+      </div>
+
+      <div class="change-block">
+        <span class="label">{{ request.submittedByName || '主顾问' }} 申请付学校</span>
+        <strong class="payment-total">{{ money(request.amount, request.currencyCode) }}</strong>
+        <div class="section-tags">
+          <span *ngIf="request.dueDate">学校截止：{{ request.dueDate.slice(0, 10) }}</span>
+          <span>{{ request.payeeAccountSnapshot.split('\n').slice(1, 3).join(' · ') }}</span>
+          <span class="account-warning" *ngIf="request.payeeAccountStatus !== 'Verified'">{{ request.payeeAccountStatus === 'Changed' ? '账户提交后被修改过' : request.payeeAccountStatus === 'Missing' ? '账户已删除' : '新账户，还没付过款' }}</span>
+        </div>
+      </div>
+
+      <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: request.studentApplicationId }">
+        核对发票并付款
+        <mat-icon>arrow_forward</mat-icon>
+      </a>
+    </article>
+  </section>
+
+  <section *ngIf="!isLoading && refunds.length" class="review-list review-section payment-review-list">
+    <div class="list-heading">
+      <div><h2>退款申请待处理</h2><span>{{ refunds.length }} 笔</span></div>
+      <small>退款后在学生档案里确认，确认后会生成学生退款流水，并从学生已付金额中扣除</small>
+    </div>
+
+    <article *ngFor="let refund of refunds" class="review-card payment-card">
+      <div class="school-block">
+        <span class="version payment-version">退款</span>
+        <h3>{{ refund.studentName }}</h3>
+        <p><mat-icon>school</mat-icon>{{ refund.schoolName }}{{ refund.orderNumber ? ' · ' + refund.orderNumber : '' }}</p>
+        <p><mat-icon>schedule</mat-icon>{{ time(refund.submittedAt) }}</p>
+      </div>
+
+      <div class="change-block">
+        <span class="label">{{ refund.submittedByName || '顾问' }} 申请退款</span>
+        <strong class="payment-total">{{ money(refund.amount, refund.currencyCode) }}</strong>
+        <div class="section-tags">
+          <span>{{ refund.method }}</span>
+          <span>{{ refund.reason }}</span>
+          <span>原收款：{{ refund.paymentSummary }}</span>
+        </div>
+      </div>
+
+      <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: refund.studentApplicationId }">
+        去退款并确认
         <mat-icon>arrow_forward</mat-icon>
       </a>
     </article>

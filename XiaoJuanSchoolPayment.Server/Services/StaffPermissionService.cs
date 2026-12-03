@@ -187,6 +187,36 @@ namespace XiaoJuanSchoolPayment.Server.Services
     /// deactivated here, and nobody deactivates their own account). Deactivating rotates the security stamp, so the employee's
     /// open sessions end on their next request.
     /// </summary>
+    /// <summary>
+    /// The owner opens or closes an employee's money rights (user decision 2026-12-03). A 助理顾问 cannot pay schools, because
+    /// they never see school payments. Each change is logged.
+    /// </summary>
+    public async Task<StaffPermissionUserDTO?> SetMoneyRightsAsync(string userId, SetMoneyRightsDTO request, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+      var user = await _userManager.FindByIdAsync(userId);
+      if (user == null) return null;
+      var roles = await _userManager.GetRolesAsync(user);
+      if (roles.Contains("Admin")) throw new ArgumentException("老板账号本来就能确认，不需要开放。");
+      if (!roles.Contains("Staff") && !roles.Contains("Manager")) return null;
+      var isAssistant = !roles.Contains("Manager") && user.IsAssistantConsultant;
+      if (isAssistant && request.CanPaySchools) throw new ArgumentException("助理顾问看不到付学校，不能开放付学校。");
+
+      var log = new ChangeLog(_context, actor);
+      void Set(string label, bool before, bool after)
+      {
+        if (before != after) log.Field("Employee", user.Id, null, label, before ? "开放" : "不开放", after ? "开放" : "不开放");
+      }
+      Set("确认学生收款", user.CanConfirmReceipts, request.CanConfirmReceipts);
+      Set("付学校款", user.CanPaySchools, request.CanPaySchools);
+      Set("确认退款", user.CanConfirmRefunds, request.CanConfirmRefunds);
+      user.CanConfirmReceipts = request.CanConfirmReceipts;
+      user.CanPaySchools = request.CanPaySchools;
+      user.CanConfirmRefunds = request.CanConfirmRefunds;
+      var result = await _userManager.UpdateAsync(user);
+      if (!result.Succeeded) throw new InvalidOperationException(string.Join("; ", result.Errors.Select(error => error.Description)));
+      return await BuildUserAsync(user, TypeName(user, roles), cancellationToken);
+    }
+
     public async Task<StaffPermissionUserDTO?> SetActiveAsync(string userId, bool active, ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
       var user = await _userManager.FindByIdAsync(userId);
@@ -250,6 +280,9 @@ namespace XiaoJuanSchoolPayment.Server.Services
         Active = user.DeactivatedAt == null,
         DeactivatedAt = user.DeactivatedAt == null ? null : DateTime.SpecifyKind(user.DeactivatedAt.Value, DateTimeKind.Utc),
         DeactivatedBy = user.DeactivatedBy,
+        CanConfirmReceipts = user.CanConfirmReceipts,
+        CanPaySchools = user.CanPaySchools,
+        CanConfirmRefunds = user.CanConfirmRefunds,
         Schools = schools.Select(school => new StaffSchoolPermissionDTO
         {
           SchoolId = school.Id, SchoolName = school.Name,

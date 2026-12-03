@@ -862,7 +862,7 @@
         <header class="payment-heading">
           <div>
             <p class="section-label">付款记录</p>
-            <h3>顾问提交，管理确认到账</h3>
+            <h3>顾问提交，老板确认到账</h3>
             <small>每次付款单独登记，确认后的金额可作为后续收款和工资统计依据。</small>
           </div>
           <button mat-flat-button color="primary" type="button" (click)="openPaymentForm()">
@@ -883,7 +883,8 @@
             <div class="payment-amount">
               <span>{{ payment.paymentType }}</span>
               <strong>{{ money(payment.amount, payment.currencyCode) }}</strong>
-              <small>{{ payment.paidAt | date:'yyyy-MM-dd' }}</small>
+              <small>{{ paidTime(payment.paidAt) }}</small>
+              <small *ngIf="payment.refundedAmount">已退 {{ money(payment.refundedAmount, payment.currencyCode) }}</small>
             </div>
             <div class="payment-details">
               <div class="payment-title-row">
@@ -893,15 +894,15 @@
               <p>{{ payment.paymentMethod }}<ng-container *ngIf="payment.receivingAccount"> · 收款账户：{{ payment.receivingAccount }}</ng-container></p>
               <p *ngIf="payment.referenceNumber">流水号／备注号：{{ payment.referenceNumber }}</p>
               <p *ngIf="payment.note">顾问备注：{{ payment.note }}</p>
-              <p class="return-note" *ngIf="payment.reviewStatus === 'Returned'">管理退回：{{ payment.reviewNote }}</p>
+              <p class="return-note" *ngIf="payment.reviewStatus === 'Returned'">退回原因：{{ payment.reviewNote }}</p>
               <small>{{ payment.submittedByName || '顾问' }} 于 {{ payment.submittedAt | date:'yyyy-MM-dd HH:mm' }} 提交</small>
             </div>
             <div class="payment-actions">
               <button mat-stroked-button type="button" (click)="downloadPaymentReceipt(payment)"><mat-icon>receipt_long</mat-icon>查看凭证</button>
               <button *ngIf="payment.reviewStatus !== 'Confirmed'" mat-button type="button" (click)="openPaymentForm(payment)">修改</button>
               <button *ngIf="payment.reviewStatus !== 'Confirmed'" mat-button color="warn" type="button" (click)="deletePayment(payment)" [disabled]="paymentBusyId === payment.id">删除</button>
-              <button *ngIf="canPublish && payment.reviewStatus === 'PendingReview'" mat-stroked-button type="button" (click)="returnPayment(payment)" [disabled]="paymentBusyId === payment.id">退回</button>
-              <button *ngIf="canPublish && payment.reviewStatus === 'PendingReview'" mat-flat-button color="primary" type="button" (click)="confirmPayment(payment)" [disabled]="paymentBusyId === payment.id"><mat-icon>done_all</mat-icon>确认到账</button>
+              <button *ngIf="moneyRights.receipts && payment.reviewStatus === 'PendingReview'" mat-stroked-button type="button" (click)="returnPayment(payment)" [disabled]="paymentBusyId === payment.id">退回</button>
+              <button *ngIf="moneyRights.receipts && payment.reviewStatus === 'PendingReview'" mat-flat-button color="primary" type="button" (click)="confirmPayment(payment)" [disabled]="paymentBusyId === payment.id"><mat-icon>done_all</mat-icon>确认到账</button>
             </div>
           </article>
         </div>
@@ -919,6 +920,7 @@
           <mat-form-field appearance="outline"><mat-label>付款金额</mat-label><input matInput type="number" min="0.01" step="0.01" formControlName="amount" /></mat-form-field>
           <mat-form-field appearance="outline"><mat-label>币种</mat-label><mat-select formControlName="currencyCode"><mat-option *ngFor="let currency of paymentCurrencies" [value]="currency">{{ currency }}</mat-option></mat-select></mat-form-field>
           <mat-form-field appearance="outline"><mat-label>付款日期</mat-label><input matInput [matDatepicker]="datePicker8" formControlName="paidAt" /><mat-datepicker-toggle matIconSuffix [for]="datePicker8"></mat-datepicker-toggle><mat-datepicker #datePicker8></mat-datepicker></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>付款时间</mat-label><input matInput type="time" formControlName="paidTime" /></mat-form-field>
           <mat-form-field appearance="outline"><mat-label>付款方式</mat-label><mat-select formControlName="paymentMethod"><mat-option *ngFor="let method of paymentMethods" [value]="method">{{ method }}</mat-option></mat-select></mat-form-field>
           <mat-form-field appearance="outline" *ngIf="receivingAccountNames.length; else freeAccount">
             <mat-label>收款账户</mat-label>
@@ -941,12 +943,15 @@
           </label>
           <div class="payment-form-actions">
             <button mat-stroked-button type="button" (click)="closePaymentForm()">取消</button>
-            <button mat-flat-button color="primary" type="submit" [disabled]="!!paymentBusyId"><mat-icon>send</mat-icon>{{ editingPaymentId ? '重新提交审核' : '提交管理审核' }}</button>
+            <button mat-flat-button color="primary" type="submit" [disabled]="!!paymentBusyId"><mat-icon>send</mat-icon>{{ editingPaymentId ? '重新提交确认' : '提交老板确认' }}</button>
           </div>
         </form>
       </section>
 
-      <app-school-payments-panel *ngIf="canPublish" [applicationId]="selectedApplication.id"></app-school-payments-panel>
+      <app-student-refunds-panel [application]="selectedApplication" [canConfirm]="moneyRights.refunds" (changed)="loadApplications()"></app-student-refunds-panel>
+
+      <app-school-payments-panel *ngIf="!isAssistant" [applicationId]="selectedApplication.id" [schoolId]="selectedApplication.schoolId"
+        [canPay]="moneyRights.schoolPayments" [canManage]="canPublish"></app-school-payments-panel>
 
       <app-school-invoice-panel [applicationId]="selectedApplication.id"></app-school-invoice-panel>
 

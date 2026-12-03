@@ -76,7 +76,7 @@ namespace XiaoJuanSchoolPayment.Server.Services
       var applications = await context.StudentApplications
         .Where(application => application.Status != CancelledStatus && application.Status != OnHoldStatus)
         .Include(application => application.StudentUser).Include(application => application.School)
-        .Include(application => application.Documents).Include(application => application.Payments)
+        .Include(application => application.Documents).Include(application => application.Payments).ThenInclude(payment => payment.Refunds)
         .Include(application => application.Submissions)
         .AsSplitQuery()
         .ToListAsync(cancellationToken);

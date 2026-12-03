@@ -68,13 +68,17 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return Ok(orders.Select(order => ToDto(order, names)).ToList());
     }
 
-    /// <summary>Online payments waiting for 管理 to confirm.</summary>
-    [Authorize(Roles = "Admin,Manager")]
+    /// <summary>
+    /// Online payments waiting for confirmation (user decision 2026-12-03): the owner, and employees the owner opened receipts
+    /// to (a 顾问 only on the orders they can see).
+    /// </summary>
     [HttpGet("payment-reviews")]
     public async Task<ActionResult<IList<OnlineOrderPaymentDTO>>> GetPendingPayments(CancellationToken cancellationToken)
     {
+      if (!await MoneyRights.CanAsync(_context, User, MoneyRights.Receipts, cancellationToken)) return Forbid();
+      var visible = (await VisibleAsync()).Select(x => x.Id);
       var payments = await _context.OnlineOrderPayments.AsNoTracking().Include(x => x.OnlineOrder).ThenInclude(x => x!.StudentProfile)
-        .Where(x => x.ReviewStatus == Pending).OrderBy(x => x.SubmittedAt).ToListAsync(cancellationToken);
+        .Where(x => x.ReviewStatus == Pending && visible.Contains(x.OnlineOrderId)).OrderBy(x => x.SubmittedAt).ToListAsync(cancellationToken);
       return Ok(payments.Select(ToPaymentDto).ToList());
     }
 
@@ -205,7 +209,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         Stage = request.Stage.Trim(),
         Amount = decimal.Round(request.Amount, 2),
         CurrencyCode = currency,
-        PaidAt = request.PaidAt.Date,
+        PaidAt = MoneyRights.ToMinute(request.PaidAt),
         ReceivingAccount = Clean(request.ReceivingAccount),
         Note = Clean(request.Note),
         ReviewStatus = Pending,
@@ -257,10 +261,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return NoContent();
     }
 
-    [Authorize(Roles = "Admin,Manager")]
     [HttpPost("{id:guid}/payments/{paymentId:guid}/confirm")]
     public async Task<ActionResult<OnlineOrderPaymentDTO>> ConfirmPayment(Guid id, Guid paymentId, [FromBody] StudentPaymentReviewDTO? request, CancellationToken cancellationToken)
     {
+      if (!await MoneyRights.CanAsync(_context, User, MoneyRights.Receipts, cancellationToken)) return StatusCode(403, MoneyRights.Denied);
+      if (!await (await VisibleAsync()).AnyAsync(x => x.Id == id, cancellationToken)) return NotFound();
       var payment = await _context.OnlineOrderPayments.Include(x => x.OnlineOrder).ThenInclude(x => x!.StudentProfile)
         .FirstOrDefaultAsync(x => x.Id == paymentId && x.OnlineOrderId == id, cancellationToken);
       if (payment == null) return NotFound();
@@ -304,10 +309,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return Ok(ToPaymentDto(payment));
     }
 
-    [Authorize(Roles = "Admin,Manager")]
     [HttpPost("{id:guid}/payments/{paymentId:guid}/return")]
     public async Task<ActionResult<OnlineOrderPaymentDTO>> ReturnPayment(Guid id, Guid paymentId, [FromBody] ReturnStudentPaymentReviewDTO request, CancellationToken cancellationToken)
     {
+      if (!await MoneyRights.CanAsync(_context, User, MoneyRights.Receipts, cancellationToken)) return StatusCode(403, MoneyRights.Denied);
+      if (!await (await VisibleAsync()).AnyAsync(x => x.Id == id, cancellationToken)) return NotFound();
       var payment = await _context.OnlineOrderPayments.Include(x => x.OnlineOrder).ThenInclude(x => x!.StudentProfile)
         .FirstOrDefaultAsync(x => x.Id == paymentId && x.OnlineOrderId == id, cancellationToken);
       if (payment == null) return NotFound();

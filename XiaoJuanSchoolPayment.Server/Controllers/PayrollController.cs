@@ -117,10 +117,32 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
     // ----- school payments -----
 
-    [Authorize(Roles = "Admin,Manager")]
+    /// <summary>
+    /// Marks a 付学校申请 paid by this payment. When the school account has not changed since the request was made, paying it
+    /// verifies the account, so later requests to it no longer show the new-account warning.
+    /// </summary>
+    private void MarkRequestPaid(SchoolPaymentRequest? paidRequest, SchoolPayment payment, DateTime now)
+    {
+      if (paidRequest == null) return;
+      paidRequest.Status = "Paid";
+      paidRequest.SchoolPaymentId = payment.Id;
+      paidRequest.ReviewedByName = payment.CreatedByName;
+      paidRequest.ReviewedAt = now;
+      var account = paidRequest.SchoolPayeeAccount;
+      if (account != null && account.VerifiedAt == null && SchoolPayeeAccountsController.Format(account) == paidRequest.PayeeAccountSnapshot)
+      {
+        account.VerifiedByName = payment.CreatedByName;
+        account.VerifiedAt = now;
+      }
+    }
+
+    /// <summary>Seen by the owner, 管理 and the order's 主顾问 (see MoneyRights.CanSeeSchoolMoneyAsync).</summary>
     [HttpGet("school-payments")]
     public async Task<ActionResult<IList<SchoolPaymentDTO>>> GetSchoolPayments([FromQuery] Guid applicationId, CancellationToken cancellationToken)
     {
+      var visibleOrder = await _context.StudentApplications.AsNoTracking().FirstOrDefaultAsync(x => x.Id == applicationId, cancellationToken);
+      if (visibleOrder == null) return NotFound();
+      if (!await MoneyRights.CanSeeSchoolMoneyAsync(_context, User, visibleOrder, cancellationToken)) return Forbid();
       var payments = await _context.SchoolPayments.AsNoTracking().Where(x => x.StudentApplicationId == applicationId)
         .OrderBy(x => x.Date).ThenBy(x => x.CreatedAt).ToListAsync(cancellationToken);
       var ledgerIds = payments.Where(x => x.LedgerEntryId != null).Select(x => x.LedgerEntryId!.Value).ToList();
@@ -131,12 +153,27 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         x.FinanceBalanceId is Guid balanceId ? balances.GetValueOrDefault(balanceId) : null)).ToList());
     }
 
-    [Authorize(Roles = "Admin,Manager")]
+    /// <summary>
+    /// Pays a school (user decision 2026-12-03): the owner, or an employee the owner opened school payments to. With
+    /// SchoolPaymentRequestId it pays the 主顾问's 付学校申请, which then shows as paid.
+    /// </summary>
     [HttpPost("school-payments")]
     public async Task<ActionResult<SchoolPaymentDTO>> AddSchoolPayment([FromBody] SaveSchoolPaymentDTO request, CancellationToken cancellationToken)
     {
+      if (!await MoneyRights.CanAsync(_context, User, MoneyRights.SchoolPayments, cancellationToken)) return StatusCode(403, MoneyRights.Denied);
       var order = await _context.StudentApplications.Include(x => x.School).FirstOrDefaultAsync(x => x.Id == request.StudentApplicationId, cancellationToken);
       if (order == null) return NotFound();
+      if (!await MoneyRights.CanSeeSchoolMoneyAsync(_context, User, order, cancellationToken)) return Forbid();
+      SchoolPaymentRequest? paidRequest = null;
+      if (request.SchoolPaymentRequestId is Guid requestId)
+      {
+        paidRequest = await _context.SchoolPaymentRequests.Include(x => x.SchoolPayeeAccount)
+          .FirstOrDefaultAsync(x => x.Id == requestId && x.StudentApplicationId == order.Id, cancellationToken);
+        if (paidRequest == null) return BadRequest("找不到这条付学校申请。");
+        if (paidRequest.Status != "Pending") return BadRequest("这条付学校申请已经付过或已退回。");
+        if (!paidRequest.CurrencyCode.Equals(request.CurrencyCode.Trim(), StringComparison.OrdinalIgnoreCase))
+          return BadRequest($"付学校申请是{ChangeLog.CurrencyName(paidRequest.CurrencyCode)}，付款币种要一致。");
+      }
       if (!SchoolStages.Contains(request.Stage)) return BadRequest("款项类型无效。");
       var currency = request.CurrencyCode.Trim().ToUpperInvariant();
       if (!Currencies.Contains(currency)) return BadRequest("币种无效。");
@@ -174,6 +211,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           SchoolPaymentId = payment.Id, Note = $"抵扣 {order.OrderNumber ?? order.StudentFirstName} 付学校款", CreatedByName = payment.CreatedByName, CreatedAt = now,
         });
         new ChangeLog(_context, User).Field(LogSchool, payment.Id.ToString(), order.Id, "余额抵扣付学校款", null, $"{SchoolText(payment)} · {balance.Number}");
+        MarkRequestPaid(paidRequest, payment, now);
         await _context.SaveChangesAsync(cancellationToken);
         return Ok(ToDto(payment, null, balance.Number));
       }
@@ -190,17 +228,19 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       _context.SchoolPayments.Add(payment);
       _context.LedgerEntries.Add(ledger);
       new ChangeLog(_context, User).Field(LogSchool, payment.Id.ToString(), order.Id, "登记付学校款", null, SchoolText(payment));
+      MarkRequestPaid(paidRequest, payment, now);
       await _context.SaveChangesAsync(cancellationToken);
       return Ok(ToDto(payment, ledger.Number, null));
     }
 
     /// <summary>Fills in (or corrects) the yuan actually deducted, the account or the note; the ledger row follows.</summary>
-    [Authorize(Roles = "Admin,Manager")]
     [HttpPut("school-payments/{id:guid}")]
     public async Task<ActionResult<SchoolPaymentDTO>> UpdateSchoolPayment(Guid id, [FromBody] SaveSchoolPaymentDTO request, CancellationToken cancellationToken)
     {
-      var payment = await _context.SchoolPayments.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (!await MoneyRights.CanAsync(_context, User, MoneyRights.SchoolPayments, cancellationToken)) return StatusCode(403, MoneyRights.Denied);
+      var payment = await _context.SchoolPayments.Include(x => x.StudentApplication).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
       if (payment == null) return NotFound();
+      if (!await MoneyRights.CanSeeSchoolMoneyAsync(_context, User, payment.StudentApplication!, cancellationToken)) return Forbid();
       if (request.CnyActual is <= 0) return BadRequest("实际扣款人民币必须大于 0。");
       var before = SchoolText(payment);
       if (payment.CurrencyCode != "CNY") payment.CnyActual = request.CnyActual == null ? null : decimal.Round(request.CnyActual.Value, 2);
@@ -218,12 +258,21 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return Ok(ToDto(payment, ledger?.Number, null));
     }
 
-    [Authorize(Roles = "Admin,Manager")]
     [HttpDelete("school-payments/{id:guid}")]
     public async Task<IActionResult> DeleteSchoolPayment(Guid id, CancellationToken cancellationToken)
     {
-      var payment = await _context.SchoolPayments.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (!await MoneyRights.CanAsync(_context, User, MoneyRights.SchoolPayments, cancellationToken)) return StatusCode(403, MoneyRights.Denied);
+      var payment = await _context.SchoolPayments.Include(x => x.StudentApplication).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
       if (payment == null) return NotFound();
+      if (!await MoneyRights.CanSeeSchoolMoneyAsync(_context, User, payment.StudentApplication!, cancellationToken)) return Forbid();
+      // A deleted payment puts its 付学校申请 back in the queue, so the request is never shown as paid without a payment.
+      foreach (var paidRequest in await _context.SchoolPaymentRequests.Where(x => x.SchoolPaymentId == payment.Id).ToListAsync(cancellationToken))
+      {
+        paidRequest.Status = "Pending";
+        paidRequest.SchoolPaymentId = null;
+        paidRequest.ReviewedByName = null;
+        paidRequest.ReviewedAt = null;
+      }
       var ledger = await _context.LedgerEntries.FirstOrDefaultAsync(x => x.Id == payment.LedgerEntryId, cancellationToken);
       new ChangeLog(_context, User).Field(LogSchool, payment.Id.ToString(), payment.StudentApplicationId, "删除付学校款",
         $"{SchoolText(payment)}{(ledger == null ? "" : $" · 流水 {ledger.Number}")}", null);

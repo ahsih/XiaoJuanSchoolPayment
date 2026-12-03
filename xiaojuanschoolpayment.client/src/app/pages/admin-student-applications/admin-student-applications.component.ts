@@ -42,6 +42,9 @@ import { ReceivingAccountService } from '../../../services/receiving-account.ser
 import { EMPLOYEE_TYPE_LABELS, EmployeeDirectoryEntryDTO } from '../../../interfaces/staff-permission.dto';
 import { ORDER_COUNTRIES, OrderMonthCategoryDTO, OrderMonthSummaryDTO, SaveStudentProfileDTO, OrderReminderKind, StudentOrderFieldsDTO, StudentProfileDTO, profileDisplayName } from '../../../interfaces/student-order.dto';
 import { CnyRates, FinanceService } from '../../../services/finance.service';
+import { MoneyService } from '../../../services/money.service';
+import { MoneyRightsDTO, moneyTime, nowParts } from '../../../interfaces/money.dto';
+import { StudentRefundsPanelComponent } from '../../components/student-refunds-panel.component';
 import { SchoolContentService } from '../../../services/school-content.service';
 import { takeQuoteOrderDraft } from '../../../services/quote-order-draft';
 import { ReferralAgentDTO, StudentServiceService } from '../../../services/student-service.service';
@@ -99,6 +102,7 @@ import { FileDropDirective } from '../../components/file-drop.directive';
     SchoolInvoicePanelComponent,
     SearchSelectComponent,
     FileDropDirective,
+    StudentRefundsPanelComponent,
   ],
   templateUrl: './admin-student-applications.component.html',
   styleUrls: ['./admin-student-applications.component.css', './admin-student-extras.css', './admin-student-orders.css'],
@@ -156,6 +160,10 @@ export class AdminStudentApplicationsComponent implements OnInit {
   saving = false;
   search = '';
   canPublish = false;
+  /** Who confirms money (user decision 2026-12-03): the owner, or an employee the owner opened it to. */
+  moneyRights: MoneyRightsDTO = { receipts: false, schoolPayments: false, refunds: false };
+  readonly paidTime = moneyTime;
+  private readonly moneyApi = inject(MoneyService);
   reviewBusyId: string | null = null;
   reviewNotes: Record<string, string> = {};
   targetApplicationId: string | null = null;
@@ -745,6 +753,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
     amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
     currencyCode: ['CNY', Validators.required],
     paidAt: [this.todayInput(), Validators.required],
+    /** The time the student paid (user decision 2026-12-03); opens at the current minute, so it is never empty. */
+    paidTime: [nowParts().time, Validators.required],
     paymentMethod: ['微信支付', Validators.required],
     receivingAccount: [''],
     referenceNumber: [''],
@@ -1142,6 +1152,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.studentServiceApi.agents().subscribe({ next: (agents) => (this.referralAgents = agents.filter((agent) => !agent.archived)), error: () => (this.referralAgents = []) });
     const roles = this.authService.getRoles().map((role) => role.toLowerCase());
     this.canPublish = roles.includes('admin') || roles.includes('manager');
+    this.moneyApi.rights().subscribe({ next: (rights) => (this.moneyRights = rights) });
     if (!this.canPublish) {
       this.staffPermissions.loadMine().subscribe({ next: (me) => (this.isAssistant = me.employeeType === 'Assistant'), error: () => (this.isAssistant = false) });
     }
@@ -1457,7 +1468,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     const currency = application.order?.quoteCurrencyCode || 'CNY';
     const paid = (application.payments ?? [])
       .filter((payment) => payment.reviewStatus === 'Confirmed' && payment.currencyCode === currency)
-      .reduce((sum, payment) => sum + payment.amount, 0);
+      .reduce((sum, payment) => sum + payment.amount - (payment.refundedAmount ?? 0), 0);
     const due = application.order?.quoteAmount ?? undefined;
     return { due, paid, rest: due == null ? undefined : Math.round((due - paid) * 100) / 100, currency };
   }
@@ -2091,6 +2102,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       amount: payment?.amount ?? null,
       currencyCode: payment?.currencyCode ?? 'CNY',
       paidAt: this.dateInput(payment?.paidAt) || this.todayInput(),
+      paidTime: payment?.paidAt ? payment.paidAt.slice(11, 16) || '00:00' : nowParts().time,
       paymentMethod: payment?.paymentMethod ?? '微信支付',
       receivingAccount: payment?.receivingAccount ?? '',
       referenceNumber: payment?.referenceNumber ?? '',
@@ -2126,7 +2138,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       paymentType: value.paymentType!,
       amount: Number(value.amount),
       currencyCode: value.currencyCode!,
-      paidAt: value.paidAt!,
+      paidAt: `${value.paidAt!}T${value.paidTime || '00:00'}`,
       paymentMethod: value.paymentMethod!,
       receivingAccount: value.receivingAccount?.trim() || undefined,
       referenceNumber: value.referenceNumber?.trim() || undefined,
@@ -2139,7 +2151,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       : this.applicationService.submitPayment(applicationId, request, this.selectedPaymentFile!);
     operation.subscribe({
       next: () => {
-        this.notify(this.editingPaymentId ? '付款资料已重新提交管理审核' : '付款已提交管理审核');
+        this.notify(this.editingPaymentId ? '付款资料已重新提交老板确认' : '付款已提交老板确认');
         this.closePaymentForm();
         this.loadApplications();
       },
@@ -2151,7 +2163,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   confirmPayment(payment: StudentPaymentDTO): void {
-    if (!this.canPublish || !this.selectedApplication || this.paymentBusyId) return;
+    if (!this.moneyRights.receipts || !this.selectedApplication || this.paymentBusyId) return;
     const currency = payment.currencyCode.toUpperCase();
     let cny: { cnyAmount: number; rateDate?: string; rateSource?: string } | undefined;
     if (currency === 'CNY') {
@@ -2186,7 +2198,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   returnPayment(payment: StudentPaymentDTO): void {
-    if (!this.canPublish || !this.selectedApplication || this.paymentBusyId) return;
+    if (!this.moneyRights.receipts || !this.selectedApplication || this.paymentBusyId) return;
     const reason = window.prompt('请填写退回原因，例如：金额与截图不一致、收款账户不清楚：')?.trim();
     if (!reason) return;
     this.paymentBusyId = payment.id;
@@ -2232,14 +2244,14 @@ export class AdminStudentApplicationsComponent implements OnInit {
   paymentStatusLabel(payment: StudentPaymentDTO): string {
     if (payment.reviewStatus === 'Confirmed') return '已确认到账';
     if (payment.reviewStatus === 'Returned') return '已退回修改';
-    return '待管理审核';
+    return '待老板确认';
   }
 
   confirmedPaymentTotals(application: StudentApplicationDTO): string {
     const totals = new Map<string, number>();
     application.payments
       .filter((payment) => payment.reviewStatus === 'Confirmed')
-      .forEach((payment) => totals.set(payment.currencyCode, (totals.get(payment.currencyCode) ?? 0) + payment.amount));
+      .forEach((payment) => totals.set(payment.currencyCode, (totals.get(payment.currencyCode) ?? 0) + payment.amount - (payment.refundedAmount ?? 0)));
     return [...totals.entries()]
       .map(([currency, amount]) => `${currency} ${amount.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
       .join(' / ') || '暂无';
