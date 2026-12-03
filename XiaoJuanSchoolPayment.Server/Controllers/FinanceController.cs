@@ -36,6 +36,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (!TryMonth(month, out var from)) return BadRequest("月份格式应为 2026-12。");
       var to = from.AddMonths(1);
       var query = _context.LedgerEntries.AsNoTracking().Where(x => x.Date >= from && x.Date < to);
+      // Salary payouts are private (user decision 2026-12-02): only the owner sees them here; everyone sees their own pay on 工资单.
+      if (!User.IsInRole("Admin")) query = query.Where(x => x.EntryType != "顾问工资付款");
       if (!SeesAll())
       {
         var userId = await CurrentUserIdAsync() ?? "";

@@ -1,6 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { AbstractControl, FormBuilder, FormGroup, ValidationErrors, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AuthService } from '../../../services/auth.service';
 
@@ -32,6 +32,16 @@ export class LoginComponent {
     this.forgotPasswordForm = this.fb.group({
       account: ['', [Validators.required, this.accountValidator]],
     });
+    // From the student's own link (/my-study/...): prefill the email and go back to the link after login.
+    const query = inject(ActivatedRoute).snapshot.queryParamMap;
+    const email = query.get('email');
+    if (email) this.loginForm.patchValue({ account: email });
+  }
+
+  /** Only the student's own link page may be a return target (no open redirect). */
+  private get nextUrl(): string | null {
+    const next = this.router.parseUrl(this.router.url).queryParamMap.get('next');
+    return next && /^\/my-study\/[A-Za-z0-9_-]+$/.test(next) ? next : null;
   }
 
   onSubmit(): void {
@@ -50,7 +60,9 @@ export class LoginComponent {
       next: (response) => {
         this.loading = false;
         const roles = response.roles.map((role) => role.toLowerCase());
-        this.router.navigate([roles.some((role) => role === 'admin' || role === 'manager' || role === 'staff') ? '/admin' : '/student']);
+        const employee = roles.some((role) => role === 'admin' || role === 'manager' || role === 'staff');
+        if (!employee && this.nextUrl) this.router.navigateByUrl(this.nextUrl);
+        else this.router.navigate([employee ? '/admin' : '/student']);
       },
       error: (error) => {
         this.loading = false;

@@ -130,6 +130,8 @@ export interface StudentApplicationMemberDTO {
   relationship?: string;
   email?: string;
   phoneNumber?: string;
+  /** yyyy-MM-dd; optional, read by the order's 系统报价 (未成年, a CIEC child's age). */
+  birthDate?: string | null;
 }
 
 export interface StudentApplicationPlanDTO {

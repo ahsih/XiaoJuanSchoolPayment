@@ -94,16 +94,16 @@
 
     <section class="block grid" (keydown.enter)="$event.preventDefault()">
       <h3 class="wide">顾问与提成归属</h3>
-      <label>负责顾问
+      <label>主顾问（负责顾问）
         <select [(ngModel)]="draft.consultantUserId" (ngModelChange)="changed()">
-          <option value="">{{ canPublish ? '暂不指定' : '我自己' }}</option>
-          <option *ngFor="let employee of activeEmployees" [value]="employee.userId">{{ employee.name || '未填姓名' }}</option>
+          <option value="">{{ canPublish ? '暂不指定' : editingId ? '保持不变' : isAssistant ? '请选择主顾问' : '我自己' }}</option>
+          <option *ngFor="let employee of leadEmployees" [value]="employee.userId">{{ employee.name || '未填姓名' }}</option>
         </select>
       </label>
       <label>助理顾问（合作课）
         <select [(ngModel)]="draft.assistantUserId" (ngModelChange)="changed()">
-          <option value="">无</option>
-          <option *ngFor="let employee of activeEmployees" [value]="employee.userId">{{ employee.name || '未填姓名' }}</option>
+          <option value="">{{ isAssistant && !editingId ? '我自己' : '无' }}</option>
+          <option *ngFor="let employee of assistantEmployees" [value]="employee.userId">{{ employee.name || '未填姓名' }}</option>
         </select>
       </label>
       <label class="check"><input type="checkbox" [(ngModel)]="draft.isAgency" (ngModelChange)="changed()" />代理订单（如优启思达，无内部提成）</label>

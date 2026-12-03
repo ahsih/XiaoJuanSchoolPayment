@@ -27,6 +27,19 @@ export interface StudentOrderFieldsDTO {
   contractSignedAt?: string;
   contractSignedByName?: string;
   campus?: string;
+  /** 定金已交，学校和日期待定 (user decision 2026-12-02): saved as 保留 with a tentative school. */
+  schoolPending?: boolean;
+  /** The system quote's total (from 用这份报价新建订单); a different 学生报价 needs quoteDifferenceReason. */
+  systemQuoteAmount?: number | null;
+  quoteDifferenceReason?: string;
+  /** An agency referrer (代理); referralAgentName and bookingConfirmedAt are read-only. */
+  referralAgentId?: string;
+  referralAgentName?: string;
+  bookingConfirmedAt?: string;
+  /** Red flags not yet fixed or accepted (read-only); submitting for review is refused while any is left. */
+  openChecks?: string[];
+  /** Non-blocking warnings, such as a passport valid for less than a year at entry (read-only). */
+  warnings?: string[];
 }
 
 export const ORDER_COUNTRIES = ['菲律宾', '爱尔兰', '英国', '新加坡', '马来西亚', '加拿大', '美国', '澳大利亚', '新西兰', '马耳他', '其他'] as const;
@@ -59,6 +72,11 @@ export interface StudentProfileDTO {
   referrerName?: string;
   /** Fixed referral fee (yuan) this student earns per referred friend who enrolls. */
   referralFeeAmount?: number | null;
+  /** 金额 (fixed yuan) or 百分比 of the school fees paid (user decision 2026-12-02). */
+  referralFeeMode?: string | null;
+  referralFeePercent?: number | null;
+  passportNumber?: string | null;
+  passportExpiry?: string | null;
   note?: string;
   createdByName?: string;
   createdAt: string;
@@ -80,6 +98,11 @@ export interface SaveStudentProfileDTO {
   guardianPhone?: string;
   referrerProfileId?: string;
   referralFeeAmount?: number | null;
+  /** 金额 (fixed yuan) or 百分比 of the school fees paid (user decision 2026-12-02). */
+  referralFeeMode?: string | null;
+  referralFeePercent?: number | null;
+  passportNumber?: string | null;
+  passportExpiry?: string | null;
   note?: string;
   confirmSameName?: boolean;
 }

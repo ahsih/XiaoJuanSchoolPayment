@@ -65,6 +65,16 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     /// </summary>
     public decimal? ReferralFeeAmount { get; set; }
 
+    /// <summary>Referral fee rule of this referring student (user decision 2026-12-02): 金额 (yuan, ReferralFeeAmount) or 百分比 of the school fees paid.</summary>
+    [MaxLength(10)]
+    public string? ReferralFeeMode { get; set; }
+    public decimal? ReferralFeePercent { get; set; }
+
+    /// <summary>Passport number and expiry (checked against the course end: at least six months).</summary>
+    [MaxLength(20)]
+    public string? PassportNumber { get; set; }
+    public DateTime? PassportExpiry { get; set; }
+
     [MaxLength(1000)]
     public string? Note { get; set; }
 

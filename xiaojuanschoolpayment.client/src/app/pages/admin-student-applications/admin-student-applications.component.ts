@@ -43,13 +43,16 @@ import { ORDER_COUNTRIES, OrderMonthCategoryDTO, OrderMonthSummaryDTO, SaveStude
 import { CnyRates, FinanceService } from '../../../services/finance.service';
 import { SchoolContentService } from '../../../services/school-content.service';
 import { takeQuoteOrderDraft } from '../../../services/quote-order-draft';
+import { ReferralAgentDTO, StudentServiceService } from '../../../services/student-service.service';
 import { StudentProfilePickerComponent } from '../../components/student-profile-picker.component';
 import { SchoolPaymentsPanelComponent } from '../../components/school-payments-panel.component';
 import { StudentLibraryPanelComponent } from '../../components/student-library-panel.component';
+import { StudentServicePanelComponent } from '../../components/student-service-panel.component';
 import { SchoolInvoicePanelComponent } from '../../components/school-invoice-panel.component';
 import { SearchSelectComponent, SearchSelectOption } from '../../components/search-select.component';
 import { ApplicationLibraryDTO } from '../../../services/school-library.service';
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, forkJoin, map, of } from 'rxjs';
+import { campusCourseName, matchQuoteSources, OrderQuote, orderQuoteCampuses, OrderQuotePerson, OrderQuoteSource, quoteNameKey, WAIT_FOR_GROUP } from './order-quote';
 import { formatDay, parseDay, reminderWeek } from '../admin-home/admin-todo';
 import {
   LibraryCourse,
@@ -85,6 +88,7 @@ import {
     StudentProfilePickerComponent,
     SchoolPaymentsPanelComponent,
     StudentLibraryPanelComponent,
+    StudentServicePanelComponent,
     SchoolInvoicePanelComponent,
     SearchSelectComponent,
   ],
@@ -205,6 +209,10 @@ export class AdminStudentApplicationsComponent implements OnInit {
       referralFeePaid: [false],
       cancelReason: [''],
       holdUntil: [''],
+      schoolPending: [false],
+      systemQuoteAmount: [null as number | null],
+      quoteDifferenceReason: [''],
+      referralAgentId: [''],
     }),
   });
 
@@ -232,6 +240,30 @@ export class AdminStudentApplicationsComponent implements OnInit {
   private readonly courseDates = new Map<string, { start: string; weeks: number }>();
   private librarySchoolId = '';
   private rates: CnyRates | null = null;
+  /**
+   * 系统报价 (user request 2026-12-02): the order's course, room, arrival date and weeks priced with the school's own calculator
+   * (the compare page's registry, loaded on demand). It fills 学生报价 only after the consultant changes one of those inputs, so
+   * opening an existing order never changes its quote.
+   */
+  systemQuote: OrderQuote | null = null;
+  /** People priced as 未成年 only from a 关系 (no birth date), so the consultant can correct a wrong guess. */
+  quoteAgeGuess = '';
+  quoteState: '' | 'loading' | 'ready' | 'none' = '';
+  /** The calculators of the school's campuses (one for most schools); a student's course picks the campus. */
+  private quoteSources: OrderQuoteSource[] = [];
+  private quoteRequestSchoolId = '';
+  /** The database school whose prices each calculator was loaded with. */
+  private readonly quotePricesLoaded = new Map<OrderQuoteSource, string>();
+  /** The school's own list (published, else database names), shown when no calculator prices the order. */
+  private baseLibrary: { courses: LibraryCourse[]; rooms: LibraryRoom[] } = { courses: [], rooms: [] };
+  private compareSources: Promise<OrderQuoteSource[]> | null = null;
+  private quoteKey = '';
+  /** null while a form is being loaded: no automatic fill until markQuoteBaseline(). */
+  private quoteBaselineKey: string | null = null;
+  /** The main student's birth date from the student profile: 未成年 and a CIEC child's age. */
+  private profileBirthDate = '';
+  /** The published course and room lists (with their notes and week rules), before the calculator's lists replace them. */
+  private contentLibrary: { courses: LibraryCourse[]; rooms: LibraryRoom[] } = { courses: [], rooms: [] };
 
   get orderGroup() {
     return this.applicationForm.controls.order;
@@ -271,6 +303,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   onProfilePicked(profile: StudentProfileDTO | null): void {
+    this.setProfileBirthDate(profile?.birthDate?.slice(0, 10) ?? '');
     this.orderGroup.controls.studentProfileId.setValue(profile?.id ?? '');
     this.profileLabel = profile ? profileDisplayName(profile) : '';
     if (profile) {
@@ -305,6 +338,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.libraryCourses = [];
     this.libraryRooms = [];
     this.courseGroups = [];
+    this.contentLibrary = { courses: [], rooms: [] };
+    this.baseLibrary = { courses: [], rooms: [] };
     this.roomGroupsByCampus.clear();
     if (!schoolId) return;
     this.libraryLoading = true;
@@ -317,8 +352,11 @@ export class AdminStudentApplicationsComponent implements OnInit {
       const content = published?.content;
       this.libraryCourses = libraryCourses(content?.courses, lessons ?? []);
       this.libraryRooms = libraryRooms(content?.rooms, rooms ?? []);
+      this.contentLibrary = { courses: libraryCourses(content?.courses, []), rooms: libraryRooms(content?.rooms, []) };
+      this.baseLibrary = { courses: this.libraryCourses, rooms: this.libraryRooms };
       this.courseGroups = groupItems(this.libraryCourses);
       this.libraryLoading = false;
+      this.applyCalculatorLibrary();
     });
     const country = this.orderGroup.controls.country;
     if (!country.value) country.setValue(this.guessCountry(this.schools.find((school) => school.id === schoolId)?.name ?? ''));
@@ -330,6 +368,268 @@ export class AdminStudentApplicationsComponent implements OnInit {
     if (/英国|london|burlington|st giles/.test(name)) return '英国';
     if (/新加坡|singapore|canadian education/.test(name)) return '新加坡';
     return schoolName ? '菲律宾' : '';
+  }
+
+  /** 用这个价格: the system price becomes the 学生报价 (and the recorded 系统报价). */
+  useSystemQuote(): void {
+    const quote = this.systemQuote;
+    if (quote?.total == null) return;
+    const order = this.orderGroup.controls;
+    order.systemQuoteAmount.setValue(quote.total);
+    order.quoteCurrencyCode.setValue(quote.currency);
+    order.quoteAmount.setValue(quote.total);
+    this.applicationForm.markAsDirty();
+  }
+
+  /** The system price differs from the 学生报价 (typed by hand or kept from before). */
+  get systemQuoteDiffers(): boolean {
+    const quote = this.systemQuote;
+    const order = this.orderGroup.controls;
+    return quote?.total != null && (quote.total !== Number(order.quoteAmount.value ?? NaN) || order.quoteCurrencyCode.value !== quote.currency);
+  }
+
+  /** Why the system cannot price the order, one line per student (the group's waiting lines only when nothing else is wrong). */
+  get systemQuoteProblems(): string[] {
+    const lines = this.systemQuote?.lines.filter((line) => line.error) ?? [];
+    const real = lines.filter((line) => line.error !== WAIT_FOR_GROUP);
+    const shown = real.length ? real : lines;
+    return shown.map((line) => (this.systemQuote!.lines.length > 1 ? `${line.person}：${line.error}` : line.error!));
+  }
+
+  /** The school's calculators (compare registry plus order-only template schools), with their prices loaded as on the page. */
+  private loadQuoteSource(schoolId: string): void {
+    if (schoolId && schoolId === this.quoteRequestSchoolId) return;
+    this.quoteRequestSchoolId = schoolId;
+    this.quoteSources = [];
+    this.systemQuote = null;
+    this.quoteKey = '';
+    const school = this.schools.find((item) => item.id === schoolId);
+    if (!school) {
+      this.quoteState = '';
+      this.applyCalculatorLibrary();
+      return;
+    }
+    this.quoteState = 'loading';
+    this.applyCalculatorLibrary();
+    this.compareSources ??= import('./order-quote-schools').then((module) => module.createOrderQuoteSchools());
+    this.compareSources.then((sources) => {
+      if (this.quoteRequestSchoolId !== schoolId) return;
+      const campus = this.applications.find((item) => item.id === this.editingId)?.order?.campus ?? '';
+      const matched = matchQuoteSources(sources, school.name, campus);
+      if (!matched.length) {
+        this.quoteState = 'none';
+        return;
+      }
+      // Each calculator reads the database school it names (database 4-week prices first, then the published revision).
+      forkJoin(matched.map((source) => this.loadQuotePrices(source, schoolId))).subscribe(() => {
+        if (this.quoteRequestSchoolId !== schoolId) return;
+        this.quoteSources = matched;
+        this.quoteState = 'ready';
+        this.applyCalculatorLibrary();
+        this.recomputeQuote(true);
+      });
+    }).catch(() => {
+      if (this.quoteRequestSchoolId === schoolId) this.quoteState = 'none';
+    });
+  }
+
+  private loadQuotePrices(source: OrderQuoteSource, orderSchoolId: string) {
+    const priceSchool = this.schools.find((item) => item.name === source.pricingSchoolName)
+      ?? this.schools.find((item) => item.id === orderSchoolId);
+    if (!priceSchool || this.quotePricesLoaded.has(source)) return of(true);
+    const database = source.applyDatabasePrices
+      ? forkJoin({
+          lessons: this.schoolService.getSchoolLessons({ schoolId: priceSchool.id, week: 4 }),
+          rooms: this.schoolService.getSchoolRooms({ schoolId: priceSchool.id, week: 4 }),
+          fees: this.schoolService.getSchoolFees({ schoolId: priceSchool.id }),
+        }).pipe(catchError(() => of(null)))
+      : of(null);
+    return forkJoin({
+      revision: this.schoolContent.getPublished<unknown>(priceSchool.id).pipe(catchError(() => of(null))),
+      database,
+    }).pipe(map(({ revision, database: prices }) => {
+      if (!this.quotePricesLoaded.has(source)) {
+        if (prices) source.applyDatabasePrices?.(prices.lessons, prices.rooms, prices.fees);
+        if (revision?.content) source.applyPublished(revision.content);
+        this.quotePricesLoaded.set(source, priceSchool.id);
+      }
+      return true;
+    }));
+  }
+
+  /** Campus label of a calculator when the school has several (its tag, e.g. “BECI Sparta”). */
+  private campusLabel(source: OrderQuoteSource): string {
+    return this.quoteSources.length > 1 ? source.school.tag : '';
+  }
+
+  /**
+   * A school with a calculator lists exactly the calculator's courses and rooms (the names and prices its website quote uses,
+   * user decision 2026-12-02: prices are the same everywhere, no hand-typed names); the published list adds its notes and week
+   * rules. A school with several campuses lists each campus's courses as “课程（校区）” in its own group, so the course picks the
+   * campus, and each student's rooms are those of that campus. A published course or room no calculator has is listed last.
+   */
+  private applyCalculatorLibrary(): void {
+    if (this.libraryLoading) return;
+    const sources = this.quoteRequestSchoolId === this.librarySchoolId && this.quoteState === 'ready' ? this.quoteSources : [];
+    if (!sources.length) {
+      this.libraryCourses = this.baseLibrary.courses;
+      this.libraryRooms = this.baseLibrary.rooms;
+      this.courseGroups = groupItems(this.libraryCourses);
+      this.roomGroupsByCampus.clear();
+      return;
+    }
+    const courseDetails = new Map(this.contentLibrary.courses.map((course) => [quoteNameKey(course.name), course]));
+    const roomDetails = new Map(this.contentLibrary.rooms.map((room) => [quoteNameKey(room.name), room]));
+    const usedCourses = new Set<string>();
+    const usedRooms = new Set<string>();
+    const courses: LibraryCourse[] = [];
+    const rooms: LibraryRoom[] = [];
+    for (const source of sources) {
+      const calculator = source.school;
+      const campus = this.campusLabel(source);
+      for (const course of calculator.courses) {
+        const detail = courseDetails.get(quoteNameKey(course.name));
+        usedCourses.add(quoteNameKey(course.name));
+        const name = campus ? campusCourseName(course.name, campus) : course.name;
+        // A campus heads its group (“BECI Sparta · 课程”), as for published campus lists.
+        courses.push(detail
+          ? { ...detail, name, ...(campus ? { campus } : {}) }
+          : {
+              name,
+              group: /（([^（）]+)）$/.exec(course.name)?.[1] ?? '课程',
+              ...(campus ? { campus } : {}),
+              schedule: course.schedule || undefined,
+              minimumWeeks: calculator.minimumWeeks(course.id) || undefined,
+            });
+      }
+      for (const room of calculator.rooms) {
+        const detail = roomDetails.get(quoteNameKey(room.name));
+        usedRooms.add(quoteNameKey(room.name));
+        const base = detail ? { ...detail, name: room.name } : { name: room.name, group: room.offCampus ? '校外住宿' : '校内宿舍' };
+        rooms.push(campus ? { ...base, campus } : base);
+      }
+    }
+    const extraGroup = '报价器不含（价格请在学校网页算）';
+    this.libraryCourses = [...courses, ...this.contentLibrary.courses.filter((course) => !usedCourses.has(quoteNameKey(course.name)))
+      .map((course) => ({ ...course, group: extraGroup, campus: undefined }))];
+    this.libraryRooms = [...rooms, ...this.contentLibrary.rooms.filter((room) => !usedRooms.has(quoteNameKey(room.name)))
+      .map((room) => ({ ...room, group: extraGroup, campus: undefined }))];
+    this.courseGroups = groupItems(this.libraryCourses);
+    this.roomGroupsByCampus.clear();
+  }
+
+  /** A school with a calculator takes only listed courses and rooms (no hand-typed names). */
+  get quoteLocked(): boolean {
+    return this.quoteState === 'ready';
+  }
+
+  /** An existing order's course or room that is no longer listed: shown so the consultant sees it and picks again. */
+  legacyPlanName(plan: StudentPlanFormGroup, kind: 'course' | 'accommodation'): string {
+    if (!this.quoteLocked) return '';
+    const name = plan.controls.name.value?.trim() ?? '';
+    const listed = kind === 'course' ? this.libraryCourses.some((course) => course.name === name) : this.libraryRooms.some((room) => room.name === name);
+    return name && !listed ? name : '';
+  }
+
+  /** The main student's birth date from the profile; on an opened order it does not count as a change. */
+  private setProfileBirthDate(birthDate: string): void {
+    const atBaseline = this.quoteBaselineKey !== null && this.quoteBaselineKey === this.quoteInputsKey();
+    this.profileBirthDate = birthDate;
+    if (atBaseline) this.quoteBaselineKey = this.quoteInputsKey();
+    this.recomputeQuote(true);
+  }
+
+  /** The current form becomes the starting point: later changes to school, students, course, room, dates or weeks fill 学生报价. */
+  private markQuoteBaseline(): void {
+    this.quoteBaselineKey = this.quoteInputsKey();
+    this.recomputeQuote(true);
+  }
+
+  /**
+   * Who is priced, from the order itself (user decision 2026-12-02: nothing extra to fill in): 未成年 from the birth date at
+   * arrival (student profile or 同行人), otherwise from the 同行人's 关系 (孩子, or a 家长 of the main student).
+   */
+  private quotePeople(): OrderQuotePerson[] {
+    const startOf = (key: string) => this.coursePlansArray.controls.find((plan) => (plan.controls.participantKey.value || 'primary') === key)
+      ?.controls.startDate.value ?? '';
+    const members = this.membersArray.controls.map((member) => member.controls);
+    const parentWords = /家长|父|母|爸|妈|监护|爷|奶|姥|外公|外婆/;
+    const childWords = /孩子|子女|儿子|女儿|小孩|宝宝|女孩|男孩|儿童/;
+    // A 同行人 with no course or room row in this order (for example a parent listed only as a contact) is not priced.
+    const hasPlan = (key: string) => [...this.coursePlansArray.controls, ...this.accommodationPlansArray.controls]
+      .some((plan) => (plan.controls.participantKey.value || 'primary') === key && !!plan.controls.name.value?.trim());
+    return this.participantOptions.filter((person) => person.key === 'primary' || hasPlan(person.key)).map((person) => {
+      const member = members.find((item) => item.key.value === person.key);
+      const birthDate = (member ? member.birthDate.value : this.profileBirthDate) || '';
+      const relationship = member?.relationship.value ?? '';
+      const minor = birthDate
+        ? isMinorAt(birthDate, startOf(person.key))
+        : member ? childWords.test(relationship) && !parentWords.test(relationship) : members.some((item) => parentWords.test(item.relationship.value));
+      return { key: person.key, name: person.name, minor, birthDate: birthDate || undefined };
+    });
+  }
+
+  private ageGuessNote(people: OrderQuotePerson[]): string {
+    const guessed = people.filter((person) => person.minor && !person.birthDate);
+    if (!guessed.length) return '';
+    const names = guessed.map((person) => person.name).join('、');
+    const where = guessed.some((person) => person.key === 'primary') ? '学生档案' : '同行人一栏';
+    return `${names}没填出生日期，系统按家庭成员关系当作未成年算；不对的话请在${where}填出生日期。`;
+  }
+
+  private quoteInputsKey(): string {
+    const value = this.applicationForm.getRawValue();
+    const plans = (list: StudentPlanFormValue[] | undefined) =>
+      (list ?? []).map((plan) => [plan.participantKey, plan.name, plan.startDate, plan.weeks]);
+    return JSON.stringify([
+      value.schoolId, value.enrollmentDate, !!value.order?.previousApplicationId, this.profileBirthDate,
+      (value.members ?? []).map((member) => [member.key, member.relationship, member.birthDate]),
+      this.participantOptions.map((person) => person.key),
+      plans(value.coursePlans as StudentPlanFormValue[]), plans(value.accommodationPlans as StudentPlanFormValue[]),
+    ]);
+  }
+
+  private recomputeQuote(force = false): void {
+    const key = this.quoteInputsKey();
+    if (!force && key === this.quoteKey) return;
+    this.quoteKey = key;
+    const sources = this.quoteState === 'ready' ? this.quoteSources : [];
+    if (!sources.length) {
+      this.systemQuote = null;
+      return;
+    }
+    const usd = this.rates?.cnyPer['USD'];
+    const php = this.rates?.cnyPer['PHP'];
+    if (usd && php) sources.forEach((source) => source.school.useRates?.({ usdToCny: usd, phpPerCny: 1 / php, date: this.rates!.date, live: true }));
+    const plans = (list: StudentPlanFormGroup[]) => list.map((plan) => ({
+      participantKey: plan.controls.participantKey.value || 'primary',
+      name: plan.controls.name.value ?? '',
+      startDate: plan.controls.startDate.value ?? '',
+      weeks: Number(plan.controls.weeks.value) || 0,
+    }));
+    const people = this.quotePeople();
+    this.quoteAgeGuess = this.ageGuessNote(people);
+    this.systemQuote = orderQuoteCampuses(
+      sources.map((source) => ({ label: this.campusLabel(source), school: source.school })),
+      people, plans(this.coursePlansArray.controls), plans(this.accommodationPlansArray.controls), {
+        registrationDate: this.applicationForm.controls.enrollmentDate.value || this.todayInput(),
+        // 续费关联上一单: a returning student (no registration fee unless the school's own rule says otherwise).
+        returning: !!this.orderGroup.controls.previousApplicationId.value,
+      });
+    // Fill 学生报价 after a consultant's change (a group as the website's group quote prices it); a quote typed by hand stays
+    // and the reason field shows.
+    if (this.quoteBaselineKey === null || key === this.quoteBaselineKey) return;
+    if (this.systemQuote.total == null) return;
+    this.quoteBaselineKey = key;
+    const order = this.orderGroup.controls;
+    const previous = order.systemQuoteAmount.value;
+    const current = order.quoteAmount.value;
+    const untouched = current == null || `${current}` === '' || (previous != null && Number(current) === Number(previous));
+    order.systemQuoteAmount.setValue(this.systemQuote.total);
+    if (untouched) {
+      order.quoteCurrencyCode.setValue(this.systemQuote.currency);
+      order.quoteAmount.setValue(this.systemQuote.total);
+    }
   }
 
   /** Fills the quote's yuan amount at today's live rate (user decision 2026-11-30: accounting also uses live rates). */
@@ -367,7 +667,26 @@ export class AdminStudentApplicationsComponent implements OnInit {
       referralFeePaid: hasFee && !!order.referralFeePaid,
       cancelReason: this.isCancelling ? order.cancelReason?.trim() || undefined : undefined,
       holdUntil: this.isHolding ? order.holdUntil || undefined : undefined,
+      schoolPending: !!order.schoolPending,
+      systemQuoteAmount: order.systemQuoteAmount ?? undefined,
+      quoteDifferenceReason: this.quoteDiffers ? order.quoteDifferenceReason?.trim() || undefined : undefined,
+      referralAgentId: order.referralAgentId || undefined,
     };
+  }
+
+  /** 代理 referrers for the 推荐人 block (user decision 2026-12-02). */
+  referralAgents: ReferralAgentDTO[] = [];
+
+  /** The 学生报价 differs from the system quote this order was created from: a reason is required (user decision 2026-12-02). */
+  get quoteDiffers(): boolean {
+    const order = this.orderGroup.getRawValue();
+    return order.systemQuoteAmount != null && order.quoteAmount != null && `${order.quoteAmount}` !== '' &&
+      Math.abs(Number(order.quoteAmount) - Number(order.systemQuoteAmount)) >= 0.5;
+  }
+
+  /** 定金已交，学校和日期待定: the order is kept as 保留 and course, room and dates may stay empty. */
+  onSchoolPendingChange(pending: boolean): void {
+    if (pending) this.applicationForm.controls.status.setValue('保留');
   }
 
   /** A quote opened from a school page (quote to order): a new order prefilled with it. */
@@ -376,6 +695,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     if (!draft) return;
     const school = this.schools.find((item) => item.name === draft.schoolName);
     this.openCreate();
+    this.quoteBaselineKey = null;
     const form = this.applicationForm.controls;
     if (school) form.schoolId.setValue(school.id);
     const course = this.coursePlansArray.at(0);
@@ -390,9 +710,11 @@ export class AdminStudentApplicationsComponent implements OnInit {
       quoteCurrencyCode: draft.quoteCurrencyCode,
       quoteCnyAmount: draft.quoteCnyAmount ?? null,
       quoteRateDate: draft.quoteRateDate ?? '',
+      systemQuoteAmount: draft.quoteAmount,
     });
     form.internalNotes.setValue(`来自${draft.source}：${draft.course}；${draft.room}；${draft.weeks} 周；${draft.startDate} 入学。`);
     this.applicationForm.markAsDirty();
+    this.markQuoteBaseline();
     this.notify(school ? '已带入网页报价，请选择学生档案后保存' : `已带入网页报价，但没有找到学校“${draft.schoolName}”，请手动选择`);
   }
 
@@ -422,6 +744,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     private snackBar: MatSnackBar,
     private staffPermissions: StaffPermissionService,
     private receivingAccounts: ReceivingAccountService,
+    private studentServiceApi: StudentServiceService,
   ) {}
 
   /** Standard receiving accounts in use; once 管理 sets any up, payments must pick one (user decision 2026-11-30). */
@@ -641,6 +964,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       relationship: member?.relationship ?? '',
       phoneNumber: member?.phoneNumber ?? '',
       email: [member?.email ?? '', Validators.email],
+      birthDate: member?.birthDate?.slice(0, 10) ?? '',
     }));
     if (this.applicationForm.controls.enrollmentType.value === '单人报名') {
       this.applicationForm.controls.enrollmentType.setValue('亲子家庭');
@@ -684,6 +1008,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   /** The value the course or room select shows: the listed name, 其他 for a typed name, or nothing yet. */
   planChoice(plan: StudentPlanFormGroup, kind: 'course' | 'accommodation'): string {
     const name = plan.controls.name.value?.trim() ?? '';
+    if (this.quoteLocked) return name;
     if (this.customPlanKeys.has(plan.controls.key.value)) return this.customChoice;
     const listed = kind === 'course' ? this.libraryCourses.some((course) => course.name === name) : this.libraryRooms.some((room) => room.name === name);
     return listed ? name : name ? this.customChoice : '';
@@ -796,6 +1121,9 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    // 我的待办 links an order by its number or the student's name (user decision 2026-12-02).
+    this.search = this.route.snapshot.queryParamMap.get('q') ?? '';
+    this.studentServiceApi.agents().subscribe({ next: (agents) => (this.referralAgents = agents.filter((agent) => !agent.archived)), error: () => (this.referralAgents = []) });
     const roles = this.authService.getRoles().map((role) => role.toLowerCase());
     this.canPublish = roles.includes('admin') || roles.includes('manager');
     if (!this.canPublish) {
@@ -814,7 +1142,11 @@ export class AdminStudentApplicationsComponent implements OnInit {
       error: () => this.notify('学校列表加载失败'),
     });
     this.finance.cnyRates().subscribe({ next: (rates) => (this.rates = rates), error: () => (this.rates = null) });
-    this.applicationForm.controls.schoolId.valueChanges.subscribe((schoolId) => this.loadLibrary(schoolId ?? ''));
+    this.applicationForm.controls.schoolId.valueChanges.subscribe((schoolId) => {
+      this.loadLibrary(schoolId ?? '');
+      this.loadQuoteSource(schoolId ?? '');
+    });
+    this.applicationForm.valueChanges.subscribe(() => this.recomputeQuote());
     this.orderGroup.controls.quoteAmount.valueChanges.subscribe(() => this.fillQuoteCny());
     this.orderGroup.controls.quoteCurrencyCode.valueChanges.subscribe(() => setTimeout(() => this.fillQuoteCny()));
     this.receivingAccounts.list().subscribe({
@@ -1129,6 +1461,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   openCreate(): void {
     this.resetForm();
     this.editorOpen = true;
+    this.markQuoteBaseline();
   }
 
   closeEditor(): void {
@@ -1174,6 +1507,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       relationship: member.relationship?.trim() || undefined,
       phoneNumber: member.phoneNumber?.trim() || undefined,
       email: member.email?.trim() || undefined,
+      birthDate: member.birthDate || null,
     }));
     const coursePlans = this.planPayload(value.coursePlans ?? []);
     const accommodationPlans = this.planPayload(value.accommodationPlans ?? []);
@@ -1273,6 +1607,10 @@ export class AdminStudentApplicationsComponent implements OnInit {
       referralFeePaid: !!order.referralFeePaid,
       cancelReason: order.cancelReason ?? '',
       holdUntil: order.holdUntil?.slice(0, 10) ?? '',
+      schoolPending: !!order.schoolPending,
+      systemQuoteAmount: order.systemQuoteAmount ?? null,
+      quoteDifferenceReason: order.quoteDifferenceReason ?? '',
+      referralAgentId: order.referralAgentId ?? '',
     }, { emitEvent: false });
     this.editingOrderNumber = order.orderNumber ?? '';
     this.profileLabel = order.studentProfileName ?? '';
@@ -1289,9 +1627,23 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.accommodationPlansArray.clear();
     (application.accommodationPlans.length ? application.accommodationPlans : [undefined]).forEach((plan) => this.addPlan('accommodation', plan));
     this.editorOpen = true;
+    if (application.schoolId) this.loadQuoteSource(application.schoolId);
+    this.markQuoteBaseline();
+    const profileId = application.order?.studentProfileId;
+    if (profileId) {
+      this.finance.getProfile(profileId).subscribe({
+        next: (profile) => {
+          if (this.editingId === application.id && profile.birthDate) this.setProfileBirthDate(profile.birthDate.slice(0, 10));
+        },
+        error: () => undefined,
+      });
+    }
   }
 
   resetForm(): void {
+    this.quoteBaselineKey = null;
+    this.quoteRequestSchoolId = '';
+    this.profileBirthDate = '';
     this.editingId = null;
     this.editingHasStudentAccount = false;
     this.saving = false;
@@ -1760,6 +2112,7 @@ type StudentMemberFormGroup = FormGroup<{
   relationship: FormControl<string>;
   phoneNumber: FormControl<string>;
   email: FormControl<string>;
+  birthDate: FormControl<string>;
 }>;
 
 type StudentPlanFormGroup = FormGroup<{
@@ -1779,3 +2132,13 @@ type StudentPlanFormValue = {
   weeks: number;
   endDate: string;
 };
+
+/** Under 18 on the arrival date (the student's profile birth date); unknown counts as adult. */
+function isMinorAt(birthDate: string, start: string): boolean {
+  if (!birthDate || !start) return false;
+  const [by, bm, bd] = birthDate.split('-').map(Number);
+  const [sy, sm, sd] = start.split('-').map(Number);
+  if (!by || !sy) return false;
+  const age = sy - by - (sm < bm || (sm === bm && sd < bd) ? 1 : 0);
+  return age < 18;
+}

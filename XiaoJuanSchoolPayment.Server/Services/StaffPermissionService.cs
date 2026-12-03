@@ -143,6 +143,8 @@ namespace XiaoJuanSchoolPayment.Server.Services
       if (!isManager && !isConsultant && !isAssistant) throw new ArgumentException("员工类型只能选择顾问、助理顾问或管理。");
 
       var currentRoles = await _userManager.GetRolesAsync(user);
+      // 管理 manages employees too (user decision 2026-12-02); the owner account is never changed here.
+      if (currentRoles.Contains("Admin")) throw new ArgumentException("老板账号不能在这里修改。");
       if (!currentRoles.Contains("Staff") && !currentRoles.Contains("Manager")) return null;
 
       var desiredRole = isManager ? "Manager" : "Staff";
@@ -181,8 +183,9 @@ namespace XiaoJuanSchoolPayment.Server.Services
     private static string TypeLabel(string type) => type switch { "Manager" => "管理", "Assistant" => "助理顾问", _ => "顾问" };
 
     /// <summary>
-    /// Deactivates or restores a 管理, 顾问 or 助理顾问 account (Admin only; Admin accounts are never deactivated here). Deactivating
-    /// rotates the security stamp, so the employee's open sessions end on their next request.
+    /// Deactivates or restores a 管理, 顾问 or 助理顾问 account (Admin or 管理, user decision 2026-12-02; Admin accounts are never
+    /// deactivated here, and nobody deactivates their own account). Deactivating rotates the security stamp, so the employee's
+    /// open sessions end on their next request.
     /// </summary>
     public async Task<StaffPermissionUserDTO?> SetActiveAsync(string userId, bool active, ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
@@ -190,6 +193,7 @@ namespace XiaoJuanSchoolPayment.Server.Services
       if (user == null) return null;
       var roles = await _userManager.GetRolesAsync(user);
       if (roles.Contains("Admin")) throw new ArgumentException("Admin 账号不能在这里停用。");
+      if (!active && user.Id == actor.FindFirstValue(ClaimTypes.NameIdentifier)) throw new ArgumentException("不能停用自己的账号。");
       if (!roles.Contains("Staff") && !roles.Contains("Manager")) return null;
       if (active == (user.DeactivatedAt == null)) return await BuildUserAsync(user, TypeName(user, roles), cancellationToken);
 

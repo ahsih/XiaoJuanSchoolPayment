@@ -2,17 +2,18 @@
   <header>
     <span>ACCOUNT ACCESS</span>
     <h1>邀请码管理</h1>
-    <p>{{ isAdmin ? '管理员生成员工邀请码，每个邀请码仅可使用一次。' : '员工生成学生邀请码，每个邀请码仅可使用一次。' }}</p>
+    <p>{{ canInviteEmployees ? '老板和管理生成员工或学生邀请码，每个邀请码仅可使用一次。' : '员工生成学生邀请码，每个邀请码仅可使用一次。' }}</p>
   </header>
 
-  <div class="create-card" [class.admin-create]="isAdmin">
+  <div class="create-card" [class.admin-create]="canInviteEmployees">
     <div>
-      <strong>生成{{ isAdmin ? '员工' : '学生' }}邀请码</strong>
-      <small>{{ isAdmin ? '先选择员工类型，再设置有效期' : '设置有效期' }}</small>
+      <strong>生成{{ canInviteEmployees ? (employeeType === 'Student' ? '学生' : '员工') : '学生' }}邀请码</strong>
+      <small>{{ canInviteEmployees ? '先选择账号类型，再设置有效期' : '设置有效期' }}</small>
     </div>
-    <select *ngIf="isAdmin" [(ngModel)]="employeeType" aria-label="员工类型">
+    <select *ngIf="canInviteEmployees" [(ngModel)]="employeeType" aria-label="账号类型">
       <option value="Consultant">顾问 · 可编辑并提交审核</option>
       <option value="Manager">管理 · 可审核并发布</option>
+      <option value="Student">学生 · 登录学生后台</option>
     </select>
     <select [(ngModel)]="expiresInDays" aria-label="邀请码有效期">
       <option [ngValue]="7">7天</option>
@@ -26,14 +27,14 @@
 
   <div class="new-code" *ngIf="newInvitation?.code">
     <div>
-      <span>请立即复制并交给{{ newInvitation ? roleLabel(newInvitation) : (isAdmin ? '员工' : '学生') }}</span>
+      <span>请立即复制并交给{{ newInvitation ? roleLabel(newInvitation) : (canInviteEmployees ? '员工' : '学生') }}</span>
       <strong>{{ newInvitation?.code }}</strong>
       <small>为保护账号安全，完整邀请码只在这里显示一次。</small>
     </div>
     <button type="button" (click)="copy(newInvitation?.code)"><mat-icon>content_copy</mat-icon>复制</button>
   </div>
 
-  <div class="permission-next" *ngIf="isAdmin">
+  <div class="permission-next" *ngIf="canInviteEmployees">
     <mat-icon>admin_panel_settings</mat-icon>
     <div><strong>员工注册后，可以随时调整类型</strong><small>顾问可编辑全部学校并提交审核；管理可核对、发布或退回。</small></div>
     <a routerLink="/admin/staff-permissions">管理员工类型</a>

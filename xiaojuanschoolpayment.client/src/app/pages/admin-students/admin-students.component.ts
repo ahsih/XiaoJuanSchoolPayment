@@ -14,6 +14,7 @@ import {
 } from '../../../interfaces/student-order.dto';
 import { FinanceService } from '../../../services/finance.service';
 import { StudentProfilePickerComponent } from '../../components/student-profile-picker.component';
+import { parseStudentPaste, passportPinyin, samePassportName } from '../../../services/student-intake';
 
 /**
  * 学生档案 (finance phase 1): one record per person with its orders. 顾问 see the students they created or whose orders they can
@@ -59,6 +60,27 @@ export class AdminStudentsComponent implements OnInit {
   error = '';
   selected: StudentProfileDTO | null = null;
   draft: SaveStudentProfileDTO = { passportName: '' };
+  /** Paste box and pinyin check (user decisions 2026-12-02). */
+  pasteText = '';
+  pinyinWarning = '';
+
+  applyPaste(): void {
+    const fields = parseStudentPaste(this.pasteText);
+    const found = Object.entries(fields).filter(([, value]) => !!value);
+    for (const [key, value] of found) (this.draft as unknown as Record<string, unknown>)[key] = value;
+    this.saveError = found.length ? '' : '没有识别到内容，请检查格式（每行“项目：内容”）';
+    if (found.length) this.fillPinyin();
+  }
+
+  /** Pre-fills the passport pinyin from the Chinese name, or warns when the two differ (多音字 surnames: check the passport). */
+  fillPinyin(): void {
+    const chinese = this.draft.chineseName?.trim() ?? '';
+    passportPinyin(chinese).then((suggested) => {
+      if (!suggested) { this.pinyinWarning = ''; return; }
+      if (!this.draft.passportName.trim()) { this.draft.passportName = suggested; this.pinyinWarning = '已按中文名预填拼音，请和护照核对'; return; }
+      this.pinyinWarning = samePassportName(this.draft.passportName, suggested) ? '' : `和中文名的拼音（${suggested}）不一样，请按护照核对`;
+    });
+  }
   referrerLabel = '';
   saving = false;
   saveError = '';
@@ -111,8 +133,13 @@ export class AdminStudentsComponent implements OnInit {
       guardianPhone: profile.guardianPhone,
       referrerProfileId: profile.referrerProfileId,
       referralFeeAmount: profile.referralFeeAmount ?? null,
+      referralFeeMode: profile.referralFeeMode ?? null,
+      referralFeePercent: profile.referralFeePercent ?? null,
+      passportNumber: profile.passportNumber ?? null,
+      passportExpiry: profile.passportExpiry?.slice(0, 10) ?? null,
       note: profile.note,
     };
+    this.pinyinWarning = '';
   }
 
   created(profile: StudentProfileDTO | null): void {
@@ -150,6 +177,9 @@ export class AdminStudentsComponent implements OnInit {
       email: clean(this.draft.email),
       birthDate: clean(this.draft.birthDate),
       referralFeeAmount: typeof this.draft.referralFeeAmount === 'number' && this.draft.referralFeeAmount >= 0 ? this.draft.referralFeeAmount : null,
+      referralFeePercent: typeof this.draft.referralFeePercent === 'number' ? this.draft.referralFeePercent : null,
+      passportNumber: this.draft.passportNumber?.trim() || null,
+      passportExpiry: this.draft.passportExpiry || null,
       confirmSameName,
     };
     this.finance.updateProfile(this.selected.id, request).subscribe({

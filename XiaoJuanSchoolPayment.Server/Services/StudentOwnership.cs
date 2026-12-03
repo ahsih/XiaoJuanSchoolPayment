@@ -9,6 +9,12 @@ namespace XiaoJuanSchoolPayment.Server.Services
   /// </summary>
   public static class StudentOwnership
   {
+    /// <summary>
+    /// User decision 2026-12-02: every 助理顾问 works under a 主顾问 (a 顾问, 管理 or the owner), so an offline or online order
+    /// that has a 助理顾问 must also have its 主顾问 (负责顾问).
+    /// </summary>
+    public const string AssistantNeedsLead = "有助理顾问的订单必须选择主顾问（顾问、管理或老板）。";
+
     public static bool CanSee(string? consultantUserId, string? assistantUserId, string? userId)
     {
       if (string.IsNullOrWhiteSpace(userId)) return false;

@@ -5,7 +5,12 @@ header h1 { margin: 7px 0 8px; font-size: 28px; }
 header p { margin: 0; color: #806f63; }
 .create-card, .new-code, .list-card, .permission-next { margin-top: 26px; border: 1px solid #eadfd5; border-radius: 14px; background: #fff; box-shadow: 0 10px 32px rgba(70, 47, 31, .06); }
 .create-card { display: grid; grid-template-columns: 1fr 130px auto; align-items: center; gap: 16px; padding: 22px; }
-.create-card.admin-create { grid-template-columns: 1fr minmax(235px, auto) 130px auto; }
+.create-card.admin-create { grid-template-columns: minmax(180px, 1fr) minmax(235px, auto) 130px auto; }
+/* Beside the admin sidebar the four columns leave the heading too narrow (one character per line), so it takes its own row. */
+@media (max-width: 1180px) {
+  .create-card.admin-create { grid-template-columns: 1fr 130px auto; }
+  .create-card.admin-create > div { grid-column: 1 / -1; }
+}
 .create-card div { display: grid; gap: 5px; }
 .create-card small, .invite-row small, .new-code small { color: #978579; }
 select { min-height: 42px; padding: 0 12px; border: 1px solid #d9ccc1; border-radius: 8px; color: #45362c; background: #fff; }

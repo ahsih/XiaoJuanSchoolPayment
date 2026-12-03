@@ -14,8 +14,9 @@ using XiaoJuanSchoolPayment.Server.Services.Finance;
 namespace XiaoJuanSchoolPayment.Server.Controllers
 {
   /// <summary>
-  /// Finance phase 2: the rules table, school payments and payroll. 管理 (finance) maintains rules, school payments and payroll;
-  /// a 顾问 or 助理顾问 sees only their own payroll. A payroll month shows each employee's items up to that month that are not paid
+  /// Finance phase 2: the rules table, school payments and payroll. 管理 (finance) maintains school payments and the company-wide
+  /// rules; salaries are private (user decision 2026-12-02): only the owner (Admin) sees, pays and adjusts everyone's payroll and
+  /// sets per-person pay rules, while 管理, 顾问 and 助理顾问 see only their own payroll and their own pay rules. A payroll month shows each employee's items up to that month that are not paid
   /// yet, so a month left open (Zoe's irregular settlement) carries into the next one, and a change to an order after its month was
   /// paid shows up as a difference in the next open month. Paying freezes the items; only Admin can unlock a paid month.
   /// </summary>
@@ -27,6 +28,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     private const string LogRule = "FinanceRule";
     private const string LogSchool = "SchoolPayment";
     private const string LogPayroll = "Payroll";
+    private const string OwnerOnlyPayRules = "员工个人的底薪和提成规则只有老板账号可以设置。";
     private static readonly string[] SchoolStages = { "定金", "尾款", "全款", "违约金", "其他" };
     private static readonly string[] AdjustmentKinds = { "报销", "补贴", "代扣", "借款扣回", "上月结转", "其他" };
     private static readonly HashSet<string> Currencies = new(StringComparer.OrdinalIgnoreCase) { "CNY", "USD", "PHP", "EUR", "GBP", "SGD", "MYR" };
@@ -47,7 +49,14 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     [HttpGet("rules")]
     public async Task<ActionResult<IList<FinanceRuleDTO>>> GetRules(CancellationToken cancellationToken)
     {
-      var rules = await _context.FinanceRules.AsNoTracking().OrderBy(x => x.Kind).ThenBy(x => x.EmployeeUserId).ThenBy(x => x.Key)
+      var query = _context.FinanceRules.AsNoTracking();
+      if (!SeesAll())
+      {
+        // Per-person rules are pay (base salary, commission rates): 管理 sees only their own.
+        var me = await CurrentUserIdAsync() ?? "";
+        query = query.Where(x => x.EmployeeUserId == null || x.EmployeeUserId == me);
+      }
+      var rules = await query.OrderBy(x => x.Kind).ThenBy(x => x.EmployeeUserId).ThenBy(x => x.Key)
         .ThenByDescending(x => x.EffectiveFrom).ToListAsync(cancellationToken);
       var names = await EmployeeNamesAsync(rules.Select(x => x.EmployeeUserId), cancellationToken);
       return Ok(rules.Select(x => new FinanceRuleDTO
@@ -64,6 +73,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     {
       if (!FinanceRuleKinds.All.Contains(request.Kind)) return BadRequest("规则类型无效。");
       var perEmployee = FinanceRuleKinds.PerEmployee.Contains(request.Kind);
+      if (perEmployee && !SeesAll()) return StatusCode(StatusCodes.Status403Forbidden, OwnerOnlyPayRules);
       var keyed = FinanceRuleKinds.Keyed.Contains(request.Kind);
       var employee = perEmployee ? Clean(request.EmployeeUserId) : null;
       var key = keyed ? Clean(request.Key) : null;
@@ -94,6 +104,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     {
       var rule = await _context.FinanceRules.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
       if (rule == null) return NotFound();
+      if (rule.EmployeeUserId != null && !SeesAll()) return StatusCode(StatusCodes.Status403Forbidden, OwnerOnlyPayRules);
       if (await _context.PayrollRuns.AnyAsync(x => string.Compare(x.Month, rule.EffectiveFrom.ToString("yyyy-MM")) >= 0, cancellationToken))
       {
         return BadRequest("这条规则生效以后已经发过工资，不能删除。请新增一条更晚生效的规则来改。");
@@ -249,7 +260,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return Ok(result);
     }
 
-    [Authorize(Roles = "Admin,Manager")]
+    // Salaries: the owner sees and pays everyone; 管理, 顾问 and 助理顾问 see only their own (user decision 2026-12-02).
+    [Authorize(Roles = "Admin")]
     [HttpPost("payroll/{userId}/{month}/pay")]
     public async Task<ActionResult<PayrollSummaryDTO>> Pay(string userId, string month, [FromBody] PayPayrollDTO? request, CancellationToken cancellationToken)
     {
@@ -325,7 +337,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return NoContent();
     }
 
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = "Admin")]
     [HttpPost("payroll/adjustments")]
     public async Task<IActionResult> AddAdjustment([FromBody] SavePayrollAdjustmentDTO request, CancellationToken cancellationToken)
     {
@@ -349,7 +361,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return Ok(new { adjustment.Id });
     }
 
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = "Admin")]
     [HttpDelete("payroll/adjustments/{id:guid}")]
     public async Task<IActionResult> DeleteAdjustment(Guid id, CancellationToken cancellationToken)
     {
@@ -527,7 +539,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
     private static DateTime ChinaToday() => DateTime.UtcNow.AddHours(8).Date;
 
-    private bool SeesAll() => User.IsInRole("Admin") || User.IsInRole("Manager");
+    // Only the owner sees everyone's payroll and per-person pay rules (user decision 2026-12-02).
+    private bool SeesAll() => User.IsInRole("Admin");
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

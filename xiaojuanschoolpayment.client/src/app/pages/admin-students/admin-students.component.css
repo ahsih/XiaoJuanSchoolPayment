@@ -27,3 +27,8 @@ h3 { margin: 22px 0 10px; font-size: 16px; }
 .referral-link { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: 13px; }
 .referral-link mat-icon { width: 17px; height: 17px; font-size: 17px; }
 .referral-note { margin: -4px 0 10px; padding: 8px 11px; border-radius: 9px; background: #eef8f3; color: #2d4a43; font-size: 13px; overflow-wrap: anywhere; }
+
+/* Paste box and pinyin check (2026-12-02). */
+.paste-box { display: flex; gap: 8px; align-items: flex-start; }
+.paste-box textarea { flex: 1; }
+.pinyin-warn { display: block; color: #b54708; font-size: 12px; }

@@ -943,8 +943,12 @@ dd {
 }
 
 .member-card {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
+
+/* 姓名, 关系 and 出生日期 share the first row, 电话 and 邮箱 the second (no half-empty row). */
+.member-card > mat-form-field { grid-column: span 2; }
+.member-card > mat-form-field:nth-of-type(n + 4) { grid-column: span 3; }
 
 .plan-card {
   grid-template-columns: minmax(120px, .9fr) minmax(150px, 1.3fr) minmax(125px, 1fr) minmax(95px, .7fr) minmax(125px, 1fr);
@@ -1489,6 +1493,8 @@ dd {
   .document-actions { width: 100%; justify-content: flex-end; }
   .member-card,
   .plan-card { grid-template-columns: 1fr; }
+  .member-card > mat-form-field,
+  .member-card > mat-form-field:nth-of-type(n + 4) { grid-column: auto; }
   .subsection-heading { align-items: flex-start; flex-direction: column; }
   .future-document-grid { grid-template-columns: 1fr 1fr; }
   .record-filter-panel { padding: 14px; }
@@ -1505,3 +1511,17 @@ dd {
 .change-log-values .new { color: #10233d; font-weight: 650; }
 .change-log-reason { margin: 6px 0 0; color: #5d6b66; font-size: 13px; }
 .change-reason { padding-top: 0; }
+
+/* Open red flags and warnings on each order card, for every employee (user decision 2026-12-02). */
+.order-flags { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.order-flags li { display: flex; align-items: flex-start; gap: 6px; font-size: 13px; line-height: 1.45; padding: 4px 8px; border-radius: 6px; }
+.order-flags mat-icon { font-size: 16px; width: 16px; height: 16px; flex: none; margin-top: 2px; }
+.order-flags .flag-red { color: #b42318; background: #fef3f2; }
+.order-flags .flag-warn { color: #b54708; background: #fffaeb; }
+
+/* 系统报价 under 学生报价 (user request 2026-12-02). */
+.system-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: -4px 0 12px; font-size: 13px; color: #475467; }
+.system-price strong { color: #067647; }
+.system-price .price-problem { flex-basis: 100%; color: #b54708; }
+.system-price .price-note { flex-basis: 100%; color: #667085; font-size: 12px; }
+.system-price .link-button { border: 0; background: none; padding: 0; color: #1570ef; font: inherit; cursor: pointer; text-decoration: underline; }

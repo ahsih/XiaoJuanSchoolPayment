@@ -1,0 +1,148 @@
+<main class="sl-page">
+  <header class="sl-head">
+    <p class="sl-brand">思达启航 · 我的报名</p>
+    <h1>{{ application ? (application.studentName + '，你好') : '你好' }}</h1>
+    <p *ngIf="view">{{ view.schoolPending ? '学校和入学日期待定，定下来以后这里会显示学校资料。' : view.schoolName }}</p>
+  </header>
+
+  <p class="sl-error" *ngIf="error">{{ error }}</p>
+  <p class="sl-msg" *ngIf="message">{{ message }}</p>
+
+  <section class="sl-card" *ngIf="wrongAccount">
+    <button type="button" class="sl-primary" (click)="switchAccount()">换成报名时的账号登录</button>
+  </section>
+
+  <section class="sl-card sl-login" *ngIf="needLogin && !error">
+    <h2>请先登录</h2>
+    <p>为了保护你的资料，这个链接只有你本人登录后才能看，别人拿到链接也打不开。</p>
+    <p *ngIf="emailHint">请用报名时留的邮箱 <b>{{ emailHint }}</b> {{ accountExists ? '登录' : '注册' }}。</p>
+    <div class="sl-upload">
+      <a class="sl-primary" *ngIf="!accountExists" routerLink="/register" [queryParams]="{ code: invitationCode || null, next: nextUrl }">注册</a>
+      <a [class.sl-primary]="accountExists" [class.sl-link]="!accountExists" routerLink="/login" [queryParams]="{ next: nextUrl }">{{ accountExists ? '登录' : '已有账号，去登录' }}</a>
+    </div>
+    <p class="sl-hint" *ngIf="!accountExists && invitationCode">邀请码已经带在链接里，注册页会自动填好。</p>
+    <p class="sl-hint" *ngIf="!accountExists && !invitationCode">注册需要邀请码，请向你的顾问要。</p>
+  </section>
+
+  <ng-container *ngIf="view">
+    <section class="sl-next" *ngIf="nextStep">
+      <strong>现在要做</strong>
+      <span>{{ nextStep }}</span>
+    </section>
+
+    <section class="sl-card" *ngIf="!application">
+      <h2>顾问正在准备你的报名信息</h2>
+      <p>准备好以后，这里会显示你的报名内容、费用和学校资料。证件可以先在下面上传。</p>
+    </section>
+
+    <section class="sl-card" *ngIf="application">
+      <h2>报名内容</h2>
+      <pre class="sl-booking">{{ view.bookingText }}</pre>
+      <div class="sl-rules">
+        <p *ngFor="let rule of depositRules"><b>{{ rule.when }}</b>{{ rule.text }}</p>
+      </div>
+      <p class="sl-done" *ngIf="confirmed">你已确认于 {{ view.bookingConfirmedAt | date: 'yyyy-MM-dd HH:mm' }}</p>
+      <button type="button" class="sl-primary" *ngIf="!confirmed" (click)="confirm()" [disabled]="busy">确认报名内容</button>
+      <p class="sl-hint" *ngIf="!confirmed">有不对的地方请直接告诉你的顾问。</p>
+    </section>
+
+    <section class="sl-card" *ngIf="application?.feeItems?.length">
+      <h2>费用</h2>
+      <ul class="sl-rows">
+        <li *ngFor="let fee of application!.feeItems">
+          <span>{{ fee.name }}<small *ngIf="fee.dueDate">{{ fee.dueDate | date: 'yyyy-MM-dd' }} 前</small></span>
+          <b>{{ fee.amount | number: '1.0-2' }} {{ currency(fee.currencyCode) }}</b>
+        </li>
+      </ul>
+      <p class="sl-sum" *ngFor="let sum of application!.feeSummaries">
+        {{ currency(sum.currencyCode) }}：应付 {{ sum.totalDue | number: '1.0-2' }}，已付 {{ sum.paid | number: '1.0-2' }}，还差 <b>{{ sum.remaining | number: '1.0-2' }}</b>
+      </p>
+      <p class="sl-hint">学校费用和到校学杂费分开收；外币费用的人民币金额按付款当天的汇率计算。</p>
+      <ng-container *ngIf="application!.payments.length">
+        <h3>已确认的付款</h3>
+        <ul class="sl-rows">
+          <li *ngFor="let payment of application!.payments">
+            <span>{{ payment.paidAt | date: 'yyyy-MM-dd' }} {{ payment.paymentType }}</span>
+            <b>{{ payment.amount | number: '1.0-2' }} {{ currency(payment.currencyCode) }}</b>
+          </li>
+        </ul>
+      </ng-container>
+    </section>
+
+    <section class="sl-card" *ngIf="application?.documents?.length">
+      <h2>报价单和文件</h2>
+      <ul class="sl-rows">
+        <li *ngFor="let document of application!.documents">
+          <span>{{ document.documentType }}<small>{{ document.displayName }}</small></span>
+          <button type="button" class="sl-link" (click)="openFile(document.downloadUrl)">打开</button>
+        </li>
+      </ul>
+    </section>
+
+    <section class="sl-card" *ngIf="!view.schoolPending && (schoolRoute || view.files.length)">
+      <h2>学校介绍和资料</h2>
+      <p *ngIf="schoolRoute"><a [routerLink]="schoolRoute" target="_blank">打开 {{ view.schoolName }} 的学校介绍</a>（课程、每日课程表参考、住宿照片、假期表）</p>
+      <ul class="sl-rows" *ngIf="view.files.length">
+        <li *ngFor="let file of view.files">
+          <span>{{ file.title }}<small>{{ file.category }}</small></span>
+          <a [href]="file.viewUrl" target="_blank" rel="noopener">打开</a>
+        </li>
+      </ul>
+      <p class="sl-hint">课程安排、活动和接送以学校实际安排为准。</p>
+    </section>
+
+    <section class="sl-card" *ngIf="view.travel.simTrackingNumber || view.travel.arrivalFlight || view.travel.pickupNote || view.travel.entryQrUrl">
+      <h2>出行</h2>
+      <ul class="sl-rows">
+        <li *ngIf="view.travel.simTrackingNumber">
+          <span>手机卡快递<small>{{ view.travel.simCarrier }}</small></span>
+          <span>{{ view.travel.simTrackingNumber }} <button type="button" class="sl-link" (click)="copy(view.travel.simTrackingNumber)">复制单号</button></span>
+        </li>
+        <li *ngIf="view.travel.arrivalFlight"><span>航班</span><span>{{ view.travel.arrivalFlight }} {{ view.travel.arrivalAt | date: 'MM-dd HH:mm' }}</span></li>
+      </ul>
+      <p class="sl-pre" *ngIf="view.travel.pickupNote">{{ view.travel.pickupNote }}</p>
+      <div class="sl-qr" *ngIf="view.travel.entryQrUrl">
+        <h3>入境二维码（eTravel）</h3>
+        <img *ngIf="qrUrl" [src]="qrUrl" alt="入境二维码" />
+        <p class="sl-hint">请截图保存到相册，机场可能没有网络。</p>
+      </div>
+      <button type="button" class="sl-primary" *ngIf="view.travel.arrivalFlight && !view.travel.arrived" (click)="arrived()" [disabled]="busy">我已安全到校</button>
+    </section>
+
+    <section class="sl-card">
+      <h2>上传资料</h2>
+      <p class="sl-hint" *ngIf="watermarked">照片会自动加上“仅限思达启航办理境外学校入学申请使用”的水印，只有你的顾问和管理能看到，只用于办理入学。</p>
+      <div class="sl-upload">
+        <select [(ngModel)]="uploadType" aria-label="资料类型">
+          <option *ngFor="let type of uploadTypes" [value]="type">{{ type }}</option>
+        </select>
+        <label class="sl-primary sl-file">选择文件上传<input type="file" accept="image/*,.pdf,.docx" (change)="upload($event)" [disabled]="busy" /></label>
+      </div>
+      <ul class="sl-rows" *ngIf="application?.submissions?.length">
+        <li *ngFor="let item of application!.submissions">
+          <span>{{ item.documentType }}<small>{{ item.submittedAt | date: 'MM-dd HH:mm' }}</small></span>
+          <span>{{ item.reviewStatus === 'Accepted' ? '已收到' : item.reviewStatus === 'Returned' ? '需重新上传' + (item.reviewNote ? '：' + item.reviewNote : '') : '待确认' }}</span>
+        </li>
+      </ul>
+    </section>
+
+    <section class="sl-card" *ngIf="application?.startDate">
+      <h2>有问题找顾问</h2>
+      <div class="sl-upload">
+        <select [(ngModel)]="feedbackType" aria-label="问题类型">
+          <option *ngFor="let type of feedbackTypes" [value]="type">{{ type }}</option>
+        </select>
+      </div>
+      <textarea rows="3" [(ngModel)]="feedbackText" maxlength="1000" placeholder="写一下遇到的问题，顾问会尽快联系你"></textarea>
+      <button type="button" class="sl-primary" (click)="sendFeedback()" [disabled]="busy">发给顾问</button>
+      <ul class="sl-rows" *ngIf="view.feedback.length">
+        <li *ngFor="let item of view.feedback">
+          <span>{{ item.category }}：{{ item.message }}</span>
+          <small>{{ item.resolvedAt ? '已处理：' + item.resolution : '顾问处理中' }}</small>
+        </li>
+      </ul>
+    </section>
+    <p class="sl-hint sl-foot" *ngIf="application?.consultantName">你的顾问：{{ application!.consultantName }}</p>
+  </ng-container>
+
+</main>

@@ -137,7 +137,7 @@ MySQL/MariaDB database
 - `SchoolPhoto`: school photo/video metadata. For COS-backed records `FilePath` is the object key and `Url` is the stable same-origin `/school/media-file/<id>` route; legacy/local records still point under `wwwroot/uploads/schools/<school-id>/`.
 - `Currency`: code and symbol.
 - `SchoolUser`: ASP.NET Identity user with first and last name. Admin accounts use the employee backend; Student accounts use the student portal.
-- `InvitationCode`: single-use, expiring role invitation. Admin users create Staff/Consultant or Manager invitations; Manager and Staff users create Student invitations.
+- `InvitationCode`: single-use, expiring role invitation. Admin and Manager users create Staff/Consultant, Manager or Student invitations (user decision 2026-12-02); Staff users create Student invitations.
 - `AccountVerificationCode`: legacy verification-code records retained for migration compatibility; the current authentication flow does not create or accept verification codes.
 - `SchoolContentRevision`: per-school JSON snapshots for employee drafts and administrator-published website content, including version, author, change summary, and publish timestamps.
 - `SchoolCommissionPolicy` and `SchoolCommissionRoomBasis`: private, structured partner-commission notices and room calculation bases. They are separate from public school content and readable only by Admin/Manager.
@@ -213,7 +213,7 @@ Write every new or reworked school page so the WeChat mini program can reuse it 
 1. Change server model/DTO/filter/service/controller layers as appropriate.
 2. Create an EF Core migration; do not rewrite an already-deployed migration.
 3. Update the matching TypeScript interface and service call.
-4. Check authorization explicitly: reads are generally public; employee drafts allow Admin/Manager/Staff, publishing allows only Admin/Manager (school pages also 主顾问, never 助理顾问), and owner account/role management allows only Admin.
+4. Check authorization explicitly: reads are generally public; employee drafts allow Admin/Manager/Staff, publishing allows only Admin/Manager (school pages also 主顾问, never 助理顾问), and employee account/role management allows Admin and Manager (user decision 2026-12-02: 老板 and 管理 have every function).
 5. Build both projects and exercise the endpoint through the Angular proxy.
 
 ### Add an admin feature

@@ -41,7 +41,7 @@ export class AuthService {
 
   createInvitation(
     expiresInDays: number,
-    employeeType?: 'Consultant' | 'Manager',
+    employeeType?: 'Consultant' | 'Manager' | 'Student',
   ): Observable<InvitationCodeDTO> {
     return this.http.post<InvitationCodeDTO>(
       `${this.apiUrl}/invitations`,

@@ -17,7 +17,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
   [ApiController]
   [Authorize]
   [Route("student-applications")]
-  public class StudentApplicationsController : ControllerBase
+  public partial class StudentApplicationsController : ControllerBase
   {
     private const string DraftReviewStatus = "Draft";
     private const string PendingReviewStatus = "PendingReview";
@@ -99,6 +99,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     private const int MaxSubmissionsPerApplication = 60;
     private const int MaxPendingSubmissions = 20;
     /// <summary>What a student may upload, and what a consultant may ask for. Keep in step with the website and mini program lists.</summary>
+    private static readonly HashSet<string> RegistrationPhase = new(StringComparer.Ordinal)
+    {
+      "已注册", "等待学校审核", "已签合同", "已发入学通知", "签证办理中", "行前准备",
+    };
     private static readonly HashSet<string> AllowedSubmissionTypes = new(StringComparer.Ordinal)
     {
       "护照首页", "证件照", "机票行程单", "签证材料", "付款截图", "保险资料", "其他",
@@ -499,7 +503,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         ReviewStatus = DraftReviewStatus,
       };
 
-      var orderError = await ApplyOrderAsync(application, request.Order, cancellationToken);
+      var orderError = await ApplyOrderAsync(application, request.Order, cancellationToken, creating: true);
       if (orderError != null) return BadRequest(orderError);
       application.OrderNumber = await OrderNumbers.NextAsync(
         _context.StudentApplications.Select(x => x.OrderNumber), OrderNumbers.OfflineOrderPrefix, 4, cancellationToken);
@@ -1003,6 +1007,16 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (application == null) return NotFound();
       if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
       if (application.ReviewStatus != DraftReviewStatus) return BadRequest("只有草稿可以提交审核。");
+      // Red flags block the registration phase (user decision 2026-12-02): fix them or accept them as checked in 学生服务.
+      if (RegistrationPhase.Contains(application.Status))
+      {
+        await _context.Entry(application).Collection(x => x.Submissions).LoadAsync(cancellationToken);
+        var open = OrderChecks.Open(application, returning: false);
+        if (open.Count > 0)
+        {
+          return BadRequest("提交审核前请先处理标红项（资料与付款 → 学生服务：改好，或确认无误后点“已核对”）：" + string.Join("；", open.Select(x => x.Text)));
+        }
+      }
 
       var summary = TrimToNull(request.ChangeSummary);
       if (summary == null) return BadRequest("请填写本次修改说明后再提交审核。");
@@ -1132,7 +1146,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     }
 
     private IQueryable<StudentApplication> BaseQuery() => _context.StudentApplications
-      .Include(x => x.StudentUser).Include(x => x.School).Include(x => x.StudentProfile).Include(x => x.Documents).Include(x => x.Payments)
+      .Include(x => x.StudentUser).Include(x => x.School).Include(x => x.StudentProfile).Include(x => x.ReferralAgent).Include(x => x.Documents).Include(x => x.Payments)
       .Include(x => x.Submissions).AsSplitQuery();
 
     private async Task<string?> GetCurrentUserIdAsync()
@@ -1227,9 +1241,18 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     /// Applies and checks the order fields (finance phase 1): enrollment date not after the start date, a cancelled order needs a
     /// reason, and linked students, earlier orders and referrers must exist and be visible to the employee.
     /// </summary>
-    private async Task<string?> ApplyOrderAsync(StudentApplication application, StudentOrderFieldsDTO? order, CancellationToken cancellationToken)
+    private async Task<string?> ApplyOrderAsync(StudentApplication application, StudentOrderFieldsDTO? order, CancellationToken cancellationToken, bool creating = false)
     {
       order ??= new StudentOrderFieldsDTO();
+      // User decision 2026-12-02: school, course, room, weeks and start date are chosen at registration and later changed, never
+      // filled in afterwards; the one exception is 定金已交，学校和日期待定, kept as 保留 with a tentative school.
+      application.SchoolPending = order.SchoolPending;
+      if (order.SchoolPending) application.Status = "保留";
+      if (creating && !order.SchoolPending &&
+          (application.CourseName == null || application.AccommodationName == null || application.StartDate == null))
+      {
+        return "报名时请选好课程、住宿、周数和开始日期；学校和日期还没定的，请勾选“已交定金，学校和日期待定”。";
+      }
       if (application.EnrollmentDate.HasValue && application.StartDate.HasValue && application.EnrollmentDate.Value.Date > application.StartDate.Value.Date)
       {
         return "报名日期不能晚于入学日期。";
@@ -1273,20 +1296,44 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         application.QuoteRateDate = null;
       }
 
-      if (order.ReferrerProfileId is Guid referrerId)
+      // The system quote follows the order's latest course, room and dates (the order form prices them with the school's
+      // calculator, user request 2026-12-02); a different 学生报价 needs a reason (user decision 2026-12-02).
+      if (order.SystemQuoteAmount != null) application.SystemQuoteAmount = order.SystemQuoteAmount;
+      application.QuoteDifferenceReason = Limit(TrimToNull(order.QuoteDifferenceReason), 300);
+      if (application.SystemQuoteAmount is decimal systemQuote && application.QuoteAmount is decimal quoted &&
+          Math.Abs(systemQuote - quoted) >= 0.5m && application.QuoteDifferenceReason == null)
+      {
+        return $"学生报价和系统报价（{systemQuote:0.##}）不一样，请填写差价原因（比如优惠、团报价、改了币种）。";
+      }
+
+      decimal? defaultFee = null;
+      if (order.ReferralAgentId is Guid agentId)
+      {
+        var agent = await _context.ReferralAgents.AsNoTracking().FirstOrDefaultAsync(x => x.Id == agentId, cancellationToken);
+        if (agent == null) return "找不到所选代理。";
+        application.ReferralAgentId = agentId;
+        application.ReferrerProfileId = null;
+        application.ReferrerName = Limit(agent.Name, 100);
+        defaultFee = ReferralFees.Default(agent.FeeMode, agent.FeeAmount, agent.FeePercent, application.QuoteCnyAmount);
+      }
+      else if (order.ReferrerProfileId is Guid referrerId)
       {
         var referrer = await _context.StudentProfiles.AsNoTracking().FirstOrDefaultAsync(x => x.Id == referrerId, cancellationToken);
         if (referrer == null) return "找不到所选推荐人。";
+        application.ReferralAgentId = null;
         application.ReferrerProfileId = referrerId;
         application.ReferrerName = Limit(string.IsNullOrWhiteSpace(referrer.ChineseName) ? referrer.PassportName : referrer.ChineseName, 100);
+        defaultFee = ReferralFees.Default(referrer.ReferralFeeMode, referrer.ReferralFeeAmount, referrer.ReferralFeePercent, application.QuoteCnyAmount);
       }
       else
       {
+        application.ReferralAgentId = null;
         application.ReferrerProfileId = null;
         application.ReferrerName = Limit(TrimToNull(order.ReferrerName), 100);
       }
       if (order.ReferralFee.HasValue && application.ReferrerName == null) return "填写推荐费时请同时填写推荐人。";
-      application.ReferralFee = order.ReferralFee;
+      // An empty fee takes the referrer's own rule: a fixed amount or a percentage of the quoted school fees in yuan.
+      application.ReferralFee = order.ReferralFee ?? defaultFee;
       // Paying a referral fee is a finance step (管理 or the owner, also on the 推荐费 page); a 顾问 cannot tick it here.
       var paid = order.ReferralFee.HasValue && (SeesAllStudents() ? order.ReferralFeePaid : application.ReferralFeePaid);
       if (paid != application.ReferralFeePaid)
@@ -1378,7 +1425,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         if (consultant == null || consultant.IsAssistantConsultant || consultant.DeactivatedAt != null ||
             !(await _userManager.IsInRoleAsync(consultant, "Staff") || await _userManager.IsInRoleAsync(consultant, "Manager") || await _userManager.IsInRoleAsync(consultant, "Admin")))
         {
-          return ("负责顾问必须是顾问、管理或 Admin 账号。", null, null);
+          return ("负责顾问（主顾问）必须是顾问、管理或老板账号。", null, null);
         }
       }
       if (assistantId != null && assistantId != currentAssistantId)
@@ -1389,13 +1436,18 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           return ("助理顾问必须是助理顾问账号。", null, null);
         }
       }
-      if (linkSelfWhenEmpty && consultantId == null && assistantId == null && !SeesAllStudents())
+      if (linkSelfWhenEmpty && (consultantId == null || assistantId == null) && !SeesAllStudents())
       {
         var me = await GetCurrentUserIdAsync();
         var self = me == null ? null : await _userManager.FindByIdAsync(me);
         if (self == null) return ("没有找到当前员工账号。", null, null);
-        if (self.IsAssistantConsultant) assistantId = self.Id; else consultantId = self.Id;
+        // A 顾问 who leaves 负责顾问 empty takes the order; a 助理顾问 is linked as the assistant and must choose the 主顾问.
+        if (self.IsAssistantConsultant) assistantId ??= self.Id; else consultantId ??= self.Id;
       }
+      // On an edit, a 顾问 or 助理顾问 who leaves 负责顾问 empty (保持不变) keeps the current 主顾问.
+      if (!linkSelfWhenEmpty && consultantId == null && assistantId != null && !SeesAllStudents()) consultantId = currentConsultantId;
+      // User decision 2026-12-02: every 助理顾问 works under a 主顾问 (a 顾问, 管理 or the owner).
+      if (assistantId != null && consultantId == null) return (StudentOwnership.AssistantNeedsLead, null, null);
       return (null, consultantId, assistantId);
     }
 
@@ -1567,6 +1619,15 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       ContractSignedAt = application.ContractSignedAt,
       ContractSignedByName = application.ContractSignedByName,
       Campus = application.Campus,
+      SchoolPending = application.SchoolPending,
+      SystemQuoteAmount = application.SystemQuoteAmount,
+      QuoteDifferenceReason = application.QuoteDifferenceReason,
+      ReferralAgentId = application.ReferralAgentId,
+      ReferralAgentName = application.ReferralAgent?.Name,
+      BookingConfirmedAt = application.BookingConfirmedAt,
+      // Every employee who can open the order sees its open red flags and warnings (user decision 2026-12-02).
+      OpenChecks = OrderChecks.Open(application, returning: false).Select(x => x.Text).ToList(),
+      Warnings = OrderChecks.For(application, returning: false).Where(x => x.Level == OrderChecks.Warn).Select(x => x.Text).ToList(),
     };
 
     private static IList<StudentPaymentDTO> ConfirmedPayments(StudentApplication application) =>
@@ -1882,6 +1943,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           Relationship = Limit(TrimToNull(requested.Relationship), 50),
           Email = Limit(TrimToNull(requested.Email)?.ToLowerInvariant(), 256),
           PhoneNumber = Limit(TrimToNull(requested.PhoneNumber), 32),
+          BirthDate = requested.BirthDate is { } birth && birth.Year >= 1900 && birth <= DateOnly.FromDateTime(DateTime.UtcNow) ? birth : null,
         });
       }
       if (members.Count > 19) return "一个报名档案最多可登记 20 人（含主联系人）。";

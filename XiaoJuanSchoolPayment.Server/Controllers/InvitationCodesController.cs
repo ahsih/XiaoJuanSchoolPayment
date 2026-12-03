@@ -45,10 +45,16 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
       if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
 
+      // User decision 2026-12-02: the owner (Admin) and 管理 (Manager) have every function, so both invite
+      // 顾问, 管理 and students; Staff (顾问, 助理顾问) invites students only.
       var requestedEmployeeType = request.EmployeeType?.Trim();
-      var role = User.IsInRole("Admin")
-        ? string.Equals(requestedEmployeeType, "Manager", StringComparison.OrdinalIgnoreCase) ? "Manager" : "Staff"
-        : "Student";
+      var role = !User.IsInRole("Admin") && !User.IsInRole("Manager")
+        ? "Student"
+        : string.Equals(requestedEmployeeType, "Manager", StringComparison.OrdinalIgnoreCase)
+          ? "Manager"
+          : string.Equals(requestedEmployeeType, "Student", StringComparison.OrdinalIgnoreCase)
+            ? "Student"
+            : "Staff";
       var code = CreateReadableCode(role);
       var now = DateTime.UtcNow;
       var invitation = new InvitationCode
@@ -92,7 +98,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)));
     }
 
-    private static string CreateReadableCode(string role)
+    public static string CreateReadableCode(string role)
     {
       var value = Convert.ToHexString(RandomNumberGenerator.GetBytes(10));
       var groups = Enumerable.Range(0, 5).Select(index => value.Substring(index * 4, 4));

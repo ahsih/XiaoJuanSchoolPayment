@@ -1334,6 +1334,16 @@ const routes: Routes = [
           import('./pages/admin-referrals/admin-referrals.component').then((m) => m.AdminReferralsComponent),
       },
       {
+        path: 'referral-agents',
+        loadComponent: () =>
+          import('./pages/admin-referral-agents/admin-referral-agents.component').then((m) => m.AdminReferralAgentsComponent),
+      },
+      {
+        path: 'arrivals',
+        loadComponent: () =>
+          import('./pages/admin-arrivals/admin-arrivals.component').then((m) => m.AdminArrivalsComponent),
+      },
+      {
         path: 'performance',
         loadComponent: () =>
           import('./pages/admin-performance/admin-performance.component').then((m) => m.AdminPerformanceComponent),
@@ -1365,7 +1375,7 @@ const routes: Routes = [
       },
       {
         path: 'staff-permissions',
-        data: { role: 'admin' },
+        data: { roles: ['admin', 'manager'] },
         canActivate: [RoleGuard],
         loadComponent: () =>
           import('./pages/admin-staff-permissions/admin-staff-permissions.component').then(
@@ -1373,6 +1383,11 @@ const routes: Routes = [
           ),
       },
     ],
+  },
+  {
+    // 学生专属链接 (user decision 2026-12-02): no account; not prerendered, not in the sitemap, noindex.
+    path: 'my-study/:token',
+    loadComponent: () => import('./pages/student-link/student-link.component').then((m) => m.StudentLinkComponent),
   },
   {
     path: 'student',

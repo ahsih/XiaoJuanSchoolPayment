@@ -182,6 +182,11 @@
         </div>
       </div>
 
+      <ul class="order-flags" *ngIf="application.order?.openChecks?.length || application.order?.warnings?.length">
+        <li class="flag-red" *ngFor="let text of application.order?.openChecks"><mat-icon>error</mat-icon>{{ text }}</li>
+        <li class="flag-warn" *ngFor="let text of application.order?.warnings"><mat-icon>warning</mat-icon>{{ text }}</li>
+      </ul>
+
       <div class="completion-row">
         <span>资料完整度</span>
         <div class="completion-track"><i [style.width.%]="completion(application)"></i></div>
@@ -367,6 +372,10 @@
               <input matInput formControlName="relationship" placeholder="孩子、家长或同行朋友" />
             </mat-form-field>
             <mat-form-field appearance="outline">
+              <mat-label>出生日期（可选）</mat-label>
+              <input matInput type="date" formControlName="birthDate" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
               <mat-label>联系电话（可选）</mat-label>
               <input matInput type="tel" formControlName="phoneNumber" />
             </mat-form-field>
@@ -414,6 +423,10 @@
                 <mat-option *ngFor="let option of previousOrderOptions" [value]="option.id">{{ orderLabel(option) }}</mat-option>
               </mat-select>
             </mat-form-field>
+            <label class="check-field wide" *ngIf="!editingId || orderGroup.controls.schoolPending.value">
+              <input type="checkbox" formControlName="schoolPending" (change)="onSchoolPendingChange(orderGroup.controls.schoolPending.value === true)" />
+              已交定金，学校和日期待定（先选意向学校；课程、住宿和日期可以以后再定，订单按“保留”处理）
+            </label>
             <mat-form-field appearance="outline" *ngIf="isHolding">
               <mat-label>保留到期日</mat-label>
               <input matInput type="date" formControlName="holdUntil" [max]="holdUntilMax" />
@@ -451,7 +464,8 @@
                   <ng-template #flatCourses>
                     <mat-option *ngFor="let course of libraryCourses" [value]="course.name">{{ course.name }}</mat-option>
                   </ng-template>
-                  <mat-option [value]="customChoice">其他课程（手动填写）</mat-option>
+                  <mat-option *ngIf="legacyPlanName(plan, 'course') as old" [value]="old" disabled>{{ old }}（不在现在的课程表里，请重新选择）</mat-option>
+                  <mat-option *ngIf="!quoteLocked" [value]="customChoice">其他课程（手动填写）</mat-option>
                 </mat-select>
               </mat-form-field>
               <ng-template #freeCourse>
@@ -461,7 +475,7 @@
                   <mat-hint>{{ !applicationForm.controls.schoolId.value ? '先选报名学校，就能从学校课程里选' : libraryLoading ? '正在读取这所学校的课程…' : '这所学校还没有课程表，请直接填写' }}</mat-hint>
                 </mat-form-field>
               </ng-template>
-              <mat-form-field appearance="outline" class="plan-name-full" *ngIf="libraryCourses.length && planChoice(plan, 'course') === customChoice">
+              <mat-form-field appearance="outline" class="plan-name-full" *ngIf="!quoteLocked && libraryCourses.length && planChoice(plan, 'course') === customChoice">
                 <mat-label>课程名称（手动填写）</mat-label>
                 <input matInput formControlName="name" placeholder="例如：学校特别安排的课程" />
               </mat-form-field>
@@ -516,7 +530,8 @@
                       <mat-option *ngFor="let room of group.items" [value]="room.name">{{ room.name }}</mat-option>
                     </ng-template>
                   </ng-container>
-                  <mat-option [value]="customChoice">其他住宿（手动填写）</mat-option>
+                  <mat-option *ngIf="legacyPlanName(plan, 'accommodation') as old" [value]="old" disabled>{{ old }}（不在现在的房型表里，请重新选择）</mat-option>
+                  <mat-option *ngIf="!quoteLocked" [value]="customChoice">其他住宿（手动填写）</mat-option>
                 </mat-select>
                 <mat-hint *ngIf="roomNote(plan)">{{ roomNote(plan) }}</mat-hint>
               </mat-form-field>
@@ -527,7 +542,7 @@
                   <mat-hint>{{ !applicationForm.controls.schoolId.value ? '先选报名学校，就能从学校房型里选' : libraryLoading ? '正在读取这所学校的房型…' : '这所学校还没有房型表，请直接填写' }}</mat-hint>
                 </mat-form-field>
               </ng-template>
-              <mat-form-field appearance="outline" class="plan-name-full" *ngIf="libraryRooms.length && planChoice(plan, 'accommodation') === customChoice">
+              <mat-form-field appearance="outline" class="plan-name-full" *ngIf="!quoteLocked && libraryRooms.length && planChoice(plan, 'accommodation') === customChoice">
                 <mat-label>住宿名称（手动填写）</mat-label>
                 <input matInput formControlName="name" placeholder="例如：自订酒店、寄宿家庭" />
               </mat-form-field>
@@ -557,17 +572,17 @@
         <div class="form-section-title"><b>3</b><span><strong>顾问、费用和学员资料</strong><small>发布后学员在学员中心看到负责顾问、应付费用和需要上传的资料</small></span></div>
         <div class="form-grid">
           <mat-form-field appearance="outline">
-            <mat-label>负责顾问（员工账号）</mat-label>
+            <mat-label>主顾问（负责顾问）</mat-label>
             <mat-select formControlName="consultantUserId">
-              <mat-option value="">{{ canPublish ? '暂不指定' : editingId ? '保持不变' : '我自己' }}</mat-option>
+              <mat-option value="">{{ canPublish ? '暂不指定' : editingId ? '保持不变' : isAssistant ? '请选择主顾问' : '我自己' }}</mat-option>
               <mat-option *ngFor="let employee of leadEmployees" [value]="employee.userId">{{ employeeLabel(employee) }}</mat-option>
             </mat-select>
-            <mat-hint>决定谁能看到这位学生；顾问只看自己负责的学生</mat-hint>
+            <mat-hint>可选顾问、管理或老板；有助理顾问时必须选</mat-hint>
           </mat-form-field>
           <mat-form-field appearance="outline">
             <mat-label>助理顾问（员工账号）</mat-label>
             <mat-select formControlName="assistantUserId">
-              <mat-option value="">无</mat-option>
+              <mat-option value="">{{ isAssistant && !editingId ? '我自己' : '无' }}</mat-option>
               <mat-option *ngFor="let employee of assistantEmployees" [value]="employee.userId">{{ employeeLabel(employee) }}</mat-option>
             </mat-select>
             <mat-hint>助理顾问只看自己参与的学生</mat-hint>
@@ -590,7 +605,7 @@
             <mat-form-field appearance="outline">
               <mat-label>学生报价（应付总额）</mat-label>
               <input matInput type="number" min="0" formControlName="quoteAmount" />
-              <mat-hint>和报价单上学校费用合计一致</mat-hint>
+              <mat-hint>{{ systemQuote?.total != null ? '已按网页价格算好，请核对' : quoteState === 'none' ? '请按报价单自己填写' : '和报价单上学校费用合计一致' }}</mat-hint>
             </mat-form-field>
             <mat-form-field appearance="outline">
               <mat-label>币种</mat-label>
@@ -603,6 +618,21 @@
               <input matInput type="number" min="0" formControlName="quoteCnyAmount" />
               <mat-hint>{{ orderGroup.controls.quoteRateDate.value ? '按 ' + orderGroup.controls.quoteRateDate.value + ' 实时汇率，可改' : '按当天实时汇率自动换算' }}</mat-hint>
             </mat-form-field>
+            <mat-form-field appearance="outline" class="wide" *ngIf="quoteDiffers">
+              <mat-label>和系统报价（{{ orderGroup.controls.systemQuoteAmount.value }}）不一样的原因</mat-label>
+              <input matInput formControlName="quoteDifferenceReason" maxlength="300" required />
+              <mat-hint>比如优惠、团报价、改了币种；管理审核时会看到</mat-hint>
+            </mat-form-field>
+          </div>
+          <div class="system-price" *ngIf="systemQuote as quote">
+            <ng-container *ngIf="quote.total != null; else priceProblems">
+              <span>系统按学校网页价格算：<ng-container *ngIf="quote.lines.length > 1"><ng-container *ngFor="let line of quote.lines; let last = last">{{ line.person }} {{ line.total | number: '1.0-2' }}{{ last ? '' : ' + ' }}</ng-container> = </ng-container><strong>{{ quote.total | number: '1.0-2' }} {{ currencyName(quote.currency) }}</strong></span>
+              <button type="button" class="link-button" *ngIf="systemQuoteDiffers" (click)="useSystemQuote()">用这个价格</button>
+            </ng-container>
+            <ng-template #priceProblems>
+              <span class="price-problem" *ngFor="let problem of systemQuoteProblems">系统算不了价：{{ problem }}</span>
+            </ng-template>
+            <span class="price-note" *ngIf="quoteAgeGuess">{{ quoteAgeGuess }}</span>
           </div>
           <div class="fee-plan fee-split" formGroupName="feePlan">
             <mat-form-field appearance="outline">
@@ -695,14 +725,22 @@
 
       <section class="form-section order-money" formGroupName="order">
         <div class="form-section-title"><b>4</b><span><strong>推荐人与推荐费</strong><small>推荐费按学生入学月份计，下个月结算；在“推荐费”页面按月查看待付和已付</small></span></div>
-        <div class="order-profile">
-          <span class="field-caption">推荐人（从学生档案里选；不是学员时直接填名字）</span>
+        <mat-form-field appearance="outline" class="block-field" *ngIf="referralAgents.length || orderGroup.controls.referralAgentId.value">
+          <mat-label>代理（长期推荐客户）</mat-label>
+          <mat-select formControlName="referralAgentId">
+            <mat-option value="">不是代理推荐</mat-option>
+            <mat-option *ngFor="let agent of referralAgents" [value]="agent.id">{{ agent.name }} · {{ agent.feeMode === '百分比' ? agent.feePercent + '%' : '¥' + (agent.feeAmount ?? 0) }}</mat-option>
+          </mat-select>
+          <mat-hint>推荐费不填时，按代理设置的金额或百分比自动算</mat-hint>
+        </mat-form-field>
+        <div class="order-profile" *ngIf="!orderGroup.controls.referralAgentId.value">
+          <span class="field-caption">学生推荐人（从学生档案里选；不是学员时直接填名字）</span>
           <app-student-profile-picker [allowCreate]="false" placeholder="搜索推荐人：姓名或手机号"
             [selectedId]="orderGroup.controls.referrerProfileId.value || undefined" [selectedLabel]="referrerLabel"
             (picked)="onReferrerPicked($event)"></app-student-profile-picker>
         </div>
         <div class="form-grid quote-grid">
-          <mat-form-field appearance="outline" *ngIf="!orderGroup.controls.referrerProfileId.value">
+          <mat-form-field appearance="outline" *ngIf="!orderGroup.controls.referrerProfileId.value && !orderGroup.controls.referralAgentId.value">
             <mat-label>推荐人姓名（非学员）</mat-label>
             <input matInput formControlName="referrerName" maxlength="100" />
           </mat-form-field>
@@ -887,6 +925,8 @@
       <app-school-invoice-panel [applicationId]="selectedApplication.id"></app-school-invoice-panel>
 
       <app-student-library-panel [applicationId]="selectedApplication.id" (changed)="onLibraryChanged($event)"></app-student-library-panel>
+      <app-student-service-panel [applicationId]="selectedApplication.id" [studentName]="selectedApplication.studentName" [schoolName]="selectedApplication.schoolName"
+        [startDate]="selectedApplication.startDate" [canManage]="canPublish"></app-student-service-panel>
 
       <section class="student-uploads">
         <div class="checklist-heading"><strong>学员上传的资料</strong><small>学员在官网或小程序上传；确认收到或退回后，学员中心会更新状态，退回时学员会收到邮件</small></div>
