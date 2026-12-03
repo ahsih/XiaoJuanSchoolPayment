@@ -209,6 +209,9 @@ app-order-alert-board { display: block; margin-bottom: 14px; }
 .sync-card .sync-body small { color: #5b6d7c; }
 .sync-card .sync-changes { margin: 2px 0 0; padding-left: 18px; color: #24394d; font-size: 13.5px; line-height: 1.6; }
 .sync-card .sync-changes .quiet { color: #6b7c8c; list-style: none; margin-left: -18px; }
+.sync-card .sync-notify { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 6px; color: #24394d; font-size: 13px; font-weight: 600; cursor: pointer; }
+.sync-card .sync-notify input { width: 16px; height: 16px; margin: 0; }
+.sync-card .sync-notify small { color: #6b7c8c; font-weight: 500; }
 .sync-card .sync-note { margin: 0; color: #24394d; font-size: 13.5px; }
 .sync-card .return-reason { margin: 0; color: #b42318; font-weight: 600; }
 .sync-card .sync-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex-shrink: 0; }

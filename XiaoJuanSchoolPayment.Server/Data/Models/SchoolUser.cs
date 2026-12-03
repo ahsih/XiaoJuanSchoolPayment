@@ -10,6 +10,12 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     /// <summary>The student's openid in the WeChat mini program, set when they turn on WeChat reminders.</summary>
     [System.ComponentModel.DataAnnotations.MaxLength(64)]
     public string? WeChatOpenId { get; set; }
+    /// <summary>
+    /// The WeChat (mini program openid) this student signs in with (微信一键登录, user request 2026-12-03). Separate from
+    /// WeChatOpenId, which only says where reminders go and is cleared when the student turns reminders off or signs out.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.MaxLength(64)]
+    public string? WeChatLoginOpenId { get; set; }
 
     /// <summary>
     /// A Staff employee who is a 助理顾问 (user decision 2026-11-30): same rights as a 顾问, sees only the students they assist,

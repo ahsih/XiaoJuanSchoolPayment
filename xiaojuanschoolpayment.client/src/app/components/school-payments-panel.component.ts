@@ -26,7 +26,7 @@ import { AdminAskService } from './admin-ask.service';
     <section class="sp" *ngIf="allowed">
       <h3><mat-icon>account_balance</mat-icon>付学校款 <small>老板、管理和主顾问能看到；由老板付款，登记尾款或全款后才算最终提成</small></h3>
       <app-school-payment-requests #requests [applicationId]="applicationId" [schoolId]="schoolId" [canPay]="canPay"
-        [canManageAccounts]="canManage" (pay)="startPay($event)"></app-school-payment-requests>
+        [canManageAccounts]="canManage" (pay)="startPay($event)" (changed)="loadBill()"></app-school-payment-requests>
       <p class="sp-hint" *ngIf="loading">正在读取…</p>
       <ul class="sp-list" *ngIf="!loading && payments.length">
         <li *ngFor="let payment of payments">
@@ -52,11 +52,21 @@ import { AdminAskService } from './admin-ask.service';
       </ul>
       <p class="sp-hint" *ngIf="!loading && !payments.length">还没有登记付学校款。</p>
       <div class="sp-bill" *ngIf="canManage" (keydown.enter)="$event.preventDefault()">
-        <span>学校账单应付</span>
-        <input type="number" min="0" [(ngModel)]="bill.amount" placeholder="按学校账单" aria-label="学校账单应付金额" />
-        <select [(ngModel)]="bill.currencyCode" aria-label="学校账单币种"><option *ngFor="let code of currencies" [value]="code">{{ currencyName(code) }}</option></select>
-        <button type="button" (click)="saveBill()" [disabled]="busy">保存账单</button>
-        <small>和已付的学校款差超过约 1 美元时，会进异常待办。</small>
+        <ng-container *ngIf="!billEditing; else billForm">
+          <span>学校账单应付 <b>{{ bill.amount != null ? money(bill.amount, bill.currencyCode) : '还没有' }}</b></span>
+          <span *ngIf="bill.amount != null">已付 <b>{{ money(paidInBillCurrency, bill.currencyCode) }}</b> · 还要付
+            <b [class.sp-owe]="bill.amount - paidInBillCurrency > 1">{{ money(max0(bill.amount - paidInBillCurrency), bill.currencyCode) }}</b></span>
+          <button type="button" class="sp-link" (click)="billEditing = true">手动改</button>
+          <small>提交付款申请时按发票金额自动合计，不用另外填；和已付的学校款差超过约 1 美元时，会进异常待办。</small>
+        </ng-container>
+        <ng-template #billForm>
+          <span>学校账单应付</span>
+          <input type="number" min="0" [(ngModel)]="bill.amount" placeholder="按学校账单" aria-label="学校账单应付金额" />
+          <select [(ngModel)]="bill.currencyCode" aria-label="学校账单币种"><option *ngFor="let code of currencies" [value]="code">{{ currencyName(code) }}</option></select>
+          <button type="button" (click)="saveBill()" [disabled]="busy">保存账单</button>
+          <button type="button" class="sp-link" (click)="billEditing = false; loadBill()">取消</button>
+          <small>只在没有付款申请（例如直接付给学校）时才需要手动填。</small>
+        </ng-template>
       </div>
       <p class="sp-paying" *ngIf="canPay && paying">
         <mat-icon>info</mat-icon>
@@ -113,6 +123,9 @@ import { AdminAskService } from './admin-ask.service';
     .sp-bill { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; padding-bottom: 12px; border-bottom: 1px dashed #d8e0e4; font-size: 13px; font-weight: 700; color: #4b5b66; }
     .sp-bill input, .sp-bill select { width: 130px; }
     .sp-bill small { flex-basis: 100%; color: #697782; font-weight: 500; }
+    .sp-bill b { color: #17324a; }
+    .sp-bill b.sp-owe { color: #b42318; }
+    .sp button.sp-link { padding: 2px 6px; border: 0; background: none; color: #1d4ed8; font-weight: 650; }
     .sp-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-items: end; }
     .sp-form label { display: grid; gap: 4px; color: #4b5b66; font-size: 13px; font-weight: 700; }
     .sp-form .wide { grid-column: span 2; }
@@ -180,6 +193,7 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
 
   ngOnChanges(): void {
     this.paying = null;
+    this.billEditing = false;
     this.load();
     if (this.canPay && !this.payerDataLoaded) {
       this.payerDataLoaded = true;
@@ -187,11 +201,25 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
       this.finance.cnyRates().subscribe({ next: (rates) => (this.rates = rates) });
       this.finance.balances().subscribe({ next: (balances) => (this.balances = balances), error: () => (this.balances = []) });
     }
-    if (this.canManage) {
-      this.finance.schoolBill(this.applicationId).subscribe({
-        next: (bill) => (this.bill = { amount: bill.amount ?? null, currencyCode: bill.currencyCode ?? 'USD' }),
-      });
-    }
+    this.loadBill();
+  }
+
+  billEditing = false;
+
+  loadBill(): void {
+    if (!this.canManage) return;
+    this.finance.schoolBill(this.applicationId).subscribe({
+      next: (bill) => (this.bill = { amount: bill.amount ?? null, currencyCode: bill.currencyCode ?? 'USD' }),
+    });
+  }
+
+  /** What was paid to the school in the bill's currency (a school refund counts back). */
+  get paidInBillCurrency(): number {
+    return this.payments.filter((payment) => payment.currencyCode === this.bill.currencyCode).reduce((sum, payment) => sum + payment.amount, 0);
+  }
+
+  max0(value: number): number {
+    return Math.max(0, Math.round(value * 100) / 100);
   }
 
   /** Fills the form from a 付学校申请; saving it marks the request paid. */
@@ -215,6 +243,7 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
   saveBill(): void {
     const amount = this.bill.amount == null || `${this.bill.amount}` === '' ? null : Number(this.bill.amount);
     this.run(this.finance.setSchoolBill(this.applicationId, amount, this.bill.currencyCode));
+    this.billEditing = false;
   }
 
   readonly currencyName = studentCurrencyName;

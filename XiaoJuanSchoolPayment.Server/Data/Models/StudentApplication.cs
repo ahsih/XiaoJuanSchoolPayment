@@ -221,6 +221,31 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public DateTime? ArrivedAt { get; set; }
     /// <summary>Follow-up calls done: {"day2":"2027-01-05 Lemon", ...}.</summary>
     public string? FollowUpsJson { get; set; }
+    /// <summary>Take-off time of the outbound flight (China time), so 我的待办 lists who flies today (user request 2026-12-03).</summary>
+    public DateTime? DepartureAt { get; set; }
+
+    /// <summary>
+    /// True when publishing the current version should not tell the student what changed (no update email or WeChat message).
+    /// Set by whoever submits, 管理 may change it before publishing, and it goes back to false once published (user request 2026-12-03).
+    /// </summary>
+    public bool QuietPublish { get; set; }
+
+    /// <summary>
+    /// 小红书 review after the course (user request 2026-12-03): the student posts a review, and if the post is still there a
+    /// month later we give 3 free one-to-one online lessons. Rewarded: true lessons given, false the post was taken down.
+    /// </summary>
+    [MaxLength(500)]
+    public string? SocialReviewLink { get; set; }
+    public DateTime? SocialReviewPostedAt { get; set; }
+    public DateTime? SocialReviewCheckedAt { get; set; }
+    public bool? SocialReviewRewarded { get; set; }
+    [MaxLength(256)]
+    public string? SocialReviewCheckedBy { get; set; }
+
+    /// <summary>One-time code the student enters (or scans as a 小程序码) to sign in with WeChat and bind this order; only its SHA-256 is kept.</summary>
+    [MaxLength(64)]
+    public string? WeChatBindCodeHash { get; set; }
+    public DateTime? WeChatBindCodeExpiresAt { get; set; }
 
     public ICollection<StudentApplicationDocument> Documents { get; set; } = new List<StudentApplicationDocument>();
     public ICollection<StudentPayment> Payments { get; set; } = new List<StudentPayment>();

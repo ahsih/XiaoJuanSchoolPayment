@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Component, Input, OnChanges, inject } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { LIBRARY_ACCEPT, libraryErrorText, libraryFileSize } from '../../services/school-library.service';
@@ -26,8 +26,9 @@ interface SchoolInvoiceFileDTO {
   standalone: true,
   imports: [CommonModule, FormsModule, MatIconModule, FileDropDirective],
   template: `
-    <section class="si" *ngIf="allowed" appFileDrop="self" [fileDropAccept]="accept" [fileDropMaxBytes]="maxBytes" [fileDropDisabled]="busy" (filesSelected)="upload($event)" (fileDropError)="error = $event">
-      <h3><mat-icon>receipt</mat-icon>中介发票 <small>学校开给我们的发票；只有本单主顾问和管理能看，助理顾问和学生看不到</small></h3>
+    <section class="si" [class.embedded]="embedded" *ngIf="allowed" appFileDrop="self" [fileDropAccept]="accept" [fileDropMaxBytes]="maxBytes" [fileDropDisabled]="busy" (filesSelected)="upload($event)" (fileDropError)="error = $event">
+      <h3 *ngIf="!embedded"><mat-icon>receipt</mat-icon>中介发票 <small>学校开给我们的发票；只有本单主顾问和管理能看，助理顾问和学生看不到</small></h3>
+      <h4 *ngIf="embedded"><mat-icon>receipt</mat-icon>学校发票（中介发票）<small>只有本单主顾问、管理和老板能看</small></h4>
       <ul class="si-list" *ngIf="files.length; else none">
         <li *ngFor="let file of files">
           <span class="si-name">{{ file.originalFileName }}<small>{{ size(file.sizeBytes) }} · {{ file.uploadedByName }} 上传 {{ file.uploadedAt | date: 'yyyy-MM-dd HH:mm' }}{{ file.note ? ' · ' + file.note : '' }}</small></span>
@@ -35,13 +36,13 @@ interface SchoolInvoiceFileDTO {
           <button type="button" class="si-delete" *ngIf="file.canDelete" (click)="remove(file)" [disabled]="busy" aria-label="删除这张发票"><mat-icon>delete</mat-icon></button>
         </li>
       </ul>
-      <ng-template #none><p class="si-hint">还没有上传中介发票。</p></ng-template>
+      <ng-template #none><p class="si-hint" *ngIf="!embedded">还没有上传中介发票。</p></ng-template>
       <div class="si-upload">
-        <input [(ngModel)]="note" maxlength="300" placeholder="说明（可选），例如：学校 12 月账单" aria-label="发票说明" />
-        <label class="si-file"><mat-icon>upload_file</mat-icon>上传发票（PDF、图片、Word、Excel，最多 15MB）
+        <label class="si-file"><mat-icon>upload_file</mat-icon>{{ busy ? '正在上传…' : '上传发票' }}
           <input type="file" [accept]="accept" [disabled]="busy" />
         </label>
-        <small class="file-drop-hint">也可以把发票拖到本栏，或点本栏后按 Ctrl/⌘+V 粘贴</small>
+        <input [(ngModel)]="note" maxlength="300" placeholder="说明（可不填），例如：12 月账单" aria-label="发票说明" />
+        <small class="file-drop-hint">PDF 或图片（Word、Excel 也行），最多 15MB。可以直接把文件拖到这一栏，或复制图片后把鼠标放在这一栏按 Ctrl/⌘+V 粘贴{{ embedded ? '；上传后会打开付款申请' : '' }}。</small>
       </div>
       <p class="si-error" *ngIf="error" role="alert">{{ error }}</p>
     </section>
@@ -51,6 +52,10 @@ interface SchoolInvoiceFileDTO {
     .si h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 16px; }
     .si h3 mat-icon { color: #9a5b00; }
     .si h3 small { color: #697782; font-size: 12px; font-weight: 600; }
+    .si.embedded { margin: 0; padding: 10px 12px; border: 1.5px dashed #d9b98a; border-radius: 10px; }
+    .si.embedded h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 14px; color: #5b3b00; }
+    .si.embedded h4 mat-icon { color: #9a5b00; }
+    .si.embedded h4 small { color: #697782; font-size: 12px; font-weight: 600; }
     .si mat-icon { width: 18px; height: 18px; font-size: 18px; }
     .si button, .si-file { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px solid #d8e0e4; border-radius: 8px; background: #fff; color: #344b43; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
     .si button:disabled { opacity: .5; cursor: default; }
@@ -73,6 +78,10 @@ export class SchoolInvoicePanelComponent implements OnChanges {
   private readonly ask = inject(AdminAskService);
 
   @Input({ required: true }) applicationId!: string;
+  /** Inside 付学校款 as its first step (user request 2026-12-03: one job, one place). */
+  @Input() embedded = false;
+  /** After a file is uploaded, so 付学校款 can open the payment request at once. */
+  @Output() uploaded = new EventEmitter<void>();
 
   readonly accept = LIBRARY_ACCEPT;
   readonly maxBytes = 15 * 1024 * 1024;
@@ -114,6 +123,7 @@ export class SchoolInvoicePanelComponent implements OnChanges {
         this.busy = false;
         this.note = '';
         this.files = [created, ...this.files];
+        this.uploaded.emit();
       },
       error: error => {
         this.busy = false;

@@ -55,7 +55,6 @@ export const FOLLOW_UP_KINDS: ReadonlyArray<{ kind: OrderReminderKind; label: st
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 const CLOSED_STATUSES = ['已取消', '保留', '已完成'];
 const VISA_DONE = ['已获签', '无需办理'];
-const VISA_WAITING = ['已递交', '审理中'];
 const VISA_LEAD_DAYS = 90;
 
 const DAY = 86_400_000;
@@ -112,10 +111,6 @@ function weekMonday(day: Date): Date {
   return addDays(day, -((day.getDay() + 6) % 7));
 }
 
-function schoolLabel(name: string | undefined): string {
-  return (name ?? '').replace(/^(菲律宾|爱尔兰|英国|新加坡|马来西亚)(宿务|碧瑶|克拉克|怡朗|薄荷岛|都柏林|伦敦)?/, '').replace(/语言学校$/, '') || (name ?? '学校');
-}
-
 function moneyText(amount: number, code: string): string {
   return `${amount.toLocaleString('zh-CN', { maximumFractionDigits: 2 })} ${studentCurrencyName(code)}`;
 }
@@ -129,7 +124,6 @@ export function followUpsFor(application: StudentApplicationDTO, today: Date): F
   const start = application.startDate ? parseDay(application.startDate) : null;
   const daysLeft = start ? daysBetween(day, start) : null;
   const name = application.studentFirstName || application.studentName || '同学';
-  const school = schoolLabel(application.schoolName);
   const country = orderCountry(application);
   const fees = application.feeSummaries ?? [];
   const owing = fees.filter((summary) => summary.remaining > 0);
@@ -154,7 +148,7 @@ export function followUpsFor(application: StudentApplicationDTO, today: Date): F
       if (!owing.length) return item('done', '已付清');
       const amount = owing.map((s) => moneyText(s.remaining, s.currencyCode)).join(' 和 ');
       if (arrived) {
-        return item('overdue', `已入学，还欠 ${amount}`, `${name}您好，这里是思达启航。您在 ${school} 的费用还有 ${amount} 未付，请尽快付清，付款后把截图发给我确认，谢谢！`);
+        return item('overdue', `已入学，还欠 ${amount}`, '');
       }
       const week = start ? reminderWeek(start, application.schoolName) : null;
       const soonest = owing.map((s) => s.nextDueDate?.slice(0, 10)).filter((value): value is string => !!value).sort()[0];
@@ -162,10 +156,8 @@ export function followUpsFor(application: StudentApplicationDTO, today: Date): F
       // A fee item due before the balance week (a deposit) sets its own deadline; otherwise the balance week's Friday does.
       const deadline = soonestDate && (!week || soonestDate < week.friday) ? soonestDate : week?.friday ?? null;
       const balanceFriday = !!week && !!deadline && deadline.getTime() === week.friday.getTime();
-      const message = deadline
-        ? `${name}您好，这里是思达启航。您报名的 ${school}${start ? `（${md(start)}到校）` : ''}还有 ${amount} 未付，请在 ${mdw(deadline)} 前付清。`
-          + (balanceFriday ? '逾期学校会取消学位，已付的定金不退。' : '') + '付款后请把截图发给我确认，谢谢！'
-        : '';
+      // No ready message for 收款 and 签证 (user decision 2026-12-03): consultants write these themselves.
+      const message = '';
       if (deadline && day > deadline) return item('overdue', `${md(deadline)} 已截止，还欠 ${amount}`, message);
       if (balanceFriday && day >= week!.monday) return item('due', `尾款提醒周，${mdw(week!.friday)} 截止 · ${amount}`, message);
       if (deadline && daysBetween(day, deadline) <= 7) return item('due', `${mdw(deadline)} 截止 · ${amount}`, message);
@@ -177,19 +169,17 @@ export function followUpsFor(application: StudentApplicationDTO, today: Date): F
       const visa = application.visaStatus || '未确认';
       if (VISA_DONE.includes(visa)) return item('done', visa);
       if (arrived) return item('none', '已入学');
+      if (application.order?.arrived) return item('none', '已到校');
       if (!start || daysLeft == null) return item('upcoming', '填了入学日期后自动提醒');
       if (daysLeft < 0) return item('none', '已过入学日期');
-      const waiting = VISA_WAITING.includes(visa);
-      const message = waiting
-        ? `${name}您好，这里是思达启航。您 ${md(start)} 到 ${school} 上课，${country}签证${visa}，出签后请第一时间把签证页发给我，我帮您核对信息，谢谢！`
-        : `${name}您好，这里是思达启航。您 ${md(start)} 到 ${school} 上课，还需要办好${country}签证。请尽快把签证需要的资料发给我，我帮您核对和办理；如果已经办好了，也请告诉我一声，谢谢！`;
+      const message = '';
       const hint = `还有 ${daysLeft} 天到校，签证${visa}`;
       if (daysLeft <= 14) return item('overdue', hint, message);
       if (daysLeft <= VISA_LEAD_DAYS) return item('due', hint, message);
       return item('upcoming', `${md(addDays(start, -VISA_LEAD_DAYS))} 起提醒（入学前 90 天）`);
     }
 
-    if (arrived || (daysLeft != null && daysLeft < 0)) return item('none', '已到校');
+    if (arrived || application.order?.arrived || (daysLeft != null && daysLeft < 0)) return item('none', '已到校');
     if (!start || daysLeft == null) return item('upcoming', '填了入学日期后自动提醒');
 
     if (kind === 'entry') {

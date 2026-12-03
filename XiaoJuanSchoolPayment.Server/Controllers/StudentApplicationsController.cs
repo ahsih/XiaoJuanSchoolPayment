@@ -1331,6 +1331,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       // An empty summary is written from the changes the student will see (user request 2026-12-03: no typing needed).
       var summary = TrimToNull(request.ChangeSummary) ?? StudentChangeList.Summary(ToDto(application, includeInternalNotes: true).PendingChanges.ToList());
       application.ChangeSummary = summary.Length <= 500 ? summary : summary[..500];
+      application.QuietPublish = request.NotifyStudent == false;
       application.ReviewStatus = PendingReviewStatus;
       application.SubmittedByUserId = await GetCurrentUserIdAsync();
       application.SubmittedByName = CurrentUserName();
@@ -1357,11 +1358,15 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       {
         var summary = TrimToNull(request?.ChangeSummary) ?? StudentChangeList.Summary(ToDto(application, includeInternalNotes: true).PendingChanges.ToList());
         application.ChangeSummary = summary.Length <= 500 ? summary : summary[..500];
+        if (request?.NotifyStudent == null) application.QuietPublish = false;
         application.SubmittedByUserId = await GetCurrentUserIdAsync();
         application.SubmittedByName = CurrentUserName();
         application.SubmittedAt = DateTime.UtcNow;
       }
 
+      if (request?.NotifyStudent is bool notify) application.QuietPublish = !notify;
+      var quiet = application.QuietPublish;
+      application.QuietPublish = false;
       var now = DateTime.UtcNow;
       var previousVersion = DeserializeSnapshot(application.PublishedSnapshotJson);
       application.PublishedByUserId = await GetCurrentUserIdAsync();
@@ -1381,7 +1386,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       }
 
       var publishedVersion = DeserializeSnapshot(application.PublishedSnapshotJson);
-      if (publishedVersion != null)
+      // The student is told what changed unless whoever submitted or published chose not to (user request 2026-12-03).
+      if (publishedVersion != null && !quiet)
       {
         _notifications.ApplicationPublished(previousVersion, publishedVersion, application.StudentUser);
       }
@@ -1992,6 +1998,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (includeInternalNotes && application.ReviewStatus != PublishedReviewStatus)
       {
         dto.PendingChanges = StudentChangeList.Describe(DeserializeSnapshot(application.PublishedSnapshotJson), dto);
+        dto.NotifyStudent = !application.QuietPublish;
       }
       return dto;
     }
@@ -2084,6 +2091,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       SimShipped = !string.IsNullOrWhiteSpace(application.SimTrackingNumber),
       EntryQrUploaded = !string.IsNullOrWhiteSpace(application.EntryQrPath),
       ArrivalAt = application.ArrivalAt,
+      Arrived = application.ArrivedAt != null,
     };
 
     private static IList<StudentPaymentDTO> ConfirmedPayments(StudentApplication application) =>

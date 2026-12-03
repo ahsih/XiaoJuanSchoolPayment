@@ -46,6 +46,8 @@ export interface StudentOrderFieldsDTO {
   simShipped?: boolean;
   entryQrUploaded?: boolean;
   arrivalAt?: string | null;
+  /** Read-only: someone confirmed the student is at school; travel reminders stop. */
+  arrived?: boolean;
 }
 
 /** 提醒学员 (user request 2026-12-03): 收款, 签证, 入境二维码, 手机卡. */

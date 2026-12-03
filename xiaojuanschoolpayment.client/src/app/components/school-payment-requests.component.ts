@@ -6,6 +6,7 @@ import { studentCurrencyName, studentMoney } from '../../interfaces/student-appl
 import { SchoolPayeeAccountDTO, SchoolPaymentRequestDTO, moneyTime, nowParts } from '../../interfaces/money.dto';
 import { MoneyService } from '../../services/money.service';
 import { AdminAskService } from './admin-ask.service';
+import { SchoolInvoicePanelComponent } from './school-invoice-panel.component';
 
 /**
  * 付学校申请 (user decision 2026-12-03). The order's 主顾问 (or 管理/the owner) submits a payment to the school from its agency invoice,
@@ -16,12 +17,13 @@ import { AdminAskService } from './admin-ask.service';
 @Component({
   selector: 'app-school-payment-requests',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule],
+  imports: [CommonModule, FormsModule, MatIconModule, SchoolInvoicePanelComponent],
   template: `
     <div class="rq" *ngIf="allowed">
+      <app-school-invoice-panel [applicationId]="applicationId" [embedded]="true" (uploaded)="onInvoiceUploaded()"></app-school-invoice-panel>
       <div class="rq-head">
         <strong><mat-icon>request_quote</mat-icon>付学校申请</strong>
-        <button type="button" class="rq-primary" *ngIf="!formOpen" (click)="openForm()"><mat-icon>add</mat-icon>按中介发票提交</button>
+        <button type="button" class="rq-primary" *ngIf="!formOpen" (click)="openForm()"><mat-icon>add</mat-icon>提交付款申请</button>
       </div>
       <ul class="rq-list" *ngIf="requests.length">
         <li *ngFor="let request of requests; trackBy: trackById" [class.paid]="request.status === 'Paid'" [class.returned]="request.status === 'Returned'">
@@ -45,13 +47,13 @@ import { AdminAskService } from './admin-ask.service';
           </div>
         </li>
       </ul>
-      <p class="rq-hint" *ngIf="!requests.length && !formOpen">还没有付学校申请。先在“中介发票”里上传学校的发票，再按发票提交。</p>
+      <p class="rq-hint" *ngIf="!requests.length && !formOpen">还没有付学校申请。上传学校发票后会直接打开申请，金额只在这里填一次，学校账单应付会自动合计。</p>
 
       <div class="rq-form" *ngIf="formOpen" (keydown.enter)="$event.preventDefault()">
         <label>款项
           <select [(ngModel)]="draft.stage"><option *ngFor="let stage of stages" [value]="stage">{{ stage }}</option></select>
         </label>
-        <label>金额<input type="number" min="0" [(ngModel)]="draft.amount" /></label>
+        <label>发票金额<input type="number" min="0" [(ngModel)]="draft.amount" id="rq-amount" /></label>
         <label>币种
           <select [(ngModel)]="draft.currencyCode"><option *ngFor="let code of currencies" [value]="code">{{ currencyName(code) }}</option></select>
         </label>
@@ -172,6 +174,8 @@ export class SchoolPaymentRequestsComponent implements OnChanges {
   @Input() canManageAccounts = false;
   /** Asks the 付学校款 form below to pay this request. */
   @Output() readonly pay = new EventEmitter<SchoolPaymentRequestDTO>();
+  /** A request was submitted, returned or withdrawn: the school bill follows the requests (user request 2026-12-03). */
+  @Output() readonly changed = new EventEmitter<void>();
 
   readonly stages = ['定金', '尾款', '全款', '违约金', '其他'];
   readonly currencies = ['USD', 'PHP', 'CNY', 'EUR', 'GBP', 'SGD', 'MYR'];
@@ -208,7 +212,16 @@ export class SchoolPaymentRequestsComponent implements OnChanges {
   openForm(): void {
     this.formOpen = true;
     this.draft = this.emptyDraft();
+    // The currency of this order's earlier requests, so a second invoice needs only its amount.
+    const last = this.requests.find((request) => request.status !== 'Returned');
+    if (last) this.draft.currencyCode = last.currencyCode;
     this.loadAccounts();
+  }
+
+  /** An invoice was just uploaded above: open the request with the cursor in the amount (user request 2026-12-03). */
+  onInvoiceUploaded(): void {
+    if (!this.formOpen) this.openForm();
+    setTimeout(() => (document.getElementById('rq-amount') as HTMLInputElement | null)?.focus(), 50);
   }
 
   openAccountForm(): void {
@@ -344,6 +357,7 @@ export class SchoolPaymentRequestsComponent implements OnChanges {
         this.busy = false;
         after?.();
         this.load();
+        this.changed.emit();
       },
       error: (error) => this.fail(error),
     });

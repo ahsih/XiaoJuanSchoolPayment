@@ -129,6 +129,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       _context.SchoolPaymentRequests.Add(row);
       new ChangeLog(_context, User).Field(LogSchoolRequest, row.Id.ToString(), order.Id, "提交付学校申请", null, RequestText(row));
       await _context.SaveChangesAsync(cancellationToken);
+      await SyncSchoolBillAsync(order, cancellationToken);
       return Ok(ToDto(row));
     }
 
@@ -151,6 +152,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       row.ReviewNote = reason;
       new ChangeLog(_context, User) { Reason = reason }.Field(LogSchoolRequest, row.Id.ToString(), applicationId, "付学校申请", $"待付款 · {RequestText(row)}", "退回修改");
       await _context.SaveChangesAsync(cancellationToken);
+      await SyncSchoolBillAsync(row.StudentApplication!, cancellationToken);
       return Ok(ToDto(row));
     }
 
@@ -167,7 +169,27 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       new ChangeLog(_context, User).Field(LogSchoolRequest, row.Id.ToString(), applicationId, "撤回付学校申请", RequestText(row), null);
       _context.SchoolPaymentRequests.Remove(row);
       await _context.SaveChangesAsync(cancellationToken);
+      await SyncSchoolBillAsync(row.StudentApplication!, cancellationToken);
       return NoContent();
+    }
+
+    /// <summary>
+    /// 学校账单应付 follows the school's invoices (user request 2026-12-03: the amount was typed twice): the sum of the order's
+    /// requests that were not returned, when they share one currency. With no such request, or mixed currencies, it is left as is.
+    /// </summary>
+    private async Task SyncSchoolBillAsync(StudentApplication order, CancellationToken cancellationToken)
+    {
+      var active = await _context.SchoolPaymentRequests.AsNoTracking()
+        .Where(x => x.StudentApplicationId == order.Id && x.Status != Returned).ToListAsync(cancellationToken);
+      if (active.Count == 0 || active.Select(x => x.CurrencyCode).Distinct().Count() != 1) return;
+      var amount = active.Sum(x => x.Amount);
+      var currency = active[0].CurrencyCode;
+      if (order.SchoolInvoiceAmount == amount && order.SchoolInvoiceCurrency == currency) return;
+      var before = order.SchoolInvoiceAmount == null ? null : ChangeLog.Money(order.SchoolInvoiceAmount.Value, order.SchoolInvoiceCurrency ?? "USD");
+      order.SchoolInvoiceAmount = amount;
+      order.SchoolInvoiceCurrency = currency;
+      new ChangeLog(_context, User).Field("StudentApplication", order.Id.ToString(), order.Id, "学校账单应付", before, ChangeLog.Money(amount, currency));
+      await _context.SaveChangesAsync(cancellationToken);
     }
 
     // ----- 退款申请 -----

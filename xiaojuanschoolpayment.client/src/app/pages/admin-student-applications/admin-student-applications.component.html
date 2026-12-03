@@ -866,6 +866,11 @@
             <li *ngFor="let line of selectedApplication.pendingChanges">{{ line }}</li>
             <li class="quiet" *ngIf="!selectedApplication.pendingChanges?.length">学生看到的内容没有变化（只改了内部信息）</li>
           </ul>
+          <label class="sync-notify" *ngIf="sync.kind === 'draft' || (sync.kind === 'pending' && canPublish); else notifyState">
+            <input type="checkbox" [checked]="notifyFor(selectedApplication)" (change)="notifyChoice[selectedApplication.id] = $any($event.target).checked" />
+            同步后把这些变化告诉学生（邮件和微信消息）<small>不勾：内容照样同步，只是不发提醒</small>
+          </label>
+          <ng-template #notifyState><small *ngIf="sync.kind === 'pending'">{{ notifyFor(selectedApplication) ? '同步后会提醒学生这些变化' : '同步后不提醒学生' }}</small></ng-template>
         </div>
         <div class="sync-actions" *ngIf="sync.kind !== 'synced'">
           <ng-container *ngIf="sync.kind === 'draft'">
@@ -884,13 +889,13 @@
       </section>
 
       <section id="order-section-follow-ups" class="follow-up-panel" *ngIf="followUps(selectedApplication) as items">
-        <h3><mat-icon>notifications_active</mat-icon>提醒学员<small>复制话术发到学员微信，办完点“标记”记下；改期后会重新提醒</small></h3>
+        <h3><mat-icon>notifications_active</mat-icon>提醒学员<small>办完点“标记”记下；改期后会重新提醒</small></h3>
         <div class="follow-up-list">
           <div class="follow-up-item" *ngFor="let item of items" [attr.data-status]="item.status">
             <mat-icon>{{ item.icon }}</mat-icon>
             <strong>{{ item.label }}<span class="follow-up-state">{{ followUpStateLabel(item) }}</span></strong>
             <small>{{ item.hint }}</small>
-            <div class="follow-up-actions" *ngIf="item.message || item.reminded">
+            <div class="follow-up-actions" *ngIf="item.message || item.actionable || item.reminded">
               <button type="button" *ngIf="item.message" [class.primary]="item.actionable" (click)="copyFollowUp(item)"><mat-icon>content_copy</mat-icon>复制提醒话术</button>
               <button type="button" *ngIf="item.actionable" [disabled]="!!followUpBusy" (click)="markFollowUp(selectedApplication, item, true)"><mat-icon>done</mat-icon>标记{{ item.done }}</button>
               <button type="button" *ngIf="item.reminded" [disabled]="!!followUpBusy" (click)="markFollowUp(selectedApplication, item, false)"><mat-icon>undo</mat-icon>撤销</button>
@@ -1051,7 +1056,6 @@
       <app-school-held-commissions-panel *ngIf="!isAssistant" [applicationId]="selectedApplication.id" [hasDirectPayments]="hasDirectPayments(selectedApplication)"
         [canConfirm]="moneyRights.schoolPayments" (changed)="loadApplications()"></app-school-held-commissions-panel>
 
-      <app-school-invoice-panel [applicationId]="selectedApplication.id"></app-school-invoice-panel>
 
       <app-student-library-panel id="order-section-school" [applicationId]="selectedApplication.id" (changed)="onLibraryChanged($event)"></app-student-library-panel>
       <app-student-service-panel id="order-section-service" [applicationId]="selectedApplication.id" [studentName]="selectedApplication.studentName" [schoolName]="selectedApplication.schoolName"

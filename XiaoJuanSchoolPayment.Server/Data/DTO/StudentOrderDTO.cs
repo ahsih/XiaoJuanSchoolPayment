@@ -58,6 +58,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public bool SimShipped { get; set; }
     public bool EntryQrUploaded { get; set; }
     public DateTime? ArrivalAt { get; set; }
+    /// <summary>Read-only: someone confirmed the student is at school (学生服务 or 我的待办), so travel reminders stop.</summary>
+    public bool Arrived { get; set; }
   }
 
   /// <summary>One 提醒学员 item a consultant marked as done: payment (收款), visa (签证), entry (入境二维码) or sim (手机卡).</summary>

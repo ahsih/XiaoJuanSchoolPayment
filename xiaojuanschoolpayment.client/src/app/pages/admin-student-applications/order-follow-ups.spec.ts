@@ -25,7 +25,7 @@ describe('order follow-ups (提醒学员)', () => {
       const visa = item(order({ startDate: '2027-02-20' }), 'visa');
       expect(visa.status).toBe('due');
       expect(visa.actionable).toBeTrue();
-      expect(visa.message).toContain('签证');
+      expect(visa.message).toBe('');
     });
 
     it('waits until 90 days before the start', () => {
@@ -152,6 +152,15 @@ describe('reminder board tiles', () => {
   it('says when the month is loading or failed', () => {
     expect(orderAlertTiles([], TODAY, undefined).find((tile) => tile.key === 'entered')!.hint).toBe('正在统计…');
     expect(orderAlertTiles([], TODAY, null).find((tile) => tile.key === 'registered')!.hint).toBe('统计读取失败');
+  });
+
+  it('stops the visa and travel reminders once someone confirmed the student is at school', () => {
+    const base = order({ startDate: '2026-12-06', arrivalAt: undefined } as Partial<StudentApplicationDTO>);
+    const atSchool = { ...base, order: { ...base.order, arrived: true } } as StudentApplicationDTO;
+    for (const kind of ['visa', 'entry', 'sim'] as OrderReminderKind[]) {
+      expect(item(atSchool, kind).status).withContext(kind).toBe('none');
+      expect(item(atSchool, kind).hint).withContext(kind).toBe('已到校');
+    }
   });
 
   it('uses the local month', () => {

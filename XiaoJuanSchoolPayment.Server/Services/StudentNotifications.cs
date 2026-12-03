@@ -65,7 +65,12 @@ namespace XiaoJuanSchoolPayment.Server.Services
     private readonly Channel<StudentEmail> _channel = Channel.CreateBounded<StudentEmail>(
       new BoundedChannelOptions(500) { FullMode = BoundedChannelFullMode.DropOldest });
 
-    public void Enqueue(StudentEmail email) => _channel.Writer.TryWrite(email);
+    /// <summary>Queues a student email; accounts made by WeChat sign-in have a placeholder address and are never mailed.</summary>
+    public void Enqueue(StudentEmail email)
+    {
+      if (WeChatBindCodes.IsPlaceholderEmail(email.To)) return;
+      _channel.Writer.TryWrite(email);
+    }
 
     public ChannelReader<StudentEmail> Reader => _channel.Reader;
   }

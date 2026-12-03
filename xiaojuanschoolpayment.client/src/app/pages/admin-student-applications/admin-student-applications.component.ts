@@ -53,7 +53,6 @@ import { StudentProfilePickerComponent } from '../../components/student-profile-
 import { SchoolPaymentsPanelComponent } from '../../components/school-payments-panel.component';
 import { StudentLibraryPanelComponent } from '../../components/student-library-panel.component';
 import { StudentServicePanelComponent } from '../../components/student-service-panel.component';
-import { SchoolInvoicePanelComponent } from '../../components/school-invoice-panel.component';
 import { SearchSelectComponent, SearchSelectOption } from '../../components/search-select.component';
 import { ApplicationLibraryDTO } from '../../../services/school-library.service';
 import { catchError, forkJoin, map, of } from 'rxjs';
@@ -104,7 +103,6 @@ import { FileDropDirective } from '../../components/file-drop.directive';
     SchoolPaymentsPanelComponent,
     StudentLibraryPanelComponent,
     StudentServicePanelComponent,
-    SchoolInvoicePanelComponent,
     SearchSelectComponent,
     FileDropDirective,
     StudentRefundsPanelComponent,
@@ -172,6 +170,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
   private readonly moneyApi = inject(MoneyService);
   reviewBusyId: string | null = null;
   reviewNotes: Record<string, string> = {};
+  /** The sync card's 通知学生 switch per order, until it is synced; starts from what the consultant chose at submit. */
+  notifyChoice: Record<string, boolean> = {};
   targetApplicationId: string | null = null;
   targetPaymentId: string | null = null;
   targetSubmissionId: string | null = null;
@@ -2632,6 +2632,11 @@ export class AdminStudentApplicationsComponent implements OnInit {
    * 同步给学生 (user request 2026-12-03): one button per role. The consultant submits, 管理 and the owner publish; both see the list of
    * what the student will see change (server StudentChangeList), so nobody types a change summary unless they want to add one.
    */
+  /** Whether this sync tells the student what changed (email and WeChat message); the content is synced either way. */
+  notifyFor(application: StudentApplicationDTO): boolean {
+    return this.notifyChoice[application.id] ?? application.notifyStudent ?? true;
+  }
+
   async syncToStudent(application: StudentApplicationDTO): Promise<void> {
     if (this.reviewBusyId) return;
     const changes = application.pendingChanges?.length ? application.pendingChanges : ['学生看到的内容没有变化（只改了内部信息）'];
@@ -2643,7 +2648,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
     const typed = (this.reviewNotes[application.id] ?? '').trim();
     const note = await this.ask.prompt({
       title: this.canPublish ? `同步“${application.studentName}”给学生？` : `提交“${application.studentName}”给管理审核？`,
-      message: this.canPublish ? '同步后学生账号和专属链接马上显示新内容，学生会收到变化提醒。这次学生会看到：' : '管理同步后学生才会看到。这次学生会看到：',
+      message: (this.canPublish ? '同步后学生账号和专属链接马上显示新内容' : '管理同步后学生才会看到')
+        + (this.notifyFor(application) ? '，并收到下面这些变化的提醒（邮件和微信消息）：' : '。这次不发变化提醒，学生打开时会看到：'),
       lines: changes,
       input: { label: '补充说明（可不填）', placeholder: '不填就用上面的变化作为说明', value: typed, required: false },
       okText: this.canPublish ? '同步给学生' : '提交审核',
@@ -2656,9 +2662,10 @@ export class AdminStudentApplicationsComponent implements OnInit {
   submitForReview(application: StudentApplicationDTO, note?: string): void {
     const summary = (note ?? this.reviewNotes[application.id] ?? '').trim();
     this.reviewBusyId = application.id;
-    this.applicationService.submitForReview(application.id, summary).subscribe({
+    this.applicationService.submitForReview(application.id, summary, this.notifyFor(application)).subscribe({
       next: () => {
         this.reviewNotes[application.id] = '';
+        delete this.notifyChoice[application.id];
         this.reviewBusyId = null;
         this.notify('已提交给管理审核，学生端暂时保持原内容');
         this.loadApplications();
@@ -2680,7 +2687,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
     }
     const ok = await this.ask.confirm({
       title: `审核通过并同步“${application.studentName}”？`,
-      message: `${this.ownNote(application) ? `${application.submittedByName || '顾问'}补充：${this.ownNote(application)}\n` : ''}同步后学生会看到：`,
+      message: `${this.ownNote(application) ? `${application.submittedByName || '顾问'}补充：${this.ownNote(application)}\n` : ''}`
+        + (this.notifyFor(application) ? '同步后学生会收到这些变化的提醒（邮件和微信消息）：' : '这次不发变化提醒，学生打开时会看到：'),
       lines: application.pendingChanges?.length ? application.pendingChanges : ['学生看到的内容没有变化（只改了内部信息）'],
       okText: '审核并同步',
     });
@@ -2690,9 +2698,10 @@ export class AdminStudentApplicationsComponent implements OnInit {
   private runPublish(application: StudentApplicationDTO, note?: string): void {
     const isDirectPublish = application.reviewStatus === 'Draft';
     this.reviewBusyId = application.id;
-    this.applicationService.publish(application.id, isDirectPublish ? (note ?? '').trim() : undefined).subscribe({
+    this.applicationService.publish(application.id, isDirectPublish ? (note ?? '').trim() : undefined, this.notifyFor(application)).subscribe({
       next: () => {
         this.reviewNotes[application.id] = '';
+        delete this.notifyChoice[application.id];
         this.reviewBusyId = null;
         this.notify(isDirectPublish ? '已同步给学生' : '审核通过，已同步给学生');
         this.loadApplications();

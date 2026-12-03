@@ -21,6 +21,10 @@ export interface StudentTodoTask {
   /** Days to the deadline (negative when overdue), null when there is none. */
   days: number | null;
   section: StudentTodoSection;
+  /** A one-click button beside the chip (user request 2026-12-03): 确认已到校, or the 小红书 one-month check. */
+  action?: 'arrived' | 'review';
+  /** The 小红书 link to open before the check. */
+  link?: string;
 }
 
 export interface StudentTodoRow {
@@ -102,6 +106,8 @@ export function studentTodoRows(input: {
     rowFor(item.applicationId, item.studentName, item.orderNumber).tasks.push({
       key: `service-${item.kind}-${item.text}`, label: item.kind, text: item.text,
       overdue: days != null && days < 0, days, section: 'service',
+      ...(item.action ? { action: item.action } : {}),
+      ...(item.link ? { link: item.link } : {}),
     });
   }
 

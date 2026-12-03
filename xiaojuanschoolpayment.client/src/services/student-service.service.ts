@@ -13,6 +13,8 @@ export interface StudentTravelDTO {
   simShippedAt?: string | null;
   arrivalFlight?: string | null;
   arrivalAt?: string | null;
+  /** Take-off time of the outbound flight (China time). */
+  departureAt?: string | null;
   hasReturnTicket: boolean;
   pickupNote?: string | null;
   arrived: boolean;
@@ -42,6 +44,16 @@ export interface StudentServiceDTO {
   followUps: StudentFollowUpDTO[];
   feedback: StudentFeedbackDTO[];
   schoolForm: string;
+  socialReview: StudentSocialReviewDTO;
+  weChat: StudentWeChatBindDTO;
+}
+/** 小红书 review after the course: posted link, checked a month later, 3 free one-to-one online lessons if still there. */
+export interface StudentSocialReviewDTO {
+  link?: string | null; postedAt?: string | null; checkDue?: string | null; checkedAt?: string | null; rewarded?: boolean | null; checkedBy?: string | null;
+}
+/** 微信一键登录: whether the order has an account and signs in with WeChat; code and qrImage only right after creating a code. */
+export interface StudentWeChatBindDTO {
+  accountLinked: boolean; weChatLogin: boolean; codeActive: boolean; codeExpiresAt?: string | null; code?: string | null; qrImage?: string | null;
 }
 export interface StudentLinkViewDTO {
   application?: StudentApplicationDTO | null;
@@ -60,6 +72,8 @@ export interface StudentArrivalDTO {
 }
 export interface StudentServiceTodoDTO {
   applicationId: string; orderNumber?: string; studentName: string; kind: string; text: string; due?: string | null;
+  /** One-click action on 我的待办: arrived (确认已到校) or review (open the 小红书 link, then 送课 or 链接没了). */
+  action?: 'arrived' | 'review' | null; link?: string | null;
 }
 export interface PassportOcrResultDTO {
   passportName?: string; passportNumber?: string; birthDate?: string; expiry?: string; gender?: string;
@@ -103,6 +117,18 @@ export class StudentServiceService {
   }
   markFollowUp(id: string, key: string): Observable<void> {
     return this.http.post<void>(`/student-applications/${id}/service/follow-ups/${key}`, {}, { headers: this.auth() });
+  }
+  markArrived(id: string): Observable<void> {
+    return this.http.post<void>(`/student-applications/${id}/service/arrived`, {}, { headers: this.auth() });
+  }
+  saveSocialReview(id: string, link: string): Observable<StudentSocialReviewDTO> {
+    return this.http.put<StudentSocialReviewDTO>(`/student-applications/${id}/service/social-review`, { link }, { headers: this.auth() });
+  }
+  checkSocialReview(id: string, rewarded: boolean): Observable<StudentSocialReviewDTO> {
+    return this.http.post<StudentSocialReviewDTO>(`/student-applications/${id}/service/social-review/check`, { rewarded }, { headers: this.auth() });
+  }
+  createWeChatCode(id: string): Observable<StudentWeChatBindDTO> {
+    return this.http.post<StudentWeChatBindDTO>(`/student-applications/${id}/service/wechat-code`, {}, { headers: this.auth() });
   }
   resolveFeedback(id: string, feedbackId: string, resolution: string): Observable<void> {
     return this.http.post<void>(`/student-applications/${id}/service/feedback/${feedbackId}/resolve`, { resolution }, { headers: this.auth() });

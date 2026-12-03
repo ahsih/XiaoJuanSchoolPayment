@@ -51,6 +51,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public IList<StudentSubmissionDTO> Submissions { get; set; } = new List<StudentSubmissionDTO>();
     /// <summary>Employees only, while not published: what the student will see change (StudentChangeList).</summary>
     public IList<string> PendingChanges { get; set; } = new List<string>();
+    /// <summary>Employees only: whether publishing this version tells the student what changed (StudentApplication.QuietPublish).</summary>
+    public bool NotifyStudent { get; set; } = true;
   }
 
   public class StudentFeeItemDTO
@@ -388,12 +390,16 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     /// <summary>Optional since 2026-12-03: an empty summary is filled from StudentChangeList.</summary>
     [MaxLength(500)]
     public string? ChangeSummary { get; set; }
+    /// <summary>False: publish without telling the student what changed. Null keeps telling them.</summary>
+    public bool? NotifyStudent { get; set; }
   }
 
   public class PublishStudentApplicationDTO
   {
     [MaxLength(500)]
     public string? ChangeSummary { get; set; }
+    /// <summary>Null keeps what the submitter chose.</summary>
+    public bool? NotifyStudent { get; set; }
   }
 
   public class ReturnStudentApplicationReviewDTO

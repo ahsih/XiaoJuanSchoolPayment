@@ -107,6 +107,41 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
     }
 
     /// <summary>
+    /// A 小程序码 image (getwxacodeunlimit) opening <paramref name="page"/> with <paramref name="scene"/> (at most 32 characters),
+    /// or null when WeChat is not configured or refuses (for example before the page is in a released version).
+    /// </summary>
+    public async Task<byte[]?> GetMiniProgramCodeAsync(string scene, string page, CancellationToken cancellationToken)
+    {
+      if (!Enabled || scene.Length > 32) return null;
+      try
+      {
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+          var token = await GetAccessTokenAsync(skipCache: attempt > 0, cancellationToken);
+          if (token == null) return null;
+          var client = _httpClientFactory.CreateClient("WeChat");
+          using var response = await client.PostAsJsonAsync($"wxa/getwxacodeunlimit?access_token={Uri.EscapeDataString(token)}", new
+          {
+            scene,
+            page,
+            check_path = false,
+            env_version = "release",
+            width = 430,
+          }, cancellationToken);
+          if (!response.IsSuccessStatusCode) return null;
+          var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+          // An image starts with PNG or JPEG bytes; an error is JSON ({"errcode":40001,...} asks for a fresh token).
+          if (bytes.Length > 4 && (bytes[0] == 0x89 || bytes[0] == 0xFF)) return bytes;
+          if (!System.Text.Encoding.UTF8.GetString(bytes).Contains("40001")) return null;
+        }
+      }
+      catch (HttpRequestException)
+      {
+      }
+      return null;
+    }
+
+    /// <summary>
     /// WeChat sometimes answers JSON with a text/plain content type, which the typed JSON readers reject,
     /// so the bytes are parsed directly.
     /// </summary>

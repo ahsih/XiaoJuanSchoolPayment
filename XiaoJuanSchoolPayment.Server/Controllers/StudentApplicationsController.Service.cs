@@ -28,11 +28,14 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     private static readonly HashSet<string> IdentityDocumentTypes = new(StringComparer.Ordinal) { "护照首页", "证件照", "签证材料", "签证文件" };
     private static readonly (string Key, string Label, int FromStart, bool FromEnd)[] FollowUpPlan =
     [
-      ("day2", "到校第 2 天问候", 1, false),
+      // day2 is due on the first Monday of the course (user request 2026-12-03); the key stays so earlier marks still count.
+      ("day2", "开学第一个周一：问候学生，问问第一天上课和住宿", 0, false),
       ("week2", "到校第 2 周回访", 14, false),
       ("renew", "结课前 2 周：问续课，发续课报价", -14, true),
-      ("after", "结课后：请学生评价，发推荐码", 1, true),
+      ("home", "结课前 2 天：确认回程航班和送机，祝一路平安", -2, true),
+      ("after", "结课后：请学生评价，邀请发小红书（发布满 1 个月送 3 节一对一线上课），发推荐码", 1, true),
     ];
+    private static readonly TimeSpan SocialReviewHold = TimeSpan.FromDays(30);
     private static readonly TimeSpan LinkGracePeriod = TimeSpan.FromDays(92);
 
     // ================= the student's own link (student account only, user decision 2026-12-02) =================
@@ -255,9 +258,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         BookingConfirmedBy = application.BookingConfirmedBy,
         BookingChanged = application.BookingConfirmedAt != null && view != null && application.BookingConfirmedText != BookingText(view),
         Travel = TravelDto(application, $"student-applications/{id}/service/entry-qr"),
-        FollowUps = FollowUps(application, DateTime.UtcNow.Date, includeAll: true),
+        FollowUps = FollowUps(application, DateTime.UtcNow.AddHours(8).Date, includeAll: true),
         Feedback = feedback.Select(FeedbackDto).ToList(),
         SchoolForm = SchoolFormText(application),
+        SocialReview = SocialReviewDto(application),
+        WeChat = WeChatBindDto(application),
       });
     }
 
@@ -372,6 +377,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       application.SimShippedAt = request.SimShippedAt?.Date ?? (application.SimTrackingNumber != null ? application.SimShippedAt ?? DateTime.UtcNow.Date : null);
       application.ArrivalFlight = Limit(TrimToNull(request.ArrivalFlight)?.ToUpperInvariant(), 30);
       application.ArrivalAt = request.ArrivalAt;
+      application.DepartureAt = request.DepartureAt;
       application.HasReturnTicket = request.HasReturnTicket;
       application.PickupNote = Limit(TrimToNull(request.PickupNote), 1000);
       application.ArrivedAt = request.Arrived ? application.ArrivedAt ?? DateTime.UtcNow : null;
@@ -413,12 +419,87 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var application = await BaseQuery().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
       if (application == null) return NotFound();
       if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
-      if (FollowUpPlan.All(x => x.Key != key)) return BadRequest("没有这个回访节点。");
+      if (FollowUpPlan.All(x => x.Key != key) && !IsBirthdayKey(key)) return BadRequest("没有这个回访节点。");
       var done = ReadFollowUps(application);
       done[key] = $"{DateTime.UtcNow.AddHours(8):yyyy-MM-dd} {CurrentUserName()}";
       application.FollowUpsJson = JsonSerializer.Serialize(done);
       await _context.SaveChangesAsync(cancellationToken);
       return NoContent();
+    }
+
+    /// <summary>确认已到校 in one click (from 我的待办 or the panel), without sending the whole travel form.</summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    [HttpPost("{id:guid}/service/arrived")]
+    public async Task<IActionResult> MarkArrived(Guid id, CancellationToken cancellationToken)
+    {
+      var application = await BaseQuery().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (application == null) return NotFound();
+      if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
+      application.ArrivedAt ??= DateTime.UtcNow;
+      await _context.SaveChangesAsync(cancellationToken);
+      return NoContent();
+    }
+
+    /// <summary>The student posted a 小红书 review: its link is kept and checked again a month later (user request 2026-12-03).</summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    [HttpPut("{id:guid}/service/social-review")]
+    public async Task<ActionResult<StudentSocialReviewDTO>> SaveSocialReview(Guid id, [FromBody] StudentSocialReviewRequestDTO request, CancellationToken cancellationToken)
+    {
+      var application = await BaseQuery().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (application == null) return NotFound();
+      if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
+      var link = ReviewLink(request.Link);
+      if (link == null) return BadRequest("请粘贴学生发的小红书链接（http 开头），或整段分享文字。");
+      if (application.SocialReviewLink != link)
+      {
+        application.SocialReviewLink = link;
+        application.SocialReviewPostedAt ??= DateTime.UtcNow.AddHours(8).Date;
+        application.SocialReviewCheckedAt = null;
+        application.SocialReviewRewarded = null;
+        application.SocialReviewCheckedBy = null;
+      }
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(SocialReviewDto(application));
+    }
+
+    /// <summary>A month after posting: the post is still there (3 lessons given) or it was taken down (no lessons).</summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    [HttpPost("{id:guid}/service/social-review/check")]
+    public async Task<ActionResult<StudentSocialReviewDTO>> CheckSocialReview(Guid id, [FromBody] StudentSocialReviewCheckDTO request, CancellationToken cancellationToken)
+    {
+      var application = await BaseQuery().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (application == null) return NotFound();
+      if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
+      if (application.SocialReviewPostedAt is not DateTime posted) return BadRequest("还没有登记小红书链接。");
+      if (request.Rewarded && posted.Add(SocialReviewHold) > DateTime.UtcNow.AddHours(8).Date) return BadRequest($"发布满 1 个月（{posted.Add(SocialReviewHold):MM-dd}）后再确认送课。");
+      application.SocialReviewCheckedAt = DateTime.UtcNow;
+      application.SocialReviewRewarded = request.Rewarded;
+      application.SocialReviewCheckedBy = CurrentUserName();
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(SocialReviewDto(application));
+    }
+
+    /// <summary>
+    /// A new one-time code for 微信一键登录 (user request 2026-12-03): the student scans the 小程序码 or types the code in the mini
+    /// program, taps once, and the order is bound to their WeChat. The old code stops working. Valid 30 days.
+    /// </summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    [HttpPost("{id:guid}/service/wechat-code")]
+    public async Task<ActionResult<StudentWeChatBindDTO>> CreateWeChatCode(Guid id, [FromServices] XiaoJuanSchoolPayment.Server.Services.WeChat.WeChatApiClient weChat, CancellationToken cancellationToken)
+    {
+      var application = await BaseQuery().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (application == null) return NotFound();
+      if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
+      if (application.Status == "已取消") return BadRequest("订单已取消。");
+      var code = WeChatBindCodes.Create();
+      application.WeChatBindCodeHash = WeChatBindCodes.Hash(code);
+      application.WeChatBindCodeExpiresAt = DateTime.UtcNow.Add(WeChatBindCodes.Lifetime);
+      await _context.SaveChangesAsync(cancellationToken);
+      var dto = WeChatBindDto(application);
+      dto.Code = code;
+      var image = await weChat.GetMiniProgramCodeAsync($"b={code}", WeChatBindCodes.LoginPage, cancellationToken);
+      if (image != null) dto.QrImage = "data:image/png;base64," + Convert.ToBase64String(image);
+      return Ok(dto);
     }
 
     [Authorize(Roles = "Admin,Manager,Staff")]
@@ -589,7 +670,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
             .ToListAsync(cancellationToken)
         : [];
       var result = new List<StudentServiceTodoDTO>();
-      void Add(StudentApplication a, string kind, string text, DateTime? due) => result.Add(new StudentServiceTodoDTO
+      void Add(StudentApplication a, string kind, string text, DateTime? due, string? action = null, string? link = null) => result.Add(new StudentServiceTodoDTO
       {
         ApplicationId = a.Id,
         OrderNumber = a.OrderNumber,
@@ -597,19 +678,32 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         Kind = kind,
         Text = text,
         Due = due,
+        Action = action,
+        Link = link,
       });
       foreach (var a in orders)
       {
         if (a.SchoolPending && a.LastUpdated.Date <= today.AddDays(-14)) Add(a, "学校待定", "定金已交、学校待定，两周没有更新，请跟进学生", a.HoldUntil);
         if (a.StartDate is not DateTime start) continue;
         var days = (start.Date - today).TotalDays;
+        // Once someone confirmed the student is at school, the travel reminders (手机卡, 入境二维码, 航班, 回程机票) are over.
+        if (a.ArrivedAt != null) days = -1;
         if (days is >= 0 and <= 7 && a.SimTrackingNumber == null) Add(a, "手机卡", "7 天内到校，还没有填手机卡快递单号", start);
         var arrival = (a.ArrivalAt ?? start).Date;
-        if ((arrival - today).TotalDays is >= 0 and <= 3 && a.EntryQrPath == null) Add(a, "入境二维码", "到达前 3 天内，请填好 eTravel 并上传入境二维码", arrival);
+        if (a.ArrivedAt == null && (arrival - today).TotalDays is >= 0 and <= 3 && a.EntryQrPath == null) Add(a, "入境二维码", "到达前 3 天内，请填好 eTravel 并上传入境二维码", arrival);
         if (days is >= 0 and <= 14 && a.ArrivalFlight == null) Add(a, "航班", "14 天内到校，还没有航班信息", start);
         if (days is >= 0 and <= 14 && a.ArrivalFlight != null && !a.HasReturnTicket) Add(a, "回程机票", "还没有确认回程或离境机票（菲律宾入境常被要求出示）", start);
-        if (days is <= -1 and >= -7 && a.ArrivedAt == null) Add(a, "到校确认", "开学已过，还没有确认学生安全到校", start);
-        foreach (var followUp in FollowUps(a, today, includeAll: false)) Add(a, "回访", followUp.Label, followUp.Due);
+        // From take-off until someone confirms the student is at school (user request 2026-12-03): today's flights, then 到校确认.
+        var travelDay = (a.DepartureAt ?? a.ArrivalAt)?.Date;
+        if (a.ArrivedAt == null && travelDay == today) Add(a, "今天出发", TravelLine(a), today, "arrived");
+        else if (a.ArrivedAt == null && travelDay < today && days >= -7) Add(a, "到校确认", $"{travelDay:M月d日}已出发，还没有确认安全到校", travelDay, "arrived");
+        else if (a.ArrivedAt == null && days is <= -1 and >= -7) Add(a, "到校确认", "开学已过，还没有确认学生安全到校", start, "arrived");
+        foreach (var followUp in FollowUps(a, today, includeAll: false))
+        {
+          if (followUp.Key.StartsWith("birthday-", StringComparison.Ordinal)) Add(a, "生日", followUp.Label, followUp.Due);
+          else if (followUp.Key == "review-check") Add(a, "小红书", followUp.Label, followUp.Due, "review", a.SocialReviewLink);
+          else Add(a, "回访", followUp.Label, followUp.Due);
+        }
         if (days >= 0 && a.StudentProfile?.PassportExpiry is DateTime expiry && expiry.Date < start.Date.AddYears(1))
         {
           Add(a, "护照有效期", expiry.Date < start.Date.AddMonths(6)
@@ -704,10 +798,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       SimShippedAt = a.SimShippedAt,
       ArrivalFlight = a.ArrivalFlight,
       ArrivalAt = a.ArrivalAt,
+      DepartureAt = a.DepartureAt,
       HasReturnTicket = a.HasReturnTicket,
       PickupNote = a.PickupNote,
       Arrived = a.ArrivedAt != null,
-      ArrivedAt = a.ArrivedAt,
+      ArrivedAt = Utc(a.ArrivedAt),
       EntryQrUrl = a.EntryQrPath == null ? null : qrUrl,
       EntryQrUploadedAt = a.EntryQrUploadedAt,
     };
@@ -730,7 +825,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       catch (JsonException) { return new(); }
     }
 
-    /// <summary>The follow-up calls of an order: all of them for the panel, or only those due and not done for 我的待办.</summary>
+    /// <summary>
+    /// The follow-up calls of an order: all of them for the panel, or only those due and not done for 我的待办. Besides the fixed
+    /// plan: the student's birthday from 7 days before (user request 2026-12-03, around the stay only) and the 小红书 review check a
+    /// month after posting.
+    /// </summary>
     private static List<StudentFollowUpDTO> FollowUps(StudentApplication a, DateTime today, bool includeAll)
     {
       var result = new List<StudentFollowUpDTO>();
@@ -740,13 +839,90 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       {
         DateTime? anchor = fromEnd ? a.EndDate : start;
         if (anchor is not DateTime baseDate) continue;
-        var due = baseDate.Date.AddDays(offset);
+        var due = key == "day2" ? FirstMonday(start.Date) : baseDate.Date.AddDays(offset);
         done.TryGetValue(key, out var doneText);
         var isDue = doneText == null && due <= today && due >= today.AddDays(-21);
         if (includeAll || isDue) result.Add(new StudentFollowUpDTO { Key = key, Label = label, Due = due, DoneText = doneText });
       }
+      if (a.Status != "已完成" && NextBirthday(a, today) is var (birthday, age))
+      {
+        var key = $"birthday-{birthday.Year}";
+        var due = birthday.AddDays(-7);
+        done.TryGetValue(key, out var doneText);
+        if (includeAll || (doneText == null && due <= today))
+        {
+          result.Add(new StudentFollowUpDTO { Key = key, Label = $"{birthday:M月d日}生日（满 {age} 岁）：提前准备祝福，看情况送小礼物", Due = due, DoneText = doneText });
+        }
+      }
+      if (a.SocialReviewPostedAt is DateTime posted)
+      {
+        var due = posted.Date.Add(SocialReviewHold);
+        var doneText = a.SocialReviewCheckedAt is DateTime checkedAt
+          ? $"{checkedAt.AddHours(8):yyyy-MM-dd} {a.SocialReviewCheckedBy} " + (a.SocialReviewRewarded == true ? "已送 3 节课" : "链接已删除，不送课")
+          : null;
+        if (includeAll || (doneText == null && due <= today))
+        {
+          result.Add(new StudentFollowUpDTO { Key = "review-check", Label = "小红书评价发布满 1 个月：打开链接确认还在，就送 3 节一对一线上课", Due = due, DoneText = doneText });
+        }
+      }
       return result;
     }
+
+    /// <summary>"PR337 20:10 起飞，23:40 到达" from whatever travel details there are.</summary>
+    private static string TravelLine(StudentApplication a)
+    {
+      var parts = new List<string>();
+      if (a.ArrivalFlight != null) parts.Add(a.ArrivalFlight);
+      if (a.DepartureAt is DateTime departure) parts.Add($"{departure:HH:mm} 起飞");
+      if (a.ArrivalAt is DateTime arrival) parts.Add($"{arrival:M月d日 HH:mm} 到达");
+      return parts.Count > 0 ? string.Join(" ", parts) : "今天出发";
+    }
+
+    /// <summary>The first Monday on or after the start date: the first day of classes.</summary>
+    private static DateTime FirstMonday(DateTime day) => day.AddDays(((int)DayOfWeek.Monday - (int)day.DayOfWeek + 7) % 7);
+
+    /// <summary>The student's next birthday from today, when it falls between 60 days before the start and the course end.</summary>
+    private static (DateTime Day, int Age)? NextBirthday(StudentApplication a, DateTime today)
+    {
+      if (a.StudentProfile?.BirthDate is not DateTime birth || a.StartDate is not DateTime start) return null;
+      static DateTime In(DateTime birth, int year) =>
+        birth.Month == 2 && birth.Day == 29 && !DateTime.IsLeapYear(year) ? new DateTime(year, 2, 28) : new DateTime(year, birth.Month, birth.Day);
+      var day = In(birth, today.Year);
+      if (day < today) day = In(birth, today.Year + 1);
+      if (day < start.Date.AddDays(-60) || (a.EndDate is DateTime end && day > end.Date)) return null;
+      return (day, day.Year - birth.Year);
+    }
+
+    private static bool IsBirthdayKey(string key) =>
+      key.Length == 13 && key.StartsWith("birthday-", StringComparison.Ordinal) && int.TryParse(key[9..], out var year) && year is > 2000 and < 2200;
+
+    /// <summary>The link out of whatever the student pasted (小红书 shares a sentence with the link inside).</summary>
+    private static string? ReviewLink(string? text)
+    {
+      var match = System.Text.RegularExpressions.Regex.Match(text ?? "", @"https?://[^\s，。、""'<>]+");
+      return match.Success ? Limit(match.Value, 500) : null;
+    }
+
+    private static StudentSocialReviewDTO SocialReviewDto(StudentApplication a) => new()
+    {
+      Link = a.SocialReviewLink,
+      PostedAt = a.SocialReviewPostedAt,
+      CheckDue = a.SocialReviewPostedAt?.Date.Add(SocialReviewHold),
+      CheckedAt = Utc(a.SocialReviewCheckedAt),
+      Rewarded = a.SocialReviewRewarded,
+      CheckedBy = a.SocialReviewCheckedBy,
+    };
+
+    private static StudentWeChatBindDTO WeChatBindDto(StudentApplication a) => new()
+    {
+      AccountLinked = a.StudentUserId != null,
+      WeChatLogin = a.StudentUser?.WeChatLoginOpenId != null,
+      CodeActive = a.WeChatBindCodeHash != null && a.WeChatBindCodeExpiresAt > DateTime.UtcNow,
+      CodeExpiresAt = a.WeChatBindCodeHash != null ? Utc(a.WeChatBindCodeExpiresAt) : null,
+    };
+
+    /// <summary>Times read back from MySQL lose their UTC kind; marked again so browsers in China show them in China time.</summary>
+    private static DateTime? Utc(DateTime? value) => value == null ? null : DateTime.SpecifyKind(value.Value, DateTimeKind.Utc);
 
     /// <summary>The order's details in English, in the order schools usually ask for them, for the consultant to copy to the school.</summary>
     private static string SchoolFormText(StudentApplication a)

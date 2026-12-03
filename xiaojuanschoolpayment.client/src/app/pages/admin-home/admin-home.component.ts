@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, forkJoin, of, switchMap } from 'rxjs';
+import { Observable, catchError, forkJoin, of, switchMap } from 'rxjs';
 import { StudentApplicationDTO, StudentPaymentDTO } from '../../../interfaces/student-application.dto';
 import { SchoolContentReviewDTO } from '../../../interfaces/school-content.dto';
 import { AuthService } from '../../../services/auth.service';
@@ -33,7 +33,8 @@ import { OrderMonthSummaryDTO } from '../../../interfaces/student-order.dto';
  * The employee backend's home page (user decision 2026-11-30): what this employee has to do today. 顾问 and 助理顾问 see their own
  * students only (the server filters them); 管理 and Admin also see everything waiting for their review or payment confirmation.
  */
-import { StudentServiceService, StudentServiceTodoDTO } from '../../../services/student-service.service';
+import { StudentServiceService, StudentServiceTodoDTO, serviceErrorText } from '../../../services/student-service.service';
+import { AdminAskService } from '../../components/admin-ask.service';
 /** Service to-dos the reminder board covers (快递手机卡, 本周入境二维码). */
 const BOARD_SERVICE_KINDS = ['手机卡', '入境二维码'];
 
@@ -55,6 +56,10 @@ export class AdminHomeComponent implements OnInit {
   private readonly schoolLibrary = inject(SchoolLibraryService);
   private readonly referrals = inject(ReferralService);
   private readonly service = inject(StudentServiceService);
+  private readonly ask = inject(AdminAskService);
+  /** The order whose 确认已到校 or 小红书 button is running. */
+  actionBusy: string | null = null;
+  actionError = '';
   /** Registration-service to-dos (user decisions 2026-12-02): SIM card, flight, entry QR, arrival, follow-ups, feedback, pending schools. */
   serviceTodo: StudentServiceTodoDTO[] = [];
   /** 今天要跟进的学生: every task above, one row per student (user request 2026-12-03). */
@@ -116,10 +121,7 @@ export class AdminHomeComponent implements OnInit {
     this.schoolLibrary.todo().subscribe({ next: (todo) => (this.libraryTodo = todo) });
     this.referrals.todo().subscribe({ next: (due) => (this.referralDue = due) });
     // 手机卡 and 入境二维码 are on the reminder board above (user rules 2026-12-03), so the 学生服务 list leaves them out.
-    this.service.todo().subscribe({
-      next: (items) => { this.serviceTodo = items.filter((item) => !BOARD_SERVICE_KINDS.includes(item.kind)); this.buildRows(); },
-      error: () => { this.serviceTodo = []; this.buildRows(); },
-    });
+    this.loadServiceTodo();
     this.finance.anomalies().subscribe({ next: (items) => (this.anomalyCount = items.filter((item) => item.type !== '待确认收款').length) });
     this.students.getMonthlySummary(localMonth(this.today)).subscribe({
       next: (summary) => { this.thisMonth = summary; this.buildTiles(); },
@@ -154,6 +156,38 @@ export class AdminHomeComponent implements OnInit {
       this.paymentReviews = result.paymentReviews;
       this.onlinePaymentReviews = result.onlinePaymentReviews;
       this.isLoading = false;
+    });
+  }
+
+  private loadServiceTodo(): void {
+    this.service.todo().subscribe({
+      next: (items) => { this.serviceTodo = items.filter((item) => !BOARD_SERVICE_KINDS.includes(item.kind)); this.buildRows(); },
+      error: () => { this.serviceTodo = []; this.buildRows(); },
+    });
+  }
+
+  /** 今天出发 / 到校确认 → one click when the student says they are at school; the chip then goes away. */
+  markArrived(row: StudentTodoRow): void {
+    this.runAction(row, this.service.markArrived(row.applicationId));
+  }
+
+  /** 小红书 one month after posting: still there → 3 online lessons; taken down → none. */
+  async checkReview(row: StudentTodoRow, rewarded: boolean): Promise<void> {
+    const ok = await this.ask.confirm(rewarded
+      ? { title: `${row.name}的小红书还在，送 3 节一对一线上课？`, message: '先打开链接看一眼还在再点。记下后提醒消失，记得安排课程。', okText: '已送课' }
+      : { title: `${row.name}的小红书链接没了，不送课？`, okText: '不送课', danger: true });
+    if (ok) this.runAction(row, this.service.checkSocialReview(row.applicationId, rewarded));
+  }
+
+  private runAction(row: StudentTodoRow, request: Observable<unknown>): void {
+    this.actionBusy = row.applicationId;
+    this.actionError = '';
+    request.subscribe({
+      next: () => { this.actionBusy = null; this.loadServiceTodo(); },
+      error: (error) => {
+        this.actionBusy = null;
+        this.actionError = `${row.name}：${serviceErrorText(error, '没有保存成功，请稍后再试。')}`;
+      },
     });
   }
 

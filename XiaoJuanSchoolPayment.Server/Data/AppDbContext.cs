@@ -84,6 +84,8 @@ namespace XiaoJuanSchoolPayment.Server.Data
         .HasForeignKey(x => x.DocumentId)
         .OnDelete(DeleteBehavior.Cascade);
       builder.Entity<SchoolInvoiceFile>().HasIndex(x => x.StudentApplicationId);
+      builder.Entity<SchoolUser>().HasIndex(x => x.WeChatLoginOpenId).IsUnique();
+      builder.Entity<StudentApplication>().HasIndex(x => x.WeChatBindCodeHash);
       builder.Entity<SchoolInvoiceFile>()
         .HasOne(x => x.StudentApplication)
         .WithMany()

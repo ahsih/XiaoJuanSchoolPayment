@@ -62,18 +62,19 @@ export class StudentApplicationService {
     return this.http.get<ChangeLogEntryDTO[]>(`${this.apiUrl}/${id}/change-log`, { headers: this.authHeaders() });
   }
 
-  submitForReview(id: string, changeSummary: string): Observable<StudentApplicationDTO> {
+  /** notifyStudent: whether the student gets the change list by email and WeChat after publishing (user request 2026-12-03). */
+  submitForReview(id: string, changeSummary: string, notifyStudent = true): Observable<StudentApplicationDTO> {
     return this.http.post<StudentApplicationDTO>(
       `${this.apiUrl}/${id}/submit-review`,
-      { changeSummary },
+      { changeSummary, notifyStudent },
       { headers: this.authHeaders() },
     );
   }
 
-  publish(id: string, changeSummary?: string): Observable<StudentApplicationDTO> {
+  publish(id: string, changeSummary?: string, notifyStudent?: boolean): Observable<StudentApplicationDTO> {
     return this.http.post<StudentApplicationDTO>(
       `${this.apiUrl}/${id}/publish`,
-      { changeSummary },
+      { changeSummary, notifyStudent },
       { headers: this.authHeaders() },
     );
   }

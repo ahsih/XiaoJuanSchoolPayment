@@ -52,4 +52,16 @@ describe('studentTodoRows', () => {
     expect(rows[0].tasks[0].text).toBe('11 天后开课，费用未付清');
     expect(rows[0].section).toBe('money');
   });
+
+  it('carries the one-click 到校 and 小红书 actions to the chip', () => {
+    const rows = studentTodoRows({
+      today, applications: [a], balance: [], followUps: [], departures: [],
+      service: [
+        { applicationId: 'a', studentName: '王小明', kind: '出发', text: '今天出发：PR337 20:10 起飞', due: '2026-12-03', action: 'arrived' },
+        { applicationId: 'a', studentName: '王小明', kind: '小红书', text: '发布满 1 个月', due: '2026-12-02', action: 'review', link: 'https://xhslink.com/a' },
+      ],
+    });
+    expect(rows[0].tasks.map((task) => task.action)).toEqual(['review', 'arrived']);
+    expect(rows[0].tasks[0].link).toBe('https://xhslink.com/a');
+  });
 });

@@ -201,6 +201,8 @@ export interface StudentApplicationDTO {
   publishedAt?: string;
   /** Employees only, while not published: what the student will see change when it is published (server StudentChangeList). */
   pendingChanges?: string[];
+  /** Employees only: whether publishing this version tells the student what changed. */
+  notifyStudent?: boolean;
   documents: StudentApplicationDocumentDTO[];
   payments: StudentPaymentDTO[];
   feeItems?: StudentFeeItemDTO[];

@@ -1,17 +1,21 @@
 import { CommonModule } from '@angular/common';
 import { Component, Input, OnChanges, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Observable } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
 import {
   PassportOcrResultDTO,
   StudentServiceDTO,
   StudentServiceService,
   StudentTravelDTO,
+  StudentWeChatBindDTO,
   serviceErrorText,
   studentLinkUrl,
 } from '../../services/student-service.service';
 import { CourierTracking, courierTracking } from './courier-tracking';
 import { AdminAskService } from './admin-ask.service';
+import { chinaToday } from '../../services/exchange-rate-rules';
+import { BRAND } from '../pages/about-sida/about/brand-facts';
 
 /**
  * 学生服务 of one order (user decisions 2026-12-02, docs/agents/student-portal.md): red-flag checks, the student's own link, booking
@@ -66,6 +70,23 @@ import { AdminAskService } from './admin-ask.service';
           <button type="button" (click)="copy(template('link'))">复制链接和话术</button>
         </div>
 
+        <h4>微信一键登录 <small>学生在小程序点“微信一键登录”，扫码或输入绑定码，就绑上这张订单，不用注册、不用密码</small></h4>
+        <p [class.ss-warn]="!v.weChat.weChatLogin">
+          {{ v.weChat.weChatLogin ? '学生已经用微信登录，资料会自动同步到小程序。' : v.weChat.accountLinked ? '学生有账号，但还没用微信登录过。' : '学生还没有账号。' }}
+          {{ v.weChat.codeActive ? '绑定码有效到 ' + (v.weChat.codeExpiresAt | date: 'yyyy-MM-dd') + '。' : '' }}
+        </p>
+        <div class="ss-row">
+          <button type="button" (click)="createWeChatCode()" [disabled]="busy">{{ v.weChat.codeActive ? '重新生成绑定码（旧码作废）' : '生成绑定码' }}</button>
+        </div>
+        <div class="ss-bind" *ngIf="bind">
+          <img *ngIf="bind.qrImage" [src]="bind.qrImage" alt="学生扫码绑定订单的小程序码" />
+          <div>
+            <p>绑定码 <b class="ss-code">{{ bind.code }}</b> <small>30 天内有效，只能用一次</small></p>
+            <p *ngIf="!bind.qrImage" class="ss-warn">小程序码没生成出来（微信接口没配好或暂时不通），学生在小程序里输入绑定码也一样。</p>
+            <button type="button" (click)="copy(bindText())">复制发给学生的话</button>
+          </div>
+        </div>
+
         <h4>报名确认</h4>
         <p [class.ss-warn]="!v.bookingConfirmedAt || v.bookingChanged">
           {{ v.bookingConfirmedAt ? (v.bookingConfirmedBy + ' 确认于 ' + (v.bookingConfirmedAt | date: 'yyyy-MM-dd HH:mm')) : '学生还没有确认报名内容。' }}
@@ -84,13 +105,15 @@ import { AdminAskService } from './admin-ask.service';
             <small *ngIf="tracking?.needsPhoneDigits">顺丰会要寄件人或收件人手机后 4 位</small>
           </label>
           <label>航班号<input [(ngModel)]="travel.arrivalFlight" maxlength="30" placeholder="如 PR337" /></label>
+          <label>起飞时间（北京时间）<input type="datetime-local" [(ngModel)]="departureLocal" /><small>当天会出现在“今日待办”</small></label>
           <label>到达时间（当地）<input type="datetime-local" [(ngModel)]="arrivalLocal" /></label>
           <label class="ss-check"><input type="checkbox" [(ngModel)]="travel.hasReturnTicket" />已有回程或离境机票</label>
-          <label class="ss-check"><input type="checkbox" [(ngModel)]="travel.arrived" />学生已安全到校</label>
           <label class="ss-wide">接机说明（学生能看到）<textarea rows="2" [(ngModel)]="travel.pickupNote" maxlength="1000"></textarea></label>
         </div>
         <div class="ss-row">
           <button type="button" (click)="saveTravel()" [disabled]="busy">保存出行信息</button>
+          <span class="ss-ok" *ngIf="v.travel.arrived; else arriveButton">已到校{{ v.travel.arrivedAt ? ' ' + (v.travel.arrivedAt | date: 'MM-dd HH:mm') : '' }}</span>
+          <ng-template #arriveButton><button type="button" class="ss-primary" (click)="markArrived()" [disabled]="busy">确认学生已到校</button></ng-template>
           <label class="ss-file">上传入境二维码（eTravel）<input type="file" accept="image/*,.pdf" (change)="uploadQr($event)" [disabled]="busy" /></label>
           <button type="button" *ngIf="v.travel.entryQrUrl" (click)="openQr()">查看二维码</button>
         </div>
@@ -101,10 +124,35 @@ import { AdminAskService } from './admin-ask.service';
             <li *ngFor="let item of v.followUps">
               <span>{{ item.due | date: 'MM-dd' }} {{ item.label }}</span>
               <small *ngIf="item.doneText; else doButton">已完成 {{ item.doneText }}</small>
-              <ng-template #doButton><button type="button" (click)="markFollowUp(item.key)" [disabled]="busy">完成</button></ng-template>
+              <ng-template #doButton>
+                <small *ngIf="item.key === 'review-check'; else plainDone">在下面“小红书评价”确认</small>
+                <ng-template #plainDone><button type="button" (click)="markFollowUp(item.key)" [disabled]="busy">完成</button></ng-template>
+              </ng-template>
             </li>
           </ul>
         </ng-container>
+
+        <h4>小红书评价 <small>结课后问学生愿不愿意发小红书评价；发布满 1 个月链接还在，送 3 节一对一线上课</small></h4>
+        <ng-container *ngIf="v.socialReview.link as link; else noReview">
+          <p>
+            <a [href]="link" target="_blank" rel="noopener noreferrer">打开学生的小红书</a>
+            · {{ v.socialReview.postedAt | date: 'yyyy-MM-dd' }} 登记
+            <ng-container *ngIf="v.socialReview.checkedAt; else waitCheck">
+              · <b [class.ss-ok]="v.socialReview.rewarded" [class.ss-bad]="!v.socialReview.rewarded">{{ v.socialReview.rewarded ? '已送 3 节课' : '链接已删除，不送课' }}</b>
+              <small>（{{ v.socialReview.checkedBy }} {{ v.socialReview.checkedAt | date: 'MM-dd' }}）</small>
+            </ng-container>
+            <ng-template #waitCheck> · {{ reviewDue(v) ? '已满 1 个月，请打开链接确认' : (v.socialReview.checkDue | date: 'MM-dd') + ' 满 1 个月' }}</ng-template>
+          </p>
+          <div class="ss-row" *ngIf="!v.socialReview.checkedAt">
+            <button type="button" class="ss-primary" *ngIf="reviewDue(v)" (click)="checkReview(true)" [disabled]="busy">链接还在，已送 3 节课</button>
+            <button type="button" (click)="checkReview(false)" [disabled]="busy">链接已删除，不送课</button>
+          </div>
+        </ng-container>
+        <ng-template #noReview><p class="ss-hint">学生发了以后，把分享链接（或整段分享文字）贴在这里，1 个月后“今日待办”会提醒检查。</p></ng-template>
+        <div class="ss-row">
+          <input class="ss-url" [(ngModel)]="reviewText" maxlength="1000" placeholder="粘贴小红书分享链接或分享文字" aria-label="小红书链接" />
+          <button type="button" (click)="saveReview()" [disabled]="busy || !reviewText.trim()">{{ v.socialReview.link ? '换成这个链接' : '登记链接' }}</button>
+        </div>
 
         <ng-container *ngIf="v.feedback.length">
           <h4>学生反馈</h4>
@@ -167,6 +215,14 @@ import { AdminAskService } from './admin-ask.service';
     .ss-ocr p { margin: 3px 0; }
     .ss-ocr b { margin-left: 6px; color: #067647; }
     .ss-ocr b.bad { color: #b42318; }
+    .ss-primary { border-color: #12805c !important; background: #12805c !important; color: #fff; font-weight: 600; }
+    .ss-ok { color: #067647; font-weight: 600; font-size: 13px; }
+    .ss-bad { color: #b42318; }
+    .ss-hint { color: #667085; font-size: 13px; margin: 4px 0; }
+    .ss-bind { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; background: #f6fef9; border: 1px solid #abefc6; border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+    .ss-bind img { width: 120px; height: 120px; }
+    .ss-bind p { margin: 3px 0; }
+    .ss-code { font-family: ui-monospace, Menlo, monospace; font-size: 20px; letter-spacing: 2px; color: #101828; }
     .ss-msg { background: #f2f4f7; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
   `],
 })
@@ -186,6 +242,10 @@ export class StudentServicePanelComponent implements OnChanges {
   ocr: PassportOcrResultDTO | null = null;
   travel: StudentTravelDTO = { hasReturnTicket: false, arrived: false };
   arrivalLocal = '';
+  departureLocal = '';
+  reviewText = '';
+  /** The code and 小程序码 right after creating them; the server keeps only a hash. */
+  bind: StudentWeChatBindDTO | null = null;
   accepted = new Set<string>();
   resolutions: Record<string, string> = {};
   linkUrl = '';
@@ -209,6 +269,8 @@ export class StudentServicePanelComponent implements OnChanges {
 
   ngOnChanges(): void {
     this.linkUrl = '';
+    this.bind = null;
+    this.reviewText = '';
     this.load();
   }
 
@@ -248,7 +310,11 @@ export class StudentServicePanelComponent implements OnChanges {
   }
 
   saveTravel(): void {
-    const travel: StudentTravelDTO = { ...this.travel, arrivalAt: this.arrivalLocal ? `${this.arrivalLocal}:00` : null };
+    const travel: StudentTravelDTO = {
+      ...this.travel,
+      arrivalAt: this.arrivalLocal ? `${this.arrivalLocal}:00` : null,
+      departureAt: this.departureLocal ? `${this.departureLocal}:00` : null,
+    };
     this.run(this.api.saveTravel(this.applicationId, travel), '出行信息已保存，学生链接里马上能看到');
   }
 
@@ -268,6 +334,42 @@ export class StudentServicePanelComponent implements OnChanges {
       },
       error: (error) => this.fail(error, '打不开二维码'),
     });
+  }
+
+  markArrived(): void {
+    this.run(this.api.markArrived(this.applicationId), '已确认到校，“今日待办”里的出发提醒会消失');
+  }
+
+  saveReview(): void {
+    this.run(this.api.saveSocialReview(this.applicationId, this.reviewText.trim()), '小红书链接已登记，1 个月后提醒检查');
+    this.reviewText = '';
+  }
+
+  async checkReview(rewarded: boolean): Promise<void> {
+    if (!rewarded && !(await this.ask.confirm({ title: '链接已删除，不送课？', okText: '不送课', danger: true }))) return;
+    this.run(this.api.checkSocialReview(this.applicationId, rewarded), rewarded ? '已记录送 3 节课' : '已记录：链接删除，不送课');
+  }
+
+  reviewDue(v: StudentServiceDTO): boolean {
+    const due = v.socialReview.checkDue;
+    return !!due && due.slice(0, 10) <= chinaToday();
+  }
+
+  createWeChatCode(): void {
+    this.busy = true;
+    this.api.createWeChatCode(this.applicationId).subscribe({
+      next: (bind) => { this.busy = false; this.bind = bind; this.message = '绑定码已生成，复制发给学生'; this.load(); },
+      error: (error) => this.fail(error, '生成绑定码失败'),
+    });
+  }
+
+  bindText(): string {
+    const code = this.bind?.code ?? '';
+    const open = this.bind?.qrImage
+      ? '用微信扫我发的小程序码，点“微信一键登录”就好'
+      : `在微信里搜索小程序“${BRAND.wechatMiniProgram}”，点“我的” → “学员登录” → “微信一键登录”，输入绑定码 ${code}`;
+    return `${this.studentName ? this.studentName + '你好，' : ''}${open}。登录后能看到你的报名、报价单和出行信息，不用另外注册，也不用记密码。`
+      + `${this.bind?.qrImage ? `（扫不了的话：搜索小程序“${BRAND.wechatMiniProgram}”→ 我的 → 学员登录，输入绑定码 ${code}）` : ''}绑定码 30 天内有效，只能用一次。`;
   }
 
   markFollowUp(key: string): void {
@@ -333,12 +435,13 @@ export class StudentServicePanelComponent implements OnChanges {
         this.accepted = new Set(view.checkedFlags);
         this.travel = { ...view.travel };
         this.arrivalLocal = view.travel.arrivalAt ? view.travel.arrivalAt.slice(0, 16) : '';
+        this.departureLocal = view.travel.departureAt ? view.travel.departureAt.slice(0, 16) : '';
       },
       error: (error) => this.fail(error, '读取学生服务失败'),
     });
   }
 
-  private run(request: ReturnType<StudentServiceService['markChecked']>, done: string): void {
+  private run(request: Observable<unknown>, done: string): void {
     this.busy = true;
     request.subscribe({
       next: () => { this.busy = false; this.message = done; this.load(); },

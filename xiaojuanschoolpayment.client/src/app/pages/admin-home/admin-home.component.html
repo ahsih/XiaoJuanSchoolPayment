@@ -71,7 +71,8 @@
 
   <section class="panel student-rows" *ngIf="studentRows.length">
     <h2><mat-icon>notifications_active</mat-icon>今天要跟进的学生<small>{{ studentRows.length }} 人</small></h2>
-    <p class="rule">一位学生一行，红色是已逾期。点学生打开“资料、付款与提醒”，复制话术发到学员微信，办完点“标记”。尾款：CIA 和菲律宾以外的学校开课前 4 周、其他菲律宾学校开课前 3 周的周一到周五每天提醒，周五截止。</p>
+    <p class="rule">一位学生一行，红色是已逾期。点学生打开“资料、付款与提醒”，办完点“标记”；学生到校、小红书核对可以直接在这里点。尾款：CIA 和菲律宾以外的学校开课前 4 周、其他菲律宾学校开课前 3 周的周一到周五每天提醒，周五截止。</p>
+    <p class="action-error" *ngIf="actionError" role="alert">{{ actionError }}</p>
     <ol class="student-todo">
       <li *ngFor="let row of visibleRows" [class.overdue]="row.overdueCount > 0">
         <a class="who" [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: row.applicationId, open: row.section }">
@@ -79,10 +80,20 @@
           <small>{{ row.orderNumber ? row.orderNumber + ' · ' : '' }}{{ row.school || '' }}{{ row.startDate ? ' · ' + row.startDate + ' 入学' : '' }}</small>
         </a>
         <div class="tasks">
-          <a *ngFor="let task of row.tasks" class="task" [class.overdue]="task.overdue" [title]="task.text"
-             [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: row.applicationId, open: task.section }">
-            <b>{{ task.label }}</b><span>{{ task.text }}</span>
-          </a>
+          <ng-container *ngFor="let task of row.tasks">
+            <a class="task" [class.overdue]="task.overdue" [title]="task.text"
+               [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: row.applicationId, open: task.section }">
+              <b>{{ task.label }}</b><span>{{ task.text }}</span>
+            </a>
+            <span class="task-actions" *ngIf="task.action">
+              <button type="button" class="go" *ngIf="task.action === 'arrived'" [disabled]="actionBusy === row.applicationId" (click)="markArrived(row)"><mat-icon>where_to_vote</mat-icon>确认已到校</button>
+              <ng-container *ngIf="task.action === 'review'">
+                <a *ngIf="task.link" [href]="task.link" target="_blank" rel="noopener noreferrer"><mat-icon>open_in_new</mat-icon>打开链接</a>
+                <button type="button" class="go" [disabled]="actionBusy === row.applicationId" (click)="checkReview(row, true)">还在，送 3 节课</button>
+                <button type="button" [disabled]="actionBusy === row.applicationId" (click)="checkReview(row, false)">链接没了</button>
+              </ng-container>
+            </span>
+          </ng-container>
         </div>
       </li>
     </ol>

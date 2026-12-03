@@ -228,6 +228,103 @@ namespace MyProject.Controllers
       return Ok(await CreateTokenAsync(user));
     }
 
+    /// <summary>
+    /// 微信一键登录 for students in the mini program (user request 2026-12-03). A WeChat that signed in before goes straight in. The
+    /// first time, the student brings the order's bind code (scanned 小程序码 or typed): the order is bound to this WeChat, to the
+    /// order's existing account or a new one, so nobody registers, types an email or tells us an account. The code then stops working.
+    /// </summary>
+    [AllowAnonymous]
+    [EnableRateLimiting(AbuseRateLimits.AuthPolicy)]
+    [HttpPost("wechat-login")]
+    public async Task<IActionResult> WeChatLogin(
+      [FromBody] WeChatLoginRequestDTO request,
+      [FromServices] XiaoJuanSchoolPayment.Server.Services.WeChat.WeChatApiClient weChat,
+      CancellationToken cancellationToken)
+    {
+      if (!weChat.Enabled) return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "微信登录暂未开通，请用账号密码登录。" });
+      var openId = await weChat.GetOpenIdAsync(request.Code.Trim(), cancellationToken);
+      if (openId == null) return BadRequest(new { message = "微信登录已过期，请再点一次。" });
+      var user = await _userManager.Users.FirstOrDefaultAsync(x => x.WeChatLoginOpenId == openId, cancellationToken);
+
+      var bindCode = WeChatBindCodes.Normalize(request.BindCode);
+      if (bindCode.Length > 0)
+      {
+        var hash = WeChatBindCodes.Hash(bindCode);
+        var order = await _context.StudentApplications.Include(x => x.StudentUser)
+          .FirstOrDefaultAsync(x => x.WeChatBindCodeHash == hash, cancellationToken);
+        if (order == null || order.WeChatBindCodeExpiresAt <= DateTime.UtcNow || order.Status == "已取消")
+        {
+          return BadRequest(new { message = "绑定码不对或已过期，请让顾问重新发一个。" });
+        }
+
+        var owner = order.StudentUser;
+        if (owner == null && !string.IsNullOrWhiteSpace(order.StudentEmail))
+        {
+          // A student who registered with the order's email earlier keeps that account.
+          var byEmail = await _userManager.FindByEmailAsync(order.StudentEmail.Trim());
+          if (byEmail != null && await _userManager.IsInRoleAsync(byEmail, "Student")) owner = byEmail;
+        }
+        if (owner != null)
+        {
+          if (user != null && user.Id != owner.Id) return Conflict(new { message = "这个微信已经绑定了另一个学员账号，请联系顾问。" });
+          if (owner.WeChatLoginOpenId != null && owner.WeChatLoginOpenId != openId) return Conflict(new { message = "这个订单已经绑定了另一个微信，请联系顾问。" });
+          if (owner.WeChatLoginOpenId != openId)
+          {
+            owner.WeChatLoginOpenId = openId;
+            var updated = await _userManager.UpdateAsync(owner);
+            if (!updated.Succeeded) return StatusCode(StatusCodes.Status500InternalServerError, new { message = "绑定失败，请稍后再试。" });
+          }
+          user = owner;
+        }
+        else if (user == null)
+        {
+          user = await CreateWeChatStudentAsync(order, openId);
+          if (user == null) return StatusCode(StatusCodes.Status500InternalServerError, new { message = "绑定失败，请稍后再试。" });
+        }
+
+        order.StudentUserId = user.Id;
+        order.WeChatBindCodeHash = null;
+        order.WeChatBindCodeExpiresAt = null;
+        await _context.SaveChangesAsync(cancellationToken);
+      }
+
+      if (user == null)
+      {
+        return NotFound(new { message = "第一次用微信登录，请扫顾问发的小程序码，或输入顾问给的 6 位绑定码。", needCode = true });
+      }
+      if (user.DeactivatedAt != null) return Unauthorized(new { message = "该账号已停用，请联系顾问。" });
+      return Ok(await CreateTokenAsync(user));
+    }
+
+    /// <summary>A Student account for a WeChat sign-in: the order's email when no account has it, otherwise a placeholder never mailed.</summary>
+    private async Task<SchoolUser?> CreateWeChatStudentAsync(StudentApplication order, string openId)
+    {
+      var email = order.StudentEmail?.Trim();
+      if (string.IsNullOrEmpty(email) || await _userManager.FindByEmailAsync(email) != null)
+      {
+        email = $"wx-{Guid.NewGuid():N}"[..19] + "@" + WeChatBindCodes.PlaceholderEmailDomain;
+      }
+      var name = $"{order.StudentFirstName} {order.StudentLastName}".Trim();
+      var user = new SchoolUser
+      {
+        Email = email,
+        EmailConfirmed = false,
+        FirstName = string.IsNullOrEmpty(name) ? "学员" : name,
+        LastName = string.Empty,
+        UserName = "wx" + Guid.NewGuid().ToString("N")[..20],
+        WeChatLoginOpenId = openId,
+      };
+      var created = await _userManager.CreateAsync(user);
+      if (!created.Succeeded) return null;
+      var role = await _userManager.AddToRoleAsync(user, "Student");
+      if (!role.Succeeded)
+      {
+        await _userManager.DeleteAsync(user);
+        return null;
+      }
+      return user;
+    }
+
     [AllowAnonymous]
     [EnableRateLimiting(AbuseRateLimits.AuthPolicy)]
     [HttpPost("forgot-password")]

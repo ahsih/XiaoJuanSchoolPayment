@@ -2168,6 +2168,10 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("varchar(256)");
 
+                    b.Property<string>("WeChatLoginOpenId")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<string>("WeChatOpenId")
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)");
@@ -2182,6 +2186,9 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                         .HasDatabaseName("UserNameIndex");
 
                     b.HasIndex("PhoneNumber")
+                        .IsUnique();
+
+                    b.HasIndex("WeChatLoginOpenId")
                         .IsUnique();
 
                     b.ToTable("AspNetUsers", (string)null);
@@ -2324,6 +2331,9 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("DepartureAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<DateTime?>("EndDate")
                         .HasColumnType("datetime(6)");
 
@@ -2388,6 +2398,9 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
 
                     b.Property<string>("PublishedSnapshotJson")
                         .HasColumnType("longtext");
+
+                    b.Property<bool>("QuietPublish")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<decimal?>("QuoteAmount")
                         .HasColumnType("decimal(18,2)");
@@ -2464,6 +2477,23 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("varchar(60)");
 
+                    b.Property<DateTime?>("SocialReviewCheckedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("SocialReviewCheckedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("SocialReviewLink")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("SocialReviewPostedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool?>("SocialReviewRewarded")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<DateTime?>("StartDate")
                         .HasColumnType("datetime(6)");
 
@@ -2518,6 +2548,13 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("varchar(30)");
 
+                    b.Property<DateTime?>("WeChatBindCodeExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("WeChatBindCodeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AssistantUserId");
@@ -2534,6 +2571,8 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.HasIndex("StudentProfileId");
 
                     b.HasIndex("StudentUserId");
+
+                    b.HasIndex("WeChatBindCodeHash");
 
                     b.ToTable("StudentApplications");
                 });

@@ -20,6 +20,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     [MaxLength(30)]
     public string? ArrivalFlight { get; set; }
     public DateTime? ArrivalAt { get; set; }
+    /// <summary>Take-off time of the outbound flight (China time).</summary>
+    public DateTime? DepartureAt { get; set; }
     public bool HasReturnTicket { get; set; }
     [MaxLength(1000)]
     public string? PickupNote { get; set; }
@@ -107,6 +109,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public List<StudentFollowUpDTO> FollowUps { get; set; } = [];
     public List<StudentFeedbackDTO> Feedback { get; set; } = [];
     public required string SchoolForm { get; set; }
+    public StudentSocialReviewDTO SocialReview { get; set; } = new();
+    public StudentWeChatBindDTO WeChat { get; set; } = new();
   }
 
   public class StudentLinkViewDTO
@@ -150,6 +154,10 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public required string Kind { get; set; }
     public required string Text { get; set; }
     public DateTime? Due { get; set; }
+    /// <summary>A one-click action 我的待办 offers on the row: arrived (确认已到校) or review (open the 小红书 link, then 送课 or 链接没了).</summary>
+    public string? Action { get; set; }
+    /// <summary>The 小红书 link for the review action.</summary>
+    public string? Link { get; set; }
   }
 
   public class ReferralAgentDTO
@@ -188,5 +196,52 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     /// <summary>Empty student-record fields filled from the passport.</summary>
     public List<string> Filled { get; set; } = [];
     public List<string> Differences { get; set; } = [];
+  }
+
+  /// <summary>小红书 review of the order (user request 2026-12-03).</summary>
+  public class StudentSocialReviewDTO
+  {
+    public string? Link { get; set; }
+    public DateTime? PostedAt { get; set; }
+    /// <summary>When the link should be checked again: a month after posting.</summary>
+    public DateTime? CheckDue { get; set; }
+    public DateTime? CheckedAt { get; set; }
+    public bool? Rewarded { get; set; }
+    public string? CheckedBy { get; set; }
+  }
+
+  public class StudentSocialReviewRequestDTO
+  {
+    [Required, MaxLength(500)]
+    public required string Link { get; set; }
+  }
+
+  public class StudentSocialReviewCheckDTO
+  {
+    /// <summary>True: the post is still there and the 3 lessons were given; false: the post was taken down.</summary>
+    public bool Rewarded { get; set; }
+  }
+
+  /// <summary>The order's WeChat sign-in (微信一键登录) state for the 学生服务 panel.</summary>
+  public class StudentWeChatBindDTO
+  {
+    /// <summary>The order already has a student account.</summary>
+    public bool AccountLinked { get; set; }
+    /// <summary>That account signs in with WeChat.</summary>
+    public bool WeChatLogin { get; set; }
+    public bool CodeActive { get; set; }
+    public DateTime? CodeExpiresAt { get; set; }
+    /// <summary>Only right after creating it: the code to send the student.</summary>
+    public string? Code { get; set; }
+    /// <summary>Only right after creating it, when WeChat is configured: the 小程序码 as a data: URL.</summary>
+    public string? QrImage { get; set; }
+  }
+
+  public class WeChatLoginRequestDTO
+  {
+    [Required, MaxLength(200)]
+    public required string Code { get; set; }
+    [MaxLength(20)]
+    public string? BindCode { get; set; }
   }
 }
