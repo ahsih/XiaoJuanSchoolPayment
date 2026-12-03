@@ -59,6 +59,20 @@ a second bed, the promo films, photos with brand logos, panoramas, the welcome k
 router shots with Wi-Fi labels. The Cebu list card uses `assets/cwa/campus/building.jpg`. No peer-agency or
 hotlinked images remain.
 
+More video sources found 2026-12-03 (not used yet; downloading needs the user's OK):
+
+- The school's official YouTube channel `@cwaschool`. "Curious World Academy Campus Tour" (2:38, about 2026-07) shows
+  the lobby, arrival, all four room types, cafeteria, rooftop graduation, pool, classrooms and clinic, and ends on the
+  logo. A router label with the Wi-Fi name and password must be mosaicked, and the "200 school capacity" graphic
+  should be cut (rule 6). It has English subtitles only, and YouTube cannot be downloaded on this Mac (no
+  downloader), so ask the school or the user for the file. Not usable: "Korean Partners Visit", "x Superkid" (a
+  Taiwanese agency), the school-corporation interviews, the 2024 promo films (mostly sightseeing) and every
+  peer-agency review on YouTube.
+- The school's Drive folder 视频指南 holds the same short vertical series as its YouTube Shorts in Chinese
+  (`1cn`–`6cn`, `8cn`–`10cn`; English and Russian versions too): arrival, campus, daily timetable, placement test,
+  one-to-one class, weekend activities, certificate ceremony. These are the better source (Chinese, downloadable);
+  check each frame by frame before use.
+
 ## Holiday table
 
 2027 weekday holidays from the school's 2027 calendar (list page plus month grid). User decision 2026-12-03: a day the
