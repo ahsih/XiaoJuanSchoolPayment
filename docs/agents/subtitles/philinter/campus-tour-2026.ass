@@ -1,0 +1,23 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,44,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:02.79,Default,,0,0,18,,在Philinter，学习、
+Dialogue: 0,0:00:02.79,0:00:07.00,Default,,0,0,17,,生活和学生活动汇聚在同一个校园
+Dialogue: 0,0:00:07.00,0:00:13.80,Default,,0,0,0,,带你快速看看支持英语学习的三栋主要建筑
+Dialogue: 0,0:00:13.80,0:00:20.00,Default,,0,0,0,,校园中心是教学楼，学生学习和生活的中心
+Dialogue: 0,0:00:20.00,0:00:29.90,Default,,0,0,8,,现代化的教室和专用学习空间，\N适合日常课程、活动和学业成长
+Dialogue: 0,0:00:30.00,0:00:36.70,Default,,0,0,0,,接下来是宿舍楼，你在这里的家，就在校园内
+Dialogue: 0,0:00:36.70,0:00:44.90,Default,,0,0,0,,学生可以在忙碌的一天后休息、恢复和放松
+Dialogue: 0,0:00:44.90,0:00:52.90,Default,,0,0,0,,还有CBT大楼和校内咖啡厅
+Dialogue: 0,0:00:52.90,0:00:59.90,Default,,0,0,0,,和洗衣店，为学生提供便利服务
+Dialogue: 0,0:00:59.90,0:01:09.60,Default,,0,0,0,,这里是学习、生活和成长的好地方，\N今天就来Philinter开启你的英语之旅

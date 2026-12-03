@@ -1,5 +1,7 @@
 import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { chinaToday, ExchangeRateService } from '../../../../services/exchange-rate.service';
@@ -9,6 +11,7 @@ import type { CiaContentConfig } from '../cia-school/cia-content-config';
 import { clonePhilinterContentConfig, createDefaultPhilinterContentConfig } from './philinter-content-config';
 import { PHILINTER_PAGE_PROFILE } from './philinter-page-profile';
 import { PhilinterSchoolPageComponent } from './philinter-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // Philinter on the shared Philippine school template: the 2026 and 2027 price lists, the 2026 low-season offer and
 // the 2026-10-19 local-fee sheet from Philinter's 2026-2027 Google Drive pack.
@@ -17,8 +20,12 @@ describe('Philinter page on the shared template', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

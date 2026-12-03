@@ -19,6 +19,8 @@ export interface SchoolContentEditorDTO<TContent> {
   pendingReview?: SchoolContentRevisionDTO<TContent>;
   published?: SchoolContentRevisionDTO<TContent>;
   history: SchoolContentRevisionSummaryDTO[];
+  /** 管理, the owner and 主顾问 publish and return; 助理顾问 only submit (user decision 2026-12-02). */
+  canPublish?: boolean;
 }
 
 export interface SchoolContentReviewDTO {

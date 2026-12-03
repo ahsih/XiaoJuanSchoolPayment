@@ -1,0 +1,44 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,44,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:07.00,Default,,0,0,84,,大家好，我叫 Miu，来自日本，今年 26 岁
+Dialogue: 0,0:00:07.00,0:00:16.70,Default,,0,0,0,,我的雅思是 7.5 分，六年前考的，\N现在在 English Fella 1 上斯巴达课程
+Dialogue: 0,0:00:16.70,0:00:22.00,Default,,0,0,0,,我上雅思课，最终目标是 8 分
+Dialogue: 0,0:00:22.00,0:00:38.00,Default,,0,0,0,,我考过托业等好几种英语考试，\N觉得雅思是最全面的
+Dialogue: 0,0:00:38.00,0:00:44.90,Default,,0,0,0,,雅思考听、说、读、写四项技能
+Dialogue: 0,0:00:44.90,0:00:54.90,Default,,0,0,0,,我想学更多词汇和更高水平的\N英语，所以开始备考雅思
+Dialogue: 0,0:00:59.90,0:01:06.50,Default,,0,0,0,,拿到 7.5 还想再考，是我个人的原因
+Dialogue: 0,0:01:06.50,0:01:16.90,Default,,0,0,0,,作为博主和教英语的人，我觉得\N自己的水平和大家的期待有点差距
+Dialogue: 0,0:01:16.90,0:01:26.50,Default,,0,0,0,,频道越做越大，大家会留言\N说喜欢我的发音、很佩服我
+Dialogue: 0,0:01:26.50,0:01:39.80,Default,,0,0,0,,但我自己对英语水平没那么\N有自信，所以想提升自己
+Dialogue: 0,0:01:39.80,0:01:49.80,Default,,0,0,0,,如果雅思考到 8 分，\N我在镜头前说话会更自信、更自在
+Dialogue: 0,0:01:49.80,0:02:02.30,Default,,0,0,0,,在这所学校练的四项技能里，\N写作对我来说最难
+Dialogue: 0,0:02:02.30,0:02:09.80,Default,,0,0,0,,我的模考写作分数不太好，要做的功课很多
+Dialogue: 0,0:02:09.80,0:02:32.40,Default,,0,0,0,,小作文我平时很少看图表类文章，\N所以先要理解图表，再学怎么写
+Dialogue: 0,0:02:32.40,0:02:49.70,Default,,0,0,0,,大作文我几乎没写过英文文章，\N老师从开头到结尾教我基本结构
+Dialogue: 0,0:02:49.70,0:02:59.70,Default,,0,0,0,,老师很有帮助，教我在规定时间内写完的方法
+Dialogue: 0,0:03:03.60,0:03:16.00,Default,,0,0,0,,模考里听力最低，所以先练听力，然后是阅读
+Dialogue: 0,0:03:16.00,0:03:29.70,Default,,0,0,0,,写作课只练小作文，\N我请老师在辅导课加练大作文
+Dialogue: 0,0:03:29.70,0:03:49.60,Default,,0,0,0,,这位老师三项技能都能教，\N讲单词特别厉害，总能把意思拆开讲清楚
+Dialogue: 0,0:03:49.60,0:03:59.60,Default,,0,0,0,,不用查词典我也几乎都能听懂，让我很佩服
+Dialogue: 0,0:03:59.60,0:04:09.60,Default,,0,0,0,,分数上口语进步最大，最后拿到 8 分
+Dialogue: 0,0:04:09.60,0:04:26.70,Default,,0,0,0,,但我觉得写作进步最多，因为花的\N功夫最多，理解了文章结构很有帮助
+Dialogue: 0,0:04:33.50,0:04:43.60,Default,,0,0,0,,学校每天都有单词考试，\N所以我先花 30 分钟准备
+Dialogue: 0,0:04:43.60,0:04:52.00,Default,,0,0,0,,一般每天有写作、阅读和口语三项作业
+Dialogue: 0,0:04:52.00,0:05:13.50,Default,,0,0,0,,自习时大家在图书馆安静学习，\N所以我主要做阅读和写作，每天要写两篇文章
+Dialogue: 0,0:05:19.50,0:05:31.20,Default,,0,0,0,,我想说：相信过程，不要怕犯错，\N我知道这句话你听过无数次
+Dialogue: 0,0:05:31.20,0:05:37.40,Default,,0,0,0,,但课上犯的错越多，学习的机会就越多
+Dialogue: 0,0:05:37.40,0:05:53.70,Default,,0,0,0,,我虽然是做英语内容的人，也犯了\N很多错，有时压力很大，但我相信过程
+Dialogue: 0,0:05:53.70,0:06:00.80,Default,,0,0,0,,与其担心犯错，不如专注于每天在做的事
+Dialogue: 0,0:06:00.80,0:06:06.30,Default,,0,0,0,,最后一天模考时，我清楚地看到了自己的进步
+Dialogue: 0,0:06:06.30,0:06:11.40,Default,,0,0,0,,所以相信你的过程和你在做的事，拜拜！

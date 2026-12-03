@@ -35,7 +35,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     {
       if (!await CanUseEitherEditor(schoolId, cancellationToken)) return Forbid();
       var content = await _schoolContentService.GetEditor(schoolId, cancellationToken);
-      return content == null ? NotFound() : Ok(content);
+      if (content == null) return NotFound();
+      content.CanPublish = await _permissions.CanReviewSchoolContentAsync(User, cancellationToken);
+      return Ok(content);
     }
 
     [Authorize(Roles = "Admin,Manager,Staff")]
@@ -138,13 +140,14 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       }
     }
 
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = "Admin,Manager,Staff")]
     [HttpPost("{schoolId:guid}/publish")]
     public async Task<IActionResult> Publish(
       Guid schoolId,
       [FromBody] PublishSchoolContentDTO? request,
       CancellationToken cancellationToken)
     {
+      if (!await _permissions.CanReviewSchoolContentAsync(User, cancellationToken)) return Forbid();
       try
       {
         var result = await _schoolContentService.Publish(
@@ -191,13 +194,14 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       }
     }
 
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = "Admin,Manager,Staff")]
     [HttpPost("{schoolId:guid}/return-to-draft")]
     public async Task<IActionResult> ReturnToDraft(
       Guid schoolId,
       [FromBody] string? reason,
       CancellationToken cancellationToken)
     {
+      if (!await _permissions.CanReviewSchoolContentAsync(User, cancellationToken)) return Forbid();
       var result = await _schoolContentService.ReturnToDraft(
         schoolId,
         reason,
@@ -207,13 +211,14 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return result == null ? NotFound("没有待审核版本。") : Ok(result);
     }
 
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = "Admin,Manager,Staff")]
     [HttpPost("{schoolId:guid}/restore/{revisionId:guid}")]
     public async Task<IActionResult> Restore(
       Guid schoolId,
       Guid revisionId,
       CancellationToken cancellationToken)
     {
+      if (!await _permissions.CanReviewSchoolContentAsync(User, cancellationToken)) return Forbid();
       var result = await _schoolContentService.RestoreToDraft(
         schoolId,
         revisionId,
@@ -223,10 +228,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return result == null ? NotFound() : Ok(result);
     }
 
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = "Admin,Manager,Staff")]
     [HttpGet("reviews")]
     public async Task<IActionResult> GetPendingReviews(CancellationToken cancellationToken) =>
-      Ok(await _schoolContentService.GetPendingReviews(cancellationToken));
+      await _permissions.CanReviewSchoolContentAsync(User, cancellationToken)
+        ? Ok(await _schoolContentService.GetPendingReviews(cancellationToken))
+        : Forbid();
 
     private string CurrentUserId() =>
       User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.Identity?.Name ?? "unknown";

@@ -1,0 +1,24 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,52,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:10.00,Default,,0,0,0,,大家好，我是Jensen，\N11岁，来自中国湖北武汉
+Dialogue: 0,0:00:10.00,0:00:20.00,Default,,0,0,0,,我学英语，是因为英语可以锻炼语言能力
+Dialogue: 0,0:00:20.00,0:00:25.60,Default,,0,0,0,,还可以和外国人交流，交到更多朋友
+Dialogue: 0,0:00:25.60,0:00:35.30,Default,,0,0,49,,我的目标是说好英语，\N环游世界，认识更多朋友
+Dialogue: 0,0:00:35.30,0:00:43.40,Default,,0,0,45,,我喜欢玩电子游戏、听英语视频、看英文电影
+Dialogue: 0,0:00:43.40,0:00:47.40,Default,,0,0,0,,比如《哈利·波特》
+Dialogue: 0,0:00:47.40,0:00:49.90,Default,,0,0,53,,也喜欢篮球、足球
+Dialogue: 0,0:00:49.90,0:00:53.50,Default,,0,0,53,,还有羽毛球和乒乓球
+Dialogue: 0,0:00:53.50,0:00:57.90,Default,,0,0,0,,平时喜欢听英语故事、读英语书
+Dialogue: 0,0:00:57.90,0:00:59.90,Default,,0,0,0,,也喜欢和朋友一起玩
+Dialogue: 0,0:00:59.90,0:01:03.00,Default,,0,0,80,,我还喜欢听音乐

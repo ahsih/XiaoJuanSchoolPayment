@@ -1,0 +1,33 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,42,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.10,0:00:05.38,Default,,0,0,0,,在菲律宾的高山上，有一座叫碧瑶的
+Dialogue: 0,0:00:05.38,0:00:10.00,Default,,0,0,0,,城市，气候凉爽，环境安静优美
+Dialogue: 0,0:00:10.00,0:00:14.60,Default,,0,0,0,,我在这里开始新的旅程
+Dialogue: 0,0:00:14.60,0:00:20.00,Default,,0,0,0,,我选 Sparta，是因为想要\N比普通英语课更多的东西
+Dialogue: 0,0:00:20.00,0:00:23.00,Default,,0,0,0,,我想要一个能挑战自己的地方
+Dialogue: 0,0:00:23.00,0:00:26.00,Default,,0,0,0,,{\fs20}在这里，每一天都有目标
+Dialogue: 0,0:00:26.00,0:00:33.90,Default,,0,0,0,,密集的课程、单词测试、定期模考，\N还有规律的作息，让我专注于目标
+Dialogue: 0,0:00:33.90,0:00:42.80,Default,,0,0,0,,在全英文政策下，英语不只在\N课堂上，而是在每一次对话里
+Dialogue: 0,0:00:42.80,0:00:48.30,Default,,0,0,0,,我犯错，从错误中学习，慢慢有了开口的自信
+Dialogue: 0,0:00:48.30,0:00:52.00,Default,,0,0,0,,但 Sparta 的生活不只有学习
+Dialogue: 0,0:00:52.00,0:00:57.10,Default,,0,0,0,,通过咖啡英语课、户外活动和周末出游
+Dialogue: 0,0:00:57.10,0:01:04.60,Default,,0,0,0,,我找到练英语的新方法，\N交到朋友，也感受到菲律宾的美
+Dialogue: 0,0:01:04.60,0:01:09.90,Default,,0,0,0,,每一点小进步背后，都有关心我的人
+Dialogue: 0,0:01:09.90,0:01:15.90,Default,,0,0,0,,指导我的老师、鼓励我的\N朋友，和支持我的集体
+Dialogue: 0,0:01:15.90,0:01:19.90,Default,,0,0,0,,有些日子很辛苦，有些日子难以忘怀
+Dialogue: 0,0:01:19.90,0:01:24.40,Default,,0,0,0,,每一段经历都让我离想成为的自己更近
+Dialogue: 0,0:01:24.40,0:01:29.90,Default,,0,0,0,,在我眼里，Sparta 不只是学英语的地方
+Dialogue: 0,0:01:29.90,0:01:38.80,Default,,0,0,0,,自律带来自信，友谊留下回忆，\N挑战变成成长的机会
+Dialogue: 0,0:01:38.80,0:01:44.80,Default,,0,0,0,,新的友谊、新的经历，还有无限的可能
+Dialogue: 0,0:01:44.80,0:01:50.60,Default,,0,0,0,,因为我相信，学一门新\N语言就像开始一段新的人生

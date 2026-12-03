@@ -6,7 +6,7 @@
       <p>先选择学校，再维护这所学校的课程、基准周期和报价说明。</p>
     </div>
     <div class="page-actions">
-      <a class="back-link" routerLink="/admin">
+      <a class="back-link" routerLink="/admin/schools">
         <mat-icon>arrow_back</mat-icon>
         返回学校列表
       </a>
@@ -59,7 +59,7 @@
 
   <ng-container *ngIf="selectedSchool; else selectSchoolState">
     <nav class="school-tabs" aria-label="学校内容分类">
-      <a routerLink="/admin">学校列表</a>
+      <a routerLink="/admin/schools">学校列表</a>
       <a class="active" [routerLink]="['/admin/school-lessons']" [queryParams]="{ schoolId: selectedSchoolId }">
         课程与价格
       </a>

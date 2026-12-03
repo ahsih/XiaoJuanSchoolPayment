@@ -11,6 +11,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule, MatOptionModule } from '@angular/material/core';
+import { MatPaginatorIntl } from '@angular/material/paginator';
+import { ZhPaginatorIntl } from './config/zh-paginator-intl';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { HomeComponent } from './pages/home/home.component';
@@ -101,6 +103,7 @@ import { SidaWhySectionComponent } from './components/sida-why-section.component
   ],
   providers: [
     { provide: HTTP_INTERCEPTORS, useClass: AuthSessionInterceptor, multi: true },
+    { provide: MatPaginatorIntl, useClass: ZhPaginatorIntl },
   ],
   bootstrap: [AppComponent],
 })

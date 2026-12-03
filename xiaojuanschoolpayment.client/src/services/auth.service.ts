@@ -100,6 +100,17 @@ export class AuthService {
     return (Array.isArray(value) ? value : [value]).map((role) => String(role));
   }
 
+  /** The signed-in account's display name (FirstName + LastName) from the stored session, or '' when there is none. */
+  public getDisplayName(): string {
+    if (typeof localStorage === 'undefined') return '';
+    try {
+      const user = JSON.parse(localStorage.getItem('user') ?? 'null');
+      return typeof user?.name === 'string' ? user.name : '';
+    } catch {
+      return '';
+    }
+  }
+
   /** The server rotates the security stamp on success and returns a replacement token for this session. */
   changePassword(currentPassword: string, newPassword: string): Observable<void> {
     const token = localStorage.getItem('token');

@@ -1,5 +1,7 @@
 import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { chinaToday, ExchangeRateService } from '../../../../services/exchange-rate.service';
@@ -9,13 +11,18 @@ import { IclSchoolComponent } from '../icl-school/icl-school.component';
 import { createDefaultIuIclContentConfig, isIuIclContentConfig } from './iu-icl-content-config';
 import type { IuIclSchoolPageComponent } from './iu-icl-school-page';
 import { IuSchoolComponent } from './iu-school.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // IU and ICL on the shared Philippine school template: the 2026 price lists and the joint 2026 low-season
 // package poster. The two campuses keep their own prices, rooms and courses.
 function createPage<T extends IuIclSchoolPageComponent>(create: () => T): T {
   TestBed.configureTestingModule({ providers: [
+    provideHttpClient(),
+    provideHttpClientTesting(),
     { provide: SchoolService, useValue: { getSchools: () => of([]) } },
     { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+    { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
     { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
     { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
     { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

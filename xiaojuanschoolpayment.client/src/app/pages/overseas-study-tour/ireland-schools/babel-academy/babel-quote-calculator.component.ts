@@ -4,6 +4,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ExchangeRateService, isUsableExchangeRates } from '../../../../../services/exchange-rate.service';
+import { AuthService } from '../../../../../services/auth.service';
+import { defaultQuoteConsultantName } from '../../../../../services/signed-in-consultant';
 import { QuoteImageCardData, QuoteImageDownloadButtonComponent } from '../../../../components/quote-image-download-button.component';
 import { SIDA_CALLABLE_CONSULTANTS } from '../../../../components/sida-consultants';
 import { UkQuoteSheetComponent } from '../../../../components/uk-quote/uk-quote-sheet.component';
@@ -64,7 +66,8 @@ export class BabelQuoteCalculatorComponent {
   readonly planTags = ['方案一', '方案二'];
 
   input: BabelQuoteInput = defaultBabelQuote(this.today, 'short');
-  consultantName = this.consultants[0].name;
+  // The signed-in employee's own consultant when in this list (owner decision 2026-12-02), else today's first.
+  consultantName = defaultQuoteConsultantName(this.consultants, inject(AuthService));
 
   private eurToCny: number | null = null;
   private rateDate = '';

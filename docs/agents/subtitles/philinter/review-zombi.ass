@@ -1,0 +1,18 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,44,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:03.90,0:00:10.00,Default,,0,0,27,,{\fs16}大家好，我叫 Tsumbra，大家叫我\NTsungbae，今年 16 岁，来自蒙古
+Dialogue: 0,0:00:10.00,0:00:16.00,Default,,0,0,0,,来之前我以为老师没那么友好、没那么好
+Dialogue: 0,0:00:16.00,0:00:25.20,Default,,0,0,0,,但第一节课的老师非常好、非常友好，\N学校环境也很干净，特别是游泳池
+Dialogue: 0,0:00:25.20,0:00:37.00,Default,,0,0,0,,来之前在网上看过照片，以为实际没\N那么干净，结果和照片一样，真的很干净
+Dialogue: 0,0:00:37.00,0:00:44.80,Default,,0,0,0,,教学质量比我家乡好很多，\N在学校里一直在学英语

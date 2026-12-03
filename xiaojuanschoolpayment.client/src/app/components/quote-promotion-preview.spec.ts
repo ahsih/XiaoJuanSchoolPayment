@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
@@ -8,14 +10,17 @@ import { SchoolContentService } from '../../services/school-content.service';
 import { SchoolService } from '../../services/school.service';
 import { CpilsSchoolPageComponent } from '../pages/philippines/cpils-school/cpils-school-page.component';
 import { QuoteImageDownloadButtonComponent } from './quote-image-download-button.component';
+import { SchoolQuoteAccessService } from '../../services/school-quote-access.service';
 
 // Capture the approved production styling without modifying the canvas output.
 describe('CPILS promotion color proposal', () => {
   it('renders a complete eight-week quote with amount-only promotion emphasis', async () => {
     TestBed.configureTestingModule({ providers: [
+      provideHttpClient(), provideHttpClientTesting(),
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => EMPTY } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
     ] });
@@ -53,7 +58,7 @@ describe('CPILS promotion color proposal', () => {
     const blob = await renderer['createQuoteImageBlob'](2);
     const bitmap = await createImageBitmap(blob);
     expect(bitmap.width).toBe(2064);
-    expect(bitmap.height).toBe(2 * (1764 + layout.paymentExtra + layout.localExtra + layout.notesExtra));
+    expect(bitmap.height).toBe(2 * (1764 + layout.paymentExtra + layout.localExtra + layout.notesExtra + layout.headerExtra));
     expect(seen.filter(item => item.x === 546 && item.color === '#f25518').length).toBe(3);
     expect(seen.filter(item => item.x === 136 && item.color === '#14233e').length).toBe(3);
     expect(seen.filter(item => item.x === 566).every(item => item.color === '#475569')).toBeTrue();

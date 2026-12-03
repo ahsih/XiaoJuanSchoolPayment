@@ -1,360 +1,368 @@
-// GITC College (Iloilo and Cebu campus pages) on the shared Philippine school quote and plan comparison. GITC's two
-// price lists (current, and from 15 February 2027), the score-guarantee rules, extra one-to-one classes and the local
-// fees are calculated here per student; the template's PhSchoolQuote and PhPlanComparison only add students up and lay
-// out the result. Keep this file free of Angular, DOM and storage access, so the WeChat mini program can bundle it.
+// GITC (Iloilo and Cebu campuses) on the shared Philippine school quote and plan comparison. GITC's own prices and
+// local fees are calculated here per student; PhSchoolQuote and PhPlanComparison only add students up and lay them
+// out. Each page quotes its own campus only. Keep this file free of Angular, DOM and storage access, so the WeChat mini
+// program can bundle it later.
 import { SCHOOL_VISA_OPTIONS, SchoolLocalFee, SchoolPaymentLine } from '../../../components/school-group-quote';
-import { nextQuoteSunday, SchoolQuotePlan } from '../../../components/school-quote-plan';
+import { nextQuoteSunday, QuotePlanRow, SchoolQuotePlan } from '../../../components/school-quote-plan';
 import type { CiaLocalFeeRule } from '../cia-school/cia-content-config';
 import type { CiaQuoteCourse, CiaQuoteRoom } from '../cia-school/cia-quote-engine';
 import { PhComparePricing, PhPlanComparison } from '../school-page/ph-plan-compare';
-import { PhSchoolQuote } from '../school-page/ph-school-quote';
+import { quoteCurrencyText } from '../../../../services/quote-currency-text';
+import { PhSchoolQuote, type PhOptionalFeeItem } from '../school-page/ph-school-quote';
 import type { PhExtraChoice, PhPageStudent } from '../school-page/ph-school-profile';
 import {
-  GITC_2027_PRICE_ARRIVAL,
-  GITC_CEBU_CAMPUS_ROOM_IDS,
-  GITC_EXTRA_ONE_TO_ONE_FEE,
-  GITC_GUARANTEE_COURSE_IDS,
-  GITC_GUARANTEE_WEEKS,
-  GITC_RETURNING_RULE_ID,
-  gitcSchoolCode,
+  GITC_2027_ARRIVAL_START,
+  GITC_FACILITY_PARTIAL,
+  GITC_MAX_WEEKS,
+  GITC_UTILITY_PARTIAL,
+  GITC_VISA_TOTALS_30,
+  GITC_VISA_TOTALS_59,
   type GitcCampus,
   type GitcCourseContent,
   type GitcRoomContent,
 } from './gitc-content-config';
 
-/** Campus photo at the top of each campus's quote image. */
-export const GITC_QUOTE_IMAGE_HERO: Readonly<Record<GitcCampus, string>> = {
-  iloilo: '/assets/gitc-iloilo/campus/college-building.webp',
-  cebu: '/assets/gitc-cebu/campus/campus-view.webp',
+/** Campus names in headings, the quote image and file names. */
+export const GITC_CAMPUS_NAMES: Readonly<Record<GitcCampus, { short: string; full: string; file: string; hero: string }>> = {
+  iloilo: { short: 'GITC Iloilo', full: '菲律宾伊洛伊洛GITC College语言学校', file: 'GITC-Iloilo', hero: '/assets/gitc-iloilo/campus-main.webp' },
+  cebu: { short: 'GITC Cebu', full: '菲律宾宿务GITC College语言学校（Cebu校区）', file: 'GITC-Cebu', hero: '/assets/gitc-cebu/campus-main.webp' },
 };
 
-export const GITC_CAMPUS_NAMES: Readonly<Record<GitcCampus, { short: string; full: string; file: string }>> = {
-  iloilo: { short: 'GITC伊洛伊洛', full: '菲律宾伊洛伊洛GITC College', file: 'GITC-Iloilo' },
-  cebu: { short: 'GITC宿务', full: '菲律宾宿务GITC College宿务校区', file: 'GITC-Cebu' },
+const DEFAULTS: Readonly<Record<GitcCampus, { course: string; room: string }>> = {
+  iloilo: { course: 'il-regular', room: 'il-one-spatial-single' },
+  cebu: { course: 'cb-regular', room: 'cb-capsule-regular' },
+};
+
+const compareGroups = (prefix: string) => [
+  { id: 'esl', label: 'ESL课程', courseIds: [`${prefix}-basic`, `${prefix}-regular`, `${prefix}-power`] },
+  { id: 'test', label: '考试课程', courseIds: [`${prefix}-pre-ielts`, `${prefix}-pre-toeic`, `${prefix}-ielts-guarantee`, `${prefix}-toeic-guarantee`] },
+];
+export const GITC_COMPARE_COURSE_GROUPS: Readonly<Record<GitcCampus, ReadonlyArray<{ id: string; label: string; courseIds: readonly string[] }>>> = {
+  iloilo: compareGroups('il'),
+  cebu: compareGroups('cb'),
 };
 
 /** Everything GITC's quote reads; the page component is one. */
 export interface GitcQuotePricing extends PhComparePricing {
   courseFees: CiaQuoteCourse[];
   roomFees: CiaQuoteRoom[];
-  readonly gitcCampus: GitcCampus;
-  /** The applied content document's courses and rooms, with both price lists. */
-  readonly gitcCourses: readonly GitcCourseContent[];
-  readonly gitcRooms: readonly GitcRoomContent[];
+  shortTermPriceRatios: Record<string, number>;
+  /** Content rows with both price years and GITC-only room fields. */
+  gitcCourses: GitcCourseContent[];
+  gitcRooms: GitcRoomContent[];
 }
 
-/** Courses a student usually weighs against each other, for the comparison's “同类课程” shortcut. */
-export const GITC_COMPARE_COURSE_GROUPS = [
-  { id: 'esl', label: '综合英语', courseIds: ['esl-basic', 'esl-regular', 'power-speaking'] },
-  { id: 'exam', label: '托业与雅思', courseIds: ['pre-exam', 'ielts-guarantee', 'toeic-guarantee'] },
-] as const;
-
-const DAY = 86400000;
-const round = (value: number): number => Math.round(value * 100) / 100;
+const money = (value: number): number => Math.round(value * 100) / 100;
 const formatPhp = (value: number): string => `${Math.round(value).toLocaleString('en-US')} 比索`;
-const isoDate = (time: number): string => new Date(time).toISOString().slice(0, 10);
-const slashDate = (iso: string): string => iso.replace(/-/g, '/');
 
-/** Whether a first arrival on this Sunday pays the price list from 15 February 2027. */
-export const gitcUses2027Prices = (arrival: string): boolean => !!arrival && arrival >= GITC_2027_PRICE_ARRIVAL;
+/** A 4-week amount for any number of weeks with the school's own 1–3 week table (facility fee, on-campus utilities). */
+export const gitcPeriodFee = (weeks: number, fourWeeks: number, partial: readonly number[]): number =>
+  weeks <= 0 ? 0 : fourWeeks * Math.floor(weeks / 4) + (partial[weeks % 4] ?? 0);
 
-/** The third Monday of a month (UTC date at midnight). */
-const thirdMonday = (year: number, month: number): number => {
-  const first = Date.UTC(year, month, 1);
-  const offset = (8 - new Date(first).getUTCDay()) % 7;
-  return first + (offset + 14) * DAY;
-};
-
-/**
- * Sunday arrivals for the Iloilo score-guarantee intakes (classes start on the third Monday of each month), from the
- * month of `from`; the first `count` dates on or after it.
- */
-export function gitcGuaranteeArrivals(from: string, count: number): string[] {
-  const start = Date.parse(`${from}T00:00:00Z`);
-  if (!Number.isFinite(start)) return [];
-  const result: string[] = [];
-  const date = new Date(start);
-  for (let year = date.getUTCFullYear(), month = date.getUTCMonth(); result.length < count; month++) {
-    const sunday = thirdMonday(year + Math.floor(month / 12), month % 12) - DAY;
-    if (sunday >= start) result.push(isoDate(sunday));
-  }
-  return result;
-}
-
-/** Whether a Sunday is the eve of a third Monday. */
-export const gitcIsGuaranteeArrival = (sunday: string): boolean => {
-  const time = Date.parse(`${sunday}T00:00:00Z`);
-  if (!Number.isFinite(time)) return false;
-  const date = new Date(time + DAY);
-  return thirdMonday(date.getUTCFullYear(), date.getUTCMonth()) === time + DAY;
-};
-
-/**
- * A fee GITC's current table (2026-09-16) charges per 4 weeks, with 1–3 remaining weeks at 40%／75%／90% of a block;
- * the list from 15 February 2027 charges it by the week (a quarter of the 4-week amount).
- */
-export function gitcPeriodFee(amount: number, weeks: number, uses2027: boolean): number {
-  if (weeks <= 0) return 0;
-  if (uses2027) return round(amount * weeks / 4);
-  const remainderRatio = [0, 0.4, 0.75, 0.9][weeks % 4];
-  return round(Math.floor(weeks / 4) * amount + amount * remainderRatio);
-}
-
-interface GitcExtraChoice<T> extends PhExtraChoice {
+interface GitcChoice<T> extends PhExtraChoice {
   readonly options: ReadonlyArray<{ value: T; label: string }>;
   value: T;
 }
 
-const EXTRA_ONE_TO_ONE_OPTIONS = [
-  { value: 0, label: '不加购' },
-  { value: 1, label: `每天加1节（每4周${GITC_EXTRA_ONE_TO_ONE_FEE}美元）` },
-  { value: 2, label: `每天加2节（每4周${GITC_EXTRA_ONE_TO_ONE_FEE * 2}美元）` },
-] as const;
+type Pickup = 'iloilo' | 'kalibo' | 'cebu' | 'none';
 
 /** One GITC student: plan, conditions and every amount the template and quote image show. */
 export class GitcPageStudent implements PhPageStudent {
   readonly visaOptions = SCHOOL_VISA_OPTIONS;
   readonly quotePlan: SchoolQuotePlan;
-  visaType = 'tourist59';
+  readonly extraChoices: readonly PhExtraChoice[];
+  visaType = 'tourist30';
   selectedAgeGroup: 'adult' | 'minor' = 'adult';
   returningStudent = false;
-  /** Extra one-to-one classes a day, bought in 4-week blocks of 150 dollars each. */
-  extraOneToOne = 0;
-  readonly extraChoices: readonly PhExtraChoice[];
+  pickup: Pickup;
 
-  constructor(private readonly pricing: GitcQuotePricing) {
+  constructor(
+    private readonly pricing: GitcQuotePricing,
+    readonly campus: GitcCampus,
+    /** The students this one is quoted with; a shared room needs all its occupants. A single quote has only itself. */
+    private readonly householdOf: (student: GitcPageStudent) => readonly GitcPageStudent[] = student => [student],
+  ) {
     const student = this;
+    const defaults = DEFAULTS[campus];
+    this.pickup = campus === 'cebu' ? 'cebu' : 'iloilo';
     this.quotePlan = new SchoolQuotePlan(
-      'esl-regular', pricing.gitcCampus === 'iloilo' ? 'os-single-b' : 'campus-regular', nextQuoteSunday(), [],
+      defaults.course, defaults.room, nextQuoteSunday(), [1, 2, 3],
       kind => kind === 'course'
         ? pricing.courseFees.map(option => ({ id: option.id, name: option.name, details: option.schedule }))
         : pricing.roomFees.map(option => ({ id: option.id, name: option.name, details: option.note })),
-      (kind, row) => {
-        const fourWeeks = kind === 'course' ? student.courseFourWeekPrice(row.optionId) : student.roomFourWeekPrice(row.optionId);
-        return fourWeeks * row.weeks / 4;
-      },
+      (kind, row) => kind === 'course' ? student.coursePrice(row) : student.roomPrice(row),
+      GITC_MAX_WEEKS,
     );
-    const extra: GitcExtraChoice<number> = {
-      label: '加购一对一课',
-      options: EXTRA_ONE_TO_ONE_OPTIONS,
-      inComparison: false,
+    const pickup: GitcChoice<Pickup> = {
+      label: '机场接机',
+      options: campus === 'cebu'
+        ? [{ value: 'cebu', label: '麦克坦机场（1,000比索）' }, { value: 'none', label: '不需要' }]
+        : [
+          { value: 'iloilo', label: 'Iloilo机场（1,000比索）' },
+          { value: 'kalibo', label: 'Kalibo机场（5,000比索）' },
+          { value: 'none', label: '不需要' },
+        ],
       visible: true,
-      get note() { return student.extraOneToOne ? '每节45分钟，按所读课程周数计费；老师和时段由学校安排。' : ''; },
-      get value() { return student.extraOneToOne; },
-      set value(selected: number) { student.extraOneToOne = selected; },
+      note: campus === 'cebu' ? '宿务麦克坦机场到学校。' : 'Iloilo机场或Kalibo（长滩岛）机场到住宿。',
+      get value() { return student.pickup; },
+      set value(value: Pickup) { student.pickup = value; },
     };
-    this.extraChoices = [extra];
+    this.extraChoices = [pickup];
   }
 
-  // ---- prices -----------------------------------------------------------------------------------
+  // ---- catalogue ---------------------------------------------------------------------------------
 
-  /** The whole stay pays one price list, chosen by its first arrival. */
-  get uses2027Prices(): boolean { return gitcUses2027Prices(this.quotePlan.startDate); }
-
-  courseFourWeekPrice(courseId: string): number {
-    const course = this.pricing.gitcCourses.find(item => item.id === courseId);
-    const listed = this.pricing.courseFees.find(item => item.id === courseId);
-    const price2027 = listed?.tuition2027 ?? course?.tuition2027 ?? 0;
-    return this.uses2027Prices ? price2027 : course?.tuitionBefore2027 ?? price2027;
+  private courseContent(id: string): GitcCourseContent | undefined { return this.pricing.gitcCourses.find(item => item.id === id); }
+  private roomContent(id: string): GitcRoomContent | undefined { return this.pricing.gitcRooms.find(item => item.id === id); }
+  private weeksOfCourse(id: string): number {
+    return this.quotePlan.courses.filter(row => row.optionId === id).reduce((sum, row) => sum + row.weeks, 0);
   }
 
-  roomFourWeekPrice(roomId: string): number {
-    const room = this.pricing.gitcRooms.find(item => item.id === roomId);
-    const listed = this.pricing.roomFees.find(item => item.id === roomId);
-    const price2027 = listed?.fee ?? room?.fee ?? 0;
-    return this.uses2027Prices ? price2027 : room?.feeBefore2027 ?? price2027;
+  get courseStart(): string {
+    return this.quotePlan.courses.map(row => row.startDate).filter(value => this.quotePlan.date(value) !== null).sort()[0]
+      ?? this.quotePlan.startDate;
   }
 
-  // ---- checks ----------------------------------------------------------------------------------
+  /** Courses starting from 2027-02-15 (arrival 2027-02-14 or later) pay the 2027 price list, for the whole stay. */
+  get uses2027Prices(): boolean { return this.courseStart >= GITC_2027_ARRIVAL_START; }
 
-  minimumWeeks(courseId: string): number {
-    return this.pricing.courseFees.find(item => item.id === courseId)?.minimumWeeks ?? 0;
+  private fourWeekCoursePrice(id: string): number {
+    const course = this.courseContent(id);
+    if (!course) return 0;
+    return this.uses2027Prices ? course.tuition2027 : course.tuition;
+  }
+  private fourWeekRoomPrice(id: string): number {
+    const room = this.roomContent(id);
+    if (!room) return 0;
+    return this.uses2027Prices ? (room.price2027Pending ? 0 : room.fee2027 ?? 0) : room.fee;
   }
 
-  private courseWeeksOf(courseId: string): number {
-    return this.quotePlan.courses.filter(row => row.optionId === courseId).reduce((sum, row) => sum + row.weeks, 0);
+  /** Under 4 weeks in total: 1/2/3 weeks cost 40/75/90% of four weeks; from 4 weeks every segment is proportional. */
+  private ratio(weeks: number, totalWeeks: number): number {
+    return totalWeeks < 4 ? this.pricing.shortTermPriceRatios[String(weeks)] ?? weeks / 4 : weeks / 4;
   }
+  private coursePrice(row: QuotePlanRow): number {
+    return this.fourWeekCoursePrice(row.optionId) * this.ratio(row.weeks, this.quotePlan.courseWeeks);
+  }
+  private roomPrice(row: QuotePlanRow): number {
+    return this.fourWeekRoomPrice(row.optionId) * this.ratio(row.weeks, this.quotePlan.roomWeeks);
+  }
+
+  // ---- checks ------------------------------------------------------------------------------------
+
+  minimumWeeks(courseId: string): number { return this.courseContent(courseId)?.minimumWeeks ?? 0; }
 
   get courseLengthError(): string {
-    for (const course of this.pricing.courseFees) {
-      const weeks = this.courseWeeksOf(course.id);
-      if (!weeks) continue;
-      if (GITC_GUARANTEE_COURSE_IDS.includes(course.id) && !GITC_GUARANTEE_WEEKS.includes(weeks)) {
-        return `${course.name}须读12、16、20或24周，请调整课程周数。`;
-      }
-      const minimum = course.minimumWeeks ?? 0;
-      if (minimum && weeks < minimum) return `${course.name}须至少就读${minimum}周，请把课程周数改为${minimum}周或以上。`;
+    for (const id of new Set(this.quotePlan.courses.map(row => row.optionId))) {
+      const course = this.courseContent(id);
+      const minimum = course?.minimumWeeks ?? 0;
+      if (course && minimum && this.weeksOfCourse(id) < minimum) return `${course.name}最低报名${minimum}周，请调整周数。`;
     }
     return '';
   }
 
-  /** Iloilo's score-guarantee program (from the 15 February 2027 intake) starts on the third Monday of each month. */
-  private get intakeError(): string {
-    if (this.pricing.gitcCampus !== 'iloilo') return '';
-    const first = this.quotePlan.courses
-      .filter(row => GITC_GUARANTEE_COURSE_IDS.includes(row.optionId))
-      .map(row => row.startDate)
-      .sort()[0];
-    if (!first || first < GITC_2027_PRICE_ARRIVAL || gitcIsGuaranteeArrival(first)) return '';
-    const options = gitcGuaranteeArrivals(first, 3).map(slashDate).join('、');
-    return `伊洛伊洛保分班每月第三个周一开课，请把保分班的开始日期改为开课前的周日（如${options}）。`;
+  private get availabilityError(): string {
+    const period = this.uses2027Prices ? '2027/02/15起开课' : '2027/02/15前开课';
+    for (const row of this.quotePlan.courses) {
+      const course = this.courseContent(row.optionId);
+      if (course && this.fourWeekCoursePrice(row.optionId) <= 0) return `${course.name}在${period}时不开设，请改选其他课程。`;
+    }
+    for (const row of this.quotePlan.rooms) {
+      const room = this.roomContent(row.optionId);
+      if (!room || this.fourWeekRoomPrice(row.optionId) > 0) continue;
+      return this.uses2027Prices && room.price2027Pending
+        ? `${room.label}的2027年价格待学校确认，暂不能报价，请改选其他房型或咨询顾问。`
+        : `${room.label}在${period}时不再开放，请改选其他房型。`;
+    }
+    return '';
+  }
+
+  get household(): readonly GitcPageStudent[] { return this.householdOf(this); }
+
+  /** The room type this student sleeps in during the week starting on this Sunday. */
+  roomAt(weekStart: number): string | undefined {
+    return this.quotePlan.rooms.find(row => this.quotePlan.weekStarts([row]).includes(weekStart))?.optionId;
+  }
+
+  /** A twin (2) or family triple (3) price needs that many students of the quote in the same room type on the same weeks. */
+  private get sharedRoomError(): string {
+    for (const row of this.quotePlan.rooms) {
+      const room = this.roomContent(row.optionId);
+      const share = room?.shareCount ?? 0;
+      if (!room || share < 2) continue;
+      const shared = this.quotePlan.weekStarts([row]).every(start => {
+        const count = this.household.filter(member => member.roomAt(start) === row.optionId).length;
+        return count > 0 && count % share === 0;
+      });
+      if (!shared) return `${room.label}是${share}人同住的每人价格，请用多人报价，由同住的${share}人选同一房型和相同日期。`;
+    }
+    return '';
   }
 
   get quoteError(): string {
     if (!this.visaOptions.some(option => option.value === this.visaType)) return '请选择有效的签证类型。';
-    return this.quotePlan.error || this.courseLengthError || this.intakeError;
+    return this.quotePlan.error || this.availabilityError || this.courseLengthError || this.sharedRoomError;
   }
 
-  // ---- school payment ---------------------------------------------------------------------------
+  // ---- school payment ----------------------------------------------------------------------------
 
-  get registration(): number {
-    const returningWaiver = this.returningStudent
-      && this.pricing.promotions.some(rule => rule.id === GITC_RETURNING_RULE_ID && rule.enabled);
-    return returningWaiver ? 0 : this.pricing.registrationFee;
-  }
-
-  get tuition(): number { return this.quotePlan.total('course'); }
-  get accommodation(): number { return this.quotePlan.total('room'); }
+  /** Returning students pay no registration fee (rule for every Philippine school). */
+  get registration(): number { return this.returningStudent ? 0 : this.pricing.registrationFee; }
+  get tuition(): number { return money(this.quotePlan.total('course')); }
+  get accommodation(): number { return money(this.quotePlan.total('room')); }
+  /** GITC has no peak-season surcharge and no published offer. */
   readonly peakWeeks = 0;
   readonly seasonalSurcharge = 0;
   readonly promotionDiscountTotal = 0;
   readonly discountNames = '';
+  get quoteUsd(): number { return money(this.registration + this.tuition + this.accommodation); }
+  get paymentLines(): SchoolPaymentLine[] { return []; }
 
-  /** Extra one-to-one classes: 150 dollars per class a day for every 4 course weeks. */
-  get extraOneToOneFee(): number {
-    return round(this.extraOneToOne * GITC_EXTRA_ONE_TO_ONE_FEE * this.quotePlan.courseWeeks / 4);
-  }
-
-  get quoteUsd(): number {
-    return Math.max(0, round(this.registration + this.tuition + this.accommodation + this.extraOneToOneFee));
-  }
-
-  get paymentLines(): SchoolPaymentLine[] {
-    return this.extraOneToOne ? [{
-      icon: '加',
-      label: '加购一对一课',
-      value: this.extraOneToOneFee,
-      note: `每天加${this.extraOneToOne}节，共${this.quotePlan.courseWeeks}周，每节每4周${GITC_EXTRA_ONE_TO_ONE_FEE}美元`,
-    }] : [];
-  }
-
-  // ---- conditions -------------------------------------------------------------------------------
+  // ---- conditions --------------------------------------------------------------------------------
 
   get visaLabel(): string { return this.visaOptions.find(option => option.value === this.visaType)?.label ?? ''; }
-  get minorNote(): string {
-    return '未满18岁的学生报名前，请先由顾问向学校确认监护和住宿安排；学校另有青少年营和亲子课程。';
+  get minorNote(): string { return '未成年学生的入学和监护安排请先和顾问确认；寒暑假可考虑学校的青少年营地。'; }
+
+  /** Deposit of this student's course start date: the 2027 amount from the rule's future start on. */
+  depositPhp(rule: CiaLocalFeeRule): number {
+    const future = rule.futureEffectiveStart && rule.futureAmount !== undefined && this.courseStart >= GITC_2027_ARRIVAL_START;
+    return future ? rule.futureAmount! : rule.amount;
   }
 
-  // ---- local fees -------------------------------------------------------------------------------
+  // ---- local fees --------------------------------------------------------------------------------
 
   private get longTermVisa(): boolean { return !['tourist30', 'tourist59'].includes(this.visaType); }
 
-  /** One extension per started 4 weeks past the entry visa: 30-day visa from week 5, 59-day visa from week 9. */
-  get visaExtensionCount(): number {
-    if (this.longTermVisa) return 0;
-    const coveredWeeks = this.visaType === 'tourist30' ? 4 : 8;
-    return Math.max(0, Math.ceil((this.quotePlan.stayWeeks - coveredWeeks) / 4));
-  }
+  /** Months of stay for the visa table: up to 4 weeks is 1 month, 5–8 weeks 2 months, and so on (24 weeks = 6). */
+  get stayMonths(): number { return Math.max(1, Math.ceil(this.quotePlan.stayWeeks / 4)); }
 
   private feeRule(id: string): CiaLocalFeeRule | undefined {
     return this.pricing.localFeeRules.find(item => item.id === id && item.enabled);
   }
 
-  private visaExtensionAmounts(rule: CiaLocalFeeRule): number[] {
-    const sequence = (this.visaType === 'tourist59' ? rule.tourist59Rates ?? rule.rates : rule.rates) ?? [rule.amount];
-    return Array.from({ length: this.visaExtensionCount }, (_, index) => sequence[index] ?? sequence.at(-1) ?? rule.amount);
+  private get visaTotal(): number {
+    const rule = this.feeRule('visa-extension');
+    const table = this.visaType === 'tourist59' ? rule?.tourist59Rates ?? GITC_VISA_TOTALS_59 : rule?.rates ?? GITC_VISA_TOTALS_30;
+    return table[Math.min(table.length - 1, this.stayMonths - 1)] ?? 0;
   }
 
-  /** Weeks in Cebu's on-campus rooms, the only rooms with a fixed water and electricity fee. */
-  private get campusRoomWeeks(): number {
+  /** ACR I-Card comes with the first extension: from week 5 on a 30-day entry, from week 9 on a 59-day entry. */
+  private get needsAcr(): boolean {
+    return this.quotePlan.stayWeeks > (this.visaType === 'tourist59' ? 8 : 4);
+  }
+
+  private get onCampusWeeks(): number {
     return this.quotePlan.rooms
-      .filter(row => GITC_CEBU_CAMPUS_ROOM_IDS.includes(row.optionId))
+      .filter(row => this.roomContent(row.optionId)?.location === '校内')
       .reduce((sum, row) => sum + row.weeks, 0);
   }
 
   get localFees(): SchoolLocalFee[] {
     const plan = this.quotePlan;
-    const uses2027 = this.uses2027Prices;
-    const extensions = this.visaExtensionCount;
     const longTerm = this.longTermVisa;
-    const visaLabel = this.visaLabel;
-    const longTermNote = `${visaLabel}相关费用暂按0估算，是否免收请由顾问向学校确认，以学校最新政策为准。`;
-    const rows: SchoolLocalFee[] = [];
-    const add = (id: string, quantity: number, total: number, unitLabel: string, note?: string, waived = false) => {
+    const longTermNote = `${this.visaLabel}相关费用暂按0估算，是否免收请由顾问向学校确认，以学校最新政策为准。`;
+    const create = (id: string, quantity: number, options: { note?: string; total?: number; unit?: string; visa?: boolean } = {}): SchoolLocalFee[] => {
       const rule = this.feeRule(id);
-      if (!rule) return;
-      rows.push({ item: rule.name, unitLabel, quantity, total, note: note ?? rule.note, ...(waived ? { waived } : {}) });
+      if (!rule) return [];
+      const waived = !!options.visa && longTerm;
+      const unit = options.unit ?? (rule.periodWeeks ? `${formatPhp(rule.amount)}／${rule.periodWeeks}周` : `${formatPhp(rule.amount)}／次`);
+      return [{
+        item: rule.name, unitLabel: unit,
+        quantity: waived ? 0 : quantity,
+        total: waived ? 0 : options.total ?? rule.amount * quantity,
+        note: waived ? longTermNote : options.note ?? rule.note,
+        ...(waived ? { waived: true } : {}),
+      }];
     };
-    const once = (id: string, quantity: number, waived = false) => {
-      const rule = this.feeRule(id);
-      if (rule) add(id, quantity, rule.amount * quantity, `${formatPhp(rule.amount)}／次`, waived ? longTermNote : undefined, waived);
-    };
-    // Weekly-billed fees: GITC's table from 15 February 2027 charges them by the week; the current table by 4-week
-    // blocks with 40%／75%／90% for remaining weeks.
-    const periodic = (id: string, weeks: number) => {
-      const rule = this.feeRule(id);
-      if (!rule || weeks <= 0) return;
-      const total = gitcPeriodFee(rule.amount, weeks, uses2027);
-      const unit = uses2027 ? `${formatPhp(rule.amount / 4)}／周` : `${formatPhp(rule.amount)}／4周`;
-      const quantity = uses2027 ? weeks : round(weeks / 4);
-      const note = uses2027 ? rule.note : `${rule.note}不满4周的部分按学校现行表的40%／75%／90%计。`;
-      add(id, quantity, total, unit, note);
-    };
-
-    once('pickup', 1);
-    periodic('facility', plan.stayWeeks);
-    if (this.pricing.gitcCampus === 'cebu') periodic('campus-utilities', this.campusRoomWeeks);
-    once('ssp', longTerm ? 0 : 1, longTerm);
-    once('ssp-i-card', longTerm ? 0 : 1, longTerm);
-    // ACR I-Card comes with the first extension (every Philippine school, user rule 2026-11-24).
-    once('acr-i-card', extensions > 0 ? 1 : 0, longTerm);
-    const visaRule = this.feeRule('visa-extension');
-    if (visaRule) {
-      const amounts = this.visaExtensionAmounts(visaRule);
-      const sequence = (this.visaType === 'tourist59' ? visaRule.tourist59Rates ?? visaRule.rates : visaRule.rates) ?? [visaRule.amount];
-      const note = longTerm ? longTermNote
-        : `${extensions ? `按${visaLabel}预估，本次${extensions}次` : `按${visaLabel}预估，本次无需续签`}；${visaRule.note}`;
-      add('visa-extension', extensions, amounts.reduce((sum, amount) => sum + amount, 0),
-        `${formatPhp(sequence[0] ?? visaRule.amount)}起／次`, note, longTerm);
-    }
-    once('student-id', 1);
-    return rows;
+    const visaTotal = this.visaTotal;
+    const visaNote = visaTotal
+      ? `按${this.visaLabel}入境、停留约${this.stayMonths}个月预估；最终以移民局实收为准。`
+      : `按${this.visaLabel}入境、停留约${this.stayMonths}个月，本次无需延期。`;
+    const stayWeeks = plan.stayWeeks;
+    const facilityRule = this.feeRule('facility');
+    const utilityRule = this.feeRule('utilities-cebu');
+    const onCampus = this.onCampusWeeks;
+    const pickupId = this.pickup === 'none' ? '' : `pickup-${this.pickup}`;
+    return [
+      ...(pickupId ? create(pickupId, 1) : []),
+      ...create('facility', Math.round(stayWeeks / 4 * 100) / 100, {
+        total: gitcPeriodFee(stayWeeks, facilityRule?.amount ?? 5000, GITC_FACILITY_PARTIAL),
+      }),
+      ...(this.campus === 'cebu' && onCampus
+        ? create('utilities-cebu', Math.round(onCampus / 4 * 100) / 100, {
+          total: gitcPeriodFee(onCampus, utilityRule?.amount ?? 7000, GITC_UTILITY_PARTIAL),
+        })
+        : []),
+      ...create('ssp', 1, { visa: true }),
+      ...create('ssp-i-card', 1, { visa: true }),
+      ...create('visa-extension', visaTotal ? 1 : 0, { visa: true, total: visaTotal, note: visaNote, unit: '按停留月数' }),
+      ...create('acr-i-card', this.needsAcr ? 1 : 0, { visa: true }),
+      ...create('student-id', 1),
+      ...create('books', Math.ceil(plan.courseWeeks / 4)),
+    ];
   }
 }
 
-const quoteOptions = (campus: GitcCampus) => GITC_CAMPUS_NAMES[campus];
+/**
+ * The refundable deposit, outside the local-fee total: 2,000 pesos for courses starting before 2027-02-15 (2026 local-fee
+ * sheet), 5,000 from then on (both 2027 brochures). Each student pays the amount of their own start date.
+ */
+export function gitcDepositItems(pricing: GitcQuotePricing, students: readonly GitcPageStudent[]): PhOptionalFeeItem[] {
+  const rule = pricing.localFeeRules.find(item => item.id === 'deposit' && item.enabled && !item.includeInTotal);
+  if (!rule) return [];
+  const total = students.reduce((sum, student) => sum + student.depositPhp(rule), 0);
+  const group = students.length > 1 ? `（${students.length}人）` : '';
+  return [{
+    label: rule.name,
+    amount: formatPhp(total),
+    cnyAmount: `约人民币 ${quoteCurrencyText(Math.round(total / pricing.phpPerCny), 'zh-CN')} 元`,
+    note: `遵守规定、物品无损坏时离校前退还${group}。`,
+  }];
+}
 
 export class GitcQuote extends PhSchoolQuote<GitcPageStudent> {
-  constructor(pricing: GitcQuotePricing) {
-    const names = quoteOptions(pricing.gitcCampus);
+  constructor(pricing: GitcQuotePricing, campus: GitcCampus) {
+    const holder: { quote?: GitcQuote } = {};
+    const names = GITC_CAMPUS_NAMES[campus];
     super(pricing, {
-      createStudent: () => new GitcPageStudent(pricing),
+      createStudent: () => new GitcPageStudent(pricing, campus, student => {
+        const group = holder.quote?.activeStudents ?? [];
+        return group.includes(student) ? group : [student];
+      }),
       headingPrefix: names.short,
-      image: {
-        schoolCode: gitcSchoolCode(pricing.gitcCampus),
-        schoolName: names.full,
-        filePrefix: names.file,
-        heroSrc: GITC_QUOTE_IMAGE_HERO[pricing.gitcCampus],
-      },
-      priceMultiplier: weeks => weeks / 4,
-      expandTotalNote: true,
+      image: { schoolCode: 'GITC', schoolName: names.full, filePrefix: names.file, heroSrc: names.hero },
+      priceMultiplier: weeks => pricing.shortTermPriceRatios[String(weeks)] ?? weeks / 4,
+      optionalFeeItems: students => gitcDepositItems(pricing, students),
       layoutVersion: 2,
     });
+    holder.quote = this;
   }
 }
 
+/** The comparison prices one person, so it leaves out shared-room prices and rooms the school has not priced. */
+const onePersonRooms = (pricing: GitcQuotePricing): GitcQuotePricing => new Proxy(pricing, {
+  get: (target, key) => key === 'roomFees'
+    ? target.roomFees.filter(room => {
+      const content = target.gitcRooms.find(item => item.id === room.id);
+      return !(content?.shareCount && content.shareCount > 1);
+    })
+    : Reflect.get(target, key),
+});
+
 export class GitcPlanComparison extends PhPlanComparison<GitcPageStudent> {
-  constructor(pricing: GitcQuotePricing, conditions: () => GitcPageStudent) {
+  constructor(page: GitcQuotePricing, campus: GitcCampus, conditions: () => GitcPageStudent) {
+    const pricing = onePersonRooms(page);
     super(pricing, conditions, {
-      createStudent: () => new GitcPageStudent(pricing),
+      createStudent: () => new GitcPageStudent(pricing, campus),
       copyConditions: (from, to) => {
         to.visaType = from.visaType;
         to.selectedAgeGroup = from.selectedAgeGroup;
         to.returningStudent = from.returningStudent;
+        to.pickup = from.pickup;
       },
-      heading: `${quoteOptions(pricing.gitcCampus).short} 方案对比报价`,
-      courseGroups: GITC_COMPARE_COURSE_GROUPS,
-      peakRate: () => 0,
+      heading: `${GITC_CAMPUS_NAMES[campus].short} 方案对比报价`,
+      courseGroups: GITC_COMPARE_COURSE_GROUPS[campus],
+      extraNotes: () => campus === 'iloilo' ? ['双人房和家庭三人房须同行亲友同住，请用多人报价计算。'] : [],
       layoutVersion: 2,
     });
   }

@@ -1,5 +1,14 @@
 import { CiaContentConfig, CiaLocalFeeRule, CiaQuoteImageSettings } from '../cia-school/cia-content-config';
-import { MINT_COURSES, MINT_LOCAL_FEES, MINT_REGISTRATION_FEE, MINT_ROOMS } from './mint-pricing';
+import {
+  MINT_COURSES,
+  MINT_FAMILY_COMBINATIONS,
+  MINT_FAMILY_PRICES,
+  MINT_LOCAL_FEES,
+  MINT_REGISTRATION_FEE,
+  MINT_ROOMS,
+  isMintFamilyCourse,
+  mintFamilyCourseId,
+} from './mint-pricing';
 import { upgradeAcrNotes } from '../acr-first-extension';
 
 const imageSettings = (): CiaQuoteImageSettings => ({
@@ -8,12 +17,9 @@ const imageSettings = (): CiaQuoteImageSettings => ({
     registration: '常规课程一次性100美元／人；全包项目按项目列明的人数计算。',
     course: '课程、日期、周数和金额按当前选择自动计算。',
     accommodation: '住宿、日期、周数和金额按当前选择自动计算；房型空位须确认。',
-    promotion: '优惠金额与资格按当前报名日、入学日、周数和房型自动判断。',
+    promotion: '学校当前没有另行公布的优惠。',
   },
-  promotionNotes: {
-    'mint-low-season': '双人房、报名日和最迟入学日期均符合时，按学校档位自动扣减。',
-    'mint-ssp-benefit': '5周起可在首次SSP减免与OW潜水课程之间二选一，须报名时确认。',
-  },
+  promotionNotes: {},
   localFeeSectionTitle: '到校后学杂费明细',
   localFeeIntro: '学杂费直接引用学校4、8、12、16、20、24周对应表格；促销权益另列，不改写学校参考总额。',
   localFeeNotes: Object.fromEntries(MINT_LOCAL_FEES.map(row => [row.id, row.note])),
@@ -46,7 +52,16 @@ export const createDefaultMintContentConfig = (): CiaContentConfig => ({
     feeByWeeks: Object.fromEntries(Object.entries(item.prices).map(([weeks, amount]) => [weeks, amount])),
     allowedWeeks: Object.keys(item.prices).map(Number), schedule: item.schedule, suitable: item.suitable,
     note: item.suitable, enabled: true, sortOrder,
-  })),
+  })).concat(MINT_FAMILY_COMBINATIONS.map((item, index) => ({
+    // A family group is one whole-family package (school guide 2026-11-25), quoted as one "course" with its own room.
+    id: mintFamilyCourseId(item.id), name: `冬季家庭项目｜${item.label}`,
+    tuition: MINT_FAMILY_PRICES[item.id][4], tuition2027: MINT_FAMILY_PRICES[item.id][4],
+    feeByWeeks: { ...MINT_FAMILY_PRICES[item.id] }, allowedWeeks: Object.keys(MINT_FAMILY_PRICES[item.id]).map(Number),
+    schedule: '家长每天4节一对一；孩子每天4节一对一＋2节1:2＋2节1:8，另有2节选修课',
+    suitable: `${item.room}${item.roomNote ? `；${item.roomNote}` : ''}`,
+    note: '家庭套餐总价，含每个家庭500美元预订定金；2026/12/01–2027/02/28期间入住。',
+    enabled: true, sortOrder: MINT_COURSES.length + index,
+  }))),
   rooms: MINT_ROOMS.map((item, sortOrder) => ({
     id: item.id, name: item.name, label: item.name, code: item.id, location: '校内', group: '校内住宿',
     fee: item.prices[4], feeByWeeks: Object.fromEntries(Object.entries(item.prices).map(([weeks, amount]) => [weeks, amount])),
@@ -60,10 +75,8 @@ export const createDefaultMintContentConfig = (): CiaContentConfig => ({
     registrationFee: MINT_REGISTRATION_FEE,
     futurePriceRegistrationStart: '', futurePriceArrivalStart: '', shortStayRatios: {},
     peakSeasonFeePerWeek: 0, peakSeasonRanges: [],
-    promotions: [
-      { id: 'mint-low-season', name: '2026下半年淡季现金优惠', description: '双人房且报名、入学日期符合时按周数档位减免。', enabled: true, sortOrder: 0, priority: 10, stackable: false, newStudentsOnly: false, discountType: 'fixed', discountValue: 0, appliesTo: 'school-total', waiveRegistration: false, minimumCourseWeeks: 4, minimumAccommodationWeeks: 4, registrationStart: '2026-08-15', registrationEnd: '2026-11-30', arrivalEnd: '2026-12-31', coverageTarget: 'course-and-accommodation', ruleKind: 'mint-low-season' },
-      { id: 'mint-ssp-benefit', name: '5周起二选一权益', description: '首次SSP减免或OW潜水课程二选一。', enabled: true, sortOrder: 1, priority: 20, stackable: false, newStudentsOnly: false, discountType: 'none', discountValue: 0, appliesTo: 'school-total', waiveRegistration: false, minimumCourseWeeks: 5, minimumAccommodationWeeks: 5, registrationStart: '2026-08-15', registrationEnd: '2026-11-30', arrivalEnd: '2026-12-31', coverageTarget: 'course-and-accommodation', ruleKind: 'mint-ssp-or-ow' },
-    ],
+    // The 2026 low-season offer (cash discount, SSP or OW choice) was removed on 2026-11-26.
+    promotions: [],
     localFeeIntro: '学校公布了4、8、12、16、20、24周的完整当地费用；教材费和超额用电另结。',
     courseTableTitle: 'English MINT课程费用', courseTableNote: '1/2/3/4/8/12/16/24周采用学校原价；20周按已确认的4周平均价计算。',
     groupClassNote: '实际分班、教师和团体人数按学校测评及当期安排。',
@@ -77,16 +90,23 @@ export const createDefaultMintContentConfig = (): CiaContentConfig => ({
   media: [],
 });
 
+const MINT_RETIRED_PROMOTIONS = ['mint-low-season', 'mint-ssp-benefit'];
+
 export const cloneMintContentConfig = (value: CiaContentConfig): CiaContentConfig => {
   const defaults = createDefaultMintContentConfig();
   if (value?.schemaVersion !== 1 || value.schoolCode !== 'MINT') return defaults;
   const result = structuredClone(value);
   result.courses ??= structuredClone(defaults.courses);
+  // Documents saved before the family program became courses (2026-11-30) get the family groups appended.
+  for (const course of defaults.courses) {
+    if (isMintFamilyCourse(course.id) && !result.courses.some(item => item.id === course.id)) result.courses.push(structuredClone(course));
+  }
   result.rooms ??= structuredClone(defaults.rooms);
   result.localFees ??= structuredClone(defaults.localFees);
   result.media ??= [];
   result.quoteSettings = { ...defaults.quoteSettings, ...(result.quoteSettings ?? {}) };
-  result.quoteSettings.promotions ??= structuredClone(defaults.quoteSettings.promotions);
+  result.quoteSettings.promotions = (result.quoteSettings.promotions ?? structuredClone(defaults.quoteSettings.promotions))
+    .filter(item => !MINT_RETIRED_PROMOTIONS.includes(item.id));
   result.quoteImageSettings = { ...structuredClone(defaults.quoteImageSettings), ...(result.quoteImageSettings ?? {}) };
   result.quoteImageSettings.paymentNotes = { ...defaults.quoteImageSettings.paymentNotes, ...(result.quoteImageSettings.paymentNotes ?? {}) };
   result.quoteImageSettings.promotionNotes = { ...defaults.quoteImageSettings.promotionNotes, ...(result.quoteImageSettings.promotionNotes ?? {}) };

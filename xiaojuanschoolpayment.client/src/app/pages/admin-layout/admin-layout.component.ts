@@ -31,6 +31,11 @@ export class AdminLayoutComponent {
     }
   }
 
+  /** 审核与发布: 管理, the owner and 主顾问 (school page changes); 助理顾问 only submit. */
+  get canReviewSchools(): boolean {
+    return this.isPublisher || (this.permissionsLoaded && this.staffPermissions.isMainConsultant());
+  }
+
   canUse(scope: StaffPermissionScope): boolean {
     return this.isPublisher || (this.permissionsLoaded && this.staffPermissions.hasAny(scope));
   }

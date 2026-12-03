@@ -161,6 +161,8 @@ const DORM_PHOTOS = ['dorm-4-6-1', 'dorm-4-6-2', 'dorm-4-6-3', 'dorm-4-6-bathroo
  * Short clips from the user's PINES 视频号 pack (2026-11-24), checked frame by frame: the laundry clip stops before a
  * room list with students' names, the test-room clip before the IELTS banners, and the first-day video blurs a
  * British Council poster at its edge. The two landscape clips were cut out of their vertical frame.
+ * `cafe-flouri` (the school's own clip from the user's Drive link, 2026-12-01) stops before its closing
+ * photo-frame shot with the cafe's hashtags and opening hours.
  */
 const pinesVideo = (id: string, title: string, text: string, duration: string, shape: 'wide' | 'tall' = 'tall'): PhVideoItem => ({
   title, text, duration, shape, src: `/assets/pines/videos/${id}.mp4`, poster: `/assets/pines/videos/${id}.jpg`,
@@ -170,6 +172,7 @@ export const PINES_CAMPUS_VIDEOS: readonly PhVideoItem[] = [
   pinesVideo('first-day', '到校第一天', '新学期第一天：欢迎会、认识学生经理、参观校园，10点开始正式上课。', '0:52', 'wide'),
   pinesVideo('front-desk', '前台和办公区', '报到、咨询和日常手续在这里办理。', '0:25'),
   pinesVideo('canteen-cafe', '咖啡厅和餐厅', '校内咖啡厅和学生餐厅。', '0:18'),
+  pinesVideo('cafe-flouri', '一楼面包咖啡厅', '主楼一楼的面包咖啡厅：现烤面包和蛋糕、室内草莓种植区和用餐区；营业时间和餐品以咖啡厅实际安排为准。', '0:50'),
   pinesVideo('gym', '健身房和乒乓球', '校内健身房和乒乓球桌。', '0:13', 'wide'),
   pinesVideo('laundry', '洗衣房', '学校洗衣房，洗衣按次收费。', '0:11'),
   pinesVideo('ielts-test-room', '雅思官方考场', '校内的雅思官方机考考场。', '0:08'),
@@ -452,7 +455,7 @@ export const PINES_MAKEUP_NOTE = '3–4月假期补课：2027/03/08–04/02这�
 
 export const PINES_FAQS: FaqItem[] = [
   { question: 'PINES的2027年价格什么时候开始？', answer: '学费和房费按报名日期：2027年1月31日前报名按2026年价格，2月1日起报名按2027年价格。到校学杂费按入学日期：2027年2月1日起入学按2027年标准。报价器会按你填的日期自动计算。' },
-  { question: '现在报名有什么优惠？', answer: '2027年1月31日前报名：暑期旺季以外的课程满4周减150美元，之后每多1周按均价再减37.5美元；课程满12周再减100美元，满16周再减100美元，之后每多2周再减25美元。2027年2月1日至6月30日报名并入学：旺季以外每个学习周减25美元，课程满12周减100美元，之后每多1周再减25美元。通过思达启航报名都免100美元注册费，课程和住宿按原价打95折。' },
+  { question: '现在报名有什么优惠？', answer: '2027年1月31日前报名：暑期旺季以外的课程满4周减150美元，之后每多1周再减37.5美元；课程满12周再减100美元，满16周再减100美元，之后每多2周再减25美元。2027年2月1日至6月30日报名并入学：旺季以外每个学习周减25美元，课程满12周减100美元，之后每多1周再减25美元。通过思达启航报名都免100美元注册费，课程和住宿按原价打95折。' },
   { question: 'PINES有旺季附加费吗？', answer: '有。2026/06/28–08/22每周40美元，2027/06/27–08/21每周60美元；课程和住宿在同一周只算一次，附加费不打折。' },
   { question: '雅思保分班选8周还是12周？', answer: '学校建议读12周，或8周后再加2周，或先读2周常规雅思再读8周保分班。入学须雅思4.0以上并通过线上口语面试，思达启航顾问帮你预约。' },
   { question: '未满18岁可以去PINES吗？', answer: '2026年8月23日起入学，18岁以下不能读成人课程。13–17岁可报青少年雅思营，和菲律宾老师同住管理；7–15岁可由家长陪同读亲子课程，家长同时报家长课程。' },

@@ -1,5 +1,7 @@
 import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { chinaToday, ExchangeRateService } from '../../../services/exchange-rate.service';
@@ -11,13 +13,18 @@ import { CgSpartaSchoolPageComponent } from './cg-sparta-school/cg-sparta-school
 import { CG_SPARTA_PAGE_PROFILE } from './cg-sparta-school/cg-sparta-page-profile';
 import { cloneCgSpartaContentConfig, createDefaultCgSpartaContentConfig } from './cg-sparta-school/cg-sparta-content-config';
 import type { PhSchoolProfile } from './school-page/ph-school-profile';
+import { SchoolQuoteAccessService } from '../../../services/school-quote-access.service';
 
 // CG Banilad and CG Sparta on the shared Philippine template (2026-11 school pack): two pages that never share
 // photos, videos, scores, courses or rules.
 describe('CG campus pages on the shared template', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [
+    provideHttpClient(),
+    provideHttpClientTesting(),
     { provide: SchoolService, useValue: { getSchools: () => of([]) } },
     { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+    { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
     { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
     { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
     { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

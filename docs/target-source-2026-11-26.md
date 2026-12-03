@@ -42,3 +42,10 @@ sources on the page.
 ## Open questions
 
 - Visa extensions past the school's table (beyond 24 weeks on a 59-day entry) are estimated at 5,800 each.
+
+## Received 2026-12-01 (WeChat, from the user)
+
+| File | Date / version | Used for |
+| --- | --- | --- |
+| Deadline-extension notice text (WeChat) | December 2026 | 限时尊享升级计划 registration deadline moved from 2026/11/30 to 2027/03/01; everything else unchanged (entry 2026/08/23–2027/04/04, benefits and conditions, limited places). |
+| Updated offer poster (image) | December 2026 | Same steps and notes as the November poster, with the new deadline 2027/03/01; confirms the offer stacks with the Campaign Discount and is same-course only. |

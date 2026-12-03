@@ -101,7 +101,6 @@ const MATERIALS_NOTE_2027 = '2027年2月1日起入学：参考价，按学习进
 const ROOM_TABLE_NOTE = '单人间、Twin A和亲子房在教学楼后面的Condo公寓楼，其他房型在主楼；口语和雅思课程的学生都可以选。住宿含周一至周五三餐和周六早餐。';
 const YOUTH_ROOM_NOTE = '只限青少年雅思营：按四人间价格收费，每间最多4名学生（住六人间），有菲律宾老师同住管理。';
 const REGULAR_2027_DESCRIPTION = '2027年2月1日至6月30日报名、2月1日起入学：暑期旺季以外的每个学习周减25美元';
-const OFF_SEASON_2026_DESCRIPTION = '2027年1月31日前报名：暑期旺季以外的课程满4周减150美元，之后每多1周按均价再减37.5美元';
 const MINIMUM_STAY_POLICY = { label: '最短学习', value: '2周起', note: '暑期旺季学校可能不接受只读2周的学生，请先找顾问确认。' };
 
 /**
@@ -109,9 +108,11 @@ const MINIMUM_STAY_POLICY = { label: '最短学习', value: '2周起', note: '�
  * Second batch: textbook sets change every 4 weeks; the Condo is behind the teaching building, with no 校内/校外
  * badge; the 2027 regular offer counts every week (the school's shortest study is 2 weeks); the youth room is
  * priced as a 4-bed room with at most 4 students in a 6-bed room.
- * 2026-11-30: the 2026 off-season offer counts every non-peak week from the fourth at the 150-per-4-weeks average.
  */
-export const PINES_FEE_NOTE_VERSION = 20271130;
+export const PINES_FEE_NOTE_VERSION = 20271125;
+/** The pre-2027 offer is pro-rated after 4 weeks (user rule 2026-11-30); a saved copy of the old wording is replaced. */
+const PINES_OFF_SEASON_OLD_DESCRIPTION = '2027年1月31日前报名：暑期旺季以外的课程每满4周减150美元';
+const PINES_OFF_SEASON_DESCRIPTION = '2027年1月31日前报名：暑期旺季以外的课程满4周减150美元，之后每多1周再减37.5美元';
 /** Earlier default wording, replaced once where nobody edited it. */
 const OLD_FEE_NOTES: Readonly<Record<string, { note?: readonly string[]; futureNote: readonly string[] }>> = {
   'acr-i-card': { note: ['停留超过59天时办理，只收一次。'], futureNote: ['2027年2月1日起入学：停留超过59天（第9周起）办理，只收一次。'] },
@@ -123,7 +124,6 @@ const OLD_FEE_NOTES: Readonly<Record<string, { note?: readonly string[]; futureN
 const OLD_ROOM_TABLE_NOTE = '单人间、Twin A和亲子房在学校的Condo公寓楼，其他房型在主楼；口语和雅思课程的学生都可以选。住宿含周一至周五三餐和周六早餐。';
 const OLD_YOUTH_ROOM_NOTE = '只限青少年雅思营：学生和一位菲律宾老师同住。';
 const OLD_REGULAR_2027_DESCRIPTION = `${REGULAR_2027_DESCRIPTION}（课程4周起）`;
-const OLD_OFF_SEASON_2026_DESCRIPTION = '2027年1月31日前报名：暑期旺季以外的课程每满4周减150美元';
 
 const quoteImageSettings = (): CiaQuoteImageSettings => ({
   paymentSectionTitle: '学校费用明细',
@@ -161,7 +161,7 @@ export const createDefaultPinesContentConfig = (): CiaContentConfig => {
     ],
     promotions: [
       { id: 'pines-registration-waiver', name: '通过思达启航报名', description: '通过思达启航报名的学生免收100美元注册费', enabled: true, sortOrder: 0, priority: 10, stackable: true, newStudentsOnly: false, discountType: 'none', discountValue: 0, appliesTo: 'school-total', waiveRegistration: true, minimumCourseWeeks: 0, minimumAccommodationWeeks: 0, coverageTarget: 'none' },
-      { id: 'pines-off-season', name: '常规优惠', description: OFF_SEASON_2026_DESCRIPTION, enabled: true, sortOrder: 1, priority: 20, stackable: true, newStudentsOnly: false, discountType: 'fixed', discountValue: 150, appliesTo: 'tuition', waiveRegistration: false, minimumCourseWeeks: 4, minimumAccommodationWeeks: 0, registrationEnd: '2027-01-31', coverageTarget: 'none' },
+      { id: 'pines-off-season', name: '常规优惠', description: PINES_OFF_SEASON_DESCRIPTION, enabled: true, sortOrder: 1, priority: 20, stackable: true, newStudentsOnly: false, discountType: 'fixed', discountValue: 150, appliesTo: 'tuition', waiveRegistration: false, minimumCourseWeeks: 4, minimumAccommodationWeeks: 0, registrationEnd: '2027-01-31', coverageTarget: 'none' },
       { id: 'pines-twelve-week', name: '12周优惠', description: '2027年1月31日前报名：课程满12周减100美元', enabled: true, sortOrder: 2, priority: 30, stackable: true, newStudentsOnly: false, discountType: 'fixed', discountValue: 100, appliesTo: 'tuition', waiveRegistration: false, minimumCourseWeeks: 12, minimumAccommodationWeeks: 0, registrationEnd: '2027-01-31', coverageTarget: 'none' },
       { id: 'pines-long-stay', name: '长期优惠', description: '2027年1月31日前报名：课程满16周减100美元，之后每多2周再减25美元', enabled: true, sortOrder: 3, priority: 40, stackable: true, newStudentsOnly: false, discountType: 'fixed', discountValue: 100, incrementWeeks: 2, incrementValue: 25, appliesTo: 'tuition', waiveRegistration: false, minimumCourseWeeks: 16, minimumAccommodationWeeks: 0, registrationEnd: '2027-01-31', coverageTarget: 'none' },
       { id: 'pines-regular-2027', name: '2027常规优惠', description: REGULAR_2027_DESCRIPTION, enabled: true, sortOrder: 4, priority: 50, stackable: true, newStudentsOnly: false, discountType: 'per-course-week', discountValue: 25, appliesTo: 'tuition', waiveRegistration: false, minimumCourseWeeks: 0, minimumAccommodationWeeks: 0, registrationStart: '2027-02-01', registrationEnd: '2027-06-30', arrivalStart: '2027-02-01', coverageTarget: 'none' },
@@ -291,8 +291,6 @@ function upgradeToSchoolAnswers(clone: CiaContentConfig, defaults: CiaContentCon
     regular.description = REGULAR_2027_DESCRIPTION;
     regular.minimumCourseWeeks = 0;
   }
-  const offSeason = settings.promotions?.find(rule => rule.id === 'pines-off-season');
-  if (offSeason?.description === OLD_OFF_SEASON_2026_DESCRIPTION) offSeason.description = OFF_SEASON_2026_DESCRIPTION;
   if (settings.stayPolicies && !settings.stayPolicies.some(policy => policy.label === MINIMUM_STAY_POLICY.label)) {
     settings.stayPolicies.push({ ...MINIMUM_STAY_POLICY });
   }
@@ -310,6 +308,8 @@ export const clonePinesContentConfig = (value: CiaContentConfig): CiaContentConf
     upgradeToSchoolAnswers(clone, defaults);
     noteSettings.pinesFeeNoteVersion = PINES_FEE_NOTE_VERSION;
   }
+  const offSeason = clone.quoteSettings.promotions?.find(rule => rule.id === 'pines-off-season');
+  if (offSeason?.description === PINES_OFF_SEASON_OLD_DESCRIPTION) offSeason.description = PINES_OFF_SEASON_DESCRIPTION;
   clone.quoteSettings.peakSeasonRanges ??= [];
   if ((clone.quoteSettings.peakSeasonPolicyVersion ?? 0) < PINES_PEAK_POLICY_VERSION) {
     // The school's 2027 price list confirms the summer peak; later employee edits are kept.

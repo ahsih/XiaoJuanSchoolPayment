@@ -1,0 +1,23 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,44,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:05.22,Default,,0,0,84,,大家好，我叫 Thanh Hằng，\N是 English Fella
+Dialogue: 0,0:00:05.22,0:00:10.00,Default,,0,0,84,,商务英语课程的学生，今天想分享我的故事
+Dialogue: 0,0:00:10.00,0:00:25.00,Default,,0,0,0,,希望我的故事能鼓励还在犹豫、\N不敢迈出第一步的人
+Dialogue: 0,0:00:25.00,0:00:43.70,Default,,0,0,0,,我选商务英语，是因为英语会是我在工作、\N交流和职业发展上打开机会的钥匙
+Dialogue: 0,0:00:43.70,0:00:57.90,Default,,0,0,0,,我不只想会说英语，\N还想自信、专业地说商务英语
+Dialogue: 0,0:00:57.90,0:01:06.79,Default,,0,0,0,,课程帮我进步很多，\N从写规范的邮件、用正式用语，
+Dialogue: 0,0:01:06.79,0:01:14.90,Default,,0,0,0,,到有条理地表达想法，\N还有角色扮演和演讲练习
+Dialogue: 0,0:01:14.90,0:01:31.90,Default,,0,0,0,,现在我能写专业的邮件，\N清楚表达想法，开会时也不再怕说英语
+Dialogue: 0,0:01:31.90,0:01:46.10,Default,,0,0,0,,想和大家说：有远大的目标就大胆去做，\N今天开始，就算不完美，也比不开始好
+Dialogue: 0,0:01:46.10,0:01:47.10,Default,,0,0,0,,谢谢

@@ -1,5 +1,7 @@
 import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { chinaToday, ExchangeRateService } from '../../../../services/exchange-rate.service';
@@ -9,6 +11,7 @@ import { cloneMonolContentConfig, createDefaultMonolContentConfig, MONOL_POLICY_
 import { monolVisaExtensions } from './monol-page-quote';
 import { monolRoomGroupNotes } from './monol-page-profile';
 import { MonolSchoolPageComponent } from './monol-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // MONOL main campus on the shared Philippine school template: the 2026-09-07 fee sheet, the October 2026 student
 // handbook, the 2026-10-23 overview and the 2026 promotion poster from the school's Google Drive pack.
@@ -17,8 +20,12 @@ describe('MONOL main-campus page on the shared template', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

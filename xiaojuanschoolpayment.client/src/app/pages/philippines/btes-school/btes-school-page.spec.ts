@@ -1,5 +1,7 @@
 import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { chinaToday, ExchangeRateService } from '../../../../services/exchange-rate.service';
@@ -9,6 +11,7 @@ import type { CiaContentConfig } from '../cia-school/cia-content-config';
 import { cloneBtesContentConfig, createDefaultBtesContentConfig } from './btes-content-config';
 import { BTES_PAGE_PROFILE } from './btes-page-profile';
 import { BtesSchoolComponent } from './btes-school.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // The BTES page on the shared Philippine school template. Every amount below was worked out by hand from the
 // school's 2026 price list, the 2026 low-season poster, the ALL IN ONE poster and the 2027 package poster.
@@ -19,8 +22,12 @@ describe('BTES school page on the shared template', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

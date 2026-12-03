@@ -289,4 +289,5 @@ export const CIP_PAGE_PROFILE: PhSchoolProfile = {
   shows2026Prices: () => false,
   defaultContent: createDefaultCipContentConfig,
   cloneContent: cloneCipContentConfig,
+  schoolCompareId: 'cip',
 };

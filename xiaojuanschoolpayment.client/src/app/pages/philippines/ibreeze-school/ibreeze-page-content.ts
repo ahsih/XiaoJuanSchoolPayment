@@ -130,7 +130,10 @@ export const IBREEZE_ALBUM_DESCRIPTIONS = {
  * 720p H.264 with poster frames). The room clips each show exactly one room type and are cut from the school's
  * room tours; the IB1 single room has no clip. Check every frame of a new clip for other companies or the
  * school's contact details: the 2025 film is cut to open on the pool (no map of nearby businesses, gate,
- * test-centre plaque or drinks machine) and to end before its social-media end card.
+ * test-centre plaque or drinks machine) and to end before its social-media end card. The junior camp film
+ * (YouTube 2026-11-27) leaves out the IELTS test-centre backdrop, the "100% Regular Teachers" caption, the
+ * flag montage (it has the Taiwan authorities' flag) and every shot of the camp banner (flag row), snack,
+ * pizza, drink and shop brands, score posters and certificates with readable student names.
  */
 export interface IbreezeVideo {
   name: string;
@@ -140,7 +143,7 @@ export interface IbreezeVideo {
   /** The room profile this clip shows; school-wide videos have none. */
   roomId?: string;
   /** Hero album chip for school-wide videos; campus when left out. */
-  topic?: 'interview';
+  topic?: 'interview' | 'camp';
   /** 'tall' for a vertical phone video; wide (16:9) when left out. */
   shape?: 'tall';
 }
@@ -158,6 +161,10 @@ export const IBREEZE_VIDEOS: IbreezeVideo[] = [
   {
     name: 'ielts-story-jianna', title: '学员访谈：雅思5.0到7.0', duration: '1:50', topic: 'interview',
     description: '越南学员在I.BREEZE读青少年雅思营，入学测试5.0，官方雅思考到7.0；英文字幕。',
+  },
+  {
+    name: 'ibreeze-junior-camp', title: 'I.BREEZE 青少年营', duration: '1:50', topic: 'camp',
+    description: '学校官方青少年营视频：课堂、一日三餐、生活老师陪伴、课后活动、周末出游和结业告别；营期活动以学校当期安排为准。',
   },
   { name: 'ib1-twin', title: 'IB1双人间', duration: '0:12', description: '主校区A栋双人间。', roomId: 'ib1-twin' },
   { name: 'ib1-triple', title: 'IB1三人间', duration: '0:05', description: '主校区三人间。', roomId: 'ib1-triple' },

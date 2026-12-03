@@ -276,5 +276,6 @@ export const SMEAG_PAGE_PROFILE: PhSchoolProfile = {
   faqs: () => SMEAG_FAQS.map(item => ({ ...item })),
   shows2026Prices: () => false,
   defaultContent: createDefaultSmeagContentConfig,
+  schoolCompareId: 'smeag-capital',
   cloneContent: cloneSmeagContentConfig,
 };

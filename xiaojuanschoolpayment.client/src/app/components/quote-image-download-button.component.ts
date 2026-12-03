@@ -29,7 +29,8 @@ import {
   withoutExchangeNote,
   wrapCanvasText,
 } from './quote-image-detailed-renderer';
-import { drawPlanCompareImage, planCompareImageHeight } from './plan-compare/plan-compare-image-renderer';
+import { drawPlanCompareImage, PLAN_COMPARE_MAX_COLUMNS, planCompareImageHeight } from './plan-compare/plan-compare-image-renderer';
+import { drawPlanCompareListImage, planCompareListImageHeight } from './plan-compare/plan-compare-list-renderer';
 import { planCompareReady } from './plan-compare/plan-compare-sheet';
 import { drawUkQuoteImage, ukQuoteImageHeight } from './uk-quote/uk-quote-image-renderer';
 import { drawUkQuoteImage as drawUkQuoteImageV2, ukQuoteImageHeight as ukQuoteImageHeightV2 } from './uk-quote-v2/uk-quote-image-renderer';
@@ -328,7 +329,9 @@ export class QuoteImageDownloadButtonComponent implements OnInit, OnDestroy {
     if (!this.isBrowser || this.mode !== 'download') return;
     const path = this.router.url.split(/[?#]/)[0];
     // The admin quote-image editor shows sample scenarios, and the CIA page is locked (user decision 2026-11-20).
-    if (path.startsWith('/admin') || STUDENT_SAVE_EXCLUDED_PATHS.some((excluded) => path.startsWith(excluded))) return;
+    // The school workspace's quote tab (/admin/school) is a real quote, so employees may file it there.
+    const realAdminQuote = path === '/admin/school';
+    if ((path.startsWith('/admin') && !realAdminQuote) || STUDENT_SAVE_EXCLUDED_PATHS.some((excluded) => path.startsWith(excluded))) return;
     try {
       this.canSaveToStudent = this.authService.isAuthenticated()
         && this.authService.getRoles().some((role) => EMPLOYEE_ROLES.has(role.toLowerCase()));
@@ -537,8 +540,10 @@ export class QuoteImageDownloadButtonComponent implements OnInit, OnDestroy {
       throw new Error('Canvas is not available');
     }
 
+    // More plans than fit side by side (the cross-school comparison with four to six schools) use the list image.
+    const compareList = !!compareSheet && compareSheet.plans.length > PLAN_COMPARE_MAX_COLUMNS;
     const height = compareSheet
-      ? planCompareImageHeight(context, compareSheet, this.quote)
+      ? (compareList ? planCompareListImageHeight : planCompareImageHeight)(context, compareSheet, this.quote)
       : ukSheet
         ? ukQuoteImageHeight(context, ukSheet)
       : ukSheetV2
@@ -560,7 +565,8 @@ export class QuoteImageDownloadButtonComponent implements OnInit, OnDestroy {
           context.imageSmoothingEnabled = true;
           context.imageSmoothingQuality = 'high';
           if (compareSheet) {
-            drawPlanCompareImage<HTMLImageElement>(context, this.quote, compareSheet, { logo, hero, contactQr }, width, height);
+            if (compareList) drawPlanCompareListImage<HTMLImageElement>(context, this.quote, compareSheet, { logo, hero, contactQr }, width, height);
+            else drawPlanCompareImage<HTMLImageElement>(context, this.quote, compareSheet, { logo, hero, contactQr }, width, height);
           } else if (ukSheet) {
             drawUkQuoteImage<HTMLImageElement>(context, ukSheet, { logo, qr: ukQr }, height);
           } else if (ukSheetV2) {

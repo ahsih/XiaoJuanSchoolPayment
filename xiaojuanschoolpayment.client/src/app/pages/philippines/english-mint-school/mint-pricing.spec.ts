@@ -2,21 +2,14 @@ import {
   isSunday,
   MINT_COURSES,
   MINT_FAMILY_PRICES,
-  MINT_FAMILY_WEEKS_BY_COMBINATION,
-  MINT_LOW_SEASON_UNTIL,
-  MINT_TWO_WEEK_UNTIL,
-  MINT_FAMILY_UNTIL,
   MINT_LOCAL_FEES,
   MINT_LOCAL_TOTALS,
   MINT_ROOMS,
   MINT_WEEK_OPTIONS,
   mintEndDate,
   mintFamilyNoCourseDeduction,
-  mintLowSeasonCashDiscount,
-  mintOfferShown,
 } from './mint-pricing';
 import { cloneMintContentConfig, createDefaultMintContentConfig } from './mint-content-config';
-import { currentMintFaqs } from './mint-page-content';
 
 describe('English MINT confirmed pricing', () => {
   it('includes the user-approved 20-week four-week-average estimate', () => {
@@ -44,24 +37,23 @@ describe('English MINT confirmed pricing', () => {
     expect(migrated.quoteImageSettings.localFeeNotes!['acr']).toBe(acr.note);
   });
 
-  it('uses the published low-season discount tiers without interpolation', () => {
-    expect(mintLowSeasonCashDiscount(4)).toBe(150);
-    expect(mintLowSeasonCashDiscount(8)).toBe(350);
-    expect(mintLowSeasonCashDiscount(12)).toBe(600);
-    expect(mintLowSeasonCashDiscount(16)).toBe(900);
-    expect(mintLowSeasonCashDiscount(24)).toBe(1250);
+  it('drops the retired 2026 low-season offer from older published content', () => {
+    const old = createDefaultMintContentConfig();
+    old.quoteSettings.promotions = [
+      { id: 'mint-low-season', name: '2026下半年淡季现金优惠' },
+      { id: 'mint-ssp-benefit', name: '5周起二选一权益' },
+    ] as typeof old.quoteSettings.promotions;
+    expect(cloneMintContentConfig(old).quoteSettings.promotions).toEqual([]);
   });
 
-  it('keeps the 2026-11-25 family guide totals and guardian deductions exact', () => {
+  it('keeps the 2026-11-25 family package totals and guardian deductions exact', () => {
     expect(MINT_FAMILY_PRICES['one-one'][2]).toBe(3000);
+    expect(MINT_FAMILY_PRICES['one-one'][3]).toBe(4000);
     expect(MINT_FAMILY_PRICES['one-two'][3]).toBe(5200);
     expect(MINT_FAMILY_PRICES['one-two'][10]).toBe(16250);
-    expect(MINT_FAMILY_PRICES['two-two'][12]).toBe(30000);
-    expect(MINT_FAMILY_PRICES['two-one'][2]).toBe(3720);
-    expect(MINT_FAMILY_PRICES['two-one'][4]).toBe(6200);
+    expect(MINT_FAMILY_PRICES['two-two'][2]).toBe(6000);
+    expect(MINT_FAMILY_PRICES['two-one']).toEqual({ 2: 3720, 3: 4960, 4: 6200 });
     expect(MINT_FAMILY_PRICES['two-one'][6]).toBeUndefined();
-    expect(MINT_FAMILY_WEEKS_BY_COMBINATION['two-one']).toEqual([2, 3, 4]);
-    expect(MINT_FAMILY_WEEKS_BY_COMBINATION['one-one']).toEqual([2, 3, 4, 6, 8, 10, 12]);
     expect(mintFamilyNoCourseDeduction(2)).toBe(150);
     expect(mintFamilyNoCourseDeduction(3)).toBe(150);
     expect(mintFamilyNoCourseDeduction(4)).toBe(250);
@@ -69,18 +61,6 @@ describe('English MINT confirmed pricing', () => {
     expect(mintFamilyNoCourseDeduction(8)).toBe(350);
     expect(mintFamilyNoCourseDeduction(10)).toBe(350);
     expect(mintFamilyNoCourseDeduction(12)).toBe(500);
-  });
-
-  it('hides each dated offer on its end date', () => {
-    expect(mintOfferShown(MINT_LOW_SEASON_UNTIL, new Date(2026, 10, 30))).toBeTrue();
-    expect(mintOfferShown(MINT_LOW_SEASON_UNTIL, new Date(2026, 11, 1))).toBeFalse();
-    expect(mintOfferShown(MINT_TWO_WEEK_UNTIL, new Date(2026, 11, 7))).toBeTrue();
-    expect(mintOfferShown(MINT_TWO_WEEK_UNTIL, new Date(2026, 11, 8))).toBeFalse();
-    expect(mintOfferShown(MINT_FAMILY_UNTIL, new Date(2027, 1, 14))).toBeTrue();
-    expect(mintOfferShown(MINT_FAMILY_UNTIL, new Date(2027, 1, 15))).toBeFalse();
-    expect(currentMintFaqs(new Date(2026, 11, 1)).some(item => item.question.includes('淡季'))).toBeFalse();
-    expect(currentMintFaqs(new Date(2026, 11, 1)).some(item => item.question.includes('500美元'))).toBeTrue();
-    expect(currentMintFaqs(new Date(2027, 1, 15))).toEqual([]);
   });
 
   it('normalizes Sunday arrival to Saturday departure', () => {

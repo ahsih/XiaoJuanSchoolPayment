@@ -23,6 +23,11 @@ export interface PlanCompareColumn {
   title: string;
   /** Why this plan cannot be quoted yet; its values are then shown as “—”. */
   error?: string;
+  /**
+   * The amount plans are ranked by (lowest first) in the list image drawn for more than three plans, in one
+   * currency for every plan. Plans without it, or with an error, follow in their own order.
+   */
+  sortValue?: number;
 }
 
 export interface PlanCompareSheet {
@@ -34,6 +39,56 @@ export interface PlanCompareSheet {
   rows: PlanCompareRow[];
   /** Short footer notes (exchange rate, exclusions, final confirmation). */
   notes: string[];
+}
+
+/** Plan indexes ranked by `sortValue` (lowest first); plans that cannot be ranked keep their order at the end. */
+export function planCompareRanking(sheet: PlanCompareSheet): number[] {
+  const indexes = sheet.plans.map((_, index) => index);
+  const ranked = indexes.filter(index => !sheet.plans[index].error && Number.isFinite(sheet.plans[index].sortValue));
+  ranked.sort((a, b) => (sheet.plans[a].sortValue as number) - (sheet.plans[b].sortValue as number) || a - b);
+  return [...ranked, ...indexes.filter(index => !ranked.includes(index))];
+}
+
+/** One plan of a ranked list (the web list for seven or more schools): its overview line and all its rows. */
+export interface PlanCompareSummary {
+  index: number;
+  /** 1 for the lowest `sortValue`; absent when the plan cannot be ranked. */
+  rank?: number;
+  tag: string;
+  title: string;
+  error?: string;
+  /** The plan's `text` and `detail` rows in sheet order, for example the course, its 课程安排 and the room. */
+  texts: string[];
+  total: { value: string; sub: string };
+  diff: string;
+  local: { value: string; sub: string };
+  rows: Array<{ label: string; value: string; sub: string; style: PlanCompareRowStyle }>;
+}
+
+/** The plans in ranked order, with the overview values taken from the `total`, `diff` and `subtotal` rows. */
+export function planCompareSummaries(sheet: PlanCompareSheet): PlanCompareSummary[] {
+  const cell = (row: PlanCompareRow | undefined, index: number) => ({ value: row?.values[index] ?? '', sub: row?.subValues?.[index] ?? '' });
+  const total = sheet.rows.find(row => row.style === 'total');
+  const diff = sheet.rows.find(row => row.style === 'diff');
+  const local = sheet.rows.find(row => row.style === 'subtotal');
+  let rank = 0;
+  return planCompareRanking(sheet).map(index => {
+    const plan = sheet.plans[index];
+    const ranked = !plan.error && Number.isFinite(plan.sortValue);
+    const diffValue = cell(diff, index).value;
+    return {
+      index,
+      ...(ranked ? { rank: ++rank } : {}),
+      tag: plan.tag,
+      title: plan.title,
+      ...(plan.error ? { error: plan.error } : {}),
+      texts: sheet.rows.filter(row => row.style === 'text' || row.style === 'detail').map(row => row.values[index] ?? '').filter(Boolean),
+      total: cell(total, index),
+      diff: diffValue === '—' ? '' : diffValue,
+      local: cell(local, index),
+      rows: sheet.rows.filter(row => row.style !== 'diff').map(row => ({ label: row.label, style: row.style, ...cell(row, index) })),
+    };
+  });
 }
 
 /** True when every plan can be quoted, so the image may be exported. */

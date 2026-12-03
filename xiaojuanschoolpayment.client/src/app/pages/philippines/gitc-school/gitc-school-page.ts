@@ -1,84 +1,125 @@
-// What the two GITC College campus pages (Iloilo and Cebu) share on the shared Philippine school page. Each campus has
-// its own content document and quote; a subclass only names its campus.
+// What the two GITC campus pages share on the shared Philippine school page. Both campuses live in one school record
+// and one content document (GITC); each page shows and quotes its own campus only, so a subclass only names it.
+// Until the 2027 list starts the course and room lists show 2026 prices, with the 2027 price inside each course and
+// under each room group (as on the PINES page).
 import { Directive } from '@angular/core';
 import { SchoolDTO } from '../../../../interfaces/school.dto';
+import { SchoolPhotoDTO } from '../../../../interfaces/school-photo.dto';
 import type { CiaContentConfig } from '../cia-school/cia-content-config';
 import type { CourseFee } from '../cia-school/cia-page-content';
 import { PhSchoolPageComponent } from '../school-page/ph-school-page.component';
 import type { PhSchoolProfile } from '../school-page/ph-school-profile';
-import {
-  createDefaultGitcContentConfig,
-  type GitcCampus,
-  type GitcCourseContent,
-  type GitcRoomContent,
-} from './gitc-content-config';
-import { GitcPageStudent, GitcPlanComparison, GitcQuote } from './gitc-page-quote';
-import { GITC_ILOILO_SCHOOL_NAME, gitcListsCurrentPrices, gitcPageProfile } from './gitc-page-profile';
+import type { GitcCampus, GitcCourseContent, GitcRoomContent } from './gitc-content-config';
+import { GitcPageStudent, GitcPlanComparison, GitcQuote, type GitcQuotePricing } from './gitc-page-quote';
+import { GITC_SCHOOL_NAMES, gitcCampusDefaults, gitcListsTwoPriceYears, gitcPageProfile } from './gitc-page-profile';
 
 const PROFILES: Partial<Record<GitcCampus, PhSchoolProfile>> = {};
-const DEFAULTS: Partial<Record<GitcCampus, CiaContentConfig>> = {};
-const defaults = (campus: GitcCampus): CiaContentConfig => DEFAULTS[campus] ??= createDefaultGitcContentConfig(campus);
-const formatUsd = (value: number): string => value.toLocaleString('en-US');
+const enabledInOrder = <T extends { enabled: boolean; sortOrder: number }>(items: T[]): T[] =>
+  items.filter(item => item.enabled).sort((a, b) => a.sortOrder - b.sortOrder);
+const usd = (value: number) => value.toLocaleString('en-US');
+
+/** Campus of each media item the content document tags, keyed by its id and its url. */
+function mediaCampuses(content: CiaContentConfig): Map<string, string> {
+  const campuses = new Map<string, string>();
+  for (const item of content.media ?? []) {
+    const campus = item.campus || 'iloilo';
+    if (item.id) campuses.set(item.id, campus);
+    if (item.url) campuses.set(item.url, campus);
+  }
+  return campuses;
+}
+
+/** Under each room group, the 2027 prices while the list still shows 2026 ones. */
+export function gitcRoomGroupNotes(rooms: readonly GitcRoomContent[], campusNotes: Readonly<Record<string, string>>): Record<string, string> {
+  const notes: Record<string, string> = { ...campusNotes };
+  if (!gitcListsTwoPriceYears()) return notes;
+  for (const group of new Set(rooms.filter(room => room.enabled).map(room => room.group))) {
+    const priced = rooms
+      .filter(room => room.enabled && room.group === group && !room.price2027Pending && (room.fee2027 ?? 0) > 0)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+    if (!priced.length) continue;
+    const line = `2027/02/15起开课：${priced.map(room => `${room.label} ${usd(room.fee2027 as number)}`).join('、')} 美元。`;
+    notes[group] = notes[group] ? `${line}${notes[group]}` : line;
+  }
+  return notes;
+}
 
 @Directive()
-export abstract class GitcSchoolPageComponent extends PhSchoolPageComponent<GitcPageStudent> {
-  /** No initializer: the base class builds the quote before subclass fields exist. */
-  private appliedContent?: CiaContentConfig;
+export abstract class GitcSchoolPageComponent extends PhSchoolPageComponent<GitcPageStudent> implements GitcQuotePricing {
+  /** No initializers: the base class reads these before subclass fields exist. */
+  private mediaCampusMap?: Map<string, string>;
+  private appliedCourses?: GitcCourseContent[];
+  private appliedRooms?: GitcRoomContent[];
 
   /** A method, not a field: the base class reads the profile and builds the quote before subclass fields exist. */
-  protected abstract campusName(): GitcCampus;
+  protected abstract gitcCampus(): GitcCampus;
 
-  get gitcCampus(): GitcCampus { return this.campusName(); }
-  private get content(): CiaContentConfig { return this.appliedContent ?? defaults(this.campusName()); }
-  /** The applied document's courses and rooms with both price lists (the shared mapping keeps only one). */
-  get gitcCourses(): readonly GitcCourseContent[] { return this.content.courses as GitcCourseContent[]; }
-  get gitcRooms(): readonly GitcRoomContent[] { return this.content.rooms as GitcRoomContent[]; }
+  get gitcCourses(): GitcCourseContent[] { return this.appliedCourses ?? enabledInOrder(gitcCampusDefaults(this.gitcCampus()).courses); }
+  get gitcRooms(): GitcRoomContent[] { return this.appliedRooms ?? enabledInOrder(gitcCampusDefaults(this.gitcCampus()).rooms as GitcRoomContent[]); }
+
+  override roomGroupNotes: Readonly<Record<string, string>> = gitcRoomGroupNotes(this.gitcRooms, this.getProfile().roomGroupNotes ?? {});
 
   protected override getProfile(): PhSchoolProfile {
-    const campus = this.campusName();
+    const campus = this.gitcCampus();
     return PROFILES[campus] ??= gitcPageProfile(campus);
   }
-  protected override createQuote(): GitcQuote { return new GitcQuote(this); }
+  protected override createQuote(): GitcQuote { return new GitcQuote(this, this.gitcCampus()); }
   protected override createComparison(): GitcPlanComparison {
-    return new GitcPlanComparison(this, () => this.students[0]);
+    return new GitcPlanComparison(this, this.gitcCampus(), () => this.students[0]);
   }
 
-  /** Exact database name only; the Cebu campus has no database record yet. */
   protected override findSchool(schools: SchoolDTO[]): SchoolDTO | undefined {
-    return this.campusName() === 'iloilo' ? schools.find(item => item.name === GITC_ILOILO_SCHOOL_NAME) : undefined;
+    return GITC_SCHOOL_NAMES.map(name => schools.find(item => item.name === name)).find(Boolean)
+      ?? schools.find(item => item.name.toUpperCase().includes('GITC'));
   }
 
-  /** GITC prices come only from the content documents; the database's 2025 starting price is not used. */
+  /** GITC prices come only from its content document (published revision or the 2026/2027 defaults). */
   protected override applyPricingData(): void {}
 
+  /** Uploads tagged for another campus stay on that campus's page; untagged ones belong to the Iloilo page. */
+  protected override acceptUploadedMedia(photo: SchoolPhotoDTO): boolean {
+    const campuses = this.mediaCampusMap ??= new Map();
+    const campus = (photo.id && campuses.get(photo.id)) || (photo.url && campuses.get(photo.url)) || 'iloilo';
+    return campus === this.gitcCampus();
+  }
+
   protected override afterContentApplied(content: CiaContentConfig): void {
-    this.appliedContent = content;
-    this.roomGroupNotes = this.currentRoomNotes();
+    this.appliedCourses = enabledInOrder(content.courses);
+    this.appliedRooms = enabledInOrder(content.rooms as GitcRoomContent[]);
+    this.roomGroupNotes = gitcRoomGroupNotes(this.appliedRooms, this.getProfile().roomGroupNotes ?? {});
+    this.mediaCampusMap = mediaCampuses(content);
+    this.refreshUploadedMedia();
   }
 
-  /**
-   * The course list and room cards show the price list from 2027-02-15, whose daily classes the list describes. Until
-   * 2027-02-14 the opened course and a line under each room group also give the current price (the template's
-   * oldListPrice row, labelled 2027/02/14前入学), where it differs.
-   */
+  private gitcCourse(id: string): GitcCourseContent | undefined { return this.gitcCourses.find(item => item.id === id); }
+  private gitcRoom(id: string): GitcRoomContent | undefined { return this.gitcRooms.find(item => item.id === id); }
+
+  /** Until 2027-02-14 the list shows the 2026 price (a course only on the 2027 list shows that one). */
+  override listPrice(fee: CourseFee): number {
+    const course = this.gitcCourse(fee.id);
+    if (!course) return super.listPrice(fee);
+    return gitcListsTwoPriceYears() && course.tuition > 0 ? course.tuition : course.tuition2027 || course.tuition;
+  }
+
+  /** The 2027 price inside an opened course, while the list still shows the 2026 one. */
   override oldListPrice(fee: CourseFee): number | null {
-    if (!gitcListsCurrentPrices() || !this.copy.courses.oldPriceLabel) return null;
-    const current = this.gitcCourses.find(item => item.id === fee.id)?.tuitionBefore2027;
-    return current === undefined || current === fee.tuition2027 ? null : current;
+    const course = this.gitcCourse(fee.id);
+    if (!course || !gitcListsTwoPriceYears() || course.tuition <= 0 || course.tuition2027 <= 0) return null;
+    return course.tuition2027;
   }
 
-  override roomGroupNotes: Readonly<Record<string, string>> = this.currentRoomNotes();
+  override roomFeeFor(id: string): number {
+    const room = this.gitcRoom(id);
+    if (!room) return super.roomFeeFor(id);
+    if (gitcListsTwoPriceYears()) return room.fee;
+    return room.price2027Pending ? 0 : room.fee2027 ?? 0;
+  }
 
-  private currentRoomNotes(): Record<string, string> {
-    if (!gitcListsCurrentPrices()) return {};
-    const notes: Record<string, string> = {};
-    const rooms = this.gitcRooms.filter(room => room.enabled).slice().sort((a, b) => a.sortOrder - b.sortOrder);
-    for (const group of new Set(rooms.map(room => room.group))) {
-      const changed = rooms.filter(room => room.group === group && room.feeBefore2027 !== undefined && room.feeBefore2027 !== room.fee);
-      if (changed.length) {
-        notes[group] = `2027/02/14前入学：${changed.map(room => `${room.label} ${formatUsd(room.feeBefore2027 as number)}`).join('、')} 美元`;
-      }
+  override roomPriceText(id: string): string {
+    const room = this.gitcRoom(id);
+    if (room && !gitcListsTwoPriceYears() && (room.price2027Pending || !(room.fee2027 ?? 0))) {
+      return room.price2027Pending ? '待学校确认' : '不再开放';
     }
-    return notes;
+    return super.roomPriceText(id);
   }
 }

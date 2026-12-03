@@ -2,7 +2,7 @@
 // Sparta orientation guide, the 2026 price list and the photos and campus film in BECI's Drive pack. Read by
 // beci-page-profile.ts. Keep it pure data (no Angular, DOM or storage). Never add the school's phone, address, website
 // or social accounts (the campus film's opening address card was cut for this reason).
-import type { BeciCampusPageContent } from './beci-shared-content';
+import { BECI_THREE_CAMPUSES_VIDEO, type BeciCampusPageContent } from './beci-shared-content';
 
 const img = (file: string) => `assets/beci-sparta/${file}.webp`;
 const SERVICE = '每周二、周五可申请打扫；床单和枕套可每周换1次，毯子每2周换1次（学校安排）';
@@ -109,6 +109,10 @@ export const BECI_SPARTA_PAGE: BeciCampusPageContent = {
   },
   videos: [
     { name: 'campus-film', title: 'BECI 斯巴达校区介绍', description: '学校的宣传片：课堂、SP 口语中心、餐厅、宿舍和健身房。', duration: '2:02', topic: '校园' },
+    BECI_THREE_CAMPUSES_VIDEO,
+    { name: 'student-story', title: '学员镜头里的斯巴达', description: '一名斯巴达校区学员记录的日常：课堂、Coffee ESL、周末出游和宿舍生活。活动以学校实际安排为准。', duration: '1:52', topic: '学员分享' },
+    { name: 'sp-explained', title: 'SP 口语诊断（Speaking Prescription）', description: '学校老师介绍 SP：先做口语测评，再按诊断结果安排练习。具体安排以学校为准。', duration: '2:14', topic: '课程' },
+    { name: 'meals', title: '斯巴达校区学生餐', description: '学校拍摄的学生餐厅：老师在用餐时间采访学员最喜欢的菜。菜单以学校实际安排为准。', duration: '1:59', topic: '餐饮' },
   ],
   roomVideoNames: {},
   roomProfiles: [

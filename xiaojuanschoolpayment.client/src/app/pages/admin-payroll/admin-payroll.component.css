@@ -1,0 +1,28 @@
+.card h2 small { margin-left: 6px; color: #697782; font-size: 13px; font-weight: 600; }
+.issues { border-color: #f4d39b; background: #fffaf0; }
+.issues ul { display: grid; gap: 6px; margin: 0; padding-left: 18px; color: #7a4a00; font-size: 14px; }
+.issues a { margin-right: 6px; color: #006b4f; font-weight: 700; }
+.payroll { min-width: 720px; }
+.card:has(.payroll) { overflow-x: auto; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover td, tr.open td { background: #f7fbf9; }
+.negative { color: #b42318; }
+.tag { display: inline-block; padding: 3px 9px; border-radius: 99px; background: #fff4e5; color: #9a4a12; font-size: 12px; font-weight: 750; white-space: nowrap; }
+.tag.on { background: #edf7f3; color: #006b4f; }
+tr.detail td { padding: 0 0 14px; background: #fbfcfc; }
+.detail-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; color: #4b5b66; font-size: 14px; }
+.detail-head .actions { display: flex; gap: 8px; }
+.group { margin: 0 14px 10px; padding: 10px 12px; border: 1px solid #e8ecee; border-radius: 10px; background: #fff; }
+.group h3 { margin: 0 0 6px; font-size: 14px; }
+.group h3 small { margin-left: 6px; color: #006b4f; }
+.group ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.group li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; font-size: 14px; }
+.group .label small { display: block; color: #73817c; font-size: 12px; }
+.group b { white-space: nowrap; }
+button.icon { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: #697782; cursor: pointer; }
+.adjust { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 14px; }
+.adjust input[type=number] { width: 130px; }
+.adjust input:not([type]) { flex: 1; min-width: 160px; }
+.adjust small, .hint { color: #697782; font-size: 12px; }
+td small { display: block; color: #73817c; font-size: 12px; }
+.payroll td:first-child { white-space: nowrap; }

@@ -1,0 +1,79 @@
+<div class="fin-page">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">财务</span>
+      <h1>推荐费</h1>
+      <p>推荐费按学生入学月份计，下个月结算：学生 11 月入学，推荐费 12 月付。这里按应付月份列出待付和已付，之前没付的显示为逾期。{{ list?.canMarkPaid ? '付款后点“标记已付”。' : '付款由管理确认。' }}</p>
+    </div>
+    <div class="toolbar">
+      <label>应付月份<input type="month" [(ngModel)]="month" (change)="load()" /></label>
+      <label>状态
+        <select [(ngModel)]="status" (change)="load()">
+          <option value="all">全部</option>
+          <option value="unpaid">待付</option>
+          <option value="paid">已付</option>
+        </select>
+      </label>
+      <button type="button" class="secondary" [disabled]="!list?.rows?.length" (click)="export()"><mat-icon>download</mat-icon>导出 Excel</button>
+    </div>
+  </header>
+
+  <p class="state" *ngIf="loading">正在读取…</p>
+  <p class="state error" *ngIf="error" role="alert">{{ error }}</p>
+
+  <section class="card" *ngIf="!loading && list">
+    <div class="totals">
+      <span>{{ list.rows.length }} 笔</span>
+      <span>待付 <b>{{ money(list.unpaidTotal, 'CNY') }}</b></span>
+      <span>已付 <b>{{ money(list.paidTotal, 'CNY') }}</b></span>
+    </div>
+    <p class="empty" *ngIf="!list.rows.length">这个月没有要付的推荐费。</p>
+    <table class="stack" *ngIf="list.rows.length">
+      <thead>
+        <tr><th>订单 · 学生</th><th>入学</th><th>推荐人</th><th class="num">推荐费</th><th>状态</th><th></th></tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of list.rows" [class.out]="row.overdue">
+          <td data-label="订单">
+            <a routerLink="/admin/student-applications" [queryParams]="{ applicationId: row.applicationId }">{{ row.orderNumber || '未编号' }} · {{ row.studentName || '未填姓名' }}</a>
+            <small>{{ row.schoolName }}</small>
+          </td>
+          <td data-label="入学" class="nowrap">{{ row.startDate ? (row.startDate | date: 'yyyy-MM-dd') : '未定' }}<small *ngIf="row.dueMonth">{{ row.dueMonth }} 付</small></td>
+          <td data-label="推荐人">{{ row.referrerName }}<small *ngIf="row.referrerPhone">{{ row.referrerPhone }}</small></td>
+          <td data-label="推荐费" class="num">{{ money(row.referralFee, 'CNY') }}</td>
+          <td data-label="状态">
+            <strong [style.color]="row.paid ? '#006b4f' : row.overdue ? '#b42318' : '#9a5b00'">{{ stateText(row) }}</strong>
+            <small *ngIf="row.paid">{{ row.paidAt | date: 'yyyy-MM-dd' }} · {{ row.paidByName }}</small>
+          </td>
+          <td data-label="">
+            <button type="button" class="secondary" *ngIf="list.canMarkPaid" [disabled]="busyId === row.applicationId" (click)="togglePaid(row)">{{ row.paid ? '改回未付' : '标记已付' }}</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>扫码来的朋友</h2>
+    <p>朋友扫学员的小程序码或打开学员转发的小程序页面后，会出现在这里（第一个推荐人算数）。朋友登录小程序或建档时手机号对上，会自动关联；对不上的在这里选学生档案手动关联。</p>
+    <p class="state" *ngIf="leadMessage" role="status">{{ leadMessage }}</p>
+    <p class="empty" *ngIf="!leads.length">还没有扫码来的朋友。</p>
+    <table class="stack" *ngIf="leads.length">
+      <thead>
+        <tr><th>首次扫码</th><th>推荐人</th><th>朋友留的称呼 · 手机号</th><th>学生档案</th></tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let lead of leads">
+          <td data-label="首次扫码" class="nowrap">{{ lead.firstSeenAt | date: 'yyyy-MM-dd' }}</td>
+          <td data-label="推荐人">{{ lead.referrerName }}</td>
+          <td data-label="称呼 · 手机号">{{ lead.contactName || '未留称呼' }}<small>{{ lead.phone || '未留手机号' }}</small></td>
+          <td data-label="学生档案">
+            <span *ngIf="lead.studentName">{{ lead.studentName }}</span>
+            <app-student-profile-picker *ngIf="!lead.studentName" [allowCreate]="false" placeholder="搜索学生档案关联"
+              (picked)="linkLead(lead, $event)"></app-student-profile-picker>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</div>

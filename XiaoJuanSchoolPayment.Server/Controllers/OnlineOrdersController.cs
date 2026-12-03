@@ -1,0 +1,577 @@
+using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using XiaoJuanSchoolPayment.Server.Data;
+using XiaoJuanSchoolPayment.Server.Data.DTO;
+using XiaoJuanSchoolPayment.Server.Data.Models;
+using XiaoJuanSchoolPayment.Server.Services;
+
+namespace XiaoJuanSchoolPayment.Server.Controllers
+{
+  /// <summary>
+  /// Online course orders (线上订单 OL-0001, finance phase 1). Every order belongs to a student record. A 顾问 sees the orders they
+  /// are in charge of or share commission in; 管理 sees all. Payments work as for offline orders: the 顾问 submits one with its
+  /// screenshot, 管理 confirms it into the ledger (业务类型 线上课程) or returns it with a reason. Changes are written to the change log.
+  /// </summary>
+  [ApiController]
+  [Authorize(Roles = "Admin,Manager,Staff")]
+  [Route("online-orders")]
+  public class OnlineOrdersController : ControllerBase
+  {
+    private const string LogOrder = "OnlineOrder";
+    private const string Pending = "PendingReview";
+    private const string Confirmed = "Confirmed";
+    private const string Returned = "Returned";
+    private const long MaxFileBytes = 15 * 1024 * 1024;
+    public static readonly string[] Partners = { "思达启航", "11 Talk", "CPILS" };
+    private static readonly string[] Statuses = { "进行中", "已结束", "已取消" };
+    private static readonly string[] Stages = { "定金", "尾款", "全款", "其他" };
+    private static readonly HashSet<string> Currencies = new(StringComparer.OrdinalIgnoreCase) { "CNY", "USD", "PHP" };
+    private static readonly Dictionary<string, string> FileTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+      [".pdf"] = "application/pdf", [".png"] = "image/png", [".jpg"] = "image/jpeg", [".jpeg"] = "image/jpeg", [".webp"] = "image/webp",
+    };
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private readonly AppDbContext _context;
+    private readonly UserManager<SchoolUser> _userManager;
+    private readonly IWebHostEnvironment _environment;
+    private readonly IConfiguration _configuration;
+
+    public OnlineOrdersController(AppDbContext context, UserManager<SchoolUser> userManager, IWebHostEnvironment environment, IConfiguration configuration)
+    {
+      _context = context;
+      _userManager = userManager;
+      _environment = environment;
+      _configuration = configuration;
+    }
+
+    [HttpGet]
+    public async Task<ActionResult<IList<OnlineOrderDTO>>> GetAll([FromQuery] string? search, CancellationToken cancellationToken)
+    {
+      var query = await VisibleAsync();
+      var term = search?.Trim();
+      if (!string.IsNullOrEmpty(term))
+      {
+        var key = StudentProfilesController.NameKey(term);
+        query = query.Where(x => x.OrderNumber.Contains(term) || x.PackageName.Contains(term)
+          || (x.StudentProfile!.ChineseName != null && x.StudentProfile.ChineseName.Contains(term))
+          || (key.Length > 0 && x.StudentProfile.NameKey.Contains(key))
+          || (x.StudentProfile.Phone != null && x.StudentProfile.Phone.Contains(term)));
+      }
+      var orders = await query.Include(x => x.StudentProfile).Include(x => x.Payments).AsNoTracking().AsSplitQuery()
+        .OrderByDescending(x => x.EnrollmentDate).ThenByDescending(x => x.OrderNumber).Take(500).ToListAsync(cancellationToken);
+      var names = await EmployeeNamesAsync(orders);
+      return Ok(orders.Select(order => ToDto(order, names)).ToList());
+    }
+
+    /// <summary>Online payments waiting for 管理 to confirm.</summary>
+    [Authorize(Roles = "Admin,Manager")]
+    [HttpGet("payment-reviews")]
+    public async Task<ActionResult<IList<OnlineOrderPaymentDTO>>> GetPendingPayments(CancellationToken cancellationToken)
+    {
+      var payments = await _context.OnlineOrderPayments.AsNoTracking().Include(x => x.OnlineOrder).ThenInclude(x => x!.StudentProfile)
+        .Where(x => x.ReviewStatus == Pending).OrderBy(x => x.SubmittedAt).ToListAsync(cancellationToken);
+      return Ok(payments.Select(ToPaymentDto).ToList());
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<OnlineOrderDTO>> Create([FromBody] SaveOnlineOrderDTO request, CancellationToken cancellationToken)
+    {
+      var now = DateTime.UtcNow;
+      var userId = await CurrentUserIdAsync();
+      var order = new OnlineOrder
+      {
+        Id = Guid.NewGuid(),
+        OrderNumber = "",
+        Partner = "",
+        PackageName = "",
+        Status = "进行中",
+        CreatedByUserId = userId,
+        CreatedByName = await CurrentUserNameAsync(userId),
+        CreatedAt = now,
+        LastUpdated = now,
+      };
+      // A 顾问 who leaves the person in charge empty takes the order (as for offline orders).
+      if (string.IsNullOrWhiteSpace(request.ConsultantUserId) && !SeesAll()) request.ConsultantUserId = userId;
+      var error = await ApplyAsync(order, request, cancellationToken);
+      if (error != null) return BadRequest(error);
+
+      order.OrderNumber = await OrderNumbers.NextAsync(_context.OnlineOrders.Select(x => (string?)x.OrderNumber), "OL-", 4, cancellationToken);
+      _context.OnlineOrders.Add(order);
+      new ChangeLog(_context, User).Field(LogOrder, order.Id.ToString(), null, "建立线上订单", null,
+        $"{order.OrderNumber} · {order.Partner} · {order.PackageName} · {ChangeLog.Money(order.DealAmount, "CNY")}");
+      try
+      {
+        await _context.SaveChangesAsync(cancellationToken);
+      }
+      catch (DbUpdateException)
+      {
+        order.OrderNumber = await OrderNumbers.NextAsync(_context.OnlineOrders.AsNoTracking().Select(x => (string?)x.OrderNumber), "OL-", 4, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
+      }
+      return Ok(await LoadDtoAsync(order.Id, cancellationToken));
+    }
+
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<OnlineOrderDTO>> Update(Guid id, [FromBody] SaveOnlineOrderDTO request, CancellationToken cancellationToken)
+    {
+      var order = await (await VisibleAsync()).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (order == null) return NotFound();
+      var before = await LoggedAsync(order);
+      if (!SeesAll() && string.IsNullOrWhiteSpace(request.ConsultantUserId)) request.ConsultantUserId = order.ConsultantUserId;
+      var error = await ApplyAsync(order, request, cancellationToken);
+      if (error != null) return BadRequest(error);
+      order.LastUpdated = DateTime.UtcNow;
+
+      var after = await LoggedAsync(order);
+      var reason = Clean(request.ChangeReason);
+      if (before["成交金额"] != after["成交金额"] && reason == null) return BadRequest("修改了成交金额，请填写修改原因。");
+      var log = new ChangeLog(_context, User) { Reason = reason };
+      foreach (var (field, oldValue) in before) log.Field(LogOrder, order.Id.ToString(), null, field, oldValue, after[field]);
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(await LoadDtoAsync(order.Id, cancellationToken));
+    }
+
+    [HttpGet("{id:guid}/change-log")]
+    public async Task<ActionResult<IList<ChangeLogEntryDTO>>> GetChangeLog(Guid id, CancellationToken cancellationToken)
+    {
+      if (!await (await VisibleAsync()).AnyAsync(x => x.Id == id, cancellationToken)) return NotFound();
+      var key = id.ToString();
+      var paymentIds = await _context.OnlineOrderPayments.Where(x => x.OnlineOrderId == id).Select(x => x.Id.ToString()).ToListAsync(cancellationToken);
+      var entries = await _context.ChangeLogEntries.AsNoTracking()
+        .Where(x => (x.EntityType == LogOrder && x.EntityId == key) || (x.EntityType == "OnlineOrderPayment" && paymentIds.Contains(x.EntityId)))
+        .OrderByDescending(x => x.ChangedAt).Take(300).ToListAsync(cancellationToken);
+      return Ok(entries.Select(x => new ChangeLogEntryDTO
+      {
+        Field = x.Field,
+        OldValue = x.OldValue,
+        NewValue = x.NewValue,
+        Reason = x.Reason,
+        ChangedByName = x.ChangedByName,
+        ChangedAt = DateTime.SpecifyKind(x.ChangedAt, DateTimeKind.Utc),
+      }).ToList());
+    }
+
+    [HttpPost("{id:guid}/payments")]
+    [RequestSizeLimit(MaxFileBytes + 1024 * 1024)]
+    public async Task<ActionResult<OnlineOrderPaymentDTO>> SubmitPayment(Guid id, [FromForm] OnlineOrderPaymentSubmissionDTO request, CancellationToken cancellationToken)
+    {
+      var order = await (await VisibleAsync()).Include(x => x.StudentProfile).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (order == null) return NotFound();
+      if (order.Status == "已取消") return BadRequest("订单已取消，不能再登记收款。");
+      if (string.IsNullOrWhiteSpace(request.PayerName)) return BadRequest("请填写付款人。");
+      if (!Stages.Contains(request.Stage?.Trim())) return BadRequest("款项类型无效。");
+      if (request.Amount <= 0) return BadRequest("金额必须大于 0。");
+      var currency = (request.CurrencyCode ?? "CNY").Trim().ToUpperInvariant();
+      if (!Currencies.Contains(currency)) return BadRequest("币种无效。");
+      if (request.PaidAt == default) return BadRequest("请选择收款日期。");
+      if (request.File == null) return BadRequest("请上传付款截图。");
+      var accountError = await ValidateAccountAsync(request.ReceivingAccount, cancellationToken);
+      if (accountError != null) return BadRequest(accountError);
+      if (request.File.Length == 0 || request.File.Length > MaxFileBytes) return BadRequest("付款截图不能为空，且不能超过 15MB。");
+      var extension = Path.GetExtension(request.File.FileName);
+      if (!FileTypes.TryGetValue(extension, out var contentType)) return BadRequest("付款截图仅支持 PDF、PNG、JPG 和 WebP。");
+
+      var paymentId = Guid.NewGuid();
+      var relativePath = $"online/{id:N}/payments/{paymentId:N}/{Guid.NewGuid():N}{extension.ToLowerInvariant()}";
+      var target = ResolvePath(relativePath);
+      Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+      await using (var stream = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+      {
+        await request.File.CopyToAsync(stream, cancellationToken);
+      }
+
+      var now = DateTime.UtcNow;
+      var userId = await CurrentUserIdAsync();
+      var payment = new OnlineOrderPayment
+      {
+        Id = paymentId,
+        OnlineOrderId = id,
+        OnlineOrder = order,
+        PayerName = request.PayerName.Trim(),
+        Stage = request.Stage.Trim(),
+        Amount = decimal.Round(request.Amount, 2),
+        CurrencyCode = currency,
+        PaidAt = request.PaidAt.Date,
+        ReceivingAccount = Clean(request.ReceivingAccount),
+        Note = Clean(request.Note),
+        ReviewStatus = Pending,
+        SubmittedByUserId = userId,
+        SubmittedByName = await CurrentUserNameAsync(userId),
+        SubmittedAt = now,
+        OriginalFileName = Path.GetFileName(request.File.FileName),
+        FilePath = relativePath,
+        ContentType = contentType,
+      };
+      try
+      {
+        _context.OnlineOrderPayments.Add(payment);
+        new ChangeLog(_context, User).Field("OnlineOrderPayment", payment.Id.ToString(), null, "提交收款", null, PaymentText(payment));
+        order.LastUpdated = now;
+        await _context.SaveChangesAsync(cancellationToken);
+      }
+      catch
+      {
+        if (System.IO.File.Exists(target)) System.IO.File.Delete(target);
+        throw;
+      }
+      return Ok(ToPaymentDto(payment));
+    }
+
+    [HttpGet("{id:guid}/payments/{paymentId:guid}/receipt")]
+    public async Task<IActionResult> DownloadReceipt(Guid id, Guid paymentId, CancellationToken cancellationToken)
+    {
+      if (!await (await VisibleAsync()).AnyAsync(x => x.Id == id, cancellationToken)) return NotFound();
+      var payment = await _context.OnlineOrderPayments.AsNoTracking().FirstOrDefaultAsync(x => x.Id == paymentId && x.OnlineOrderId == id, cancellationToken);
+      if (payment == null) return NotFound();
+      var path = ResolvePath(payment.FilePath);
+      if (!System.IO.File.Exists(path)) return NotFound();
+      return PhysicalFile(path, payment.ContentType, payment.OriginalFileName, enableRangeProcessing: true);
+    }
+
+    [HttpDelete("{id:guid}/payments/{paymentId:guid}")]
+    public async Task<IActionResult> DeletePayment(Guid id, Guid paymentId, CancellationToken cancellationToken)
+    {
+      if (!await (await VisibleAsync()).AnyAsync(x => x.Id == id, cancellationToken)) return NotFound();
+      var payment = await _context.OnlineOrderPayments.FirstOrDefaultAsync(x => x.Id == paymentId && x.OnlineOrderId == id, cancellationToken);
+      if (payment == null) return NotFound();
+      if (payment.ReviewStatus == Confirmed) return BadRequest("已确认到账的收款不能删除。");
+      new ChangeLog(_context, User).Field("OnlineOrderPayment", payment.Id.ToString(), null, "删除收款", PaymentText(payment), null);
+      _context.OnlineOrderPayments.Remove(payment);
+      await _context.SaveChangesAsync(cancellationToken);
+      var path = ResolvePath(payment.FilePath);
+      if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+      return NoContent();
+    }
+
+    [Authorize(Roles = "Admin,Manager")]
+    [HttpPost("{id:guid}/payments/{paymentId:guid}/confirm")]
+    public async Task<ActionResult<OnlineOrderPaymentDTO>> ConfirmPayment(Guid id, Guid paymentId, [FromBody] StudentPaymentReviewDTO? request, CancellationToken cancellationToken)
+    {
+      var payment = await _context.OnlineOrderPayments.Include(x => x.OnlineOrder).ThenInclude(x => x!.StudentProfile)
+        .FirstOrDefaultAsync(x => x.Id == paymentId && x.OnlineOrderId == id, cancellationToken);
+      if (payment == null) return NotFound();
+      if (payment.ReviewStatus != Pending) return BadRequest("只有待确认的收款可以确认到账。");
+      var cny = payment.CurrencyCode == "CNY" ? payment.Amount : request?.CnyAmount;
+      if (cny is not > 0) return BadRequest("外币收款请填写实际到账的人民币金额。");
+
+      var now = DateTime.UtcNow;
+      var userId = await CurrentUserIdAsync();
+      var userName = await CurrentUserNameAsync(userId);
+      _context.LedgerEntries.Add(new LedgerEntry
+      {
+        Id = Guid.NewGuid(),
+        Number = await OrderNumbers.NextAsync(_context.LedgerEntries.Select(x => (string?)x.Number), OrderNumbers.LedgerPrefix, 5, cancellationToken),
+        Date = payment.PaidAt.Date,
+        OnlineOrderId = id,
+        OnlineOrderPaymentId = payment.Id,
+        BusinessType = "线上课程",
+        EntryType = "学生收款",
+        Stage = payment.Stage,
+        Amount = payment.Amount,
+        CurrencyCode = payment.CurrencyCode,
+        CnyAmount = cny.Value,
+        Rate = payment.CurrencyCode == "CNY" ? 1m : Math.Round(cny.Value / payment.Amount, 6),
+        RateDate = payment.CurrencyCode == "CNY" ? null : (request?.RateDate?.Date ?? now.Date),
+        RateSource = payment.CurrencyCode == "CNY" ? null : Clean(request?.RateSource) ?? "实际到账",
+        Account = payment.ReceivingAccount,
+        Counterparty = payment.PayerName,
+        Note = Clean(request?.Note),
+        CreatedByUserId = userId,
+        CreatedByName = userName,
+        CreatedAt = now,
+      });
+      new ChangeLog(_context, User) { Reason = Clean(request?.Note) }
+        .Field("OnlineOrderPayment", payment.Id.ToString(), null, "收款状态", $"待确认 · {PaymentText(payment)}", $"已确认到账 · {PaymentText(payment)}");
+      payment.ReviewStatus = Confirmed;
+      payment.ReviewNote = Clean(request?.Note);
+      payment.ReviewedByName = userName;
+      payment.ReviewedAt = now;
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(ToPaymentDto(payment));
+    }
+
+    [Authorize(Roles = "Admin,Manager")]
+    [HttpPost("{id:guid}/payments/{paymentId:guid}/return")]
+    public async Task<ActionResult<OnlineOrderPaymentDTO>> ReturnPayment(Guid id, Guid paymentId, [FromBody] ReturnStudentPaymentReviewDTO request, CancellationToken cancellationToken)
+    {
+      var payment = await _context.OnlineOrderPayments.Include(x => x.OnlineOrder).ThenInclude(x => x!.StudentProfile)
+        .FirstOrDefaultAsync(x => x.Id == paymentId && x.OnlineOrderId == id, cancellationToken);
+      if (payment == null) return NotFound();
+      if (payment.ReviewStatus != Pending) return BadRequest("只有待确认的收款可以退回。");
+      var reason = Clean(request.Reason);
+      if (reason == null) return BadRequest("请填写退回原因。");
+      new ChangeLog(_context, User) { Reason = reason }
+        .Field("OnlineOrderPayment", payment.Id.ToString(), null, "收款状态", $"待确认 · {PaymentText(payment)}", $"退回修改 · {PaymentText(payment)}");
+      payment.ReviewStatus = Returned;
+      payment.ReviewNote = reason;
+      payment.ReviewedByName = await CurrentUserNameAsync(await CurrentUserIdAsync());
+      payment.ReviewedAt = DateTime.UtcNow;
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(ToPaymentDto(payment));
+    }
+
+    private async Task<string?> ApplyAsync(OnlineOrder order, SaveOnlineOrderDTO request, CancellationToken cancellationToken)
+    {
+      if (request.StudentProfileId == Guid.Empty) return "请选择学生档案。";
+      if (request.StudentProfileId != order.StudentProfileId)
+      {
+        var profiles = _context.StudentProfiles.Where(x => x.Id == request.StudentProfileId);
+        if (!SeesAll()) profiles = profiles.Where(StudentOwnership.ProfileVisibleTo(_context.StudentApplications, _context.OnlineOrders, await CurrentUserIdAsync() ?? ""));
+        if (!await profiles.AnyAsync(cancellationToken)) return "找不到这个学生档案，或者它属于其他顾问的学生，请联系管理关联。";
+      }
+      var partner = Clean(request.Partner);
+      if (partner == null || !Partners.Contains(partner)) return "请选择合作方。";
+      var package = Clean(request.PackageName);
+      if (package == null) return "请填写套餐名称。";
+      var courseType = partner == "11 Talk" ? Clean(request.CourseType) : null;
+      if (partner == "11 Talk" && courseType is not ("固定课程" or "自由预约")) return "11 Talk 订单请选择课程类型：固定课程或自由预约。";
+      // 25 and 50 minutes are the usual lengths (and have floor prices); 11 Talk also sells 40-minute lessons.
+      if (request.LessonMinutes is < 10 or > 120) return "每节时长请填 10 到 120 分钟。";
+      if (request.Months < 1) return "购买月数至少 1 个月。";
+      if (request.LessonsPurchased < 1) return "请填写购买节数。";
+      if (request.DealAmount <= 0) return "请填写成交金额。";
+      var enrolled = (request.EnrollmentDate ?? order.EnrollmentDate).Date;
+      if (enrolled == default) enrolled = DateTime.UtcNow.AddHours(8).Date;
+      if (request.StartDate.HasValue && enrolled > request.StartDate.Value.Date) return "成交日期不能晚于开课日期。";
+      if (request.StartDate.HasValue && request.ExpiryDate.HasValue && request.ExpiryDate < request.StartDate) return "有效期不能早于开课日期。";
+      var status = Clean(request.Status) ?? "进行中";
+      if (!Statuses.Contains(status)) return "订单状态无效。";
+
+      var consultantId = Clean(request.ConsultantUserId);
+      if (consultantId != null && consultantId != order.ConsultantUserId && !await IsActiveEmployeeAsync(consultantId)) return "负责顾问必须是在职员工账号。";
+      var assistantId = Clean(request.AssistantUserId);
+      if (assistantId != null && assistantId != order.AssistantUserId && !await IsActiveEmployeeAsync(assistantId)) return "助理顾问必须是在职员工账号。";
+      if (assistantId != null && assistantId == consultantId) return "助理顾问不能和负责顾问是同一个人。";
+      var splits = request.CommissionSplits.Where(x => !string.IsNullOrWhiteSpace(x.UserId)).ToList();
+      if (splits.Count > 0)
+      {
+        if (splits.Select(x => x.UserId).Distinct().Count() != splits.Count) return "同一位员工只能出现一次。";
+        if (splits.Any(x => x.Percent <= 0) || splits.Sum(x => x.Percent) != 100m) return "提成比例加起来必须是 100%。";
+        var current = Splits(order.CommissionSplitsJson).Select(x => x.UserId).ToHashSet();
+        foreach (var split in splits)
+        {
+          if (!current.Contains(split.UserId) && !await IsActiveEmployeeAsync(split.UserId)) return "提成归属人必须是在职员工账号。";
+        }
+      }
+
+      if (status == "已取消")
+      {
+        var reason = Clean(request.CancelReason);
+        if (reason == null) return "取消订单请填写取消原因和退款处理（退款金额，或不退）。";
+        order.CancelReason = reason.Length > 500 ? reason[..500] : reason;
+        order.CancelledAt ??= DateTime.UtcNow;
+      }
+      else
+      {
+        order.CancelReason = null;
+        order.CancelledAt = null;
+      }
+
+      order.StudentProfileId = request.StudentProfileId;
+      order.Partner = partner;
+      order.PackageName = package.Length > 100 ? package[..100] : package;
+      order.CourseType = courseType;
+      order.LessonMinutes = request.LessonMinutes;
+      order.Months = request.Months;
+      order.LessonsPerMonth = request.LessonsPerMonth;
+      order.LessonsPurchased = request.LessonsPurchased;
+      order.BonusLessons = request.BonusLessons;
+      order.EnrollmentDate = enrolled;
+      order.StartDate = request.StartDate?.Date;
+      order.ExpiryDate = request.ExpiryDate?.Date ?? request.StartDate?.Date.AddMonths(request.Months).AddDays(-1);
+      order.DealAmount = decimal.Round(request.DealAmount, 2);
+      order.Status = status;
+      if (request.AccountOpened && !order.AccountOpened) order.AccountOpenedAt = DateTime.UtcNow;
+      if (!request.AccountOpened) order.AccountOpenedAt = null;
+      order.AccountOpened = request.AccountOpened;
+      order.ConsultantUserId = consultantId;
+      order.AssistantUserId = assistantId;
+      order.IsAgency = request.IsAgency;
+      order.CommissionSplitsJson = splits.Count == 0 ? null
+        : JsonSerializer.Serialize(splits.Select(x => new CommissionSplitDTO { UserId = x.UserId, Percent = x.Percent }), Json);
+      order.Note = Clean(request.Note);
+      return null;
+    }
+
+    private async Task<Dictionary<string, string?>> LoggedAsync(OnlineOrder order)
+    {
+      var names = await EmployeeNamesAsync(new[] { order });
+      string? Name(string? id) => id == null ? null : names.GetValueOrDefault(id) ?? id;
+      return new Dictionary<string, string?>
+      {
+        ["学生档案"] = await _context.StudentProfiles.AsNoTracking().Where(x => x.Id == order.StudentProfileId)
+          .Select(x => (x.ChineseName ?? "") + " " + x.PassportName).FirstOrDefaultAsync(),
+        ["合作方与套餐"] = $"{order.Partner} · {order.PackageName}{(order.CourseType == null ? "" : " · " + order.CourseType)}",
+        ["课时"] = $"{order.LessonMinutes} 分钟 · {order.Months} 个月 · 每月 {order.LessonsPerMonth} 节 · 购买 {order.LessonsPurchased} 节 · 赠送 {order.BonusLessons} 节",
+        ["开课与有效期"] = $"{ChangeLog.Date(order.StartDate) ?? "未定"} 至 {ChangeLog.Date(order.ExpiryDate) ?? "未定"}",
+        ["成交金额"] = ChangeLog.Money(order.DealAmount, "CNY"),
+        ["订单状态"] = order.Status,
+        ["取消原因"] = order.CancelReason,
+        ["账号开通"] = order.AccountOpened ? "已开通" : "未开通",
+        ["负责顾问"] = Name(order.ConsultantUserId),
+        ["助理顾问"] = Name(order.AssistantUserId),
+        ["代理订单"] = order.IsAgency ? "是（无内部提成）" : "否",
+        ["提成归属"] = string.Join("、", Splits(order.CommissionSplitsJson).Select(x => $"{Name(x.UserId)} {x.Percent:0.##}%")),
+      };
+    }
+
+    private async Task<OnlineOrderDTO> LoadDtoAsync(Guid id, CancellationToken cancellationToken)
+    {
+      var order = await _context.OnlineOrders.AsNoTracking().Include(x => x.StudentProfile).Include(x => x.Payments)
+        .FirstAsync(x => x.Id == id, cancellationToken);
+      return ToDto(order, await EmployeeNamesAsync(new[] { order }));
+    }
+
+    private static OnlineOrderDTO ToDto(OnlineOrder order, IReadOnlyDictionary<string, string> names)
+    {
+      var confirmed = order.Payments.Where(x => x.ReviewStatus == Confirmed).OrderBy(x => x.PaidAt).ThenBy(x => x.SubmittedAt).ToList();
+      decimal paid = 0;
+      DateTime? fullyPaid = null;
+      foreach (var payment in confirmed.Where(x => x.CurrencyCode == "CNY"))
+      {
+        paid += payment.Amount;
+        if (fullyPaid == null && paid >= order.DealAmount) fullyPaid = payment.PaidAt;
+      }
+      return new OnlineOrderDTO
+      {
+        Id = order.Id,
+        OrderNumber = order.OrderNumber,
+        StudentProfileId = order.StudentProfileId,
+        StudentName = order.StudentProfile == null ? null : StudentProfilesController.DisplayName(order.StudentProfile),
+        StudentPhone = order.StudentProfile?.Phone,
+        Partner = order.Partner,
+        PackageName = order.PackageName,
+        CourseType = order.CourseType,
+        LessonMinutes = order.LessonMinutes,
+        Months = order.Months,
+        LessonsPerMonth = order.LessonsPerMonth,
+        LessonsPurchased = order.LessonsPurchased,
+        BonusLessons = order.BonusLessons,
+        EnrollmentDate = order.EnrollmentDate,
+        StartDate = order.StartDate,
+        ExpiryDate = order.ExpiryDate,
+        DealAmount = order.DealAmount,
+        Status = order.Status,
+        CancelReason = order.CancelReason,
+        CancelledAt = order.CancelledAt,
+        AccountOpened = order.AccountOpened,
+        AccountOpenedAt = order.AccountOpenedAt,
+        ConsultantUserId = order.ConsultantUserId,
+        ConsultantName = order.ConsultantUserId == null ? null : names.GetValueOrDefault(order.ConsultantUserId),
+        AssistantUserId = order.AssistantUserId,
+        AssistantName = order.AssistantUserId == null ? null : names.GetValueOrDefault(order.AssistantUserId),
+        IsAgency = order.IsAgency,
+        CommissionSplits = Splits(order.CommissionSplitsJson)
+          .Select(x => new CommissionSplitDTO { UserId = x.UserId, Percent = x.Percent, Name = names.GetValueOrDefault(x.UserId) }).ToList(),
+        Note = order.Note,
+        PaidCny = paid,
+        RemainingCny = Math.Max(0, order.DealAmount - paid),
+        FullyPaidDate = fullyPaid,
+        CreatedByName = order.CreatedByName,
+        CreatedAt = DateTime.SpecifyKind(order.CreatedAt, DateTimeKind.Utc),
+        LastUpdated = DateTime.SpecifyKind(order.LastUpdated, DateTimeKind.Utc),
+        Payments = order.Payments.OrderByDescending(x => x.PaidAt).ThenByDescending(x => x.SubmittedAt).Select(ToPaymentDto).ToList(),
+      };
+    }
+
+    private static OnlineOrderPaymentDTO ToPaymentDto(OnlineOrderPayment payment) => new()
+    {
+      Id = payment.Id,
+      OnlineOrderId = payment.OnlineOrderId,
+      OrderNumber = payment.OnlineOrder?.OrderNumber,
+      StudentName = payment.OnlineOrder?.StudentProfile == null ? null : StudentProfilesController.DisplayName(payment.OnlineOrder.StudentProfile),
+      PayerName = payment.PayerName,
+      Stage = payment.Stage,
+      Amount = payment.Amount,
+      CurrencyCode = payment.CurrencyCode,
+      PaidAt = payment.PaidAt,
+      ReceivingAccount = payment.ReceivingAccount,
+      Note = payment.Note,
+      ReviewStatus = payment.ReviewStatus,
+      ReviewNote = payment.ReviewNote,
+      SubmittedByName = payment.SubmittedByName,
+      SubmittedAt = DateTime.SpecifyKind(payment.SubmittedAt, DateTimeKind.Utc),
+      ReviewedByName = payment.ReviewedByName,
+      ReviewedAt = payment.ReviewedAt == null ? null : DateTime.SpecifyKind(payment.ReviewedAt.Value, DateTimeKind.Utc),
+      OriginalFileName = payment.OriginalFileName,
+    };
+
+    private static string PaymentText(OnlineOrderPayment payment) =>
+      $"{payment.Stage} {ChangeLog.Money(payment.Amount, payment.CurrencyCode)} · {ChangeLog.Date(payment.PaidAt)} · {payment.ReceivingAccount ?? "未填账户"}";
+
+    private static List<CommissionSplitDTO> Splits(string? json)
+    {
+      if (string.IsNullOrWhiteSpace(json)) return new();
+      try { return JsonSerializer.Deserialize<List<CommissionSplitDTO>>(json, Json) ?? new(); }
+      catch (JsonException) { return new(); }
+    }
+
+    private async Task<IReadOnlyDictionary<string, string>> EmployeeNamesAsync(IEnumerable<OnlineOrder> orders)
+    {
+      var ids = orders.SelectMany(order => Splits(order.CommissionSplitsJson).Select(x => x.UserId).Append(order.ConsultantUserId).Append(order.AssistantUserId))
+        .Where(id => id != null).Select(id => id!).Distinct().ToList();
+      return await _context.Users.AsNoTracking().Where(x => ids.Contains(x.Id))
+        .ToDictionaryAsync(x => x.Id, x => string.IsNullOrWhiteSpace((x.FirstName + " " + x.LastName).Trim()) ? (x.Email ?? "员工") : (x.FirstName + " " + x.LastName).Trim());
+    }
+
+    private async Task<bool> IsActiveEmployeeAsync(string userId)
+    {
+      var user = await _userManager.FindByIdAsync(userId);
+      if (user == null || user.DeactivatedAt != null) return false;
+      var roles = await _userManager.GetRolesAsync(user);
+      return roles.Any(role => role is "Admin" or "Manager" or "Staff");
+    }
+
+    /// <summary>Same rule as offline payments: once any active receiving account exists, a payment must pick one of them.</summary>
+    private async Task<string?> ValidateAccountAsync(string? account, CancellationToken cancellationToken)
+    {
+      var active = await _context.ReceivingAccounts.Where(x => x.Active).Select(x => x.Name).ToListAsync(cancellationToken);
+      if (active.Count == 0) return null;
+      var name = Clean(account);
+      if (name == null) return "请选择收款账户。";
+      return active.Contains(name) ? null : "请从收款账户列表里选择。";
+    }
+
+    private async Task<IQueryable<OnlineOrder>> VisibleAsync()
+    {
+      IQueryable<OnlineOrder> query = _context.OnlineOrders;
+      return SeesAll() ? query : query.Where(StudentOwnership.OnlineVisibleTo(await CurrentUserIdAsync() ?? ""));
+    }
+
+    private string ResolvePath(string relativePath)
+    {
+      var configured = _configuration["StudentDocuments:RootPath"];
+      var rootPath = string.IsNullOrWhiteSpace(configured)
+        ? Path.Combine(_environment.ContentRootPath, "App_Data", "student-documents")
+        : Path.IsPathRooted(configured) ? configured : Path.Combine(_environment.ContentRootPath, configured);
+      var root = Path.GetFullPath(rootPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+      var candidate = Path.GetFullPath(Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+      if (!candidate.StartsWith($"{root}{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Invalid document path.");
+      return candidate;
+    }
+
+    private bool SeesAll() => User.IsInRole("Admin") || User.IsInRole("Manager");
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private async Task<string?> CurrentUserIdAsync()
+    {
+      var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
+      if (!string.IsNullOrWhiteSpace(id)) return id;
+      var email = User.FindFirstValue(ClaimTypes.Email);
+      return string.IsNullOrWhiteSpace(email) ? null : (await _userManager.FindByEmailAsync(email))?.Id;
+    }
+
+    private async Task<string?> CurrentUserNameAsync(string? userId)
+    {
+      var user = userId == null ? null : await _userManager.FindByIdAsync(userId);
+      var name = user == null ? null : $"{user.FirstName} {user.LastName}".Trim();
+      return string.IsNullOrWhiteSpace(name) ? User.Identity?.Name : name;
+    }
+  }
+}

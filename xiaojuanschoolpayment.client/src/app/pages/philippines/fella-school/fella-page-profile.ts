@@ -239,6 +239,7 @@ export function fellaPageProfile(campus: FellaCampus): PhSchoolProfile {
     },
     shows2026Prices: () => false,
     defaultContent,
+    schoolCompareId: campus === 'campus1' ? 'fella-first' : 'fella-second',
     cloneContent: value => fellaCampusContent(value, campus),
   };
 }

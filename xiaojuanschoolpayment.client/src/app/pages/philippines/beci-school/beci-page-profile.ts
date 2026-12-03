@@ -43,8 +43,8 @@ export const BECI_CAMPUS_PAGES: Readonly<Record<BeciCampus, BeciCampusPageConten
 
 export const beciCampusDefaults = (campus: BeciCampus): CiaContentConfig => beciCampusContent(createDefaultBeciContentConfig(), campus);
 
-const videoSrc = (campus: BeciCampus, video: BeciVideo) => `/assets/beci-${campus}/videos/${video.name}.mp4`;
-const videoPoster = (campus: BeciCampus, video: BeciVideo) => `/assets/beci-${campus}/videos/${video.name}.jpg`;
+const videoSrc = (campus: BeciCampus, video: BeciVideo) => `/assets/beci-${video.folder ?? campus}/videos/${video.name}.mp4`;
+const videoPoster = (campus: BeciCampus, video: BeciVideo) => `/assets/beci-${video.folder ?? campus}/videos/${video.name}.jpg`;
 
 function copyFor(page: BeciCampusPageContent): PhPageCopy {
   const text = page.text;
@@ -230,5 +230,6 @@ export function beciPageProfile(campus: BeciCampus): PhSchoolProfile {
     shows2026Prices: () => false,
     defaultContent,
     cloneContent: value => beciCampusContent(value, campus),
+    schoolCompareId: campus === 'eop' ? 'beci-eop' : campus === 'sparta' ? 'beci-sparta' : 'beci-city',
   };
 }

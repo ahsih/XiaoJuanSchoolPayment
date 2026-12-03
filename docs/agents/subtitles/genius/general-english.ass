@@ -1,0 +1,19 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,30,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:06.00,Default,,0,0,62,,综合英语课程面向密集英语项目的各个级别
+Dialogue: 0,0:00:06.00,0:00:12.00,Default,,0,0,62,,可以在多方面提升学生的英语能力
+Dialogue: 0,0:00:12.00,0:00:18.00,Default,,0,0,0,,学生可以提升在社交和工作场景中的沟通能力
+Dialogue: 0,0:00:18.00,0:00:23.50,Default,,0,0,0,,通过互动活动模拟真实生活情景
+Dialogue: 0,0:00:23.50,0:00:29.90,Default,,0,0,0,,综合英语课程还包括听力、写作、语法、阅读
+Dialogue: 0,0:00:30.00,0:00:32.70,Default,,0,0,0,,理解和词汇拓展

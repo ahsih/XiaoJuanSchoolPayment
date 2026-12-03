@@ -1,5 +1,7 @@
 import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { chinaToday, ExchangeRateService } from '../../../../services/exchange-rate.service';
@@ -8,6 +10,7 @@ import { SchoolService } from '../../../../services/school.service';
 import { cloneMkContentConfig, createDefaultMkContentConfig, isMkContentConfig } from './mk-content-config';
 import { mkHalfPriceFactor, mkHalfPriceWeeks } from './mk-page-quote';
 import { MkSchoolPageComponent } from './mk-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // The MK page on the shared Philippine school template: the 2027 price list (same as 2026), the 2026 half-price
 // notice (MK_20260106), the 2027 dormitory notice (MK_20260801) with MK's own promotion sheets, and the local fees.
@@ -17,8 +20,12 @@ describe('MK school page on the shared template', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

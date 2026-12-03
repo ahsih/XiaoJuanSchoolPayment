@@ -26,6 +26,11 @@ import { SchoolDTO } from '../../../../interfaces/school.dto';
 import { ExchangeRateService } from '../../../../services/exchange-rate.service';
 import { SchoolService } from '../../../../services/school.service';
 import { SchoolContentService } from '../../../../services/school-content.service';
+import { QuotePageAccess, SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
+import { QUOTE_PAGES, quotePageKey } from '../../../config/quote-pages';
+import { saveQuoteOrderDraft } from '../../../../services/quote-order-draft';
+import { AuthService } from '../../../../services/auth.service';
+import { defaultQuoteConsultantName } from '../../../../services/signed-in-consultant';
 import { ExpandableImageComponent } from '../../../components/expandable-image.component';
 import { QuoteImageDownloadButtonComponent } from '../../../components/quote-image-download-button.component';
 import { SchoolQuotePlanComponent } from '../../../components/school-quote-plan.component';
@@ -35,6 +40,8 @@ import type { QuoteImageCardData } from '../../../components/quote-image-types';
 import type { CtaConsultant } from '../cia-school/cia-page-content';
 import { HOLIDAY_CALENDAR_NOTE, holidayWeekday } from './holiday-calendar-note';
 import { consultantsInTodaysOrder, quoteContactCard } from '../../../components/sida-consultants';
+import { canShareVideo, videoShareLabel, videoSharePath, videoShareTitle, VideoShareShape } from '../../../components/video-share';
+import { inMiniProgramWebView, markVideoShareHint, openMiniProgramVideoPage } from '../../../components/video-share-hint';
 import {
   CiaContentConfig,
   CiaExtraNightRate,
@@ -69,8 +76,8 @@ import type { PhCompareFocus, PhPlanComparison } from './ph-plan-compare';
 import type { PhSchoolQuote } from './ph-school-quote';
 import type {
   PhAlbumCategory,
-  PhAgencyCertificate,
   PhCampCard,
+  PhAgencyCertificate,
   PhOfferCard,
   PhPageStudent,
   PhRoomProfile,
@@ -161,6 +168,13 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   protected readonly schoolService = inject(SchoolService);
   private readonly schoolContentService = inject(SchoolContentService);
   private readonly route = inject(ActivatedRoute);
+  private readonly quoteAccessService = inject(SchoolQuoteAccessService);
+  private readonly authService = inject(AuthService);
+  /**
+   * The page's quote switch in /admin/school-quotes (user decision 2026-11-30). Public until the browser has read it,
+   * so prerendered pages and every page without a stored switch keep the calculator exactly as before.
+   */
+  quoteAccess: QuotePageAccess = { employeeOnly: false, visible: true };
   private readonly defaultContentConfig = this.profile.defaultContent();
   quoteImageSettings: CiaQuoteImageSettings = this.defaultContentConfig.quoteImageSettings;
 
@@ -326,6 +340,14 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
     return this.offerCards.filter(card => (!card.until || today < card.until)
       && (!card.promotionIds?.length || card.promotionIds.some(id => this.promotions.some(rule => rule.id === id && rule.enabled))));
   }
+  private readonly campCards = this.profile.camps ?? [];
+  /** Group camps after the quote that have not started yet (profile.camps; BTES). */
+  get visibleCamps(): readonly PhCampCard[] {
+    if (!this.campCards.length) return this.campCards;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return this.campCards.filter(card => !card.until || today < card.until);
+  }
   /** Set only for a school without published regular prices; see PhSchoolProfile.pricesPending. */
   readonly pricesPending = this.profile.pricesPending;
   /**
@@ -340,14 +362,6 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     return today < certificate.until ? certificate : undefined;
-  }
-  private readonly campCards = this.profile.camps ?? [];
-  /** Group camps after the quote that have not started yet (profile.camps; BTES). */
-  get visibleCamps(): readonly PhCampCard[] {
-    if (!this.campCards.length) return this.campCards;
-    const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    return this.campCards.filter(card => !card.until || today < card.until);
   }
   readonly ieltsComputerExamDates2027 = this.profile.ieltsComputerExamDates2027;
   readonly courseDetailGuides = this.profile.courseDetailGuides;
@@ -618,6 +632,74 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
     return [...this.videoCards, ...this.uploadedVideoCards];
   }
 
+  /** Every video can be sent on its own (user decision 2026-11-30); see components/video-share.ts. */
+  readonly canShareVideo = canShareVideo;
+  /** The short note after a share button is used (链接已复制 …), shown for a few seconds. */
+  videoShareNotice = '';
+  private videoShareNoticeTimer?: ReturnType<typeof setTimeout>;
+
+  /**
+   * Sends one video on its own. The shared page shows only the video and our consultants, never the school's name.
+   * - Inside WeChat (its browser and the mini program's web-view) a page can neither open WeChat's share sheet nor
+   *   rely on navigator.share, which iPhone WeChat exposes but never answers (the button did nothing, user report
+   *   2026-11-30). So the video page opens with a full page load, which makes it the page WeChat's own ··· menu
+   *   forwards, and shows a one-time hint pointing there.
+   * - Elsewhere: the phone's share menu where the browser has one, otherwise the link is copied; a copy that never
+   *   answers falls back to showing the link.
+   */
+  async shareVideo(video: { src: string; poster?: string | null; title?: string; shape?: VideoShareShape }, event?: Event): Promise<void> {
+    event?.stopPropagation();
+    const label = videoShareLabel(this.schoolName, this.videoShareNumber(video.src));
+    const brandPrefix = /^[A-Za-z&'.]+/.exec(this.schoolName)?.[0];
+    const title = videoShareTitle(video.title, [this.schoolName, brandPrefix]);
+    const path = videoSharePath({ src: video.src, poster: video.poster ?? undefined, shape: video.shape, label, title });
+    if (!path) return;
+    if (/MicroMessenger/i.test(navigator.userAgent)) {
+      // In the mini program: its own video page, whose 转发给朋友 sends a mini program card (no website link).
+      if (inMiniProgramWebView() && (await openMiniProgramVideoPage(path.slice('/video/'.length), title))) return;
+      markVideoShareHint(path);
+      window.location.assign(path);
+      return;
+    }
+    const url = `${window.location.origin}${path}`;
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title, url });
+        return;
+      } catch (error) {
+        if ((error as DOMException)?.name === 'AbortError') return;
+      }
+    }
+    let copied = false;
+    try {
+      copied = await Promise.race([
+        navigator.clipboard.writeText(url).then(() => true),
+        new Promise<boolean>(resolve => setTimeout(() => resolve(false), 1500)),
+      ]);
+    } catch { /* no clipboard access: show the link to copy by hand */ }
+    this.showVideoShareNotice(copied ? '视频链接已复制，粘贴发给好友即可' : `长按复制链接：${url}`);
+  }
+
+  /** The video's 1-based number on this page: hero album first, then room, course-card and short-clip videos. */
+  private videoShareNumber(src: string): number {
+    const sources: string[] = [];
+    const add = (item: string | undefined) => {
+      if (item && sources.indexOf(item) < 0) sources.push(item);
+    };
+    this.videoTabs.forEach(tab => tab.items.forEach(item => add(item.src)));
+    Object.values(this.roomVideos).forEach(item => add(item.src));
+    this.displayedVideoCards.forEach(item => add(item.videoSrc));
+    [...this.campusLifeVideos, ...this.interviewVideos].forEach(item => add(item.src));
+    add(src);
+    return sources.indexOf(src) + 1;
+  }
+
+  private showVideoShareNotice(text: string): void {
+    clearTimeout(this.videoShareNoticeTimer);
+    this.videoShareNotice = text;
+    this.videoShareNoticeTimer = setTimeout(() => (this.videoShareNotice = ''), 6000);
+  }
+
   /**
    * Plays a short clip fullscreen. Narrow players hide the browser's own fullscreen control in the "⋮" menu,
    * so each short-clip card has this button; iPhone Safari and WeChat only offer the video's webkit fullscreen.
@@ -758,7 +840,7 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   /**
    * 咨询顾问 chosen in the quote (user request 2026-11-21; layoutVersion 2 images, CIA so far): the quote image shows
    * this consultant's phone and WeChat QR code. ngOnInit picks
-   * today's first consultant.
+   * the signed-in employee's own consultant when there is one (owner decision 2026-12-02), else today's first consultant.
    */
   get usesQuoteConsultant(): boolean { return this.quote.usesContactCard; }
   get quoteConsultantName(): string { return this.quote.contactCard?.consultant.name ?? ''; }
@@ -775,11 +857,45 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   }
 
   ngOnInit(): void {
-    if (this.usesQuoteConsultant) this.quoteConsultantName = this.ctaConsultants[0]?.name ?? '';
+    if (this.usesQuoteConsultant) this.quoteConsultantName = defaultQuoteConsultantName(this.ctaConsultants, this.authService);
     this.loadExtendedPageStyles();
     this.applySessionPreview();
     this.loadPricingFromDatabase();
     this.loadGalleryFromDatabase();
+    this.loadQuoteAccess();
+  }
+
+  /**
+   * Quote to order (finance phase 1): employees open a new order prefilled with this quote. Not on the locked CIA page, so its
+   * page stays exactly as published (AGENTS.md).
+   */
+  get canCreateOrder(): boolean {
+    if (typeof window === 'undefined' || this.isEditorPreview || !this.quoteAccessService.isEmployee()) return false;
+    return !QUOTE_PAGES.some(page => page.locked && page.path === quotePageKey(window.location.pathname));
+  }
+
+  createOrderFromQuote(): void {
+    if (!this.canCreateOrder || this.quoteError) return;
+    const people = this.activeStudents.length;
+    saveQuoteOrderDraft({
+      schoolName: this.profile.pricingSchoolName,
+      course: this.selectedCourse?.name ?? '',
+      room: this.selectedRoom?.name ?? '',
+      weeks: this.selectedWeeks,
+      startDate: this.selectedStartDate,
+      people,
+      quoteAmount: Math.round(this.quoteUsd * 100) / 100,
+      quoteCurrencyCode: 'USD',
+      quoteCnyAmount: Number.isFinite(this.quote.quoteCny) ? this.quote.quoteCny : undefined,
+      quoteRateDate: this.quote.quoteRateDate || undefined,
+      source: `${this.schoolName} 网页报价${people > 1 ? `（${people}人）` : ''}`,
+    });
+    window.open('/admin/student-applications?fromQuote=1', '_blank');
+  }
+
+  private loadQuoteAccess(): void {
+    if (typeof window === 'undefined' || this.isEditorPreview) return;
+    this.quoteAccessService.pageAccess(window.location.pathname).subscribe(access => (this.quoteAccess = access));
   }
 
   ngAfterViewInit(): void {
@@ -791,6 +907,7 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
 
   ngOnDestroy(): void {
     clearTimeout(this.previewFocusTimer);
+    clearTimeout(this.videoShareNoticeTimer);
   }
 
   @HostListener('window:message', ['$event'])

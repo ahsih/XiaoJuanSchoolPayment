@@ -1,0 +1,36 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,60,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:10.00,Default,,0,0,0,,我叫Kazuki，来自日本
+Dialogue: 0,0:00:10.00,0:00:17.00,Default,,0,0,0,,我在这里学了差不多12周，这是最后一周
+Dialogue: 0,0:00:17.00,0:00:20.00,Default,,0,0,0,,你这周毕业了？是的
+Dialogue: 0,0:00:20.00,0:00:29.90,Default,,0,0,0,,去年我辞掉了之前的工作，想转行
+Dialogue: 0,0:00:30.00,0:00:39.90,Default,,0,0,0,,我想做会计，将来在国外\N工作，所以来提高英语
+Dialogue: 0,0:00:39.90,0:00:49.90,Default,,0,0,0,,我想去澳大利亚或加拿大，两国都说英语
+Dialogue: 0,0:00:49.90,0:00:59.90,Default,,0,0,0,,而且澳大利亚天气好，两国福利制度完善
+Dialogue: 0,0:00:59.90,0:01:09.90,Default,,0,0,0,,工资也比较高，所以我选了这两个国家
+Dialogue: 0,0:01:09.90,0:01:17.24,Default,,0,0,6,,有句话叫"The show must go on"，
+Dialogue: 0,0:01:17.24,0:01:22.90,Default,,0,0,0,,意思是开始了就要坚持到底
+Dialogue: 0,0:01:22.90,0:01:29.90,Default,,0,0,0,,我来这里的目标是雅思考到6.5
+Dialogue: 0,0:01:29.90,0:01:39.80,Default,,0,0,0,,来了以后我一直很努力地学习
+Dialogue: 0,0:01:40.70,0:01:49.80,Default,,0,0,0,,我推荐选Sparta
+Dialogue: 0,0:01:49.80,0:01:59.80,Default,,0,0,0,,雅思标准课程加Sparta，一天有八节课
+Dialogue: 0,0:01:59.80,0:02:06.00,Default,,0,0,0,,之后晚上7点半到10点自习
+Dialogue: 0,0:02:06.00,0:02:19.80,Default,,0,0,0,,一天学习差不多八九个小时，\N很辛苦，但对提高很有帮助
+Dialogue: 0,0:02:19.80,0:02:24.80,Default,,0,0,0,,所以我推荐选Sparta
+Dialogue: 0,0:02:29.80,0:02:39.70,Default,,0,0,0,,很感谢老师们教我英语
+Dialogue: 0,0:02:39.80,0:02:49.70,Default,,0,0,0,,我想达到目标分数，回日本后也会继续学习
+Dialogue: 0,0:02:49.70,0:03:05.70,Default,,0,0,0,,对同学们来说，长期学习\N很辛苦，但努力总会有回报
+Dialogue: 0,0:03:05.70,0:03:09.70,Default,,0,0,0,,祝大家学习顺利
+Dialogue: 0,0:03:13.70,0:03:19.70,Default,,0,0,0,,我的心情很复杂，很期待回日本
+Dialogue: 0,0:03:19.70,0:03:29.70,Default,,0,0,0,,但同时也会怀念在这里的\N生活，留下了很多回忆

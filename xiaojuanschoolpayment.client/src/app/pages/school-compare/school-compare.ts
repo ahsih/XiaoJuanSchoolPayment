@@ -8,6 +8,9 @@
 import type { PlanCompareRow, PlanCompareSheet } from '../../components/plan-compare/plan-compare-sheet';
 import { nextQuoteSunday } from '../../components/school-quote-plan';
 import { quoteCurrencyText } from '../../../services/quote-currency-text';
+import type { SchoolFeeDTO } from '../../../interfaces/school-fees.dto';
+import type { SchoolLessonDTO } from '../../../interfaces/school-lessons.dto';
+import type { SchoolRoomDTO } from '../../../interfaces/school-rooms.dto';
 
 /** What a student wants to study; each school lists its matching courses, best match first. */
 export type CompareGoal = 'general' | 'speaking' | 'ielts' | 'ielts-guarantee' | 'toeic' | 'business';
@@ -118,6 +121,8 @@ export interface CompareSchool {
   /** Shortest quotable length of a course (guarantee courses), 0 when free. */
   minimumWeeks(courseId: string): number;
   createPlan(courseId: string, roomId: string): CompareSchoolPlan;
+  /** Hands the live rates to a school whose own calculator converts some fees with them (Genius). */
+  useRates?(rates: CompareRates): void;
 }
 
 /** A school as the comparison page loads it: the school plus how to find and apply its published revision. */
@@ -127,6 +132,11 @@ export interface CompareSchoolSource {
   readonly pricingSchoolName: string;
   /** Applies a published revision; anything that is not this school's document is ignored. */
   applyPublished(content: unknown): void;
+  /**
+   * For a page that still lays the database's 4-week prices over its defaults (SMEAG Capital): the same merge,
+   * applied before the published revision, as on the page. The page loads the rows only when this is set.
+   */
+  applyDatabasePrices?(lessons: readonly SchoolLessonDTO[], rooms: readonly SchoolRoomDTO[], fees: readonly SchoolFeeDTO[]): void;
 }
 
 export interface CompareSelection {
@@ -160,7 +170,7 @@ function parseDate(value: string): Date | null {
 }
 
 export class SchoolPriceComparison {
-  readonly maxSchools = 3;
+  readonly maxSchools = 10;
   readonly minSchools = 2;
   readonly weekOptions = Array.from({ length: WEEK_LIMIT }, (_, index) => index + 1);
   readonly selections: CompareSelection[] = [];
@@ -291,7 +301,11 @@ export class SchoolPriceComparison {
   }
 
   get results(): CompareSchoolResult[] {
-    return this.selections.map(selection => selection.plan.result(this.conditions));
+    const rates = this.rates();
+    return this.selections.map(selection => {
+      selection.school.useRates?.(rates);
+      return selection.plan.result(this.conditions);
+    });
   }
 
   get ratesUsable(): boolean {
@@ -330,7 +344,7 @@ export class SchoolPriceComparison {
 
     const rows: PlanCompareRow[] = [
       { label: '课程', style: 'text', values: results.map(result => result.courseName) },
-      { label: '每日课程', style: 'detail', values: results.map(result => result.courseSchedule) },
+      { label: '课程安排', style: 'detail', values: results.map(result => result.courseSchedule) },
       { label: '住宿', style: 'text', values: results.map(result => result.roomName) },
       { label: '课程费', style: 'money', values: results.map((result, index) => money(result.tuition, schools[index].schoolCurrency)) },
       { label: '住宿费', style: 'money', values: results.map((result, index) => money(result.accommodation, schools[index].schoolCurrency)) },
@@ -354,8 +368,9 @@ export class SchoolPriceComparison {
       },
       { label: '学校费用差价', style: 'diff', values: this.differences(results, schools, sameCurrency) },
       {
-        label: '到校学杂费', style: 'subtotal',
-        values: results.map((result, index) => money(Math.round(result.localTotal), schools[index].localCurrency)),
+        label: '到校学杂费（预计）', style: 'subtotal',
+        // Local fees are an estimate: the school collects the actual amounts in cash on arrival.
+        values: results.map((result, index) => `预计 ${money(Math.round(result.localTotal), schools[index].localCurrency)}`),
         subValues: results.map((result, index) => cny(this.toCny(result.localTotal, schools[index].localCurrency))),
       },
     ];
@@ -364,8 +379,8 @@ export class SchoolPriceComparison {
     const countries = [...new Set(schools.map(school => school.country))];
     const region = cities.length === 1 ? cities[0] : countries.length === 1 ? countries[0] : '';
     const notes = [
-      '学校费用与到校学杂费分开支付；到校学杂费在到校后当地缴纳，不含接机和可退押金。',
-      '各校课程、优惠和学杂费按各自学校的最新规则计算；每日课程节数和班型不同，请结合课程内容比较。',
+      '学校费用与到校学杂费分开支付。到校学杂费为预计金额，仅供参考：到校后按学校实际收费，以现金（比索）付给学校；不含接机和可退押金。',
+      '各校课程、优惠和学杂费按各自学校的最新规则计算；各校课程安排和班型不同，请结合课程内容比较。',
       ...(results.some(result => result.surcharge > 0) ? ['旺季附加费按各校规定按周计收，课程与住宿重叠周只计一次，不参与折扣。'] : []),
       ...[...new Set(results.flatMap(result => result.notes))],
       this.rateNote,
@@ -375,11 +390,15 @@ export class SchoolPriceComparison {
     return {
       heading: `${region}学校对比报价`,
       conditions: `相同条件：${[goalLabel, bedsLabel, `${this.conditions.weeks}周`, `${slash(this.conditions.startDate)}入学`].filter(Boolean).join(' · ')}`,
-      plans: results.map((result, index) => ({
-        tag: schools[index].tag,
-        title: schools[index].location,
-        ...(result.error ? { error: result.error } : {}),
-      })),
+      plans: results.map((result, index) => {
+        // The school fee in the currency the 学校费用差价 row compares in: the shared school currency, else renminbi.
+        const sortValue = sameCurrency ? result.schoolTotal : this.toCny(result.schoolTotal, schools[index].schoolCurrency);
+        return {
+          tag: schools[index].tag,
+          title: schools[index].location,
+          ...(result.error ? { error: result.error } : Number.isFinite(sortValue) ? { sortValue } : {}),
+        };
+      }),
       rows,
       notes,
     };

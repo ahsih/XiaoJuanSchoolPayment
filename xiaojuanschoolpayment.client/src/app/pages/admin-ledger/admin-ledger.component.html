@@ -1,0 +1,45 @@
+<div class="fin-page">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">财务</span>
+      <h1>收付款流水</h1>
+      <p>管理确认到账后自动生成，编号 LS-00001 起，不能手填。{{ seesAll ? '这里是全部订单的流水。' : '这里只显示你负责或参与的订单。' }}外币按确认时的实际到账人民币记账。</p>
+    </div>
+    <div class="toolbar">
+      <label>月份<input type="month" [(ngModel)]="month" (change)="load()" /></label>
+      <button type="button" class="secondary" [disabled]="!rows.length" (click)="export()"><mat-icon>download</mat-icon>导出 Excel</button>
+    </div>
+  </header>
+
+  <p class="state" *ngIf="loading">正在读取…</p>
+  <p class="state error" *ngIf="error" role="alert">{{ error }}</p>
+
+  <section class="card" *ngIf="!loading && !error">
+    <div class="totals">
+      <span>{{ rows.length }} 条流水</span>
+      <span>收支净额 <b>{{ money(cnyTotal, 'CNY') }}</b></span>
+    </div>
+    <p class="empty" *ngIf="!rows.length">这个月还没有确认到账的收款。</p>
+    <table class="stack" *ngIf="rows.length">
+      <thead>
+        <tr><th>编号</th><th>日期</th><th>订单 · 学生</th><th>类型</th><th class="num">金额</th><th class="num">人民币</th><th>账户</th><th>确认人</th></tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of rows">
+          <td data-label="编号" class="nowrap"><strong>{{ row.number }}</strong></td>
+          <td data-label="日期" class="nowrap">{{ row.date | date: 'yyyy-MM-dd' }}</td>
+          <td data-label="订单">
+            <a *ngIf="row.studentApplicationId" routerLink="/admin/student-applications" [queryParams]="{ applicationId: row.studentApplicationId }">{{ row.orderNumber || '未编号' }} · {{ row.studentName || '未填姓名' }}</a>
+            <a *ngIf="row.onlineOrderId" routerLink="/admin/online-orders" [queryParams]="{ orderId: row.onlineOrderId }">{{ row.orderNumber }} · {{ row.studentName || '未填姓名' }}</a>
+            <small>{{ row.schoolName }}</small>
+          </td>
+          <td data-label="类型">{{ row.entryType }}<small>{{ row.businessType }} · {{ row.stage }}</small></td>
+          <td data-label="金额" class="num">{{ money(row.amount, row.currencyCode) }}</td>
+          <td data-label="人民币" class="num" [class.out]="isOut(row)">{{ isOut(row) ? '−' : '' }}{{ money(row.cnyAmount, 'CNY') }}<small *ngIf="row.isEstimate">暂估</small><small *ngIf="row.currencyCode !== 'CNY'">{{ row.rateSource || '汇率' }}{{ row.rateDate ? ' ' + (row.rateDate | date: 'yyyy-MM-dd') : '' }}</small></td>
+          <td data-label="账户">{{ row.account }}<small>{{ row.counterparty }}</small></td>
+          <td data-label="确认人">{{ row.createdByName }}<small>{{ row.createdAt | date: 'MM-dd HH:mm' }}</small></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</div>

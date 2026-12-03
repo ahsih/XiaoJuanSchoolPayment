@@ -33,6 +33,11 @@ public static class JwtSecurityStamp
 
     var userManager = context.HttpContext.RequestServices.GetRequiredService<UserManager<SchoolUser>>();
     var user = await userManager.FindByIdAsync(userId);
+    if (user?.DeactivatedAt != null)
+    {
+      context.Fail("The account has been deactivated.");
+      return;
+    }
     if (user?.SecurityStamp == null
       || !CryptographicOperations.FixedTimeEquals(
         Encoding.ASCII.GetBytes(Hash(user.SecurityStamp)),

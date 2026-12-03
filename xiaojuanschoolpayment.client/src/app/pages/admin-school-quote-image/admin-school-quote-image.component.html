@@ -1,9 +1,9 @@
-<div class="image-editor-page">
-  <header>
+<div class="image-editor-page" [class.embedded]="embedded">
+  <header *ngIf="!embedded">
     <div><span>学校内容管理 · {{ schoolShortName }} 工作台</span><h1>报价图片备注</h1><p>只修改图片文字说明。排版、Logo、价格、优惠金额和合计由系统固定生成。</p></div>
   </header>
 
-  <section class="school-bar">
+  <section class="school-bar" *ngIf="!embedded">
     <label>选择学校<select [ngModel]="selectedSchool?.id" (ngModelChange)="selectSchoolId($event)"><option *ngFor="let school of schools" [value]="school.id">{{ school.name }}</option></select></label>
     <div *ngIf="isSupportedSchool"><span>草稿 {{ editor?.draft ? 'v' + editor?.draft?.version : '未保存' }}</span><span *ngIf="editor?.pendingReview">待审核 v{{ editor?.pendingReview?.version }}</span><span>已发布 {{ editor?.published ? 'v' + editor?.published?.version : '使用默认文字' }}</span></div>
   </section>
@@ -31,7 +31,7 @@
   <section class="unsupported" *ngIf="selectedSchool && !isSupportedSchool">{{ statusMessage }}</section>
 
   <ng-container *ngIf="!isLoading && isSupportedSchool">
-    <nav class="workspace-tabs" aria-label="学校内容板块">
+    <nav class="workspace-tabs" *ngIf="!embedded" aria-label="学校内容板块">
       <button type="button" (click)="openContentTab('courses')"><mat-icon>menu_book</mat-icon>课程与学费</button>
       <button type="button" (click)="openContentTab('rooms')"><mat-icon>bed</mat-icon>住宿与规则</button>
       <button type="button" (click)="openContentTab('fees')"><mat-icon>receipt_long</mat-icon>当地杂费</button>

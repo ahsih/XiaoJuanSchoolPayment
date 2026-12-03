@@ -1,0 +1,198 @@
+<div class="fin-page">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">学生与订单</span>
+      <h1>线上订单</h1>
+      <p>线上英语课程订单，编号 OL-0001 起自动生成。顾问登记收款并上传截图，管理确认到账后进入收付款流水。后台只记录课程账号是否已开通，不保存账号和密码。</p>
+    </div>
+    <div class="toolbar">
+      <input type="search" [ngModel]="search" (ngModelChange)="onSearch($event)" placeholder="订单号、学生、手机号或套餐" aria-label="搜索线上订单" />
+      <button type="button" class="primary" (click)="openCreate()"><mat-icon>add</mat-icon>新建线上订单</button>
+    </div>
+  </header>
+
+  <nav class="filters" aria-label="订单筛选">
+    <button type="button" *ngFor="let item of filters" [class.active]="filter === item.key" (click)="filter = item.key">
+      {{ item.label }}<b>{{ count(item.key) }}</b>
+    </button>
+  </nav>
+
+  <p class="state" *ngIf="loading">正在读取…</p>
+  <p class="state error" *ngIf="error" role="alert">{{ error }}</p>
+
+  <section class="card" *ngIf="!loading && !error">
+    <p class="empty" *ngIf="!filtered.length">{{ orders.length ? '这个筛选条件下没有订单。' : '还没有线上订单。' }}</p>
+    <table class="stack" *ngIf="filtered.length">
+      <thead>
+        <tr><th>订单</th><th>学生</th><th>合作方 · 套餐</th><th>课时</th><th>开课 · 有效期</th><th class="num">成交金额</th><th class="num">未收</th><th>账号</th></tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let order of filtered" class="clickable" [class.cancelled]="order.status === '已取消'" (click)="open(order)">
+          <td data-label="订单" class="nowrap"><strong>{{ order.orderNumber }}</strong><small>{{ order.status }}</small></td>
+          <td data-label="学生">{{ order.studentName }}<small>{{ order.isAgency ? '代理订单' : (order.consultantName || '未指定顾问') + (order.assistantName ? ' / ' + order.assistantName : '') }}</small></td>
+          <td data-label="套餐">{{ order.partner }} · {{ order.packageName }}<small *ngIf="order.courseType">{{ order.courseType }}</small></td>
+          <td data-label="课时" class="nowrap">{{ order.lessonMinutes }} 分钟<small>{{ order.lessonsPurchased }} 节 + 赠 {{ order.bonusLessons }}</small></td>
+          <td data-label="日期" class="nowrap">{{ order.startDate ? (order.startDate | date: 'yyyy-MM-dd') : '未定' }}<small>至 {{ order.expiryDate ? (order.expiryDate | date: 'yyyy-MM-dd') : '未定' }}</small></td>
+          <td data-label="成交金额" class="num">{{ money(order.dealAmount, 'CNY') }}</td>
+          <td data-label="未收" class="num" [class.owing]="order.remainingCny > 0 && order.status !== '已取消'">
+            {{ order.remainingCny > 0 ? money(order.remainingCny, 'CNY') : '已收齐' }}
+            <small *ngIf="hasPending(order)">有待确认收款</small>
+          </td>
+          <td data-label="账号"><span class="tag" [class.on]="order.accountOpened">{{ order.accountOpened ? '已开通' : '未开通' }}</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<div class="drawer-backdrop" *ngIf="drawerOpen" (click)="close()">
+  <aside class="drawer" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="ol-title">
+    <header>
+      <div>
+        <p class="eyebrow">{{ current ? current.status : '新订单' }}</p>
+        <h2 id="ol-title">{{ current ? current.orderNumber + ' · ' + (current.studentName || '') : '新建线上订单' }}</h2>
+      </div>
+      <button type="button" class="icon" aria-label="关闭" (click)="close()"><mat-icon>close</mat-icon></button>
+    </header>
+
+    <section class="block">
+      <h3>学生档案</h3>
+      <app-student-profile-picker [selectedId]="draft.studentProfileId || undefined" [selectedLabel]="profileLabel" (picked)="onProfilePicked($event)"></app-student-profile-picker>
+    </section>
+
+    <section class="block grid" (keydown.enter)="$event.preventDefault()">
+      <h3 class="wide">课程套餐</h3>
+      <label>合作方
+        <select [(ngModel)]="draft.partner" (ngModelChange)="changed()"><option *ngFor="let partner of partners" [value]="partner">{{ partner }}</option></select>
+      </label>
+      <label [class.span2]="draft.partner !== '11 Talk'">套餐名称<input [(ngModel)]="draft.packageName" (ngModelChange)="changed()" maxlength="100" placeholder="例如：半年 25 分钟一对一" /></label>
+      <label *ngIf="draft.partner === '11 Talk'">课程类型
+        <select [(ngModel)]="draft.courseType" (ngModelChange)="changed()">
+          <option value="">请选择</option>
+          <option *ngFor="let type of courseTypes" [value]="type">{{ type }}</option>
+        </select>
+      </label>
+      <label>每节时长
+        <select [(ngModel)]="draft.lessonMinutes" (ngModelChange)="changed()"><option [ngValue]="25">25 分钟</option><option [ngValue]="40">40 分钟</option><option [ngValue]="50">50 分钟</option></select>
+      </label>
+      <label>购买月数<input type="number" min="1" [(ngModel)]="draft.months" (ngModelChange)="recalculate()" /></label>
+      <label>每月节数<input type="number" min="0" [(ngModel)]="draft.lessonsPerMonth" (ngModelChange)="recalculate()" /></label>
+      <label>购买节数<input type="number" min="1" [(ngModel)]="draft.lessonsPurchased" (ngModelChange)="lessonsEdited = true; changed()" /></label>
+      <label>赠送节数<input type="number" min="0" [(ngModel)]="draft.bonusLessons" (ngModelChange)="changed()" /></label>
+      <label>成交日期<input type="date" [(ngModel)]="draft.enrollmentDate" (ngModelChange)="changed()" /></label>
+      <label>开课日期<input type="date" [(ngModel)]="draft.startDate" (ngModelChange)="recalculate()" /></label>
+      <label>有效期至<input type="date" [(ngModel)]="draft.expiryDate" (ngModelChange)="expiryEdited = true; changed()" /></label>
+      <label>成交金额（人民币）<input type="number" min="0" [(ngModel)]="draft.dealAmount" (ngModelChange)="changed()" /></label>
+      <label class="check"><input type="checkbox" [(ngModel)]="draft.accountOpened" (ngModelChange)="changed()" />课程账号已开通</label>
+      <label>订单状态
+        <select [(ngModel)]="draft.status" (ngModelChange)="changed()"><option *ngFor="let status of statuses" [value]="status">{{ status }}</option></select>
+      </label>
+      <label class="wide" *ngIf="draft.status === '已取消'">取消原因和退款处理（必填）
+        <textarea rows="2" [(ngModel)]="draft.cancelReason" (ngModelChange)="changed()" maxlength="500" placeholder="例如：学生个人原因，退款 1,200 元；或：已上课，不退"></textarea>
+      </label>
+    </section>
+
+    <section class="block grid" (keydown.enter)="$event.preventDefault()">
+      <h3 class="wide">顾问与提成归属</h3>
+      <label>负责顾问
+        <select [(ngModel)]="draft.consultantUserId" (ngModelChange)="changed()">
+          <option value="">{{ canPublish ? '暂不指定' : '我自己' }}</option>
+          <option *ngFor="let employee of activeEmployees" [value]="employee.userId">{{ employee.name || '未填姓名' }}</option>
+        </select>
+      </label>
+      <label>助理顾问（合作课）
+        <select [(ngModel)]="draft.assistantUserId" (ngModelChange)="changed()">
+          <option value="">无</option>
+          <option *ngFor="let employee of activeEmployees" [value]="employee.userId">{{ employee.name || '未填姓名' }}</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" [(ngModel)]="draft.isAgency" (ngModelChange)="changed()" />代理订单（如优启思达，无内部提成）</label>
+      <div class="wide splits">
+        <p class="hint">提成可以多人分，比例加起来要等于 100%。没填提成比例的订单不进工资单，负责顾问自己拿也请填一行 100%。Jenny 不参与分配。</p>
+        <div class="split" *ngFor="let split of draft.commissionSplits; let i = index">
+          <select [(ngModel)]="split.userId" (ngModelChange)="changed()" [attr.aria-label]="'提成归属人 ' + (i + 1)">
+            <option value="">选择员工</option>
+            <option *ngFor="let employee of activeEmployees" [value]="employee.userId">{{ employee.name || '未填姓名' }}</option>
+          </select>
+          <label class="percent"><input type="number" min="1" max="100" [(ngModel)]="split.percent" (ngModelChange)="changed()" />%</label>
+          <button type="button" class="icon" aria-label="删除这一行" (click)="removeSplit(i)"><mat-icon>delete</mat-icon></button>
+        </div>
+        <div class="split-foot">
+          <button type="button" class="secondary" (click)="addSplit()"><mat-icon>group_add</mat-icon>添加提成归属人</button>
+          <span *ngIf="draft.commissionSplits.length" [class.bad]="splitTotal !== 100">合计 {{ splitTotal }}%</span>
+        </div>
+      </div>
+      <label class="wide">备注<textarea rows="2" [(ngModel)]="draft.note" (ngModelChange)="changed()" maxlength="1000"></textarea></label>
+      <label class="wide" *ngIf="current">修改原因（改了成交金额时必填）<input [(ngModel)]="draft.changeReason" maxlength="500" /></label>
+    </section>
+
+    <p class="save-error" *ngIf="saveError" role="alert">{{ saveError }}</p>
+    <div class="drawer-actions">
+      <button type="button" class="secondary" (click)="close()">关闭</button>
+      <button type="button" class="primary" (click)="save()" [disabled]="saving || (!dirty && !!current)">{{ saving ? '正在保存…' : current ? '保存修改' : '建立订单' }}</button>
+    </div>
+
+    <ng-container *ngIf="current">
+      <section class="block">
+        <h3>收款 <small>已确认 {{ money(current.paidCny, 'CNY') }}，未收 {{ money(current.remainingCny, 'CNY') }}<ng-container *ngIf="current.fullyPaidDate">，{{ current.fullyPaidDate | date: 'yyyy-MM-dd' }} 收齐</ng-container></small></h3>
+        <p class="empty" *ngIf="!current.payments.length">还没有登记收款。</p>
+        <ul class="payments">
+          <li *ngFor="let payment of current.payments" [class.pending]="payment.reviewStatus === 'PendingReview'" [class.returned]="payment.reviewStatus === 'Returned'">
+            <div>
+              <strong>{{ payment.stage }} {{ money(payment.amount, payment.currencyCode) }}</strong>
+              <small>{{ payment.paidAt | date: 'yyyy-MM-dd' }} · {{ payment.receivingAccount || '未填账户' }} · {{ payment.payerName }} · {{ payment.submittedByName }} 提交</small>
+              <small *ngIf="payment.reviewNote" class="note">{{ payment.reviewStatus === 'Returned' ? '退回原因：' : '备注：' }}{{ payment.reviewNote }}</small>
+            </div>
+            <span class="tag" [class.on]="payment.reviewStatus === 'Confirmed'">{{ reviewLabel(payment) }}</span>
+            <div class="row-actions">
+              <button type="button" class="secondary" (click)="viewReceipt(payment)">截图</button>
+              <ng-container *ngIf="canPublish && payment.reviewStatus === 'PendingReview'">
+                <button type="button" class="primary" [disabled]="paymentBusy" (click)="confirm(payment)">确认到账</button>
+                <button type="button" class="secondary" [disabled]="paymentBusy" (click)="returnPayment(payment)">退回</button>
+              </ng-container>
+              <button *ngIf="payment.reviewStatus !== 'Confirmed'" type="button" class="secondary" [disabled]="paymentBusy" (click)="deletePayment(payment)">删除</button>
+            </div>
+          </li>
+        </ul>
+
+        <div class="pay-form grid" *ngIf="current.status !== '已取消'" (keydown.enter)="$event.preventDefault()">
+          <h4 class="wide">登记一笔收款</h4>
+          <label>付款人<input [(ngModel)]="paymentDraft.payerName" maxlength="100" /></label>
+          <label>款项
+            <select [(ngModel)]="paymentDraft.stage"><option *ngFor="let stage of stages" [value]="stage">{{ stage }}</option></select>
+          </label>
+          <label>金额<input type="number" min="0" [(ngModel)]="paymentDraft.amount" /></label>
+          <label>币种
+            <select [(ngModel)]="paymentDraft.currencyCode"><option value="CNY">人民币</option><option value="USD">美元</option><option value="PHP">比索</option></select>
+          </label>
+          <label>收款日期<input type="date" [(ngModel)]="paymentDraft.paidAt" /></label>
+          <label>收款账户
+            <select *ngIf="accountNames.length; else freeAccount" [(ngModel)]="paymentDraft.receivingAccount">
+              <option value="">请选择</option>
+              <option *ngFor="let name of accountNames" [value]="name">{{ name }}</option>
+            </select>
+            <ng-template #freeAccount><input [(ngModel)]="paymentDraft.receivingAccount" maxlength="150" /></ng-template>
+          </label>
+          <label class="span2">付款截图<input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" (change)="onFile($event)" /></label>
+          <label class="wide">备注<input [(ngModel)]="paymentDraft.note" maxlength="500" /></label>
+          <p class="save-error wide" *ngIf="paymentError" role="alert">{{ paymentError }}</p>
+          <div class="wide"><button type="button" class="primary" [disabled]="paymentBusy" (click)="submitPayment()">{{ paymentBusy ? '正在提交…' : '提交给管理确认' }}</button></div>
+        </div>
+      </section>
+
+      <details class="block" (toggle)="toggleLog($event)">
+        <summary>修改记录</summary>
+        <p class="hint" *ngIf="changeLog === null">正在读取…</p>
+        <ul class="log" *ngIf="changeLog">
+          <li *ngFor="let entry of changeLog">
+            <span>{{ entry.changedAt | date: 'yyyy-MM-dd HH:mm' }} · {{ entry.changedByName }}</span>
+            <strong>{{ entry.field }}</strong>
+            <span>{{ entry.oldValue || '—' }} → {{ entry.newValue || '—' }}</span>
+            <em *ngIf="entry.reason">原因：{{ entry.reason }}</em>
+          </li>
+        </ul>
+      </details>
+      <p class="meta">{{ current.createdByName || '员工' }} 建立于 {{ current.createdAt | date: 'yyyy-MM-dd HH:mm' }}<ng-container *ngIf="current.studentProfileId"> · <a routerLink="/admin/students">学生档案</a></ng-container></p>
+    </ng-container>
+  </aside>
+</div>

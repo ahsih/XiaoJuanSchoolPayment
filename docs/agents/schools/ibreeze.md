@@ -56,6 +56,18 @@ User request 2026-12-02: the school's `Philippine Holidays 2027.png` (Google Dri
 
 Details: `docs/ibreeze-page-2026-11-23.md`. Tests: `npx ng test --watch=false --browsers=ChromeHeadlessNoSandbox --ts-config=tsconfig.ibreeze.spec.json --include=src/app/pages/philippines/ibreeze-school/ibreeze-school-page.spec.ts --include=src/app/pages/philippines/ibreeze-school/ibreeze-policy-2026-11.spec.ts --progress=false`.
 
+## Representation certificate (2026-11-26)
+
+I.BREEZE issued 思达启航 a Certificate of Representation (official admission representative). It is on the page as `public/assets/ibreeze/sida-representation-certificate.webp` (1810×1280, from the user's image), shown through the template's optional `copy.authorization` card under the advisor review (click to enlarge). User decision: the page text never states the certificate's effective date, because the school reissues it every year and a date would suggest the partnership only started this year. When the school sends the next year's certificate, replace the image file under the same name.
+
+## Junior camp video (2026-11-30)
+
+User request: check the official YouTube channel again for videos that help sales. New since 2026-11-25: `Welcome to the I.BREEZE Junior Camp` (uploaded 2026-11-27, 2:43) and a 1:26 vertical short of the Japanese managers' greeting (left out: no value for Chinese families). The camp film is on the page as `ibreeze-junior-camp` (1:50, 720p, 26 MB) in a new 青少年营视频 album chip (`topic: 'camp'`); its poster is the 24/7 stay-in teacher shot. Cut out after checking every frame: the idp | IELTS backdrop, the "100% Regular Teachers" caption and the test-result screen, the International Camps flag montage (Taiwan authorities' flag), every shot of the summer-camp banner (flag row, idp logo, 100% claim), snack/pizza/donut/Coca-Cola and mall shop brands, the Cebu Safari and Ocean Park signs, the airport House of Fruitas kiosk, the IELTS score posters, a Taipei MRT presentation slide, and every group shot where certificates show readable student names. The music runs on from the start and fades out over the last 2.5 seconds. The page text calls the camp content the school's arrangement (营期活动以学校当期安排为准). Cut list and details: `docs/ibreeze-page-2026-11-23.md`.
+
+## Chinese subtitles on the school's other videos (2026-12-01)
+
+Chinese subtitles are now also burned into `ibreeze/videos/ielts-story-jianna.mp4` (same file names). Videos with only music, song lyrics or unusable speech, and videos that already carry Chinese subtitles, were left as they are. The `.srt` files are in `docs/agents/subtitles/`; method and rules in its `README.md`. Promises, superlatives, prices and counts heard in the audio were softened or left out, so the subtitles are not a word-for-word transcript.
+
 ## Student interview Wilson (2026-12-03)
 
 User request 2026-12-03 (“加上中文字幕然后上传到ibreeze网页吧”, the school's finished vertical interview sent over WeChat): `ielts-story-wilson` is the first 访谈 video, `shape: 'tall'` (new optional `IbreezeVideo.shape`, wide when left out). The school's edit is kept whole with its sound; Chinese subtitles are burned in at one fixed bottom position under the school's English captions, translated from those captions, and the IDP sign/logo, the IELTS report and the two graduation certificates are pixelated. Details and times: `docs/ibreeze-page-2026-11-23.md`.

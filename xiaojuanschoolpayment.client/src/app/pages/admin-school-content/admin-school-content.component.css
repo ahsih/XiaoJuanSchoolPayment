@@ -683,3 +683,54 @@ button {
   .campus-switcher nav { display: grid; grid-template-columns: repeat(3, 1fr); }
   .campus-switcher button { padding-inline: 8px; }
 }
+
+/* Inside the school workspace (/admin/school, user request 2026-12-02): the workspace owns the header, school and
+   tabs, so the editor drops its own and keeps one slim save bar. The standalone page is unchanged. */
+.content-editor-page.embedded { container: editor / inline-size; padding: 0; background: transparent; }
+.embedded .workflow-bar { top: calc(var(--workspace-tabs-height, 50px) + 8px); align-items: center; margin-top: 0; padding: 8px 10px; box-shadow: 0 4px 14px rgba(21, 74, 59, .07); }
+.embedded .workflow-copy { grid-template-columns: auto minmax(220px, 1fr); align-items: center; }
+.embedded .workflow-copy label { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.embedded .workflow-copy input { min-height: 36px; white-space: normal; }
+.embedded .workflow-state { min-height: 36px; }
+.embedded .workflow-actions .button { min-height: 36px; padding: 7px 12px; }
+.embedded .workspace { margin-top: 12px; gap: 12px; }
+.embedded .form-panel { padding: 14px; }
+.embedded .panel-heading > div > span,
+.embedded .panel-heading h2,
+.embedded .panel-heading > small { display: none; }
+.embedded .panel-heading p { margin: 0; color: #526577; font-size: 13px; }
+.embedded .item-picker { margin-top: 10px; }
+.embedded .preview-panel { top: calc(var(--workspace-tabs-height, 50px) + 74px); }
+.embedded .preview-panel iframe { height: calc(100vh - 230px); min-height: 560px; }
+.embedded .workspace.preview-hidden { grid-template-columns: minmax(0, 1fr); }
+.embedded .workspace.preview-hidden .preview-panel { display: none; }
+.embedded .media-workspace { margin-top: 12px; }
+.embedded .media-workspace ::ng-deep .photo-admin-page .page-heading { display: none; }
+
+/* With the preview hidden and room to spare: list on the left, the chosen item's form on the right. */
+@container editor (min-width: 820px) {
+  .workspace.preview-hidden .form-panel:has(> .item-picker) {
+    display: grid;
+    grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+    column-gap: 14px;
+    row-gap: 0;
+    align-items: start;
+  }
+  .workspace.preview-hidden .form-panel:has(> .item-picker) > * { grid-column: 2; }
+  .workspace.preview-hidden .form-panel:has(> .item-picker) > .panel-heading { grid-column: 1 / -1; margin-bottom: 4px; }
+  .workspace.preview-hidden .form-panel > .item-picker {
+    position: sticky;
+    top: calc(var(--workspace-tabs-height, 50px) + 74px);
+    grid-column: 1;
+    grid-row: 2 / span 30;
+    max-height: calc(100vh - 150px);
+    overflow: auto;
+  }
+}
+
+@media (max-width: 860px) {
+  .embedded .workflow-bar { top: 0; align-items: stretch; flex-direction: column; }
+  .embedded .workflow-copy { grid-template-columns: 1fr; }
+  .embedded .workflow-copy label { flex-direction: column; align-items: stretch; white-space: normal; }
+  .embedded .preview-panel { top: 0; }
+}

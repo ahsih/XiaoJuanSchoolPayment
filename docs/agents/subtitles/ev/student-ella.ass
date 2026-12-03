@@ -1,0 +1,36 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,78,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:08.00,Default,,0,0,0,,我的专业是人力资源开发，\N目标之一是进入国际公司工作
+Dialogue: 0,0:00:08.00,0:00:17.20,Default,,0,0,0,,为此我需要商务场合的专业\N沟通能力，所以选了这个课程
+Dialogue: 0,0:00:17.20,0:00:24.00,Default,,0,0,0,,我知道会很辛苦，因为这其实是我第二次来 EV
+Dialogue: 0,0:00:24.00,0:00:36.80,Default,,0,0,0,,去年我看了结业演讲，觉得很难，\N商务课的同学英语都很流利
+Dialogue: 0,0:00:36.80,0:00:39.90,Default,,0,0,0,,所以我知道会很有挑战
+Dialogue: 0,0:00:39.90,0:00:49.90,Default,,0,0,0,,我选谈判课，因为谈判课不只用课本
+Dialogue: 0,0:00:49.90,0:01:02.90,Default,,0,0,0,,还有真实的情景练习，\N比如扮演顾客、老板或团队经理
+Dialogue: 0,0:01:02.90,0:01:14.90,Default,,0,0,0,,非常真实、实用，也提高了我的沟通能力
+Dialogue: 0,0:01:14.90,0:01:26.90,Default,,0,0,0,,我一定会选结业演讲，\N它要花很多时间和精力，要练很多遍
+Dialogue: 0,0:01:26.90,0:01:41.80,Default,,0,0,0,,还要提出自己的商业点子，\N是商务课最难、也最珍贵的活动
+Dialogue: 0,0:01:41.80,0:01:54.80,Default,,0,0,0,,很多老师给过我建议，\N如果只选一条，那就是不要死背稿子
+Dialogue: 0,0:01:54.80,0:02:03.80,Default,,0,0,0,,要专注于怎么把想法传达\N给听众，怎么和听众互动
+Dialogue: 0,0:02:03.80,0:02:09.80,Default,,0,0,0,,这让我演讲时没那么紧张了
+Dialogue: 0,0:02:09.80,0:02:13.80,Default,,0,0,0,,其实明天就是我的结业演讲
+Dialogue: 0,0:02:13.80,0:02:28.20,Default,,0,0,0,,我想说，享受结业演讲，\N同时尽力，毕竟在商务课学了三个月
+Dialogue: 0,0:02:28.20,0:02:37.80,Default,,0,0,0,,上商务课前后，我的心态\N变化很大，以前我只想着背稿
+Dialogue: 0,0:02:37.80,0:02:45.70,Default,,0,0,0,,演讲时脑子里只想着\N下一句是什么、怎样才完美
+Dialogue: 0,0:02:45.70,0:02:59.70,Default,,0,0,75,,现在我专注于清楚地表达想法、\N和听众互动，这对演讲更有帮助
+Dialogue: 0,0:03:01.70,0:03:19.70,Default,,0,0,74,,对商务课，我想说放心去试，\N这不是真的公司，而是训练
+Dialogue: 0,0:03:19.70,0:03:23.20,Default,,0,0,0,,就算犯错，老师和同学也会支持你
+Dialogue: 0,0:03:23.20,0:03:39.60,Default,,0,0,0,,我经历过月度演讲和结业演讲，\N虽然有点难，但进步很大
+Dialogue: 0,0:03:39.60,0:03:50.40,Default,,0,0,0,,所以不要限制自己，试试看，\N有问题就问老师和同学
+Dialogue: 0,0:03:59.60,0:04:00.60,Default,,0,0,0,,谢谢

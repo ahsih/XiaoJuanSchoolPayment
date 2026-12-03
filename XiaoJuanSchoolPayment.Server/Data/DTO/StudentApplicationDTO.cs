@@ -42,6 +42,11 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public IList<StudentFeeSummaryDTO> FeeSummaries { get; set; } = new List<StudentFeeSummaryDTO>();
     public IList<StudentRequestedDocumentDTO> RequestedDocuments { get; set; } = new List<StudentRequestedDocumentDTO>();
     public string? ConsultantName { get; set; }
+    /// <summary>Employee accounts linked to the record; filled for employees only, never for the student.</summary>
+    public string? ConsultantUserId { get; set; }
+    public string? AssistantUserId { get; set; }
+    /// <summary>Order fields (finance phase 1). Sent only to employees.</summary>
+    public StudentOrderFieldsDTO? Order { get; set; }
     /// <summary>Files the student uploaded; live data, never part of the published snapshot.</summary>
     public IList<StudentSubmissionDTO> Submissions { get; set; } = new List<StudentSubmissionDTO>();
   }
@@ -193,6 +198,12 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public IList<StudentRequestedDocumentDTO> RequestedDocuments { get; set; } = new List<StudentRequestedDocumentDTO>();
     [MaxLength(50)]
     public string? ConsultantName { get; set; }
+    [MaxLength(255)]
+    public string? ConsultantUserId { get; set; }
+    [MaxLength(255)]
+    public string? AssistantUserId { get; set; }
+    /// <summary>Order fields (finance phase 1). Sent only to employees.</summary>
+    public StudentOrderFieldsDTO? Order { get; set; }
   }
 
   public class UpdateStudentApplicationDTO
@@ -230,6 +241,15 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public IList<StudentRequestedDocumentDTO> RequestedDocuments { get; set; } = new List<StudentRequestedDocumentDTO>();
     [MaxLength(50)]
     public string? ConsultantName { get; set; }
+    [MaxLength(255)]
+    public string? ConsultantUserId { get; set; }
+    [MaxLength(255)]
+    public string? AssistantUserId { get; set; }
+    /// <summary>Order fields (finance phase 1). Sent only to employees.</summary>
+    public StudentOrderFieldsDTO? Order { get; set; }
+    /// <summary>Why the record changed; required when any amount in the fees changes (written to the change log).</summary>
+    [MaxLength(500)]
+    public string? ChangeReason { get; set; }
   }
 
   public class StudentDocumentUploadDTO
@@ -295,6 +315,12 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
   {
     [MaxLength(500)]
     public string? Note { get; set; }
+    /// <summary>Yuan actually received, required for a foreign-currency payment; recorded in the ledger with its rate.</summary>
+    [Range(0.01, 100000000)]
+    public decimal? CnyAmount { get; set; }
+    public DateTime? RateDate { get; set; }
+    [MaxLength(50)]
+    public string? RateSource { get; set; }
   }
 
   public class ReturnStudentPaymentReviewDTO

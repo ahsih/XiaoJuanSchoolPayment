@@ -1,0 +1,183 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace XiaoJuanSchoolPayment.Server.Data.DTO
+{
+  /// <summary>The order part of a student record (finance phase 1). Fields marked read-only are ignored on save.</summary>
+  public class StudentOrderFieldsDTO
+  {
+    /// <summary>Read-only: LX-0001.</summary>
+    public string? OrderNumber { get; set; }
+    public Guid? StudentProfileId { get; set; }
+    /// <summary>Read-only: the linked student's name.</summary>
+    public string? StudentProfileName { get; set; }
+    [MaxLength(30)]
+    public string? Country { get; set; }
+    public Guid? PreviousApplicationId { get; set; }
+    [Range(0, 100000000)]
+    public decimal? QuoteAmount { get; set; }
+    [MaxLength(10)]
+    public string? QuoteCurrencyCode { get; set; }
+    [Range(0, 100000000)]
+    public decimal? QuoteCnyAmount { get; set; }
+    public DateTime? QuoteRateDate { get; set; }
+    public Guid? ReferrerProfileId { get; set; }
+    [MaxLength(100)]
+    public string? ReferrerName { get; set; }
+    [Range(0, 10000000)]
+    public decimal? ReferralFee { get; set; }
+    public bool ReferralFeePaid { get; set; }
+    [MaxLength(500)]
+    public string? CancelReason { get; set; }
+    /// <summary>Read-only.</summary>
+    public DateTime? CancelledAt { get; set; }
+    /// <summary>保留 until (status 保留 only); empty when saving 保留 means one year from today.</summary>
+    public DateTime? HoldUntil { get; set; }
+    /// <summary>Read-only: date of the first confirmed student payment (the order counts as a deal in that month).</summary>
+    public DateTime? DealDate { get; set; }
+    /// <summary>Read-only here (set through /school-library/applications/{id}): 合同已签, who and when, and the order's campus.</summary>
+    public DateTime? ContractSignedAt { get; set; }
+    public string? ContractSignedByName { get; set; }
+    public string? Campus { get; set; }
+  }
+
+  public class StudentProfileDTO
+  {
+    public Guid Id { get; set; }
+    public string? ChineseName { get; set; }
+    public required string PassportName { get; set; }
+    public string? Gender { get; set; }
+    public DateTime? BirthDate { get; set; }
+    public int? Age { get; set; }
+    public string? Phone { get; set; }
+    public string? Email { get; set; }
+    public string? WeChat { get; set; }
+    public string? EmergencyContactName { get; set; }
+    public string? EmergencyContactPhone { get; set; }
+    public string? GuardianName { get; set; }
+    public string? GuardianPhone { get; set; }
+    public Guid? ReferrerProfileId { get; set; }
+    public string? ReferrerName { get; set; }
+    /// <summary>Fixed referral fee (yuan) this student earns per referred friend who enrolls.</summary>
+    public decimal? ReferralFeeAmount { get; set; }
+    public string? Note { get; set; }
+    public string? CreatedByName { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime LastUpdated { get; set; }
+    public IList<StudentProfileOrderDTO> Orders { get; set; } = new List<StudentProfileOrderDTO>();
+  }
+
+  public class StudentProfileOrderDTO
+  {
+    public Guid Id { get; set; }
+    public string? OrderNumber { get; set; }
+    public required string SchoolName { get; set; }
+    public DateTime? StartDate { get; set; }
+    public required string Status { get; set; }
+    /// <summary>true for an online (OL) order, which opens on the online orders page.</summary>
+    public bool Online { get; set; }
+  }
+
+  public class SaveStudentProfileDTO
+  {
+    [MaxLength(100)]
+    public string? ChineseName { get; set; }
+    [Required, MaxLength(100)]
+    public required string PassportName { get; set; }
+    [MaxLength(10)]
+    public string? Gender { get; set; }
+    public DateTime? BirthDate { get; set; }
+    [MaxLength(32)]
+    public string? Phone { get; set; }
+    [EmailAddress, MaxLength(256)]
+    public string? Email { get; set; }
+    [MaxLength(64)]
+    public string? WeChat { get; set; }
+    [MaxLength(100)]
+    public string? EmergencyContactName { get; set; }
+    [MaxLength(32)]
+    public string? EmergencyContactPhone { get; set; }
+    [MaxLength(100)]
+    public string? GuardianName { get; set; }
+    [MaxLength(32)]
+    public string? GuardianPhone { get; set; }
+    public Guid? ReferrerProfileId { get; set; }
+    [Range(0, 1000000)]
+    public decimal? ReferralFeeAmount { get; set; }
+    [MaxLength(1000)]
+    public string? Note { get; set; }
+    /// <summary>Set after the employee confirmed that a same-name record is a different person.</summary>
+    public bool ConfirmSameName { get; set; }
+  }
+
+  public class LedgerEntryDTO
+  {
+    public Guid Id { get; set; }
+    public required string Number { get; set; }
+    public DateTime Date { get; set; }
+    public Guid? StudentApplicationId { get; set; }
+    public Guid? OnlineOrderId { get; set; }
+    public string? OrderNumber { get; set; }
+    public string? StudentName { get; set; }
+    public string? SchoolName { get; set; }
+    public required string BusinessType { get; set; }
+    public required string EntryType { get; set; }
+    public string? Stage { get; set; }
+    public decimal Amount { get; set; }
+    public required string CurrencyCode { get; set; }
+    public decimal CnyAmount { get; set; }
+    public bool IsEstimate { get; set; }
+    public decimal Rate { get; set; }
+    public DateTime? RateDate { get; set; }
+    public string? RateSource { get; set; }
+    public string? Account { get; set; }
+    public string? Counterparty { get; set; }
+    public string? Note { get; set; }
+    public string? CreatedByName { get; set; }
+    public DateTime CreatedAt { get; set; }
+  }
+
+  public class PerformanceRowDTO
+  {
+    public string? UserId { get; set; }
+    public required string Name { get; set; }
+    public int Deals { get; set; }
+    public int People { get; set; }
+    public int Weeks { get; set; }
+    public int Rank { get; set; }
+  }
+
+  public class PerformanceBoardDTO
+  {
+    public required string Month { get; set; }
+    public IList<PerformanceRowDTO> Consultants { get; set; } = new List<PerformanceRowDTO>();
+    public IList<PerformanceRowDTO> Assistants { get; set; } = new List<PerformanceRowDTO>();
+    /// <summary>Orders whose course starts in the month (本月入学).</summary>
+    public IList<PerformanceRowDTO> EntryConsultants { get; set; } = new List<PerformanceRowDTO>();
+    public IList<PerformanceRowDTO> EntryAssistants { get; set; } = new List<PerformanceRowDTO>();
+  }
+}
+
+namespace XiaoJuanSchoolPayment.Server.Data.DTO
+{
+  /// <summary>One record's details from the consultants' registration table (registration-sync); every field is optional.</summary>
+  public class RegistrationSyncItemDTO
+  {
+    public Guid ApplicationId { get; set; }
+    public string? Phone { get; set; }
+    public string? Email { get; set; }
+    public string? VisaStatus { get; set; }
+    public string? Gender { get; set; }
+    public DateTime? BirthDate { get; set; }
+    public string? EmergencyContactName { get; set; }
+    public string? EmergencyContactPhone { get; set; }
+  }
+
+  public class RegistrationSyncResultDTO
+  {
+    /// <summary>Records that got at least one field.</summary>
+    public int Updated { get; set; }
+    /// <summary>Fields filled, counted by label (联系电话, 签证状态, ...).</summary>
+    public Dictionary<string, int> Filled { get; set; } = new();
+    public List<Guid> Missing { get; set; } = new();
+  }
+}

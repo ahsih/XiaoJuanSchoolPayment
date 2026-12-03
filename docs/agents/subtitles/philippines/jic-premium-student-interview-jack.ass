@@ -1,0 +1,27 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,60,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:05.42,Default,,0,0,87,,大家好。对我来说最大的变化，
+Dialogue: 0,0:00:05.42,0:00:12.00,Default,,0,0,63,,是我不再犹豫用英语表达自己的观点。
+Dialogue: 0,0:00:12.00,0:00:20.00,Default,,0,0,0,,一开始，即使知道单词，\N也很难组织成英语句子。
+Dialogue: 0,0:00:20.00,0:00:26.90,Default,,0,0,0,,现在我能自信地分享想法，\N也能轻松和外国人交流。
+Dialogue: 0,0:00:26.90,0:00:34.00,Default,,0,0,0,,下个寒假，我有机会去硅谷，\N和那里的专业人士见面。
+Dialogue: 0,0:00:34.00,0:00:43.10,Default,,0,0,0,,我打算用在这里学到的英语，\N尽可能多提问、多学习。
+Dialogue: 0,0:00:43.10,0:00:48.20,Default,,0,0,0,,我在大学里马上有英语演讲和讨论。
+Dialogue: 0,0:00:48.20,0:00:52.90,Default,,0,0,0,,口语大师课程让我在别人面前说话更自在。
+Dialogue: 0,0:00:52.90,0:00:59.90,Default,,0,0,0,,现在我不再担心犯错，而是积极参与。
+Dialogue: 0,0:00:59.90,0:01:09.90,Default,,0,0,0,,JIC不只有英语课，还有尊巴、\N高尔夫和保龄球等活动。
+Dialogue: 0,0:01:09.90,0:01:14.90,Default,,0,0,0,,你可以在一对一课上学英语，\N也可以和外国朋友实际使用。
+Dialogue: 0,0:01:14.90,0:01:19.90,Default,,0,0,0,,我觉得这是在JIC才有的独特体验，
+Dialogue: 0,0:01:19.90,0:01:23.90,Default,,0,0,0,,所以不要犹豫，迈出第一步。
+Dialogue: 0,0:01:23.90,0:01:29.90,Default,,0,0,0,,说出你的英语吧。

@@ -1,7 +1,7 @@
 // Text and data of the BECI EOP campus page (Baguio), from the school's 2027 info update (2026-11-25), the 2026 EOP
 // orientation guide, the EOP room-type tour and the photos in BECI's Drive pack. Read by beci-page-profile.ts.
 // Keep it pure data (no Angular, DOM or storage). Never add the school's phone, address, website or social accounts.
-import type { BeciCampusPageContent } from './beci-shared-content';
+import { BECI_THREE_CAMPUSES_VIDEO, type BeciCampusPageContent } from './beci-shared-content';
 
 const img = (file: string) => `assets/beci-eop/${file}.webp`;
 const SERVICE = '工作日可申请打扫；床单和枕套每周换1次，毯子每2周换1次（学校安排）';
@@ -128,7 +128,13 @@ export const BECI_EOP_PAGE: BeciCampusPageContent = {
   },
   videos: [
     { name: 'campus-film', title: 'BECI EOP 校区介绍', description: '学校的宣传片：花园、教室、设施和宿舍。', duration: '4:27', topic: '校园' },
+    { name: 'academy-facilities', title: 'EOP 教学区与设施（2026年）', description: '学校2026年拍摄：一对一和小组教室、学生休息室、SP 口语中心、咖啡厅、观景平台和户外健身区。', duration: '1:32', topic: '校园' },
+    { name: 'why-eop', title: '为什么选 EOP 校区', description: '学校拍摄的短片：EOP 校区的课堂和户外学习空间。', duration: '0:42', topic: '校园' },
+    BECI_THREE_CAMPUSES_VIDEO,
     { name: 'room-tour', title: 'EOP 房型介绍', description: '学校拍摄的房型视频：校内单人、双人、三人、四人间和 Mansion 单人间。', duration: '1:00', topic: '宿舍' },
+    { name: 'parrot-class', title: 'Parrot 跟读课', description: '学校拍摄的 Parrot 跟读课：跟着老师重复单词和句子，练习发音和节奏。这是自愿参加的课，是否开设和时间以学校实际安排为准。', duration: '1:05', topic: '课程' },
+    { name: 'student-estella', title: '学员分享：Estella', description: 'EOP 学员 Estella 分享在碧瑶学英语的经历和变化。个人经历，不代表每位学员的结果。', duration: '2:55', topic: '学员分享' },
+    { name: 'student-steven', title: '学员分享：Steven', description: '来自韩国的 EOP 学员 Steven 分享来之前的担心、在校生活和最难忘的事。个人经历，不代表每位学员的结果。', duration: '1:14', topic: '学员分享' },
   ],
   roomVideoNames: {},
   roomProfiles: [

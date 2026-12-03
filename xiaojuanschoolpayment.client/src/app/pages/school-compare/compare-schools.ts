@@ -26,6 +26,33 @@ import { syncSingleCoursePrices } from '../philippines/school-page/course-price-
 import { EvPageStudent, type EvQuotePricing } from '../philippines/ev-school/ev-page-quote';
 import { PhCompareSchool } from './ph-compare-school';
 import type { CompareSchoolSource } from './school-compare';
+import { createAnjCompareSource } from './sources/anj';
+import { createBCebuCompareSource } from './sources/bcebu';
+import { createBeciCityCompareSource, createBeciEopCompareSource, createBeciSpartaCompareSource } from './sources/beci';
+import { createBtesCompareSource } from './sources/btes';
+import { createCboaCompareSource } from './sources/cboa';
+import { createCellaPremiumCompareSource, createCellaUniCompareSource } from './sources/cella';
+import { createCgSpartaCompareSource } from './sources/cg-sparta';
+import { createCipCompareSource } from './sources/cip';
+import { createHanaCompareSource } from './sources/hana';
+import { createHelpClarkCompareSource } from './sources/help-clark';
+import { createWeCompareSource } from './sources/we';
+import { createElsaCompareSource } from './sources/elsa';
+import { createFellaFirstCompareSource, createFellaSecondCompareSource } from './sources/fella';
+import { createGeniusCompareSource } from './sources/genius';
+import { createGitcCebuCompareSource } from './sources/gitc-cebu';
+import { createGlcCompareSource } from './sources/glc';
+import { createImsCompareSource } from './sources/ims';
+import { createJicChallengerCompareSource, createJicPremiumCompareSource } from './sources/jic';
+import { createIclCompareSource, createIuCompareSource } from './sources/iu-icl';
+import { createLaMerCompareSource } from './sources/la-mer';
+import { createMonolSpartaCompareSource } from './sources/monol-sparta';
+import { createPhilinterCompareSource } from './sources/philinter';
+import { createQqBeachFrontCompareSource, createQqItParkCompareSource } from './sources/qq';
+import { createSmeagCapitalCompareSource } from './sources/smeag-capital';
+import { createSmeagEncantoCompareSource } from './sources/smeag-encanto';
+import { createTargetCompareSource } from './sources/target';
+import { createWinningAyalaCompareSource, createWinningOceanCompareSource } from './sources/winning';
 
 export type { CompareSchoolSource } from './school-compare';
 
@@ -357,7 +384,11 @@ export function createMonolCompareSource(): CompareSchoolSource {
   return { school, pricingSchoolName: '菲律宾碧瑶MONOL主校区', applyPublished };
 }
 
-/** Every school that can be compared, in the order the page lists them (grouped by country, then city). */
+/**
+ * Every school that can be compared, in the order the page lists them (grouped by country, then city, each city
+ * in first-appearance order). Schools added later keep their own source file in sources/.
+ * CIEC is left out: it is a junior and family school, and the comparison's goals are adult courses.
+ */
 export function createCompareSchools(): CompareSchoolSource[] {
   return [
     createCiaCompareSource(),
@@ -368,5 +399,43 @@ export function createCompareSchools(): CompareSchoolSource[] {
     createIbreezeCompareSource(),
     createPinesCompareSource(),
     createMonolCompareSource(),
+    // Cebu, added 2026-11-30.
+    createLaMerCompareSource(),
+    createCgSpartaCompareSource(),
+    createBCebuCompareSource(),
+    createBtesCompareSource(),
+    createCboaCompareSource(),
+    createCellaUniCompareSource(),
+    createCellaPremiumCompareSource(),
+    createElsaCompareSource(),
+    createFellaFirstCompareSource(),
+    createFellaSecondCompareSource(),
+    createGeniusCompareSource(),
+    createGitcCebuCompareSource(),
+    createGlcCompareSource(),
+    createIclCompareSource(),
+    createImsCompareSource(),
+    createIuCompareSource(),
+    createPhilinterCompareSource(),
+    createQqItParkCompareSource(),
+    createQqBeachFrontCompareSource(),
+    createSmeagCapitalCompareSource(),
+    createSmeagEncantoCompareSource(),
+    createTargetCompareSource(),
+    createWinningAyalaCompareSource(),
+    createWinningOceanCompareSource(),
+    // Baguio, added 2026-12-01.
+    createMonolSpartaCompareSource(),
+    createAnjCompareSource(),
+    createBeciEopCompareSource(),
+    createBeciSpartaCompareSource(),
+    createBeciCityCompareSource(),
+    createJicChallengerCompareSource(),
+    createJicPremiumCompareSource(),
+    // Clark, added 2026-12-01.
+    createCipCompareSource(),
+    createHelpClarkCompareSource(),
+    createHanaCompareSource(),
+    createWeCompareSource(),
   ];
 }

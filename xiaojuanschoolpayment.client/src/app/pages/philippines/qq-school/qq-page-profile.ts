@@ -237,6 +237,7 @@ export function qqPageProfile(campus: QqCampus): PhSchoolProfile {
     faqs: () => page.faqs.map(item => ({ ...item })),
     shows2026Prices: () => false,
     defaultContent,
+    schoolCompareId: campus === 'itp' ? 'qq-it-park' : 'qq-beachfront',
     cloneContent: value => qqCampusContent(value, campus),
   };
 }

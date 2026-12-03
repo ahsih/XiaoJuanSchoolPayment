@@ -25,6 +25,38 @@ export const SIDA_CONSULTANT_MEDIA: Record<SidaConsultantName, SidaConsultantMed
 };
 
 /**
+ * Employee account names that belong to a consultant besides the English name itself (owner decision 2026-12-02):
+ * Perrin's account is named 李佩兰 and Lisa's 朱毓昕; the others use their English name, possibly with a surname.
+ */
+export const SIDA_CONSULTANT_ACCOUNT_NAMES: Record<SidaConsultantName, readonly string[]> = {
+  Jenny: [],
+  Lemon: [],
+  Perrin: ['李佩兰'],
+  Iris: [],
+  Lisa: ['朱毓昕'],
+};
+
+/**
+ * The consultant an employee account's display name belongs to (owner decision 2026-12-02): the whole name equals a
+ * consultant's English name or account alias, or one of its words (split on spaces, dots, dashes, underscores, ·)
+ * equals an English name, case ignored. An owner (Admin) account that matches nobody is Jenny's.
+ */
+export function consultantForAccountName(name: string | null | undefined, isOwner = false): SidaConsultantName | undefined {
+  const normalized = (name ?? '').trim().toLowerCase();
+  const names = Object.keys(SIDA_CONSULTANT_ACCOUNT_NAMES) as SidaConsultantName[];
+  if (normalized) {
+    const whole = names.find(consultant =>
+      consultant.toLowerCase() === normalized ||
+      SIDA_CONSULTANT_ACCOUNT_NAMES[consultant].some(alias => alias.trim().toLowerCase() === normalized));
+    if (whole) return whole;
+    const tokens = normalized.split(/[\s._\-·]+/).filter(token => !!token);
+    const byToken = names.find(consultant => tokens.includes(consultant.toLowerCase()));
+    if (byToken) return byToken;
+  }
+  return isOwner ? 'Jenny' : undefined;
+}
+
+/**
  * Base order of the daily rotation (user decision 2026-11-21). Every list of consultant cards on the website and the
  * floating 免费咨询 panel start from it and turn by one place a day, so each consultant leads in turn.
  */

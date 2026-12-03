@@ -143,7 +143,7 @@ export const WHY_PH_SCHOOL_PHOTO_SOURCES: Record<string, string> = {
   'cebu/english-fella-first-campus': '/assets/fella-1/campus/aerial.webp',
   'cebu/english-fella-second-campus': '/assets/fella-2/campus/aerial.webp',
   'cebu/philinter-academy': '/assets/philinter/campus-main.webp',
-  'cebu/gitc-college-cebu-campus': '/assets/gitc-cebu/campus/campus-view.webp',
+  'cebu/gitc-cebu-campus': '/assets/gitc-cebu/campus-main.webp',
   'baguio/pines-international-academy': '/assets/pines/campus/exterior.webp',
   'baguio/beci-eop-campus': '/assets/philippines/beci-eop-campus.webp',
   'baguio/beci-sparta-campus': '/assets/beci-sparta/campus-aerial.webp',
@@ -163,7 +163,7 @@ export const WHY_PH_SCHOOL_PHOTO_SOURCES: Record<string, string> = {
   'clark/bela-e4u-academy': '/assets/bela/campus/pool-view.jpg',
   'clark/wales-new-clark-academy': '/assets/wales-new-clark/building.jpg',
   'manila/manila-business-college': '/assets/philippines/mbc-about.webp',
-  'iloilo/gitc-college-international-language-center': '/assets/gitc-iloilo/campus/college-building.webp',
+  'iloilo/gitc-college-international-language-center': '/assets/gitc-iloilo/campus-main.webp',
   'iloilo/mk-language-training-center': '/assets/mk/campus/main-building.webp',
   'bohol/english-mint-international-academy': '/assets/english-mint/campus-building.webp',
 };

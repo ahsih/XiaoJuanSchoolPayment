@@ -112,6 +112,7 @@ builder.Services.AddOptions<TencentCosOptions>()
     "COS Redirect 模式必须配置 HTTPS 自定义域名。")
   .ValidateOnStart();
 builder.Services.AddSingleton<ISchoolMediaStorage, TencentCosSchoolMediaStorage>();
+builder.Services.AddScoped<SchoolLibraryService>();
 builder.Services.AddScoped<IAccountEmailService, AccountEmailService>();
 builder.Services.AddSingleton<StudentEmailQueue>();
 builder.Services.AddSingleton<IStudentNotifications, StudentNotifications>();
@@ -121,6 +122,8 @@ builder.Services.AddHostedService<StudentEmailSender>();
 builder.Services.Configure<WeChatMiniProgramOptions>(builder.Configuration.GetSection("WeChatMiniProgram"));
 builder.Services.AddSingleton<WeChatMessageQueue>();
 builder.Services.AddSingleton<WeChatApiClient>();
+// Referral mini program codes (推荐分享); hidden while the AppSecret is missing.
+builder.Services.AddSingleton<WeChatCodeClient>();
 builder.Services.AddHostedService<WeChatMessageSender>();
 builder.Services.AddHttpClient("WeChat", client =>
 {
@@ -290,6 +293,7 @@ var sitemapEntries = new (string Path, string ChangeFrequency, string Priority)[
   ("/overseas-study-tour/uk/st-giles/cambridge", "monthly", "0.8"),
   ("/overseas-study-tour/uk/st-giles/eastbourne", "monthly", "0.8"),
   ("/overseas-study-tour/ireland/atc-language-schools", "monthly", "0.8"),
+  ("/overseas-study-tour/ireland/emerald-cultural-institute", "monthly", "0.8"),
   ("/overseas-study-tour/singapore/canadian-education-college", "monthly", "0.8"),
   ("/overseas-study-tour/malaysia/gec-global-english-centre", "monthly", "0.8"),
   ("/philippines-study/cebu/elsa-international-language-school", "monthly", "0.8"),
@@ -316,6 +320,7 @@ var sitemapEntries = new (string Path, string ChangeFrequency, string Priority)[
   ("/philippines-study/cebu/cella-uni-sparta-campus", "monthly", "0.8"),
   ("/philippines-study/cebu/cella-premium-campus", "monthly", "0.8"),
   ("/philippines-study/cebu/cebu-blue-ocean-academy", "monthly", "0.8"),
+  ("/philippines-study/cebu/gitc-cebu-campus", "monthly", "0.7"),
   ("/philippines-study/cebu/glant", "monthly", "0.75"),
   ("/philippines-study/cebu/cij-academy-premium-campus", "monthly", "0.75"),
   ("/philippines-study/cebu/3d-academy", "monthly", "0.75"),
@@ -327,11 +332,11 @@ var sitemapEntries = new (string Path, string ChangeFrequency, string Priority)[
   ("/philippines-study/cebu/qqenglish-it-park-campus", "monthly", "0.75"),
   ("/philippines-study/cebu/qqenglish-beachfront-campus", "monthly", "0.75"),
   ("/philippines-study/cebu/stargate-global-education", "monthly", "0.75"),
-  ("/philippines-study/cebu/winning-english-academy", "monthly", "0.75"),
+  ("/philippines-study/cebu/winning-ayala-campus", "monthly", "0.8"),
+  ("/philippines-study/cebu/winning-ocean-campus", "monthly", "0.8"),
   ("/philippines-study/boracay/boracay-coco-english-academy", "monthly", "0.7"),
   ("/philippines-study/boracay/paradise-english-boracay-language-institute", "monthly", "0.7"),
   ("/philippines-study/iloilo/gitc-college-international-language-center", "monthly", "0.75"),
-  ("/philippines-study/cebu/gitc-college-cebu-campus", "monthly", "0.75"),
   ("/philippines-study/iloilo/polyglot-international-academy", "monthly", "0.7"),
   ("/philippines-study/iloilo/we-academy", "monthly", "0.7"),
   ("/philippines-study/baguio/pines-international-academy", "monthly", "0.8"),

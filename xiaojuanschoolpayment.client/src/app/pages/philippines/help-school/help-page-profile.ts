@@ -222,5 +222,6 @@ export const HELP_PAGE_PROFILE: PhSchoolProfile = {
   faqs: () => HELP_FAQS.map(item => ({ ...item })),
   shows2026Prices: () => false,
   defaultContent: createDefaultHelpContentConfig,
+  schoolCompareId: 'help-clark',
   cloneContent: cloneHelpContentConfig,
 };

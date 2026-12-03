@@ -258,6 +258,7 @@ function buildProfile(campus: IuIclCampus): PhSchoolProfile {
     faqs: () => page.faqs.map(item => ({ ...item })),
     shows2026Prices: () => false,
     defaultContent: () => createDefaultIuIclContentConfig(campus),
+    schoolCompareId: campus === 'IU' ? 'iu' : 'icl',
     cloneContent: value => cloneIuIclContentConfig(value, campus),
   };
 }

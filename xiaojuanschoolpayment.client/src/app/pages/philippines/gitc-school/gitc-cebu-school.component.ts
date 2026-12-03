@@ -1,4 +1,4 @@
-// The GITC College Cebu campus page: the shared Philippine school page filled with this campus's profile and quote.
+// The GITC Cebu campus page: the shared Philippine school page filled with this campus's profile and quote.
 import { Component } from '@angular/core';
 import { PH_SCHOOL_PAGE_IMPORTS } from '../school-page/ph-school-page.component';
 import type { GitcCampus } from './gitc-content-config';
@@ -20,5 +20,5 @@ import { GitcSchoolPageComponent } from './gitc-school-page';
   ],
 })
 export class GitcCebuSchoolComponent extends GitcSchoolPageComponent {
-  protected override campusName(): GitcCampus { return 'cebu'; }
+  protected override gitcCampus(): GitcCampus { return 'cebu'; }
 }

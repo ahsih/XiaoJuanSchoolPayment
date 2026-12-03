@@ -1,5 +1,7 @@
 import { ElementRef, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { chinaToday, ExchangeRateService } from '../../../../services/exchange-rate.service';
@@ -21,11 +23,14 @@ import { ElsaSchoolPageComponent } from '../elsa-school/elsa-school-page.compone
 import { TargetSchoolPageComponent } from '../target-school/target-school-page.component';
 import { BtesSchoolComponent } from '../btes-school/btes-school.component';
 import { WalesSchoolPageComponent } from '../wales-school/wales-school-page.component';
+import { MintSchoolPageComponent } from '../english-mint-school/mint-school-page.component';
 import { EvSchoolPageComponent } from '../ev-school/ev-school-page.component';
 import { FellaFirstCampusSchoolComponent } from '../fella-school/fella-first-campus-school.component';
 import { FellaSecondCampusSchoolComponent } from '../fella-school/fella-second-campus-school.component';
 import { QqBeachfrontSchoolComponent } from '../qq-school/qq-beachfront-school.component';
 import { QqItParkSchoolComponent } from '../qq-school/qq-it-park-school.component';
+import { WinningAyalaSchoolComponent } from '../winning-school/winning-ayala-school.component';
+import { WinningOceanSchoolComponent } from '../winning-school/winning-ocean-school.component';
 import { GeniusSchoolPageComponent } from '../genius-school/genius-school-page.component';
 import { GlcSchoolPageComponent } from '../glc-school/glc-school-page.component';
 import { HanaSchoolPageComponent } from '../hana-school/hana-school-page.component';
@@ -37,6 +42,7 @@ import { IuSchoolComponent } from '../iu-school/iu-school.component';
 import { JicChallengerSchoolComponent } from '../jic-school/jic-challenger-school.component';
 import { JicPremiumSchoolComponent } from '../jic-school/jic-premium-school.component';
 import { BeciEopSchoolComponent } from '../beci-school/beci-eop-school.component';
+import { GitcIloiloSchoolComponent } from '../gitc-school/gitc-iloilo-school.component';
 import { LaMerSchoolPageComponent } from '../la-mer-school/la-mer-school-page.component';
 import { MonolSchoolPageComponent } from '../monol-school/monol-school-page.component';
 import { MonolSpartaSchoolPageComponent } from '../monol-sparta-school/monol-sparta-school-page.component';
@@ -47,6 +53,7 @@ import { keepsTwoCoursePrices, syncSingleCoursePrices, TWO_COURSE_PRICE_SCHOOL_C
 import { CONTENT_ONLY_PRICE_SCHOOL_CODES, usesDatabasePrices } from './database-prices';
 import type { PhSchoolPageComponent } from './ph-school-page.component';
 import type { PhSchoolProfile } from './ph-school-profile';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // The employee editor edits a course's `tuition`; the shared template's course list and several school quotes
 // read `tuition2027`. A published document whose `tuition` was edited must reach the course list, the quote and
@@ -62,8 +69,12 @@ describe('one or two course prices on the shared Philippine template', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
@@ -107,6 +118,9 @@ describe('one or two course prices on the shared Philippine template', () => {
     ['English Fella Second', FellaSecondCampusSchoolComponent],
     ['CampusTop IT Park', QqItParkSchoolComponent],
     ['CampusTop Beach Front', QqBeachfrontSchoolComponent],
+    // A 2026 registration upgrades ESL4 to the ESL2 price, so a 2027 registration shows the edited price.
+    ['Winning Ayala', WinningAyalaSchoolComponent, page => { (page.students[0] as { selectedRegistrationDate?: string }).selectedRegistrationDate = '2027-01-05'; }],
+    ['Winning Ocean', WinningOceanSchoolComponent],
     ['Genius', GeniusSchoolPageComponent],
     ['GLC', GlcSchoolPageComponent],
     ['HANA', HanaSchoolPageComponent, page => { page.selectedCourseId = 'general-esl'; }],
@@ -123,6 +137,7 @@ describe('one or two course prices on the shared Philippine template', () => {
     ['TARGET', TargetSchoolPageComponent],
     ['BTES', BtesSchoolComponent],
     ['WALES', WalesSchoolPageComponent],
+    ['English MINT', MintSchoolPageComponent],
     ['SMEAG Capital', SmeagCapitalSchoolPageComponent],
   ];
 
@@ -158,6 +173,7 @@ describe('one or two course prices on the shared Philippine template', () => {
     ['Cebu Blue Ocean', CboaSchoolPageComponent],
     ['PINES', PinesSchoolPageComponent],
     ['SMEAG Encanto', SmeagEncantoSchoolComponent],
+    ['GITC Iloilo', GitcIloiloSchoolComponent],
   ];
 
   for (const [school, type] of TWO_PRICE_PAGES) {

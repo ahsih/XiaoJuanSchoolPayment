@@ -94,7 +94,7 @@
           <td mat-cell *matCellDef="let row">
             <div class="row-actions">
               <a mat-flat-button color="primary" [routerLink]="[managementRoute(row)]" [queryParams]="{ schoolId: row.id }">
-                {{ isUnifiedSchool(row) ? '进入统一工作台' : '管理基础资料' }}
+                {{ hasWorkspace(row) ? '进入学校工作台' : isUnifiedSchool(row) ? '进入统一工作台' : '管理基础资料' }}
               </a>
               <button mat-stroked-button type="button" (click)="edit(row)">基本资料</button>
             </div>
@@ -113,7 +113,7 @@
       [length]="filteredSchools.length"
       [pageIndex]="pageIndex"
       [pageSize]="pageSize"
-      [pageSizeOptions]="[10, 25, 50]"
+      [pageSizeOptions]="[25, 50, 100]"
       (page)="onPageChange($event)"
       showFirstLastButtons
       aria-label="学校分页"

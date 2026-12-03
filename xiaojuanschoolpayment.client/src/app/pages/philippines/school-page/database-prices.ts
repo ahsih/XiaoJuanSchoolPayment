@@ -19,6 +19,7 @@ export const CONTENT_ONLY_PRICE_SCHOOL_CODES: readonly string[] = [
   'FELLA',
   'QQ',
   'GENIUS',
+  'GITC',
   'GLC',
   'HANA',
   'HELP-CLARK',
@@ -26,11 +27,13 @@ export const CONTENT_ONLY_PRICE_SCHOOL_CODES: readonly string[] = [
   'ICL',
   'IMS',
   'JIC',
+  'MINT',
   'MONOL',
   'PINES',
   'SMEAG-ENCANTO',
   'TARGET',
   'WALES',
+  'WINNING',
 ];
 
 /** Whether the school's page and editor fill missing prices from the database (every school not listed above). */

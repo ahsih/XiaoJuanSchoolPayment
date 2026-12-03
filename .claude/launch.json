@@ -1,0 +1,86 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "client-http",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd xiaojuanschoolpayment.client && npx ng serve --port 4300 --ssl=false"
+      ],
+      "port": 4300
+    },
+    {
+      "name": "client-http-4310",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd xiaojuanschoolpayment.client && npx ng serve --port 4310 --ssl=false"
+      ],
+      "port": 4310,
+      "autoPort": false
+    },
+    {
+      "name": "client-http-4320",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd xiaojuanschoolpayment.client && npx ng serve --port 4320 --ssl=false"
+      ],
+      "port": 4320,
+      "autoPort": false
+    },
+    {
+      "name": "client-http-4330",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd xiaojuanschoolpayment.client && npx ng serve --port 4330 --ssl=false"
+      ],
+      "port": 4330,
+      "autoPort": false
+    },
+    {
+      "name": "mint-preview",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "cd /d C:\\Work\\XJ-mint\\xiaojuanschoolpayment.client && npx ng serve --port 4340 --ssl=false"],
+      "port": 4340,
+      "autoPort": false
+    },
+    {
+      "name": "mint-template",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "cd xiaojuanschoolpayment.client && npx ng serve --port 4350 --ssl=false"],
+      "port": 4350,
+      "autoPort": false
+    },
+    {
+      "name": "api-server",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "dotnet run --project XiaoJuanSchoolPayment.Server --launch-profile https"],
+      "port": 5023,
+      "autoPort": false
+    },
+    {
+      "name": "admin-api",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "cd /d C:\\Work\\XiaoJuanSchoolPayment-admin && dotnet run --project XiaoJuanSchoolPayment.Server --launch-profile https"],
+      "port": 5023,
+      "autoPort": false
+    },
+    {
+      "name": "admin-client",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "cd /d C:\\Work\\XiaoJuanSchoolPayment-admin\\xiaojuanschoolpayment.client && npx ng serve --port 4380 --ssl=false --poll 3000"],
+      "port": 4380,
+      "autoPort": false
+    },
+    {
+      "name": "video-share-preview",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "cd /d C:\\Work\\XiaoJuanSchoolPayment-video-share\\xiaojuanschoolpayment.client && npx ng serve --port 4360 --ssl=false"],
+      "port": 4360,
+      "autoPort": false
+    }
+  ]
+}

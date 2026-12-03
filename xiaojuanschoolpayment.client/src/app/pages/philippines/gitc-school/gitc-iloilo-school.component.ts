@@ -1,4 +1,4 @@
-// The GITC College Iloilo campus page: the shared Philippine school page filled with this campus's profile and quote.
+// The GITC Iloilo campus page: the shared Philippine school page filled with this campus's profile and quote.
 import { Component } from '@angular/core';
 import { PH_SCHOOL_PAGE_IMPORTS } from '../school-page/ph-school-page.component';
 import type { GitcCampus } from './gitc-content-config';
@@ -20,5 +20,5 @@ import { GitcSchoolPageComponent } from './gitc-school-page';
   ],
 })
 export class GitcIloiloSchoolComponent extends GitcSchoolPageComponent {
-  protected override campusName(): GitcCampus { return 'iloilo'; }
+  protected override gitcCampus(): GitcCampus { return 'iloilo'; }
 }

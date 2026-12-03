@@ -1,0 +1,34 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,31,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:03.80,Default,,0,0,0,,St Giles 伦敦中心校区位于伦敦市中心
+Dialogue: 0,0:00:03.80,0:00:07.01,Default,,0,0,28,,是伦敦规模较大的语言学校之一，
+Dialogue: 0,0:00:07.01,0:00:10.00,Default,,0,0,97,,去年迎来了来自众多国家的学生
+Dialogue: 0,0:00:11.10,0:00:14.90,Default,,0,0,0,,学校地理位置很好
+Dialogue: 0,0:00:14.90,0:00:20.00,Default,,0,0,0,,步行 10 分钟内有九个不同的地铁站
+Dialogue: 0,0:00:20.00,0:00:25.50,Default,,64,3,0,,离大英博物馆 5 分钟，\N离科文特花园和苏荷区 10 分钟
+Dialogue: 0,0:00:25.50,0:00:29.90,Default,,64,3,0,,我学英语已经 11 个月，快一年了
+Dialogue: 0,0:00:30.00,0:00:35.50,Default,,0,0,0,,刚来的时候，我只会说“你好，我叫 Mahi”
+Dialogue: 0,0:00:35.50,0:00:39.90,Default,,0,0,0,,现在我能听懂了，也能面对面交流
+Dialogue: 0,0:00:39.90,0:00:44.90,Default,,0,0,0,,我想继续提高，因为将来想去其他国家工作
+Dialogue: 0,0:00:44.90,0:00:52.20,Default,,0,0,0,,伦敦中心校区有很丰富的\N社交活动，比如保龄球和看电影
+Dialogue: 0,0:00:52.20,0:00:58.90,Default,,0,0,0,,我们还带学生去伦敦一些不太常见的地方走走
+Dialogue: 0,0:00:59.90,0:01:05.50,Default,,0,0,0,,活动真的很受欢迎，很容易聊天、交朋友
+Dialogue: 0,0:01:07.70,0:01:13.80,Default,,0,0,95,,有时去公园，有时去酒吧聚会
+Dialogue: 0,0:01:13.80,0:01:24.70,Default,,0,0,95,,每周的活动帮助学生更了解所在地\N的文化，也了解身边同学的文化
+Dialogue: 0,0:01:24.70,0:01:28.40,Default,,0,0,0,,我觉得这是在 St Giles 学习很特别的一部分
+Dialogue: 0,0:01:28.40,0:01:34.30,Default,,0,0,0,,学校提供多种住宿，包括寄宿家庭和学生公寓
+Dialogue: 0,0:01:34.30,0:01:41.80,Default,,0,0,0,,学校里还有 35 间双人和\N单人带独立卫浴的房间
+Dialogue: 0,0:01:41.80,0:01:45.80,Default,,0,0,0,,这在伦敦的语言学校里很少见
+Dialogue: 0,0:01:45.80,0:01:55.60,Default,,0,0,0,,我们在伦敦中心校区教英语已有多年，\N学生需要多少支持，我们就提供多少
+Dialogue: 0,0:01:55.60,0:02:01.60,Default,,0,0,0,,帮助他们充分利用在英国的\N时间，探索这座很棒的首都

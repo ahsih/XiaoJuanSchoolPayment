@@ -1,0 +1,43 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,30,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:05.70,Default,,64,3,0,,布莱顿是一座充满活力的城市
+Dialogue: 0,0:00:05.70,0:00:10.00,Default,,64,3,0,,这里有很多事情可做，\N学生有很多可以参加的活动
+Dialogue: 0,0:00:10.00,0:00:14.00,Default,,0,0,0,,学生们来到这里，都玩得很开心
+Dialogue: 0,0:00:14.00,0:00:16.50,Default,,0,0,0,,我们还靠近海岸
+Dialogue: 0,0:00:16.50,0:00:20.00,Default,,88,4,8,,布莱顿海滩步行只要十分钟
+Dialogue: 0,0:00:20.00,0:00:22.40,Default,,88,4,8,,布莱顿皇家行宫就在学校对面
+Dialogue: 0,0:00:22.40,0:00:24.80,Default,,0,0,0,,去伦敦也很方便
+Dialogue: 0,0:00:24.80,0:00:29.90,Default,,64,3,0,,这里有海滩、大海、公园和很多商店
+Dialogue: 0,0:00:30.00,0:00:32.00,Default,,0,0,0,,还有很多餐厅
+Dialogue: 0,0:00:32.00,0:00:34.00,Default,,0,0,0,,我觉得这是个很棒的地方
+Dialogue: 0,0:00:34.00,0:00:39.90,Default,,0,0,0,,我们有社交活动组织者，每周都会安排活动
+Dialogue: 0,0:00:39.90,0:00:43.60,Default,,0,0,0,,我很鼓励学生参与
+Dialogue: 0,0:00:43.60,0:00:46.80,Default,,0,0,0,,比如制作首饰、制作蜡烛
+Dialogue: 0,0:00:46.80,0:00:49.90,Default,,0,0,0,,我们还有韩国、土耳其、日本的
+Dialogue: 0,0:00:49.90,0:00:54.90,Default,,0,0,0,,烹饪课、从布莱顿码头出发的船游
+Dialogue: 0,0:00:54.90,0:00:58.70,Default,,0,0,0,,彩弹射击、保龄球、看电影
+Dialogue: 0,0:00:58.70,0:01:01.40,Default,,0,0,0,,布莱顿的活动，每个人都能找到喜欢的
+Dialogue: 0,0:01:01.40,0:01:03.90,Default,,0,0,0,,圣吉尔斯的老师们都很友善
+Dialogue: 0,0:01:03.90,0:01:06.70,Default,,0,0,0,,我觉得这里很适合提高英语
+Dialogue: 0,0:01:12.90,0:01:14.90,Default,,0,0,0,,我们在布莱顿提供多种住宿
+Dialogue: 0,0:01:14.90,0:01:19.90,Default,,0,0,0,,有寄宿家庭，很多房东很有\N经验，接待学生已经很多年
+Dialogue: 0,0:01:21.60,0:01:25.80,Default,,0,0,0,,我们也有自己的学生公寓，离学校步行五分钟
+Dialogue: 0,0:01:25.80,0:01:29.90,Default,,0,0,0,,我现在住在乔治街公寓
+Dialogue: 0,0:01:29.90,0:01:31.40,Default,,0,0,0,,我有自己的房间
+Dialogue: 0,0:01:31.40,0:01:34.10,Default,,0,0,0,,公寓里有公用厨房
+Dialogue: 0,0:01:34.10,0:01:37.90,Default,,0,0,0,,在这里可以认识其他人，聊聊天
+Dialogue: 0,0:01:37.90,0:01:39.80,Default,,0,0,0,,这是一所很温馨的学校
+Dialogue: 0,0:01:39.80,0:01:47.10,Default,,0,0,0,,我们有专业的员工，帮助你提高\N英语，也让你在这里过得愉快
+Dialogue: 0,0:01:47.10,0:01:51.20,Default,,0,0,0,,我们会尽力支持学生走过这段精彩的旅程
+Dialogue: 0,0:01:51.20,0:01:54.80,Default,,0,0,0,,期待在圣吉尔斯布莱顿迎接你

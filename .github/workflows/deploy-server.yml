@@ -143,6 +143,12 @@ jobs:
           # so a failed build shows whether the server ran short.
           free -m || true
 
+          # Keep the .NET SDK base image (Dockerfile server-build stage) as a tagged image. Left to the build
+          # alone it lives only in build cache, which "Free server disk space" removes when disk runs low, so
+          # every deploy downloaded it again from mcr.microsoft.com (17-70 minutes). Tagged images survive
+          # that cleanup; this pull only checks the manifest unless Microsoft has published a new 10.0 image.
+          sudo -n docker pull --quiet mcr.microsoft.com/dotnet/sdk:10.0 || echo "SDK image pull failed; the build will fetch it." >&2
+
           sudo -n docker compose --env-file /opt/sida/.env -f compose.production.yml up -d --build app caddy
           sudo -n docker compose --env-file /opt/sida/.env -f compose.production.yml ps
 

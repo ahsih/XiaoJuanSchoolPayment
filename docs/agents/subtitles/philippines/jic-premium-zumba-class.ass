@@ -1,0 +1,28 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,60,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:03.50,Default,,0,0,0,,每位学生来JIC都有不同的目标
+Dialogue: 0,0:00:03.50,0:00:06.10,Default,,0,0,0,,有人想自信地说英语
+Dialogue: 0,0:00:06.10,0:00:08.50,Default,,0,0,0,,有人为职业做准备
+Dialogue: 0,0:00:08.50,0:00:12.00,Default,,0,0,0,,有人只是想体验世界
+Dialogue: 0,0:00:12.00,0:00:16.00,Default,,0,0,0,,但在课堂之外，另一段旅程也在展开
+Dialogue: 0,0:00:16.00,0:00:19.70,Default,,0,0,0,,尊巴课上，大家跟着欢快的
+Dialogue: 0,0:00:19.70,0:00:23.70,Default,,0,0,0,,音乐跳简单的舞蹈和有氧动作
+Dialogue: 0,0:00:23.70,0:00:27.70,Default,,0,0,110,,{\fs20}提升体能、协调性和耐力
+Dialogue: 0,0:00:27.70,0:00:33.20,Default,,0,0,56,,课程适合不同体能水平的人，可按需调整
+Dialogue: 0,0:00:33.20,0:00:39.90,Default,,0,0,0,,它也培养自信，营造互相支持的积极氛围
+Dialogue: 0,0:00:42.40,0:00:44.80,Default,,0,0,0,,每位学生的旅程都不同
+Dialogue: 0,0:00:44.80,0:00:48.00,Default,,0,0,104,,有人在交流中找到自信
+Dialogue: 0,0:00:48.00,0:00:52.50,Default,,112,4,0,,{\fs18}有人在运动、欢笑和共同的经历中找到
+Dialogue: 0,0:00:52.50,0:00:57.90,Default,,0,0,0,,在JIC Premium校区，学习不止于课堂
+Dialogue: 0,0:00:57.90,0:01:05.50,Default,,104,4,0,,每节课都是成长、结识朋友、\N留下一生回忆的机会

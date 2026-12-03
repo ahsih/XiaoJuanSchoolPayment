@@ -19,3 +19,11 @@ Quote rules: junior packages (11–17) price `weekly package × weeks + £55 reg
 ## Page rework brought to main (2026-11-30)
 
 The page, calculator and quote described above were reworked on 2026-11-19/20 (user-reviewed layout) on the branch `claude/uk-school-webpage-e95a4f`, but only St Giles from that branch reached main on 2026-11-26. On 2026-11-30 the user asked to bring the Burlington part live. It was moved onto the current code: the quote uses `components/uk-quote-v2` (identical to the branch's sheet) and `ukSheetV2` for the image, consultants come from `SIDA_CALLABLE_CONSULTANTS`, and the brand is written in full. `components/uk-quote/uk-quote-image-renderer.spec.ts` now builds its sheet from ATC, the remaining user of the original contract.
+
+## Chinese subtitles on student videos (2026-11-30)
+
+Chinese subtitles are burned into `burlington/student-story` (same file names, no code change), above the school's own captions where it has them. The `.srt` files are in `docs/agents/subtitles/<folder>/`; the method is in `docs/agents/subtitles/README.md`. To fix a line, edit the `.srt` and re-burn from the pre-2026-11-30 video in git history, never from the subtitled file. Whisper mishearings were corrected and unclear passages left out, so the subtitles are not a word-for-word transcript.
+
+## Chinese subtitles on the school's other videos (2026-12-01)
+
+Chinese subtitles are now also burned into `burlington/videos/young-learners.mp4` (same file names). Videos with only music, song lyrics or unusable speech, and videos that already carry Chinese subtitles, were left as they are. The `.srt` files are in `docs/agents/subtitles/`; method and rules in its `README.md`. Promises, superlatives, prices and counts heard in the audio were softened or left out, so the subtitles are not a word-for-word transcript.

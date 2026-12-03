@@ -19,7 +19,9 @@ import {
 } from '../../../interfaces/student-application.dto';
 import { AuthService } from '../../../services/auth.service';
 import { StudentApplicationService } from '../../../services/student-application.service';
+import { SchoolLibraryService, StudentLibraryGroupDTO, libraryFileSize } from '../../../services/school-library.service';
 import { SIDA_PHILIPPINES_CONSULTANTS, SidaConsultant } from '../../components/sida-consultants';
+import { ReferralShareComponent } from '../../components/referral-share.component';
 
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 const UPLOAD_EXTENSIONS = ['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.docx'];
@@ -43,18 +45,23 @@ interface UploadDraft {
     MatInputModule,
     MatSnackBarModule,
     RouterLink,
+    ReferralShareComponent,
   ],
   templateUrl: './student-portal.component.html',
   styleUrl: './student-portal.component.css',
 })
 export class StudentPortalComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
-  readonly statuses = STUDENT_APPLICATION_STATUSES.filter((status) => !['已取消', '保留/延期'].includes(status));
+  readonly statuses = STUDENT_APPLICATION_STATUSES.filter((status) => !['已取消', '保留'].includes(status));
   readonly submissionTypes = STUDENT_SUBMISSION_TYPES;
   readonly uploadAccept = UPLOAD_EXTENSIONS.join(',');
   readonly currencyName = studentCurrencyName;
   readonly money = studentMoney;
   applications: StudentApplicationDTO[] = [];
+  /** 学校资料: approved library files of the student's orders (合同已签 or added by a consultant). */
+  libraryGroups: StudentLibraryGroupDTO[] = [];
+  readonly libraryFileSize = libraryFileSize;
+  private readonly schoolLibrary = inject(SchoolLibraryService);
   loading = true;
   changingPassword = false;
   deletingSubmissionId: string | null = null;
@@ -80,6 +87,10 @@ export class StudentPortalComponent implements OnInit {
   }
 
   private load(): void {
+    this.schoolLibrary.mine().subscribe({
+      next: (groups) => (this.libraryGroups = groups ?? []),
+      error: () => (this.libraryGroups = []),
+    });
     this.applicationService.getMine().subscribe({
       next: (applications) => {
         this.applications = applications ?? [];
@@ -211,7 +222,7 @@ export class StudentPortalComponent implements OnInit {
   }
 
   progress(application: StudentApplicationDTO): number {
-    if (['已取消', '保留/延期'].includes(application.status)) return 0;
+    if (['已取消', '保留'].includes(application.status)) return 0;
     return Math.round(((this.statusIndex(application) + 1) / this.statuses.length) * 100);
   }
 

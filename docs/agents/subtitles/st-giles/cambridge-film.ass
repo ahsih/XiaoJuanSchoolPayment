@@ -1,0 +1,40 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,31,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,剑桥是一座什么样的城市？
+Dialogue: 0,0:00:05.00,0:00:10.00,Default,,0,0,95,,我们位于剑桥，这是一座很美的城市
+Dialogue: 0,0:00:10.00,0:00:15.00,Default,,0,0,95,,步行15分钟就能到市中心，很方便
+Dialogue: 0,0:00:15.00,0:00:17.00,Default,,0,0,0,,离火车站也不远
+Dialogue: 0,0:00:17.00,0:00:22.70,Default,,0,0,95,,剑桥很特别，既现代，有很多商店
+Dialogue: 0,0:00:22.70,0:00:25.00,Default,,0,0,0,,又让人觉得很温馨
+Dialogue: 0,0:00:25.00,0:00:28.50,Default,,0,0,0,,很安静，但仍有很多事可做，不会无聊
+Dialogue: 0,0:00:28.50,0:00:35.60,Default,,0,0,22,,我选择St Giles，是因为我从10岁起就\N迷上了英语，想亲身感受在这里的生活
+Dialogue: 0,0:00:35.60,0:00:39.90,Default,,0,0,0,,在St Giles的一天很忙碌，\N但也有属于自己的时间
+Dialogue: 0,0:00:39.90,0:00:45.90,Default,,0,0,0,,这所学校对我在法国的大学学习很有\N帮助，因为我们讨论英语的各个方面
+Dialogue: 0,0:00:45.90,0:00:49.90,Default,,0,0,0,,文化、语法、社会、政治等
+Dialogue: 0,0:00:49.90,0:00:53.90,Default,,0,0,0,,课程九点开始，中间有休息和午餐
+Dialogue: 0,0:00:53.90,0:00:56.90,Default,,0,0,0,,三点四十我放学
+Dialogue: 0,0:00:56.90,0:01:02.60,Default,,0,0,0,,这里有很多事可做，\N比如外出、去公园、打保龄球
+Dialogue: 0,0:01:02.60,0:01:05.90,Default,,0,0,0,,今天下午我和朋友们去击剑，应该会很有趣
+Dialogue: 0,0:01:05.90,0:01:12.90,Default,,0,0,0,,学校安排了剑桥的步行游览，\N有专业导游，学生可以更了解这座城市
+Dialogue: 0,0:01:12.90,0:01:15.90,Default,,0,0,0,,保龄球、飞镖、迷你高尔夫
+Dialogue: 0,0:01:15.90,0:01:21.90,Default,,0,0,0,,具体看当天安排，周一到周五一般都有活动
+Dialogue: 0,0:01:21.90,0:01:26.90,Default,,0,0,0,,学校规模不大，所以大家都互相认识
+Dialogue: 0,0:01:26.90,0:01:31.50,Default,,0,0,0,,每个人都知道彼此的名字，\N老师也认识大部分学生
+Dialogue: 0,0:01:31.50,0:01:35.90,Default,,0,0,0,,这样的规模很适合认识学校里的每一个人
+Dialogue: 0,0:01:35.90,0:01:39.80,Default,,0,0,0,,我们有不同的住宿类型，有寄宿家庭
+Dialogue: 0,0:01:39.80,0:01:46.80,Default,,0,0,0,,也有单间公寓，一年中的\N部分时间还有学生公寓
+Dialogue: 0,0:01:46.80,0:01:53.80,Default,,0,0,0,,我的老师们都很棒，\N每位都很友善、风趣，也很有意思
+Dialogue: 0,0:01:53.80,0:01:59.80,Default,,0,0,0,,刚来时我是B2水平，但仍有很多东西要学
+Dialogue: 0,0:01:59.80,0:02:05.20,Default,,0,0,0,,现在我在C1高级班，说话更流利、更自然
+Dialogue: 0,0:02:05.20,0:02:06.70,Default,,0,0,0,,我觉得自己正在进步

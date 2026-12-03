@@ -1,5 +1,7 @@
 import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { chinaToday, ExchangeRateService } from '../../../services/exchange-rate.service';
@@ -18,6 +20,7 @@ import { PinesSchoolPageComponent } from '../philippines/pines-school/pines-scho
 import type { PhSchoolPageComponent } from '../philippines/school-page/ph-school-page.component';
 import { createCompareSchools, createEvCompareSource } from './compare-schools';
 import { compareRoomFacts, SchoolPriceComparison, type CompareConditions } from './school-compare';
+import { SchoolQuoteAccessService } from '../../../services/school-quote-access.service';
 
 // The comparison must show, for every school, exactly what that school's own page quotes for the
 // same plan; it never prices anything itself.
@@ -33,8 +36,12 @@ describe('Cross-school price comparison', () => {
   };
 
   const pageProviders = () => TestBed.configureTestingModule({ providers: [
+    provideHttpClient(),
+    provideHttpClientTesting(),
     { provide: SchoolService, useValue: { getSchools: () => of([]) } },
     { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+    { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
     { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
     { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
     { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
@@ -144,7 +151,14 @@ describe('Cross-school price comparison', () => {
     expect(comparison.ready).toBeFalse();
     expect(comparison.countries).toEqual(['菲律宾']);
     expect(comparison.schoolsByCity('菲律宾').map(group => `${group.city}:${group.schools.map(school => school.id).join(',')}`))
-      .toEqual(['宿务:cia,ev,cpils,cpi,cg-banilad,ibreeze', '碧瑶:pines,monol']);
+      .toEqual([
+        '宿务:cia,ev,cpils,cpi,cg-banilad,ibreeze,la-mer,cg-sparta,bcebu,btes,cboa,cella-uni,cella-premium,elsa,fella-first,'
+          + 'fella-second,genius,gitc-cebu,glc,icl,ims,iu,philinter,qq-it-park,qq-beachfront,smeag-capital,smeag-encanto,'
+          + 'target,winning-ayala,winning-ocean',
+        '碧瑶:pines,monol,monol-sparta,anj,beci-eop,beci-sparta,beci-city,jic-challenger,jic-premium',
+        '克拉克:cip,help-clark,hana,we',
+      ]);
+    expect(new Set(createCompareSchools().map(source => source.school.id)).size).toBe(createCompareSchools().length);
     comparison.toggleSchool('pines');
     comparison.toggleSchool('monol');
     expect(comparison.selections.map(selection => selection.school.id)).toEqual(['pines', 'monol']);
@@ -152,7 +166,12 @@ describe('Cross-school price comparison', () => {
     expect(comparison.sheet.heading).toBe('碧瑶学校对比报价');
     comparison.toggleSchool('cg-banilad');
     expect(comparison.sheet.heading).toBe('菲律宾学校对比报价');
-    expect(comparison.canToggle('ev')).toBeFalse();
+    // Up to ten schools (user decision 2026-12-01); the eleventh cannot be added until one is removed.
+    const more = ['ev', 'cpils', 'cpi', 'cia', 'ibreeze', 'cg-sparta', 'la-mer'];
+    for (const id of more) comparison.toggleSchool(id);
+    expect(comparison.selections.length).toBe(10);
+    expect(comparison.canToggle('glc')).toBeFalse();
+    for (const id of more) comparison.toggleSchool(id);
     comparison.setGoal('toeic');
     expect(comparison.selections[1].courseNote).toContain('MONOL主校区没有单独的托业课程，已选最接近的');
     comparison.toggleSchool('pines');
@@ -163,9 +182,10 @@ describe('Cross-school price comparison', () => {
   it('starts from the same prices as each page without a published revision', () => {
     pageProviders();
     const pages = createPages();
-    expect(createCompareSchools().map(source => source.school.id))
+    expect(createCompareSchools().map(source => source.school.id).slice(0, 8))
       .toEqual(['cia', 'ev', 'cpils', 'cpi', 'cg-banilad', 'ibreeze', 'pines', 'monol']);
-    for (const source of createCompareSchools()) {
+    // The schools added later check this in their own spec under sources/.
+    for (const source of createCompareSchools().filter(item => pages[item.school.id])) {
       const page = pages[source.school.id];
       expect(source.school.rooms.map(room => `${room.id}:${room.fee}`).sort())
         .toEqual(page.roomFees.map(room => `${room.id}:${room.fee}`).sort());
@@ -232,7 +252,7 @@ describe('Cross-school price comparison', () => {
     expect(comparison.ready).toBeTrue();
     const row = (label: string) => sheet.rows.find(item => item.label === label);
     expect(row('学校费用合计')?.values.every(value => value.endsWith('美元'))).toBeTrue();
-    expect(row('到校学杂费')?.values.every(value => value.endsWith('比索'))).toBeTrue();
+    expect(row('到校学杂费（预计）')?.values.every(value => value.startsWith('预计 ') && value.endsWith('比索'))).toBeTrue();
     const totals = comparison.results.map(result => result.schoolTotal);
     const lowest = Math.min(...totals);
     expect(row('学校费用差价')?.values).toEqual(totals.map(total => total === lowest ? '最低' : `多 ${(total - lowest).toLocaleString('en-US', { maximumFractionDigits: 2 })} 美元`));

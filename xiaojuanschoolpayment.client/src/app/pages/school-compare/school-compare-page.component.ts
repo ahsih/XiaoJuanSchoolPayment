@@ -7,14 +7,17 @@ import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, RouterModule } from '@angular/router';
-import { catchError, of, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { ExchangeRateService } from '../../../services/exchange-rate.service';
+import { AuthService } from '../../../services/auth.service';
+import { defaultQuoteConsultantName } from '../../../services/signed-in-consultant';
 import { connectQuoteRates } from '../../../services/quote-exchange-rates';
 import { SchoolContentService } from '../../../services/school-content.service';
 import { SchoolService } from '../../../services/school.service';
 import { PlanCompareTableComponent } from '../../components/plan-compare/plan-compare-table.component';
-import type { PlanCompareSheet } from '../../components/plan-compare/plan-compare-sheet';
+import { planCompareSummaries, type PlanCompareSheet, type PlanCompareSummary } from '../../components/plan-compare/plan-compare-sheet';
 import { buildPhilippinesDetailedQuote } from '../../components/philippines-quote-image-data';
+import { consultantsInTodaysOrder, quoteContactCard, SIDA_PHILIPPINES_CONSULTANTS } from '../../components/sida-consultants';
 import { QuoteImageDownloadButtonComponent } from '../../components/quote-image-download-button.component';
 import type { QuoteImageCardData } from '../../components/quote-image-types';
 import { createCompareSchools } from './compare-schools';
@@ -78,6 +81,11 @@ export class SchoolComparePageComponent implements OnInit {
 
   get sheet(): PlanCompareSheet { return this.comparison.sheet; }
 
+  /** The ranked list shown instead of the table for seven to ten schools. */
+  get summaries(): PlanCompareSummary[] { return planCompareSummaries(this.sheet); }
+
+  trackSummary(_index: number, summary: PlanCompareSummary): string { return summary.tag; }
+
   get cityGroups() { return this.comparison.schoolsByCity(this.activeCountry); }
 
   /** Picked schools outside the listed country, shown so they can still be removed. */
@@ -116,6 +124,17 @@ export class SchoolComparePageComponent implements OnInit {
   trackCity(_index: number, group: { city: string }): string { return group.city; }
   trackSchool(_index: number, school: CompareSchool): string { return school.id; }
 
+  /**
+   * A Sunday as the date box's step base: `step="7"` counts from `min`, and without it from 1970-01-01, a
+   * Thursday, so the browser's picker offered only Thursdays. Same value as the school pages' quote boxes.
+   */
+  readonly sundayDateMinimum = '2020-01-05';
+
+  /** 咨询顾问 on the comparison images, as on the school pages' quotes: today's first consultant unless picked. */
+  readonly consultants = consultantsInTodaysOrder(SIDA_PHILIPPINES_CONSULTANTS, consultant => consultant.name);
+  // The signed-in employee's own consultant when in this list (owner decision 2026-12-02), else today's first.
+  consultantName = defaultQuoteConsultantName(this.consultants, inject(AuthService));
+
   get compareImageData(): QuoteImageCardData {
     const sheet = this.sheet;
     const { weeks, startDate } = this.comparison.conditions;
@@ -125,12 +144,35 @@ export class SchoolComparePageComponent implements OnInit {
       weeks, startDate, usdToCny: this.usdToCny, totalUsd: 0, paymentItems: [], localFeeItems: [],
       localFeeTotal: 0, localFeeCny: 0, localFeeNote: '', ruleNotes: [],
     });
+    const consultant = this.consultants.find(item => item.name === this.consultantName) ?? this.consultants[0];
     return {
       ...base,
       layout: 'plan-compare',
+      // As on the school pages: the chosen consultant's name, phone and WeChat QR code in the title card.
+      ...(consultant ? { layoutVersion: 2 as const, contactCard: quoteContactCard(consultant) } : {}),
       planCompare: sheet,
       headingText: sheet.heading,
       fileName: `${sheet.heading}-${weeks}周-${startDate.replace(/-/g, '')}.png`,
+    };
+  }
+
+  /**
+   * From four schools on the image comes in two parts, saved separately: the overview consultants usually send,
+   * and the per-school details for a student who wants every fee. One combined image would be too long for WeChat.
+   */
+  get splitCompareImage(): boolean { return this.sheet.plans.length > 3; }
+
+  get compareOverviewImageData(): QuoteImageCardData { return this.compareImagePart('overview', '费用一览'); }
+
+  get compareDetailsImageData(): QuoteImageCardData { return this.compareImagePart('details', '各校明细'); }
+
+  private compareImagePart(part: 'overview' | 'details', label: string): QuoteImageCardData {
+    const data = this.compareImageData;
+    const { weeks, startDate } = this.comparison.conditions;
+    return {
+      ...data,
+      planCompareListPart: part,
+      fileName: `${data.planCompare?.heading ?? '学校对比'}-${label}-${weeks}周-${startDate.replace(/-/g, '')}.png`,
     };
   }
 
@@ -142,15 +184,24 @@ export class SchoolComparePageComponent implements OnInit {
       this.schoolService.getSchools({ name: source.pricingSchoolName }).pipe(
         switchMap(schools => {
           const school = schools.find(item => item.name === source.pricingSchoolName);
-          return school?.id
-            ? this.contentService.getPublished<unknown>(school.id).pipe(catchError(() => of(null)))
-            : of(null);
+          if (!school?.id) return of(null);
+          const published = this.contentService.getPublished<unknown>(school.id).pipe(catchError(() => of(null)));
+          if (!source.applyDatabasePrices) return published.pipe(map(revision => ({ revision, database: null })));
+          // Same order as the school page: database 4-week prices first, then the published revision.
+          return forkJoin({
+            revision: published,
+            database: forkJoin({
+              lessons: this.schoolService.getSchoolLessons({ schoolId: school.id, week: 4 }),
+              rooms: this.schoolService.getSchoolRooms({ schoolId: school.id, week: 4 }),
+              fees: this.schoolService.getSchoolFees({ schoolId: school.id }),
+            }).pipe(catchError(() => of(null))),
+          });
         }),
         catchError(() => of(null)),
-      ).subscribe(revision => {
-        if (!revision?.content) return;
-        source.applyPublished(revision.content);
-        this.comparison.retainValidSelections();
+      ).subscribe(loaded => {
+        if (loaded?.database) source.applyDatabasePrices?.(loaded.database.lessons, loaded.database.rooms, loaded.database.fees);
+        if (loaded?.revision?.content) source.applyPublished(loaded.revision.content);
+        if (loaded?.database || loaded?.revision?.content) this.comparison.retainValidSelections();
       });
     }
   }

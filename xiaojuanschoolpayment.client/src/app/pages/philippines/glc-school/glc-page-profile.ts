@@ -255,5 +255,6 @@ export const GLC_PAGE_PROFILE: PhSchoolProfile = {
   faqs: () => GLC_FAQS.map(item => ({ ...item })),
   shows2026Prices: () => false,
   defaultContent: createDefaultGlcContentConfig,
+  schoolCompareId: 'glc',
   cloneContent: cloneGlcContentConfig,
 };

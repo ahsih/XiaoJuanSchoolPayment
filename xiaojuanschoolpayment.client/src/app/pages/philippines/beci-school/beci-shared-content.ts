@@ -216,9 +216,9 @@ export const BECI_SHARED_FAQS: FaqItem[] = [
 export const BECI_FINAL_CTA_BADGES = ['免费选校建议', '确认空房和优惠', '签证与入境协助'];
 
 /**
- * A clip in public/assets/beci-<campus>/videos/ (720p H.264 with a jpg poster), from the school's Drive pack. Every
- * clip was checked at its opening and ending and sampled throughout: no contact details, street address or other
- * company (the Sparta film's opening address card and the City film's night street scene were cut).
+ * A clip in public/assets/beci-<campus>/videos/ (720p H.264 with a jpg poster), from the school's Drive pack or its
+ * official YouTube channel. Every clip was checked at its opening and ending and sampled throughout: no contact
+ * details, street address or other company (cuts and mosaics are listed in docs/beci-2027-update-2026-11-26.md).
  */
 export interface BeciVideo {
   name: string;
@@ -226,7 +226,15 @@ export interface BeciVideo {
   description: string;
   duration: string;
   topic: string;
+  /** Campus folder holding the file when it is not this page's own (a clip shared by all three pages). */
+  folder?: BeciCampus;
 }
+
+/** The school's three-campus comparison, stored once under EOP and shown on every campus page. */
+export const BECI_THREE_CAMPUSES_VIDEO: BeciVideo = {
+  name: 'three-campuses', folder: 'eop', title: 'BECI 三个校区怎么选', topic: '校园', duration: '1:39',
+  description: '学校拍摄的三校区对比（中文字幕）：EOP 的自然环境和户外学习空间，斯巴达校区的规律作息和考试中心，City 校区的市中心位置和外教课程。',
+};
 
 /** Everything one campus page adds to the shared parts above; beci-page-profile.ts turns it into the profile. */
 export interface BeciCampusPageContent {

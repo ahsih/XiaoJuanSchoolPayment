@@ -2,6 +2,8 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, tap } from 'rxjs';
 import {
+  EmployeeDirectoryEntryDTO,
+  EmployeeType,
   StaffPermissionScope,
   StaffPermissionUserDTO,
   StaffSchoolPermissionDTO,
@@ -34,13 +36,28 @@ export class StaffPermissionService {
 
   updateEmployeeType(
     userId: string,
-    employeeType: 'Consultant' | 'Manager',
+    employeeType: EmployeeType,
   ): Observable<StaffPermissionUserDTO> {
     return this.http.put<StaffPermissionUserDTO>(
       `${this.apiUrl}/${userId}/employee-type`,
       { employeeType },
       { headers: this.authHeaders() },
     );
+  }
+
+  /** Deactivate (false) or restore (true) an employee; Admin only. */
+  setActive(userId: string, active: boolean): Observable<StaffPermissionUserDTO> {
+    return this.http.put<StaffPermissionUserDTO>(`${this.apiUrl}/${userId}/active`, { active }, { headers: this.authHeaders() });
+  }
+
+  /** Every employee account, for the 负责顾问 / 助理顾问 pickers in student records. */
+  getDirectory(): Observable<EmployeeDirectoryEntryDTO[]> {
+    return this.http.get<EmployeeDirectoryEntryDTO[]>(`${this.apiUrl}/directory`, { headers: this.authHeaders() });
+  }
+
+  /** 主顾问: a 顾问 who is not 助理顾问. With 管理 and the owner they review and publish school page changes. */
+  isMainConsultant(): boolean {
+    return this.mineSubject.value?.employeeType === 'Consultant';
   }
 
   hasAny(scope: StaffPermissionScope): boolean {

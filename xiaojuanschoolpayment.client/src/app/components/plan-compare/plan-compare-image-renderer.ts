@@ -1,7 +1,10 @@
 // Quote image for a plan comparison ("plan-compare" layout), drawn on any 2D canvas context.
 // Sections: brand header, title card with the shared conditions and campus photo, 01 the
 // side-by-side comparison table, 02 notes. It uses the same header, colours and fonts as the
-// full-detail image (quote-image-detailed-renderer.ts). QuoteImageDownloadButtonComponent draws
+// full-detail image (quote-image-detailed-renderer.ts). More than three plans (the cross-school
+// comparison with four to six schools) are drawn by plan-compare-list-renderer.ts instead, which
+// reuses the title card and text helpers exported here; QuoteImageDownloadButtonComponent picks the
+// renderer by PLAN_COMPARE_MAX_COLUMNS. QuoteImageDownloadButtonComponent draws
 // it with a browser canvas. Keep this file free of Angular, DOM types and regex lookbehind so the
 // WeChat mini program can bundle it.
 import {
@@ -24,11 +27,11 @@ import {
 import type { QuoteImageCardData } from '../quote-image-types';
 import type { PlanCompareRow, PlanCompareRowStyle, PlanCompareSheet } from './plan-compare-sheet';
 
-type TextContext = QuoteCanvasContext<never>;
+export type TextContext = QuoteCanvasContext<never>;
 
 const FONT = '"Microsoft YaHei", "PingFang SC", Arial, sans-serif';
-const font = (size: number, weight = 400) => `${weight} ${size}px ${FONT}`;
-const COLORS = {
+export const font = (size: number, weight = 400) => `${weight} ${size}px ${FONT}`;
+export const COLORS = {
   green: '#06422e', orange: '#f25518', navy: '#14233e', gray: '#64748b', border: '#dce4e7',
   line: '#e1e6e8', head: '#f3f6f4', stripe: '#fbfcfc', totalBg: '#fff6f0', totalLine: '#f6c9ae',
   diff: '#c2410c', error: '#b42318', white: '#ffffff',
@@ -39,7 +42,7 @@ const RIGHT = 992;
 const LABEL_W = 168;
 const CELL_PAD_Y = 12;
 
-interface TextStyle { font: string; color: string; lineHeight: number }
+export interface TextStyle { font: string; color: string; lineHeight: number }
 
 const MAIN: Record<PlanCompareRowStyle, TextStyle> = {
   text: { font: font(15, 700), color: COLORS.navy, lineHeight: 20 },
@@ -52,20 +55,20 @@ const MAIN: Record<PlanCompareRowStyle, TextStyle> = {
 const SUB: TextStyle = { font: font(12, 400), color: COLORS.gray, lineHeight: 16 };
 const LABEL: TextStyle = { font: font(14, 850), color: COLORS.green, lineHeight: 18 };
 
-interface Block { lines: string[]; style: TextStyle }
+export interface Block { lines: string[]; style: TextStyle }
 
-function lines(context: TextContext, text: string, width: number, style: TextStyle): string[] {
+export function lines(context: TextContext, text: string, width: number, style: TextStyle): string[] {
   if (!text) return [];
   context.font = style.font;
   return text.split('\n').flatMap(part => wrapCanvasText(context, part, width, 1000));
 }
 
-function blockHeight(blocks: Block[]): number {
+export function blockHeight(blocks: Block[]): number {
   return blocks.reduce((sum, block) => sum + block.lines.length * block.style.lineHeight, 0);
 }
 
 /** Draws stacked text blocks centred vertically in a cell; `x` is the anchor for `align`. */
-function drawBlocks(context: TextContext, blocks: Block[], x: number, top: number, height: number, align: 'left' | 'center'): void {
+export function drawBlocks(context: TextContext, blocks: Block[], x: number, top: number, height: number, align: 'left' | 'center'): void {
   let y = top + (height - blockHeight(blocks)) / 2;
   context.textAlign = align;
   for (const block of blocks) {
@@ -122,12 +125,7 @@ interface Layout {
 function layout(context: TextContext, sheet: PlanCompareSheet, quote?: QuoteImageCardData): Layout {
   // A layoutVersion 2 quote (CIA so far) uses the three-column title card of the detailed image: school photo,
   // heading and conditions, and the consultant's QR code with its caption.
-  const qr = quote ? headerQrOf(quote) : undefined;
-  const conditionWidth = qr ? HEADER_QR_LEFT - 16 - HEADER_TEXT_LEFT : 520;
-  const conditionLines = lines(context, sheet.conditions, conditionWidth, { font: font(15, 700), color: COLORS.navy, lineHeight: 21 }).slice(0, 3);
-  const titleHeight = qr
-    ? Math.max(HEADER_QR_HEIGHT + 12, 106 + conditionLines.length * 21)
-    : Math.max(122, 74 + conditionLines.length * 21 + 34);
+  const { titleHeight, conditionLines } = planCompareTitleLayout(context, sheet, quote);
   const headerHeight = TAG_HEIGHT + 8 + Math.max(...headerCells(context, sheet).map(blockHeight)) + CELL_PAD_Y * 2;
   const rowHeights = sheet.rows.map(row => {
     const labelHeight = lines(context, row.label, LABEL_W - 28, LABEL).length * LABEL.lineHeight;
@@ -141,10 +139,30 @@ function layout(context: TextContext, sheet: PlanCompareSheet, quote?: QuoteImag
   return { titleHeight, conditionLines, headerHeight, rowHeights, noteLines, height: Math.ceil(height) };
 }
 
+/** Height and condition lines of the title card; with a layoutVersion 2 consultant it holds their QR code. */
+export function planCompareTitleLayout(context: TextContext, sheet: PlanCompareSheet, quote?: QuoteImageCardData): { titleHeight: number; conditionLines: string[] } {
+  const qr = quote ? headerQrOf(quote) : undefined;
+  const conditionWidth = qr ? HEADER_QR_LEFT - 16 - HEADER_TEXT_LEFT : 520;
+  const conditionLines = lines(context, sheet.conditions, conditionWidth, { font: font(15, 700), color: COLORS.navy, lineHeight: 21 }).slice(0, 3);
+  const titleHeight = qr
+    ? Math.max(HEADER_QR_HEIGHT + 12, 106 + conditionLines.length * 21)
+    : Math.max(122, 74 + conditionLines.length * 21 + 34);
+  return { titleHeight, conditionLines };
+}
+
 /** Pass the quote too when it can carry a layoutVersion 2 consultant, whose QR code makes the title card taller. */
 export function planCompareImageHeight(context: TextContext, sheet: PlanCompareSheet, quote?: QuoteImageCardData): number {
   return layout(context, sheet, quote).height;
 }
+
+/** Top of the title card, below the brand header. */
+export const PLAN_COMPARE_TITLE_TOP = 80;
+
+/**
+ * Columns side by side up to this many plans. A sheet with more plans (the cross-school comparison) is drawn by
+ * plan-compare-list-renderer.ts; QuoteImageDownloadButtonComponent picks the renderer.
+ */
+export const PLAN_COMPARE_MAX_COLUMNS = 3;
 
 export function drawPlanCompareImage<TImage extends QuoteCanvasImage>(
   context: QuoteCanvasContext<TImage>,
@@ -156,45 +174,12 @@ export function drawPlanCompareImage<TImage extends QuoteCanvasImage>(
 ): void {
   const text = context as unknown as TextContext;
   const plan = layout(text, sheet, quote);
-  const contactCard = headerQrOf(quote);
   const cols = columns(sheet);
 
-  context.fillStyle = COLORS.white;
-  context.fillRect(0, 0, width, height);
-  drawQuoteBrandHeader(context, quote, assets.logo, 252, 4);
-
-  // Title card: heading, shared conditions, quote date and contact, campus photo.
-  const titleTop = 80;
-  drawRoundedRect(text, PAD, titleTop, width - PAD * 2, plan.titleHeight, 10, COLORS.white, COLORS.border, 1);
-  const left = contactCard ? HEADER_TEXT_LEFT : 54;
-  const headingTop = contactCard ? 48 : 54;
-  context.font = font(31, 950);
-  context.fillStyle = COLORS.green;
-  context.fillText(sheet.heading, left, titleTop + headingTop);
-  context.fillStyle = COLORS.orange;
-  context.fillRect(left, titleTop + headingTop + 11, 42, 3);
-  let y = titleTop + headingTop + 38;
-  context.font = font(15, 700);
-  context.fillStyle = COLORS.navy;
-  for (const line of plan.conditionLines) {
-    context.fillText(line, left, y);
-    y += 21;
-  }
-  const date = quote.studentItems.find(item => item.label === '报价日期');
-  const phone = quote.contact?.phone?.replace(/\s/g, '');
-  context.font = font(13, 700);
-  context.fillStyle = COLORS.gray;
-  const contact = contactCard ? quoteConsultantLine(contactCard) : phone ? `电话/微信：${phone}` : '';
-  context.fillText([date ? `${date.label}：${date.value}` : '', contact].filter(Boolean).join('  ·  '), left, y + 4);
-  if (contactCard) {
-    drawRoundedImageCover(context, assets.hero, HEADER_PHOTO_LEFT, titleTop + 6, HEADER_PHOTO_WIDTH, plan.titleHeight - 12, 8);
-    drawHeaderQr(context, assets.contactQr, titleTop + (plan.titleHeight - HEADER_QR_HEIGHT) / 2);
-  } else {
-    drawRoundedImageCover(context, assets.hero, 590, titleTop + 6, 422, plan.titleHeight - 12, 10);
-  }
+  drawPlanCompareTitleCard(context, quote, sheet, assets, width, height, plan.titleHeight, plan.conditionLines);
 
   // 01 comparison table.
-  const tableCardTop = titleTop + plan.titleHeight + 10;
+  const tableCardTop = PLAN_COMPARE_TITLE_TOP + plan.titleHeight + 10;
   const tableHeight = plan.headerHeight + plan.rowHeights.reduce((sum, value) => sum + value, 0);
   drawRoundedRect(text, PAD, tableCardTop, width - PAD * 2, 68 + tableHeight, 9, COLORS.white, COLORS.border, 1);
   drawSectionNumber(text, '01', '方案对比', tableCardTop + 34);
@@ -257,7 +242,7 @@ export function drawPlanCompareImage<TImage extends QuoteCanvasImage>(
   }
 }
 
-function drawSectionNumber(context: TextContext, number: string, title: string, y: number): void {
+export function drawSectionNumber(context: TextContext, number: string, title: string, y: number): void {
   drawRoundedRect(context, LEFT, y - 23, 32, 28, 5, COLORS.green);
   context.font = font(17, 900);
   context.fillStyle = COLORS.white;
@@ -267,4 +252,53 @@ function drawSectionNumber(context: TextContext, number: string, title: string, 
   context.font = font(23, 900);
   context.fillStyle = COLORS.green;
   context.fillText(title, LEFT + 42, y - 3);
+}
+
+/** White page, brand header and the title card (heading, shared conditions, quote date and contact, photo or QR). */
+export function drawPlanCompareTitleCard<TImage extends QuoteCanvasImage>(
+  context: QuoteCanvasContext<TImage>,
+  quote: QuoteImageCardData,
+  sheet: PlanCompareSheet,
+  assets: { logo: TImage; hero: TImage; contactQr?: TImage },
+  width: number,
+  height: number,
+  titleHeight: number,
+  conditionLines: string[],
+): void {
+  const text = context as unknown as TextContext;
+  const contactCard = headerQrOf(quote);
+  const plan = { titleHeight, conditionLines };
+  context.fillStyle = COLORS.white;
+  context.fillRect(0, 0, width, height);
+  drawQuoteBrandHeader(context, quote, assets.logo, 252, 4);
+
+  // Title card: heading, shared conditions, quote date and contact, campus photo.
+  const titleTop = PLAN_COMPARE_TITLE_TOP;
+  drawRoundedRect(text, PAD, titleTop, width - PAD * 2, plan.titleHeight, 10, COLORS.white, COLORS.border, 1);
+  const left = contactCard ? HEADER_TEXT_LEFT : 54;
+  const headingTop = contactCard ? 48 : 54;
+  context.font = font(31, 950);
+  context.fillStyle = COLORS.green;
+  context.fillText(sheet.heading, left, titleTop + headingTop);
+  context.fillStyle = COLORS.orange;
+  context.fillRect(left, titleTop + headingTop + 11, 42, 3);
+  let y = titleTop + headingTop + 38;
+  context.font = font(15, 700);
+  context.fillStyle = COLORS.navy;
+  for (const line of plan.conditionLines) {
+    context.fillText(line, left, y);
+    y += 21;
+  }
+  const date = quote.studentItems.find(item => item.label === '报价日期');
+  const phone = quote.contact?.phone?.replace(/\s/g, '');
+  context.font = font(13, 700);
+  context.fillStyle = COLORS.gray;
+  const contact = contactCard ? quoteConsultantLine(contactCard) : phone ? `电话/微信：${phone}` : '';
+  context.fillText([date ? `${date.label}：${date.value}` : '', contact].filter(Boolean).join('  ·  '), left, y + 4);
+  if (contactCard) {
+    drawRoundedImageCover(context, assets.hero, HEADER_PHOTO_LEFT, titleTop + 6, HEADER_PHOTO_WIDTH, plan.titleHeight - 12, 8);
+    drawHeaderQr(context, assets.contactQr, titleTop + (plan.titleHeight - HEADER_QR_HEIGHT) / 2);
+  } else {
+    drawRoundedImageCover(context, assets.hero, 590, titleTop + 6, 422, plan.titleHeight - 12, 10);
+  }
 }

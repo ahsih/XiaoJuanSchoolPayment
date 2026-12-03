@@ -1,5 +1,7 @@
 import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { chinaToday, ExchangeRateService } from '../../../../services/exchange-rate.service';
@@ -8,6 +10,7 @@ import { SchoolService } from '../../../../services/school.service';
 import { cloneElsaContentConfig, createDefaultElsaContentConfig, isElsaContentConfig } from './elsa-content-config';
 import { ELSA_PAGE_PROFILE } from './elsa-page-profile';
 import { ElsaSchoolPageComponent } from './elsa-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // ELSA on the shared Philippine school template: 思达启航's 2026 ELSA price list (course price = course + five-person
 // room + meals, other rooms as supplements), the 2026 off-season offers and the October 2026 local-fee sheet.
@@ -16,8 +19,12 @@ describe('ELSA page on the shared template', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

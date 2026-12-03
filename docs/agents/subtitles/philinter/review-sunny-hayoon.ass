@@ -1,0 +1,24 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,44,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:10.00,Default,,0,0,78,,大家好，我叫 Hayoon，今年 6 岁，来自韩国
+Dialogue: 0,0:00:10.00,0:00:15.60,Default,,0,0,0,,我叫 Sunny，来自韩国，\N和女儿 Hayoon 一起来的
+Dialogue: 0,0:00:20.00,0:00:36.00,Default,,0,0,0,,我喜欢单词课，因为简单有趣，\N我喜欢英语，也喜欢学英语
+Dialogue: 0,0:00:36.00,0:00:42.90,Default,,0,0,0,,我觉得这里的老师都有专业知识
+Dialogue: 0,0:00:42.90,0:00:53.90,Default,,0,0,0,,第一天上课，老师会问我需要什么、\N想重点学什么，然后给我建议
+Dialogue: 0,0:00:53.90,0:00:59.90,Default,,0,0,0,,小组教室里还有先进的教学设备
+Dialogue: 0,0:00:59.90,0:01:09.90,Default,,0,0,0,,其实来 Philinter 之前，我和\NHayoon 在宿务另一所学校学了 3 个月
+Dialogue: 0,0:01:09.90,0:01:16.90,Default,,0,0,0,,15 年前我是 Philinter 的学生，\N很想念这里，所以带女儿来了
+Dialogue: 0,0:01:16.90,0:01:29.90,Default,,0,0,0,,我很满意再次来这里学习，因为 Philinter\N的教学方法很好，环境也适合学习
+Dialogue: 0,0:01:29.90,0:01:43.30,Default,,0,0,0,,我的第一个目标是自然地说英语，能和公司的\N外国同事一起工作，我在一家国际公司
+Dialogue: 0,0:01:43.30,0:01:52.20,Default,,0,0,0,,另一个目标是让 Hayoon\N更熟悉英语，多些经历

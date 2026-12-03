@@ -1,5 +1,7 @@
 import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { chinaToday, ExchangeRateService } from '../../../../services/exchange-rate.service';
@@ -9,6 +11,7 @@ import { cloneGlcContentConfig, createDefaultGlcContentConfig, GLC_POLICY_VERSIO
 import { glcEslBookFee, glcExamBookFee, glcManagementFee } from './glc-page-quote';
 import { GLC_PAGE_PROFILE } from './glc-page-profile';
 import { GlcSchoolPageComponent } from './glc-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // GLC on the shared Philippine school template: the 2027 price list (one price for 2026 and 2027), the school's annual
 // offer, the 思达启航 50 dollars per four weeks, the winter and summer 2027 rules and the 2027 local fees.
@@ -17,8 +20,12 @@ describe('GLC page on the shared template', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

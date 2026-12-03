@@ -103,6 +103,7 @@
               [attr.aria-label]="heroAlbumItem.title"
             ></video>
             <button type="button" class="video-fullscreen-button" (click)="playFullscreen(heroPlayer)" [attr.aria-label]="'全屏播放：' + heroAlbumItem.title"><mat-icon>fullscreen</mat-icon>全屏</button>
+            <button *ngIf="canShareVideo(heroAlbumItem.src)" type="button" class="video-share-button video-share-button--hero" (click)="shareVideo({ src: heroAlbumItem.src, poster: heroAlbumItem.poster, title: heroAlbumItem.title, shape: heroAlbumItem.shape }, $event)" [attr.aria-label]="'转发视频：' + heroAlbumItem.title"><mat-icon>share</mat-icon>转发</button>
           </ng-container>
           <app-expandable-image
             *ngIf="heroAlbumItem.kind === 'photo'"
@@ -204,6 +205,7 @@
         </div>
         <small>{{ copy.license.note }}</small>
       </aside>
+      <ng-container *ngTemplateOutlet="schoolAuthorization"></ng-container>
       <p class="section-reference-note" *ngIf="overviewReferenceNote && copy.referenceNote"><mat-icon>info</mat-icon>{{ copy.referenceNote }}</p>
     </section>
 
@@ -255,6 +257,20 @@
       </div>
       <small>{{ copy.license.note }}</small>
     </aside>
+    <ng-container *ngIf="!compactLayout"><ng-container *ngTemplateOutlet="schoolAuthorization"></ng-container></ng-container>
+
+    <ng-template #schoolAuthorization>
+      <aside class="school-authorization" *ngIf="copy.authorization as auth" [attr.aria-label]="auth.title">
+        <div class="school-authorization-image">
+          <app-expandable-image [src]="auth.image" [alt]="auth.alt" [title]="auth.title" previewFit="contain"></app-expandable-image>
+        </div>
+        <div class="school-authorization-text">
+          <strong><mat-icon>workspace_premium</mat-icon>{{ auth.title }}</strong>
+          <p>{{ auth.text }}</p>
+          <small><mat-icon>zoom_in</mat-icon>点击图片查看授权书原图</small>
+        </div>
+      </aside>
+    </ng-template>
 
     <section class="cia-section campus-introduction campus-introduction--compact" id="campus-introduction" *ngIf="copy.campus && !compactLayout">
       <div class="section-heading section-heading-row">
@@ -813,7 +829,7 @@
         <div class="room-profile-gallery">
           <!-- The room's own video (profile.roomVideos, only a video of exactly this room type) is the album's first item;
                the arrows, a swipe or a thumbnail move on to the photos. Same file as the hero album, so it is cached once. -->
-          <div class="room-profile-photo" [class.is-video]="roomVideoActive" [class.has-tall-backdrop]="tallVideoBackdrop && roomVideoActive && selectedRoomVideo?.shape === 'tall'" (touchstart)="photoSwipeStart($event)" (touchend)="photoSwipeEnd($event, 'room')">
+          <div class="room-profile-photo" [class.is-video]="roomVideoActive" [class.is-tall]="roomVideoActive && selectedRoomVideo?.shape === 'tall'" [class.has-tall-backdrop]="tallVideoBackdrop && roomVideoActive && selectedRoomVideo?.shape === 'tall'" (touchstart)="photoSwipeStart($event)" (touchend)="photoSwipeEnd($event, 'room')">
             <ng-container *ngIf="roomVideoActive && selectedRoomVideo as video">
               <img *ngIf="tallVideoBackdrop && video.shape === 'tall' && video.poster" class="tall-video-backdrop" [src]="video.poster" alt="" aria-hidden="true" />
               <video
@@ -827,6 +843,7 @@
                 [attr.aria-label]="video.title"
               ></video>
               <button type="button" class="video-fullscreen-button" (click)="playFullscreen(roomClip)" [attr.aria-label]="'全屏播放：' + video.title"><mat-icon>fullscreen</mat-icon>全屏</button>
+              <button *ngIf="canShareVideo(video.src)" type="button" class="video-share-button video-share-button--room" (click)="shareVideo(video, $event)" [attr.aria-label]="'转发视频：' + video.title"><mat-icon>share</mat-icon>转发</button>
               <b class="room-album-video-label"><mat-icon>videocam</mat-icon>房型视频 · {{ roomAlbumPosition }} / {{ roomAlbumLength }}</b>
             </ng-container>
             <app-expandable-image
@@ -1115,7 +1132,8 @@
     </section>
 
     <section class="quote-results-section group-quote" id="quote" *ngIf="!pricesPending">
-      <div class="quote-form-card">
+      <div class="quote-form-card" *ngIf="quoteAccess.visible; else quoteEmployeeOnly">
+        <p class="quote-employee-badge" *ngIf="quoteAccess.employeeOnly"><mat-icon>lock</mat-icon>此报价仅员工可见，访客和学生看到的是“联系顾问获取报价”。</p>
         <h2 data-cia-preview-kind="section" data-cia-preview-id="quote" [class.cia-preview-highlight]="isPreviewHighlighted('section', 'quote')">{{ quoteView === 'compare' ? schoolName + ' 方案对比' : quoteHeading }}</h2>
         <div class="quote-mode" role="group" aria-label="报价方式">
           <button type="button" [class.active]="quoteView === 'single'" [attr.aria-pressed]="quoteView === 'single'" (click)="setQuoteView('single')">{{ copy.quote.modes.single }}</button>
@@ -1196,6 +1214,7 @@
         <ng-container *ngTemplateOutlet="quoteConsultantPicker"></ng-container>
         <div class="group-actions">
           <app-quote-image-download-button [quote]="quoteImageData" [disabled]="!!quoteError" label="保存报价单图片" buttonClass="primary-action"></app-quote-image-download-button>
+          <button *ngIf="canCreateOrder" type="button" class="secondary-action quote-create-order" [disabled]="!!quoteError" (click)="createOrderFromQuote()"><mat-icon>post_add</mat-icon>用这份报价新建订单</button>
           <a class="secondary-action" routerLink="/about-sida/contact"><mat-icon>headset_mic</mat-icon>获取顾问确认报价</a>
         </div>
         </ng-template>
@@ -1285,6 +1304,13 @@
           </ng-template>
         </ng-template>
       </div>
+      <ng-template #quoteEmployeeOnly>
+        <div class="quote-form-card quote-consult-card">
+          <h2>{{ schoolName }} 报价</h2>
+          <p>课程、住宿和入学日期不同，费用也不同。请联系思达启航顾问，按你的安排一对一核算最新报价。</p>
+          <a class="quote-consult-action" routerLink="/about-sida/contact"><mat-icon>support_agent</mat-icon>联系顾问获取报价</a>
+        </div>
+      </ng-template>
       <section class="local-fee-estimate" id="local-fees" *ngIf="quoteView !== 'compare'" aria-labelledby="local-fee-title">
         <div class="local-fee-heading" data-cia-preview-kind="section" data-cia-preview-id="local-fees" [class.cia-preview-highlight]="isPreviewHighlighted('section', 'local-fees')"><div><h3 id="local-fee-title">到校后学杂费明细</h3></div></div>
         <p class="local-fee-intro" data-cia-preview-kind="section" data-cia-preview-id="local-fee-intro" [class.cia-preview-highlight]="isPreviewHighlighted('section', 'local-fee-intro')">{{ localFeeIntro }}</p>
@@ -1836,6 +1862,7 @@
               <source [src]="item.videoSrc" [attr.type]="item.contentType" />
               您的浏览器暂不支持播放此视频。
             </video>
+            <button *ngIf="canShareVideo(item.videoSrc)" type="button" class="video-share-button" (click)="shareVideo({ src: item.videoSrc, poster: item.poster, title: item.title, shape: 'wide' }, $event)" [attr.aria-label]="'转发视频：' + item.title"><mat-icon>share</mat-icon>转发</button>
           </div>
           <div class="video-card-body">
             <h3>{{ item.title }}</h3>
@@ -1869,6 +1896,7 @@
                 <source [src]="video.src" type="video/mp4" />
               </video>
               <button type="button" class="video-fullscreen-button" (click)="playFullscreen(clip)" [attr.aria-label]="'全屏播放：' + video.title"><mat-icon>fullscreen</mat-icon>全屏</button>
+              <button *ngIf="canShareVideo(video.src)" type="button" class="video-share-button" (click)="shareVideo({ src: video.src, poster: video.poster, title: video.title, shape: video.shape ?? 'tall' }, $event)" [attr.aria-label]="'转发视频：' + video.title"><mat-icon>share</mat-icon>转发</button>
             </div>
             <figcaption>
               <strong>{{ video.title }}</strong>
@@ -1883,7 +1911,7 @@
     <div class="mobile-bottom-actions" [attr.aria-label]="schoolName + ' 手机端固定操作'">
       <a href="#quote" (click)="scrollToSection('quote', $event)">
         <mat-icon>calculate</mat-icon>
-        {{ pricesPending ? pricesPending.mobileLabel : '计算费用' }}
+        {{ pricesPending ? pricesPending.mobileLabel : quoteAccess.visible ? '计算费用' : '获取报价' }}
       </a>
       <a routerLink="/about-sida/contact">
         <mat-icon>support_agent</mat-icon>
@@ -1894,6 +1922,8 @@
     <!-- Free consultation: a small button fixed on the right edge. It opens every consultant as a row of avatars,
          Philippine ones first (a random one of them picked first, so enquiries spread across the team), and the picked
          one's WeChat QR code. -->
+    <p class="video-share-notice" *ngIf="videoShareNotice" role="status">{{ videoShareNotice }}</p>
+
     <div class="float-consult" *ngIf="floatConsultant as consultant">
       <div class="float-consult-panel" id="float-consult-panel" *ngIf="floatConsultOpen" role="dialog" aria-label="免费咨询">
         <button type="button" class="float-consult-close" aria-label="关闭" (click)="floatConsultOpen = false"><mat-icon>close</mat-icon></button>

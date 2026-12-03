@@ -1,5 +1,7 @@
 import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { chinaToday, ExchangeRateService } from '../../../../services/exchange-rate.service';
@@ -8,6 +10,7 @@ import { SchoolService } from '../../../../services/school.service';
 import { clonePinesContentConfig, createDefaultPinesContentConfig, PINES_POLICY_VERSION } from './pines-content-config';
 import { PINES_PAGE_PROFILE } from './pines-page-profile';
 import { PinesSchoolPageComponent, pinesRoomGroupNotes } from './pines-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // The PINES page on the shared Philippine template: prices and offers follow the registration date (2027 list from
 // 2027-02-01), local fees the arrival date, as the school's 2026-11 pack says.
@@ -18,8 +21,12 @@ describe('PINES school page on the shared template', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
@@ -40,6 +47,15 @@ describe('PINES school page on the shared template', () => {
     expect(page.quote.quoteUsd).toBe(1398.5);
     expect(payment('思达启航95折')?.amount).toBe('− 81.5 美元');
     expect(page.quoteImageData.headingText).toBe('PINES 4周报价');
+  });
+
+  it('pro-rates the 2026-list off-season offer after four weeks (150 per 4 weeks, 37.5 per further week)', () => {
+    page.selectedWeeks = 6;
+    expect(payment('常规优惠')?.amount).toBe('− 225 美元');
+    page.selectedWeeks = 5;
+    expect(payment('常规优惠')?.amount).toBe('− 187.5 美元');
+    page.selectedWeeks = 3;
+    expect(payment('常规优惠')).toBeUndefined();
   });
 
   it('adds the 12-week offer for 2026-list registrations', () => {
@@ -261,7 +277,7 @@ describe('PINES school page on the shared template', () => {
     (saved.quoteSettings as { pinesFeeNoteVersion?: number }).pinesFeeNoteVersion = 20271125;
     const upgraded = clonePinesContentConfig(saved);
     expect(upgraded.quoteSettings.promotions.find(rule => rule.id === 'pines-off-season')!.description)
-      .toContain('每多1周按均价再减37.5美元');
+      .toContain('之后每多1周再减37.5美元');
   });
 
   it('links every price card to a room album and shows the school video', () => {

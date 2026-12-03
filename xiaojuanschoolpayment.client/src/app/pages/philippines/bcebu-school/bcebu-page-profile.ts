@@ -238,5 +238,6 @@ export const BCEBU_PAGE_PROFILE: PhSchoolProfile = {
   faqs: () => BCEBU_FAQS.map(item => ({ ...item })),
   shows2026Prices: () => false,
   defaultContent: createDefaultBCebuContentConfig,
+  schoolCompareId: 'bcebu',
   cloneContent: cloneBCebuContentConfig,
 };

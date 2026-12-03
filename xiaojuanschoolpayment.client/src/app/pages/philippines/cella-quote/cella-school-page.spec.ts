@@ -1,5 +1,7 @@
 import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { chinaToday, ExchangeRateService } from '../../../../services/exchange-rate.service';
@@ -9,13 +11,18 @@ import { CellaPremiumSchoolComponent } from '../cella-premium-school/cella-premi
 import { CellaUniSpartaSchoolComponent } from '../cella-uni-sparta-school/cella-uni-sparta-school.component';
 import { CELLA_COURSES, CELLA_ROOMS } from './cella-pricing';
 import { CellaStudentQuote } from './cella-student-quote';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // The two CELLA campus pages on the shared Philippine school template: the page quote must equal CELLA's own
 // student calculator, and each page quotes only its own campus.
 describe('CELLA pages on the shared template', () => {
   const providers = () => [
+    provideHttpClient(),
+    provideHttpClientTesting(),
     { provide: SchoolService, useValue: { getSchools: () => of([]) } },
     { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+    { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
     { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
     { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
     { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

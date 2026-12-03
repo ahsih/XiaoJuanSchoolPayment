@@ -1,10 +1,13 @@
 import { ElementRef, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { chinaToday, ExchangeRateService } from '../../../../services/exchange-rate.service';
 import { SchoolContentService } from '../../../../services/school-content.service';
 import { SchoolService } from '../../../../services/school.service';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 import { cloneWalesContentConfig, createDefaultWalesContentConfig } from './wales-content-config';
 import { walesNewClarkCamps, walesNewClarkFamilyPackages } from './wales-new-clark-page-content';
 import { WalesNewClarkSchoolPageComponent } from './wales-new-clark-school-page.component';
@@ -14,8 +17,11 @@ import { WalesSchoolPageComponent } from './wales-school-page.component';
 // portal quote tool showed for the same plan on 2026-12-02 (docs/wales-source-2026-12-02.md), so the page must match it.
 function create<T>(type: Type<T>): T {
   TestBed.configureTestingModule({ providers: [
+    provideHttpClient(),
+    provideHttpClientTesting(),
     { provide: SchoolService, useValue: { getSchools: () => of([]) } },
     { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+    { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
     { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
     { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
     { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

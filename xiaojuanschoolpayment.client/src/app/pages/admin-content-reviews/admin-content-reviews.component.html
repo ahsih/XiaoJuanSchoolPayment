@@ -50,8 +50,8 @@
       </div>
 
       <a
-        [routerLink]="['/admin/school-content']"
-        [queryParams]="{ schoolId: review.schoolId, review: 1 }"
+        [routerLink]="reviewLink(review)"
+        [queryParams]="reviewParams(review)"
       >
         打开修改页面核对
         <mat-icon>arrow_forward</mat-icon>

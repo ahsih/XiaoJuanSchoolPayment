@@ -72,6 +72,12 @@ const IBREEZE_COPY: PhPageCopy = {
     suitableTitle: '适合谁',
     notSuitableTitle: '报名前想清楚',
   },
+  authorization: {
+    title: '思达启航是 I.BREEZE 官方授权招生代理',
+    text: 'I.BREEZE 校方向思达启航颁发了官方招生代理授权书（Certificate of Representation），学生可以通过思达启航直接向学校报名。',
+    image: 'assets/ibreeze/sida-representation-certificate.webp',
+    alt: 'I.BREEZE 颁发给思达启航的官方招生代理授权书',
+  },
   campus: {
     eyebrow: 'CAMPUS AT A GLANCE',
     title: 'I.BREEZE 校园介绍',
@@ -104,7 +110,7 @@ const IBREEZE_COPY: PhPageCopy = {
   videos: {
     eyebrow: 'SCHOOL VIDEOS',
     title: '用视频了解 I.BREEZE',
-    intro: '视频来自I.BREEZE学校，可以看到校园、各类宿舍、校外公寓和学员访谈。',
+    intro: '视频来自I.BREEZE学校，可以看到校园、各类宿舍、校外公寓、青少年营和学员访谈。',
     badge: 'I.BREEZE 学校视频',
   },
   rooms: {
@@ -193,6 +199,7 @@ const IBREEZE_VIDEO_TABS: PhVideoTab[] = [
   { label: '校园视频', icon: 'videocam', items: schoolClips() },
   { label: '宿舍视频', icon: 'videocam', items: [...roomClips('ib1-'), ...roomClips('ib2-')] },
   { label: '校外公寓视频', icon: 'videocam', items: roomClips('condo-') },
+  { label: '青少年营视频', icon: 'videocam', items: schoolClips('camp') },
   { label: '访谈视频', icon: 'videocam', items: schoolClips('interview') },
 ];
 

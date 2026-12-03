@@ -1,0 +1,215 @@
+<div class="library-page">
+  <header class="page-heading" [class.compact]="embedded">
+    <div *ngIf="!embedded">
+      <span class="eyebrow">学校管理</span>
+      <h1>学校资料库</h1>
+      <p>每所学校的规章制度、新生手册、假期表和优惠信息只上传一次。新文件和新版本由主顾问或管理审核一次；审核通过的“学生可见”资料，在订单确认“合同已签”后自动出现在学生账号（官网和小程序），也可以在订单里手动添加。</p>
+    </div>
+    <p class="embedded-intro" *ngIf="embedded">这所学校的规章制度、新生手册、假期表和优惠信息。每个新文件审核一次；审核通过的“学生可见”资料，在订单点“合同已签”后自动给学生。</p>
+    <div class="heading-actions">
+      <button type="button" (click)="load()" [disabled]="loading"><mat-icon>refresh</mat-icon>刷新</button>
+      <button type="button" class="primary" (click)="toggleUpload()"><mat-icon>upload_file</mat-icon>上传资料</button>
+    </div>
+  </header>
+
+  <p *ngIf="message" class="message" [class.success]="messageKind === 'success'" [class.error]="messageKind === 'error'" role="status">{{ message }}</p>
+
+  <section class="upload-card" *ngIf="showUpload">
+    <h2>上传新资料</h2>
+    <p class="warning" *ngIf="canSeeInternal"><mat-icon>lock</mat-icon>佣金、代理规则、NET 价、付款期限等中介资料只能选“仅内部”：只有老板账号能看到，永远不会给学生。</p>
+    <p class="warning" *ngIf="!canSeeInternal"><mat-icon>lock</mat-icon>佣金、代理规则、NET 价、付款期限等中介资料不要在这里上传，只有老板账号能放仅内部资料。</p>
+    <form (ngSubmit)="submitUpload()" class="upload-form">
+      <label *ngIf="!embedded">学校
+        <select name="schoolId" [(ngModel)]="upload.schoolId" required>
+          <option value="">请选择学校</option>
+          <option *ngFor="let school of schools" [value]="school.id">{{ school.name }}</option>
+        </select>
+      </label>
+      <label>校区（可选）
+        <input name="campus" [(ngModel)]="upload.campus" maxlength="100" placeholder="不填 = 全校通用" list="upload-campuses" />
+        <datalist id="upload-campuses"><option *ngFor="let campus of campusOptions(upload.schoolId)" [value]="campus"></option></datalist>
+      </label>
+      <label>分类
+        <select name="category" [(ngModel)]="upload.category"><option *ngFor="let category of categories" [value]="category">{{ category }}</option></select>
+      </label>
+      <label class="wide">标题<input name="title" [(ngModel)]="upload.title" maxlength="200" placeholder="例如：2026 年学校假期表" required /></label>
+      <label>适用年份或日期<input name="appliesTo" [(ngModel)]="upload.appliesTo" maxlength="100" placeholder="例如：2026年" required /></label>
+      <fieldset class="visibility">
+        <legend>可见范围</legend>
+        <label><input type="radio" name="visibility" value="Student" [(ngModel)]="upload.visibility" />学生可见</label>
+        <label *ngIf="canSeeInternal"><input type="radio" name="visibility" value="Internal" [(ngModel)]="upload.visibility" />仅内部（只有老板账号能看）</label>
+      </fieldset>
+      <label class="wide">说明（可选）<input name="note" [(ngModel)]="upload.note" maxlength="300" placeholder="例如：学校 11 月发来的新版" /></label>
+      <label class="file-picker wide">
+        <mat-icon>attach_file</mat-icon>
+        <span>{{ uploadFile ? uploadFile.name + ' · ' + fileSize(uploadFile.size) : '选择文件（PDF、图片、Word 或 Excel，最多 30MB）' }}</span>
+        <input type="file" [accept]="accept" (change)="onUploadFile($event)" />
+      </label>
+      <div class="form-actions wide">
+        <button type="button" (click)="toggleUpload()">取消</button>
+        <button type="submit" class="primary" [disabled]="busy"><mat-icon>send</mat-icon>上传并提交审核</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="filters" aria-label="筛选">
+    <select *ngIf="!embedded" [(ngModel)]="schoolFilter" aria-label="按学校筛选">
+      <option value="">全部学校</option>
+      <option *ngFor="let school of schools" [value]="school.id">{{ school.name }}</option>
+    </select>
+    <select [(ngModel)]="categoryFilter" aria-label="按分类筛选">
+      <option value="">全部分类</option>
+      <option *ngFor="let category of categories" [value]="category">{{ category }}</option>
+    </select>
+    <input type="search" [(ngModel)]="search" placeholder="搜索标题、学校、校区" aria-label="搜索资料" />
+    <div class="chips" role="tablist">
+      <button type="button" role="tab" [class.on]="statusFilter === 'all'" (click)="statusFilter = 'all'">全部</button>
+      <button type="button" role="tab" [class.on]="statusFilter === 'pending'" (click)="statusFilter = 'pending'">待审核 <b *ngIf="pendingCount">{{ pendingCount }}</b></button>
+      <button type="button" role="tab" [class.on]="statusFilter === 'returned'" (click)="statusFilter = 'returned'">已退回 <b *ngIf="returnedCount">{{ returnedCount }}</b></button>
+      <button type="button" role="tab" *ngIf="canSeeInternal" [class.on]="statusFilter === 'internal'" (click)="statusFilter = 'internal'">仅内部</button>
+    </div>
+  </section>
+
+  <p class="hint" *ngIf="loading">正在读取…</p>
+  <p class="hint" *ngIf="!loading && !visibleDocuments.length">{{ documents.length ? '没有符合条件的资料。' : '资料库还是空的，点“上传资料”添加第一份。' }}</p>
+
+  <ol class="documents" *ngIf="!loading && visibleDocuments.length">
+    <li *ngFor="let doc of visibleDocuments" class="doc" [class.internal]="doc.visibility === 'Internal'">
+      <div class="doc-head">
+        <div class="doc-title">
+          <span class="category">{{ doc.category }}</span>
+          <strong>{{ doc.title }}</strong>
+          <small>{{ doc.schoolName }}{{ doc.campus ? ' · ' + doc.campus : ' · 全校' }} · 适用 {{ doc.appliesTo }}</small>
+        </div>
+        <div class="badges">
+          <span class="badge" [class.internal]="doc.visibility === 'Internal'">{{ doc.visibility === 'Student' ? '学生可见' : '仅内部' }}</span>
+          <span class="badge" [class.ok]="!!doc.current" [class.wait]="!doc.current && !!doc.pending" [class.bad]="!doc.current && !!doc.returned">{{ statusText(doc) }}</span>
+          <span class="badge wait" *ngIf="doc.current && doc.pending">新版本待审核</span>
+          <span class="badge plain" *ngIf="doc.studentCount">{{ doc.studentCount }} 个订单的学生能看到</span>
+        </div>
+      </div>
+
+      <!-- edit -->
+      <form class="edit-form" *ngIf="editing?.documentId === doc.id && editing as draft" (ngSubmit)="saveEdit(doc)">
+        <label>标题<input name="title" [(ngModel)]="draft.title" maxlength="200" /></label>
+        <label>分类<select name="category" [(ngModel)]="draft.category"><option *ngFor="let category of categories" [value]="category">{{ category }}</option></select></label>
+        <label>适用年份或日期<input name="appliesTo" [(ngModel)]="draft.appliesTo" maxlength="100" /></label>
+        <label>校区<input name="campus" [(ngModel)]="draft.campus" maxlength="100" placeholder="不填 = 全校通用" /></label>
+        <label>可见范围
+          <select name="visibility" [(ngModel)]="draft.visibility">
+            <option value="Student" [disabled]="!canReview && doc.visibility === 'Internal'">学生可见</option>
+            <option value="Internal" *ngIf="canSeeInternal">仅内部</option>
+          </select>
+        </label>
+        <div class="form-actions">
+          <button type="button" (click)="editing = null">取消</button>
+          <button type="submit" class="primary" [disabled]="busy">保存</button>
+        </div>
+      </form>
+
+      <!-- current approved version -->
+      <div class="version" *ngIf="doc.current as v">
+        <div class="version-info">
+          <mat-icon>description</mat-icon>
+          <div>
+            <span>{{ v.originalFileName }} · {{ fileSize(v.sizeBytes) }}</span>
+            <small>第 {{ v.versionNumber }} 版 · {{ v.uploadedByName }} 上传 {{ v.uploadedAt | date: 'yyyy-MM-dd' }} · {{ v.reviewedByName }} 审核 {{ v.reviewedAt | date: 'yyyy-MM-dd' }}</small>
+          </div>
+        </div>
+        <div class="actions">
+          <a [href]="v.viewUrl" target="_blank" rel="noopener"><mat-icon>open_in_new</mat-icon>打开</a>
+          <a [href]="v.downloadUrl"><mat-icon>download</mat-icon>下载</a>
+          <button type="button" (click)="toggleCompare(doc, v)" [class.on]="isCompared(v)"><mat-icon>compare</mat-icon>{{ isCompared(v) ? '取消对比' : '对比' }}</button>
+          <button type="button" *ngIf="doc.visibility === 'Student'" (click)="copyLink(doc)" [disabled]="busy"><mat-icon>link</mat-icon>复制学生链接</button>
+        </div>
+      </div>
+
+      <!-- version waiting for review -->
+      <div class="version pending" *ngIf="doc.pending as v">
+        <div class="version-info">
+          <mat-icon>hourglass_top</mat-icon>
+          <div>
+            <span>待审核：{{ v.originalFileName }} · {{ fileSize(v.sizeBytes) }}</span>
+            <small>第 {{ v.versionNumber }} 版 · {{ v.uploadedByName }} 上传 {{ v.uploadedAt | date: 'yyyy-MM-dd HH:mm' }}{{ v.note ? ' · ' + v.note : '' }}</small>
+            <small *ngIf="!v.canReview && canReview">自己上传的文件需要另一位主顾问或管理审核。</small>
+            <small *ngIf="!canReview">等待主顾问或管理审核，审核通过前不会给学生。</small>
+          </div>
+        </div>
+        <div class="actions">
+          <a [href]="v.viewUrl" target="_blank" rel="noopener"><mat-icon>open_in_new</mat-icon>打开</a>
+          <button type="button" (click)="toggleCompare(doc, v)" [class.on]="isCompared(v)"><mat-icon>compare</mat-icon>{{ isCompared(v) ? '取消对比' : '对比' }}</button>
+          <button type="button" class="primary" *ngIf="v.canReview" (click)="approve(doc, v)" [disabled]="busy"><mat-icon>check</mat-icon>审核通过</button>
+          <button type="button" class="danger" *ngIf="v.canReview" (click)="returnVersion(doc, v)" [disabled]="busy"><mat-icon>undo</mat-icon>退回</button>
+          <button type="button" *ngIf="v.canWithdraw" (click)="withdraw(doc, v)" [disabled]="busy">撤回</button>
+        </div>
+      </div>
+
+      <!-- returned version -->
+      <div class="version returned" *ngIf="doc.returned as v">
+        <div class="version-info">
+          <mat-icon>error</mat-icon>
+          <div>
+            <span>已退回：{{ v.originalFileName }}</span>
+            <small>第 {{ v.versionNumber }} 版 · {{ v.reviewedByName }} 退回 {{ v.reviewedAt | date: 'yyyy-MM-dd' }} · 原因：{{ v.returnReason }}</small>
+          </div>
+        </div>
+        <div class="actions">
+          <a [href]="v.viewUrl" target="_blank" rel="noopener"><mat-icon>open_in_new</mat-icon>打开</a>
+          <button type="button" *ngIf="v.canWithdraw" (click)="withdraw(doc, v)" [disabled]="busy">撤回</button>
+        </div>
+      </div>
+
+      <div class="doc-tools">
+        <label class="new-version" *ngIf="!doc.pending">
+          <input class="version-note" [(ngModel)]="versionNotes[doc.id]" maxlength="300" placeholder="新版本说明（可选）" aria-label="新版本说明" />
+          <span class="file-button"><mat-icon>upload</mat-icon>上传新版本<input type="file" [accept]="accept" (change)="uploadVersion(doc, $event)" [disabled]="busy" /></span>
+        </label>
+        <button type="button" (click)="toggleHistory(doc)"><mat-icon>history</mat-icon>历史版本（{{ doc.versionCount }}）</button>
+        <button type="button" (click)="startEdit(doc)"><mat-icon>edit</mat-icon>编辑</button>
+        <button type="button" class="danger" *ngIf="canDelete" (click)="archive(doc)" [disabled]="busy"><mat-icon>delete</mat-icon>删除</button>
+      </div>
+
+      <p class="hint" *ngIf="historyOpen[doc.id] === 'loading'">正在读取历史版本…</p>
+      <ol class="history" *ngIf="historyOf(doc) as versions">
+        <li *ngFor="let v of versions">
+          <span class="vno">第 {{ v.versionNumber }} 版</span>
+          <span class="state" [attr.data-status]="v.reviewStatus">{{ v.reviewStatus === 'Approved' ? '已通过' : v.reviewStatus === 'PendingReview' ? '待审核' : '已退回' }}</span>
+          <span class="who">{{ v.originalFileName }} · {{ v.uploadedByName }} 上传 {{ v.uploadedAt | date: 'yyyy-MM-dd' }}<ng-container *ngIf="v.reviewedByName"> · {{ v.reviewedByName }} 审核 {{ v.reviewedAt | date: 'yyyy-MM-dd' }}</ng-container><ng-container *ngIf="v.note"> · {{ v.note }}</ng-container><ng-container *ngIf="v.returnReason"> · 退回原因：{{ v.returnReason }}</ng-container></span>
+          <span class="history-actions">
+            <a [href]="v.viewUrl" target="_blank" rel="noopener">打开</a>
+            <button type="button" (click)="toggleCompare(doc, v)">{{ isCompared(v) ? '取消对比' : '对比' }}</button>
+          </span>
+        </li>
+      </ol>
+    </li>
+  </ol>
+
+  <div class="compare-bar" *ngIf="compare.length && !comparing" role="region" aria-label="对比">
+    <span>已选 {{ compare.length }}/2：<ng-container *ngFor="let item of compare; let last = last">{{ item.label }}<ng-container *ngIf="!last">；</ng-container></ng-container></span>
+    <div>
+      <button type="button" (click)="clearCompare()">清除</button>
+      <button type="button" class="primary" [disabled]="compare.length < 2" (click)="startCompare()"><mat-icon>compare</mat-icon>{{ compare.length < 2 ? '再选一份' : '并排对比' }}</button>
+    </div>
+  </div>
+
+  <div class="compare-view" *ngIf="comparing" role="dialog" aria-modal="true" aria-label="并排对比两份资料">
+    <header>
+      <strong>并排对比</strong>
+      <button type="button" (click)="closeCompare()" aria-label="关闭对比"><mat-icon>close</mat-icon>关闭</button>
+    </header>
+    <div class="panes">
+      <section class="pane" *ngFor="let item of compare">
+        <div class="pane-head">
+          <span>{{ item.label }}</span>
+          <span class="pane-actions">
+            <a [href]="item.viewUrl" target="_blank" rel="noopener"><mat-icon>open_in_new</mat-icon>新窗口</a>
+            <a [href]="item.downloadUrl"><mat-icon>download</mat-icon>下载</a>
+          </span>
+        </div>
+        <img *ngIf="item.frameUrl && isImage(item.fileName)" [src]="item.viewUrl" [alt]="item.label" />
+        <iframe *ngIf="item.frameUrl && !isImage(item.fileName)" [src]="item.frameUrl" [title]="item.label"></iframe>
+        <p class="no-preview" *ngIf="!item.frameUrl">{{ item.fileName }} 是 Word 或 Excel 文件，浏览器不能直接显示，请点“下载”打开。</p>
+      </section>
+    </div>
+  </div>
+</div>

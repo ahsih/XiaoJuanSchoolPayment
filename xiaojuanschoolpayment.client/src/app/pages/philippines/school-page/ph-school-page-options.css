@@ -298,9 +298,25 @@
 }
 
 @media (max-width: 760px) {
-  /* Phones: a vertical video gets the photos' 4:3 frame instead of 16:9, so it is not tiny. */
-  :host .hero-album-stage.is-video.has-tall-backdrop {
-    aspect-ratio: 4 / 3;
+  /* Phones (user decision 2026-12-02, CIA unlocked for this change): a vertical video gets a vertical frame and is
+     shown whole, so its burned-in Chinese subtitles are large enough to read. A 4:3 frame showed it about 146px
+     wide; CIA's 16:9 crop cut the subtitles off. The frame never exceeds 78% of the screen height. */
+  :host .hero-album > .hero-album-stage.is-video.is-tall {
+    aspect-ratio: 9 / 16;
+    max-height: 78vh;
+    max-height: 78svh;
+  }
+
+  :host .hero-album-stage.is-video.is-tall > video,
+  :host .room-profile-photo.is-tall > .room-album-video {
+    object-fit: contain;
+  }
+
+  :host .room-profile-photo.is-tall > .room-album-video {
+    height: auto;
+    aspect-ratio: 9 / 16;
+    max-height: 78vh;
+    max-height: 78svh;
   }
 }
 
@@ -324,6 +340,32 @@
   :host .camp-grid { grid-template-columns: 1fr; gap: 10px; }
   :host .camp-body { padding: 12px 12px 14px; }
 }
+
+/* Optional certificate naming 思达启航 the school's official representative (copy.authorization), under the advisor review. */
+:host .school-authorization { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 18px; align-items: center; margin: 18px 0 0; padding: 14px 18px 14px 14px; border: 1px solid #e7d7a8; border-radius: 12px; background: linear-gradient(135deg, #fffaf0 0%, #ffffff 70%); }
+:host .compact-overview .school-authorization { margin: 0; }
+:host .school-authorization-image { min-width: 0; overflow: hidden; border: 1px solid #eadfbf; border-radius: 8px; background: #ffffff; box-shadow: 0 6px 16px rgba(120, 90, 20, 0.1); }
+:host .school-authorization-text { display: grid; gap: 6px; min-width: 0; }
+:host .school-authorization-text strong { display: flex; gap: 6px; align-items: center; color: #043f2d; font-size: 17px; font-weight: 950; line-height: 1.4; }
+:host .school-authorization-text strong mat-icon { flex: none; width: 22px; height: 22px; color: #b7791f; font-size: 22px; }
+:host .school-authorization-text p { margin: 0; color: #334155; font-size: 14px; line-height: 1.65; }
+:host .school-authorization-text small { display: flex; gap: 4px; align-items: center; color: #8a6d1f; font-size: 12.5px; font-weight: 800; }
+:host .school-authorization-text small mat-icon { width: 16px; height: 16px; font-size: 16px; }
+@media (max-width: 640px) {
+  :host .school-authorization { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px; }
+}
+
+/* 转发: send one video on its own (user decision 2026-11-30). Top-left by default, because the 全屏 button sits
+   top-right on short clips; in the hero beside 全屏 (the album counter is top-right); top-right on course video
+   cards and room videos, whose labels are top-left. */
+:host .video-share-button { position: absolute; top: 8px; left: 8px; z-index: 3; display: inline-flex; gap: 3px; align-items: center; padding: 3px 9px 3px 6px; border: 0; border-radius: 999px; background: rgba(8, 22, 41, 0.72); color: #ffffff; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; touch-action: manipulation; }
+:host .video-share-button mat-icon { width: 16px; height: 16px; font-size: 16px; }
+:host .video-share-button:hover { background: rgba(242, 85, 24, 0.92); }
+:host .video-share-button--hero { top: 10px; left: 76px; }
+/* Room videos carry the 房型视频 label top-left, so 转发 sits left of 全屏 at the top right. */
+:host .video-share-button--room { left: auto; right: 74px; }
+:host .video-media .video-share-button { top: 12px; left: auto; right: 12px; }
+:host .video-share-notice { position: fixed; left: 50%; bottom: 84px; z-index: 80; max-width: min(92vw, 420px); margin: 0; padding: 10px 16px; border-radius: 12px; background: rgba(15, 35, 30, 0.92); color: #ffffff; font-size: 13.5px; font-weight: 700; line-height: 1.5; text-align: center; word-break: break-all; transform: translateX(-50%); user-select: text; }
 
 /* School-only (profile.pricesPending, WALES New Clark): a pending label instead of a course price, and the notice that replaces the quote. */
 :host .course-line-price--pending { color: #8a5a00; font-size: 13px; font-weight: 800; white-space: nowrap; }

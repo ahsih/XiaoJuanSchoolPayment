@@ -28,13 +28,19 @@ namespace XiaoJuanSchoolPayment.Server.Services
     void FeesDueSoon(StudentApplicationDTO application, IList<FeeReminder> fees, SchoolUser student);
     void DepartureSoon(StudentApplicationDTO application, DepartureReminder departure, SchoolUser student);
     void StaffFollowUps(IList<StaffFollowUp> items);
+    /// <summary>School library files became visible to the student, or one of them got a new version (school-library.md).</summary>
+    void SchoolFilesShared(StudentApplicationDTO application, string headline, IList<string> fileLines, SchoolUser student);
   }
 
   /// <summary>A fee item and the part of it that confirmed payments do not cover yet.</summary>
   public sealed record UnpaidFeeItem(StudentFeeItemDTO Item, decimal Remaining);
 
   /// <summary>An unpaid fee whose due date is <paramref name="DaysLeft"/> days away (0 = due today).</summary>
-  public sealed record FeeReminder(StudentFeeItemDTO Item, decimal Remaining, int DaysLeft);
+  /// <remarks>
+  /// <paramref name="BalanceDeadline"/>: a balance reminder of the reminder week (BalanceDeadline.cs); its DueDate is that week's Friday,
+  /// and on the Friday itself the message warns that the school cancels the place and keeps the prepaid deposit.
+  /// </remarks>
+  public sealed record FeeReminder(StudentFeeItemDTO Item, decimal Remaining, int DaysLeft, bool BalanceDeadline = false);
 
   /// <summary>A course that starts in <paramref name="DaysLeft"/> days while documents or fees are outstanding.</summary>
   public sealed record DepartureReminder(DateTime StartDate, int DaysLeft, IList<string> MissingDocuments, IList<StudentFeeSummaryDTO> Unpaid);
@@ -123,6 +129,20 @@ namespace XiaoJuanSchoolPayment.Server.Services
         amount: WeChatValue.OfMoney(payment.Amount, payment.CurrencyCode), item: payment.PaymentType);
     }
 
+    public void SchoolFilesShared(StudentApplicationDTO application, string headline, IList<string> fileLines, SchoolUser student)
+    {
+      if (fileLines.Count == 0) return;
+      var body = new StringBuilder();
+      body.Append(Greeting(application.StudentName));
+      body.Append($"{application.SchoolName}的学校资料{headline}：\r\n");
+      foreach (var line in fileLines) body.Append($"· {line}\r\n");
+      body.Append("\r\n资料在学员中心的“学校资料”里，学校更新后会自动换成最新版本。\r\n");
+      AppendPortalLinks(body);
+      SendEmail(student, $"学校资料{headline}：{application.SchoolName}", body);
+      SendWeChat(student, WeChatTemplateKinds.Progress, application, "学校资料" + headline, headline.Contains("更新") ? "有更新" : "已开放",
+        fileLines.Count == 1 ? fileLines[0] : $"{fileLines[0]}等{fileLines.Count}份");
+    }
+
     public void SubmissionReturned(StudentApplicationDTO application, StudentSubmissionDTO submission, SchoolUser? student)
     {
       if (student == null) return;
@@ -151,6 +171,10 @@ namespace XiaoJuanSchoolPayment.Server.Services
       {
         body.Append($"· {FeeLine(fee)}\r\n");
         if (!string.IsNullOrWhiteSpace(fee.Item.Note)) body.Append($"  {fee.Item.Note}\r\n");
+      }
+      if (ordered.Any(fee => fee.BalanceDeadline && fee.DaysLeft == 0))
+      {
+        body.Append("\r\n今天是尾款截止日。如果今天仍未付清，学校会取消学位，并且不退预付定金。\r\n");
       }
       body.Append("\r\n如果已经付款，请把付款截图发给你的顾问，或在学员中心「上传资料」里上传；顾问确认后，学员中心会显示已付。\r\n");
       AppendPortalLinks(body);
@@ -211,7 +235,7 @@ namespace XiaoJuanSchoolPayment.Server.Services
           : $"→ {item.NotRemindedReason}，系统没有提醒，请顾问直接联系学员。\r\n");
         body.Append($"{Origin()}/admin/student-applications?applicationId={item.ApplicationId}\r\n");
       }
-      body.Append("\r\n付款截止前 7 天和前 1 天、开课前 14 天和前 3 天各提醒一次；学员付清或交齐资料后不再提醒。\r\n");
+      body.Append("\r\n尾款在截止那一周的周一到周五每天提醒（CIA 和菲律宾以外的学校开课前 4 周，其他菲律宾学校开课前 3 周，周五截止）；开课前 14 天和前 3 天提醒资料和费用；学员付清或交齐资料后不再提醒。\r\n");
       var subject = manual > 0 ? $"学员跟进提醒：{items.Count} 位（{manual} 位需要顾问联系）" : $"学员跟进提醒：{items.Count} 位";
       _queue.Enqueue(new StudentEmail(inbox, subject, body.ToString()));
     }

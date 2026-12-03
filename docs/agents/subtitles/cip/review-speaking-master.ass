@@ -1,0 +1,19 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,65,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:10.00,Default,,0,0,0,,大家好，我叫 Sun，今年 20 岁，来自越南
+Dialogue: 0,0:00:10.00,0:00:20.00,Default,,0,0,82,,我在 CIP 读了一个月，课程是口语大师班
+Dialogue: 0,0:00:20.00,0:00:29.90,Default,,0,0,82,,我喜欢这里友好的氛围、专业的\N老师，还有每天练英语的机会
+Dialogue: 0,0:00:30.00,0:00:42.40,Default,,0,0,82,,课堂很有意思，老师一直支持我，\N我的口语和发音进步了很多
+Dialogue: 0,0:00:42.40,0:00:53.90,Default,,0,0,82,,放心来吧，这里很适合学英语、\N交朋友，享受精彩的经历
+Dialogue: 0,0:00:53.90,0:00:56.90,Default,,0,0,102,,来 CIP 吧！

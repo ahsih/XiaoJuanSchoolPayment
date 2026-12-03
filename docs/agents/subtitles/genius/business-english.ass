@@ -1,0 +1,19 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,31,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:03.50,Default,,0,0,0,,你准备好让职业发展更进一步了吗？
+Dialogue: 0,0:00:03.50,0:00:10.00,Default,,0,0,62,,无论是准备面试、写商务邮件，还是做演讲
+Dialogue: 0,0:00:10.00,0:00:13.50,Default,,0,0,0,,掌握商务英语都会带来很大帮助
+Dialogue: 0,0:00:13.50,0:00:16.10,Default,,0,0,0,,在新的 Genius English Academy
+Dialogue: 0,0:00:16.10,0:00:20.00,Default,,0,0,0,,商务英语课程提供贴近实际工作的内容
+Dialogue: 0,0:00:20.00,0:00:29.90,Default,,0,0,0,,以及行业词汇和沟通技巧，\N帮助你在商务场景中更自信、更流利

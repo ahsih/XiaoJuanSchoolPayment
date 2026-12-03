@@ -1,0 +1,18 @@
+.card h2 { flex-wrap: wrap; }
+.head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-left: auto; font-size: 13px; font-weight: 600; }
+.head-actions label { display: inline-flex; align-items: center; gap: 6px; color: #4b5b66; }
+.form { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-items: end; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px dashed #d8e0e4; }
+.form label { display: grid; gap: 4px; color: #4b5b66; font-size: 13px; font-weight: 700; }
+.form label.check { display: flex; align-items: center; gap: 6px; min-height: 40px; }
+.form label.wide { grid-column: span 2; }
+.form input, .form select { width: 100%; }
+.form label.check input { width: auto; }
+.scroll { overflow-x: auto; }
+.scroll table { min-width: 680px; }
+tr.closed td { color: #8a9692; }
+td small { display: block; }
+td.actions { white-space: nowrap; }
+button.small { padding: 5px 10px; font-size: 13px; }
+.tag { display: inline-block; padding: 3px 9px; border-radius: 99px; background: #fff4e5; color: #9a4a12; font-size: 12px; font-weight: 750; white-space: nowrap; }
+.tag.on { background: #edf7f3; color: #006b4f; }
+@media (max-width: 640px) { .form label.wide { grid-column: auto; } }

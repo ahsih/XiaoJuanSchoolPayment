@@ -1,5 +1,7 @@
 import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { chinaToday, ExchangeRateService } from '../../../../services/exchange-rate.service';
@@ -20,6 +22,7 @@ import { BeciPageStudent, type BeciQuotePricing } from './beci-page-quote';
 import { beciOffers } from './beci-shared-content';
 import { BeciSpartaSchoolComponent } from './beci-sparta-school.component';
 import type { BeciSchoolPageComponent } from './beci-school-page';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // BECI's three campus pages on the shared Philippine template, from the school's 2027 info update (2026-11-25).
 // The amounts below were worked out by hand from that document (docs/beci-2027-update-2026-11-26.md).
@@ -183,8 +186,12 @@ describe('BECI 2027 quote rules', () => {
 describe('BECI campus pages on the shared template', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },

@@ -1,0 +1,60 @@
+<div class="fin-page">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">财务</span>
+      <h1>财务总览</h1>
+      <p>经营利润按归属月算：线下订单算在入学月，线上订单算在全款收齐月。现金流按实际收付日算。两套口径分开看，余额抵扣不算现金。</p>
+    </div>
+    <div class="toolbar">
+      <label>月份<input type="month" [(ngModel)]="month" (change)="load()" /></label>
+      <button type="button" class="secondary" [disabled]="!data" (click)="export()"><mat-icon>download</mat-icon>导出 Excel</button>
+    </div>
+  </header>
+
+  <p class="state" *ngIf="loading">正在计算…</p>
+  <p class="state error" *ngIf="error" role="alert">{{ error }}</p>
+
+  <ng-container *ngIf="!loading && data">
+    <div class="tiles">
+      <div class="tile"><span>经营利润</span><strong [class.negative]="data.operatingProfit < 0">{{ money(data.operatingProfit) }}</strong>
+        <small>订单 {{ money(data.orderProfit) }} − 底薪 {{ money(data.baseSalaries) }} − 支出 {{ money(data.expenses) }}</small></div>
+      <div class="tile"><span>现金净流入</span><strong [class.negative]="data.cashIn - data.cashOut < 0">{{ money(data.cashIn - data.cashOut) }}</strong>
+        <small>流入 {{ money(data.cashIn) }}，流出 {{ money(data.cashOut) }}</small></div>
+    </div>
+
+    <section class="card">
+      <h2><mat-icon>receipt_long</mat-icon>{{ data.month }} 归属的订单 <small>{{ data.orders.length }} 张</small></h2>
+      <p class="empty" *ngIf="!data.orders.length">这个月没有入学或全款收齐的订单。</p>
+      <div class="scroll" *ngIf="data.orders.length">
+        <table>
+          <thead><tr><th>订单</th><th class="num">学生实收</th><th class="num">学校/合作方</th><th class="num">提成</th><th class="num">推荐费</th><th class="num">利润</th><th>状态</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let order of data.orders">
+              <td>
+                <a *ngIf="!order.online" routerLink="/admin/student-applications" [queryParams]="{ applicationId: order.orderId }">{{ order.orderNumber || '未编号' }}</a>
+                <a *ngIf="order.online" routerLink="/admin/online-orders" [queryParams]="{ orderId: order.orderId }">{{ order.orderNumber }}</a>
+                <small>{{ order.studentName }}{{ order.note ? ' · ' + order.note : '' }}</small>
+              </td>
+              <td class="num">{{ money(order.received) }}</td>
+              <td class="num">{{ money(order.cost) }}</td>
+              <td class="num">{{ money(order.commission) }}</td>
+              <td class="num">{{ money(order.referral) }}</td>
+              <td class="num" [class.negative]="order.profit < 0"><strong>{{ money(order.profit) }}</strong></td>
+              <td><span class="tag" [class.on]="order.realized">{{ order.realized ? '已实现' : '未实现' }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="hint">已实现：学校款已付清、实际人民币扣款都已登记。未实现的利润用暂估的学校成本算。</p>
+    </section>
+
+    <section class="card">
+      <h2><mat-icon>swap_vert</mat-icon>{{ data.month }} 现金流</h2>
+      <p class="empty" *ngIf="!data.cashByType.length">这个月没有流水。</p>
+      <ul class="cash">
+        <li *ngFor="let row of data.cashByType"><span>{{ row.label }}</span><b [class.negative]="row.amount < 0">{{ money(row.amount) }}</b></li>
+      </ul>
+      <a class="more" routerLink="/admin/ledger">查看收付款流水</a>
+    </section>
+  </ng-container>
+</div>

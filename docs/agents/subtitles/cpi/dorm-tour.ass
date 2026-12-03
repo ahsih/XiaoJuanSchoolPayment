@@ -1,0 +1,32 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,60,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:30.00,0:00:39.90,Default,,0,0,0,,CPI有宽敞的房间
+Dialogue: 0,0:00:39.90,0:00:41.90,Default,,0,0,0,,舒适的学生宿舍
+Dialogue: 0,0:00:41.90,0:00:43.40,Default,,0,0,0,,餐厅
+Dialogue: 0,0:00:43.40,0:00:44.50,Default,,0,0,0,,健身房
+Dialogue: 0,0:00:44.50,0:00:45.60,Default,,0,0,0,,咖啡厅
+Dialogue: 0,0:00:45.60,0:00:49.00,Default,,0,0,0,,以及奥运标准的游泳池
+Dialogue: 0,0:00:49.90,0:00:59.90,Default,,0,0,0,,我觉得CPI的设施很好
+Dialogue: 0,0:00:59.90,0:01:06.90,Default,,0,0,0,,有游泳池和健身房，我随时可以锻炼
+Dialogue: 0,0:01:06.90,0:01:19.90,Default,,0,0,0,,刚到这里时，CPI的设施\N让我很惊讶，像酒店一样
+Dialogue: 0,0:01:19.90,0:01:21.90,Default,,0,0,0,,尤其是游泳池，又大又漂亮
+Dialogue: 0,0:01:21.90,0:01:34.90,Default,,0,0,0,,学校设有一对一教室、小班教室
+Dialogue: 0,0:01:34.90,0:01:39.80,Default,,0,0,35,,会议室和多功能室
+Dialogue: 0,0:01:39.80,0:01:40.80,Default,,0,0,35,,还有托福iBT的电脑考场
+Dialogue: 0,0:02:01.80,0:02:09.80,Default,,0,0,0,,A宿舍的房间是棕色调，B宿舍的房间是白色
+Dialogue: 0,0:02:09.80,0:02:19.80,Default,,0,0,0,,B宿舍的房间也比A宿舍更大
+Dialogue: 0,0:02:29.80,0:02:35.80,Default,,0,0,0,,这里宽敞舒适，客厅和卧室都更宽敞
+Dialogue: 0,0:02:35.80,0:02:39.70,Default,,0,0,0,,仅供女学生入住
+Dialogue: 0,0:02:39.80,0:02:59.70,Default,,0,0,0,,房间配有夜灯、台灯、\N衣柜、梳妆台、空调和卫生间
+Dialogue: 0,0:02:59.70,0:03:09.70,Default,,0,0,0,,想在舒适宽敞的环境里学习，欢迎来CPI

@@ -1,5 +1,7 @@
 import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { chinaToday, ExchangeRateService } from '../../../../services/exchange-rate.service';
@@ -10,6 +12,7 @@ import { CIP_VIDEOS } from './cip-page-content';
 import { cipDefaultStart } from './cip-page-quote';
 import { CIP_PAGE_PROFILE } from './cip-page-profile';
 import { CipSchoolPageComponent } from './cip-school-page.component';
+import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // CIP on the shared Philippine school template: the 2027 dollar price list, the 2026–2027 off-season poster and the
 // June 2026 local-fee sheet from CIP's 2026-11 school pack.
@@ -18,8 +21,12 @@ describe('CIP page on the shared template', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
       { provide: SchoolService, useValue: { getSchools: () => of([]) } },
       { provide: SchoolContentService, useValue: { getPublished: () => of(null) } },
+
+      { provide: SchoolQuoteAccessService, useValue: { pageAccess: () => of({ employeeOnly: false, visible: true }) } },
       { provide: ExchangeRateService, useValue: { getLatestCnyRates: () => of({ date: chinaToday(), usdToCny: 7, phpPerCny: 8.2 }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
@@ -60,6 +67,18 @@ describe('CIP page on the shared template', () => {
     // Price list 16 weeks 7,150 (long-stay 50 off) − 4 × 50 off-season − 5% of 6,950 (347.5) + 100 registration
     expect(page.quote.quoteUsd).toBe(6702.5);
     expect(payment('长期报名优惠')?.amount).toBe('− 50 美元');
+  });
+
+  it('prices Power ESL from the November 2026 list (940 per 4 weeks)', () => {
+    page.selectedCourseId = 'power-esl';
+    page.selectedRoomId = 'double';
+    // Price list: Power ESL + Double, 4 weeks 1,720.
+    expect(student().tuition + student().accommodation).toBe(1720);
+    page.selectedRoomId = 'single-a';
+    page.selectedWeeks = 12;
+    // Price list 12 weeks 6,060 − 3 × 50 off-season − 5% of 5,910 (295.5) + 100 registration
+    expect(student().tuition + student().accommodation).toBe(6060);
+    expect(page.quote.quoteUsd).toBe(5714.5);
   });
 
   it('counts no June–August study week toward the off-season offer and has no peak surcharge', () => {

@@ -1,0 +1,25 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Hiragino Sans GB,23,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,2,0.6,2,10,10,37,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:10.00,Default,,0,0,0,,大家好，我叫 Teddy，来自越南，正在学雅思
+Dialogue: 0,0:00:10.00,0:00:18.00,Default,,0,0,99,,我选 IMS 是想提高英语，拿到更高的雅思分数
+Dialogue: 0,0:00:18.00,0:00:29.10,Default,,0,0,99,,刚来 IMS 时，大家都很亲切友好，\N让我很自在，在 IMS 的生活很棒
+Dialogue: 0,0:00:29.10,0:00:35.19,Default,,0,0,40,,老师和课都很有趣、好懂，
+Dialogue: 0,0:00:35.19,0:00:43.30,Default,,0,0,38,,我喜欢上雅思课，每天和同学练口语
+Dialogue: 0,0:00:43.30,0:00:48.68,Default,,0,0,40,,这里的人像一家人，一起学习、
+Dialogue: 0,0:00:48.68,0:00:52.90,Default,,0,0,95,,互相帮助、分享美好时光
+Dialogue: 0,0:00:52.90,0:01:00.90,Default,,0,0,0,,我感觉英语越来越好，说英语也更自信了
+Dialogue: 0,0:01:00.90,0:01:08.68,Default,,0,0,39,,IMS 帮我成长，以后我想考高分
+Dialogue: 0,0:01:08.68,0:01:15.90,Default,,0,0,104,,去留学，IMS 让我离梦想更近
+Dialogue: 0,0:01:15.90,0:01:22.73,Default,,0,0,38,,想学 ESL、雅思、托业，就来 IMS
+Dialogue: 0,0:01:22.73,0:01:29.60,Default,,0,0,86,,吧，你会喜欢这里的，谢谢，拜拜

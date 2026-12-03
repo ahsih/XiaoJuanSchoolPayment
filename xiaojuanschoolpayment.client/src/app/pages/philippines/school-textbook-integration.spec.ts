@@ -25,7 +25,7 @@ import { FellaSecondCampusSchoolComponent } from './fella-school/fella-second-ca
 import { BtesSchoolComponent } from './btes-school/btes-school.component';
 import { CboaSchoolPageComponent } from './cebu-blue-ocean-school/cboa-school-page.component';
 import { WalesSchoolPageComponent } from './wales-school/wales-school-page.component';
-import { EnglishMintSchoolComponent } from './english-mint-school/english-mint-school.component';
+import { MintSchoolPageComponent } from './english-mint-school/mint-school-page.component';
 import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
@@ -73,7 +73,7 @@ const schools = [
   { name: "BTES", create: () => new BtesSchoolComponent() },
   { name: "Blue Ocean", create: () => new CboaSchoolPageComponent() },
   { name: "WALES", create: () => new WalesSchoolPageComponent() },
-  { name: "MINT", create: () => new EnglishMintSchoolComponent() },
+  { name: "MINT", create: () => new MintSchoolPageComponent() },
 ];
 const planOf = (value: any): SchoolQuotePlan => value.quotePlan ?? value.calculator?.plan ?? value.plan ?? value.quoteCalculator?.plan ?? planOf(value.activeStudents?.[0] ?? value.students?.[0] ?? value.active?.[0]);
 const split = (plan: SchoolQuotePlan, kind: QuotePlanKind, weeks: number[]) => {

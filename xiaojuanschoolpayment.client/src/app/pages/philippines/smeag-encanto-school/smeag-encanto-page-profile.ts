@@ -213,6 +213,7 @@ export function encantoPageProfile(): PhSchoolProfile {
     faqs: () => ENCANTO_PAGE.faqs.map(item => ({ ...item })),
     shows2026Prices: () => false,
     defaultContent,
+    schoolCompareId: 'smeag-encanto',
     cloneContent: cloneEncantoContentConfig,
   };
 }

@@ -71,10 +71,26 @@ namespace XiaoJuanSchoolPayment.Server.Services
       {
         var employeeType = managerRoleId != null && roleLinks.Any(link => link.UserId == user.Id && link.RoleId == managerRoleId)
           ? "Manager"
-          : "Consultant";
+          : user.IsAssistantConsultant ? "Assistant" : "Consultant";
         result.Add(await BuildUserAsync(user, employeeType, cancellationToken));
       }
       return result;
+    }
+
+    /// <summary>
+    /// School page changes (user decision 2026-12-02): 助理顾问 only submit; 主顾问 (Staff who are not 助理顾问), 管理 and the
+    /// owner review and publish, as the school library already does. Read from the database on every call, so a changed
+    /// employee type or a deactivated account counts at once.
+    /// </summary>
+    public async Task<bool> CanReviewSchoolContentAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
+    {
+      if (principal.IsInRole("Admin") || principal.IsInRole("Manager")) return true;
+      if (!principal.IsInRole("Staff")) return false;
+      var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+      if (string.IsNullOrWhiteSpace(userId)) return false;
+      return await _context.Users.AsNoTracking().AnyAsync(
+        user => user.Id == userId && !user.IsAssistantConsultant && user.DeactivatedAt == null,
+        cancellationToken);
     }
 
     public async Task<StaffPermissionUserDTO?> GetMineAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
@@ -85,7 +101,7 @@ namespace XiaoJuanSchoolPayment.Server.Services
       if (user == null) return null;
       if (principal.IsInRole("Admin") || principal.IsInRole("Manager") || principal.IsInRole("Staff"))
       {
-        var employeeType = principal.IsInRole("Admin") || principal.IsInRole("Manager") ? "Manager" : "Consultant";
+        var employeeType = principal.IsInRole("Admin") || principal.IsInRole("Manager") ? "Manager" : user.IsAssistantConsultant ? "Assistant" : "Consultant";
         return await BuildUserAsync(user, employeeType, cancellationToken);
       }
       return null;
@@ -114,14 +130,17 @@ namespace XiaoJuanSchoolPayment.Server.Services
     public async Task<StaffPermissionUserDTO?> UpdateEmployeeTypeAsync(
       string userId,
       string employeeType,
+      ClaimsPrincipal actor,
       CancellationToken cancellationToken)
     {
       var user = await _userManager.FindByIdAsync(userId);
       if (user == null) return null;
+      var previousType = TypeName(user, await _userManager.GetRolesAsync(user));
 
       var isManager = string.Equals(employeeType, "Manager", StringComparison.OrdinalIgnoreCase);
+      var isAssistant = string.Equals(employeeType, "Assistant", StringComparison.OrdinalIgnoreCase);
       var isConsultant = string.Equals(employeeType, "Consultant", StringComparison.OrdinalIgnoreCase);
-      if (!isManager && !isConsultant) throw new ArgumentException("员工类型只能选择顾问或管理。");
+      if (!isManager && !isConsultant && !isAssistant) throw new ArgumentException("员工类型只能选择顾问、助理顾问或管理。");
 
       var currentRoles = await _userManager.GetRolesAsync(user);
       if (!currentRoles.Contains("Staff") && !currentRoles.Contains("Manager")) return null;
@@ -141,13 +160,74 @@ namespace XiaoJuanSchoolPayment.Server.Services
         if (!addResult.Succeeded) throw new InvalidOperationException(string.Join("; ", addResult.Errors.Select(error => error.Description)));
         rolesChanged = true;
       }
+      if (user.IsAssistantConsultant != isAssistant)
+      {
+        user.IsAssistantConsultant = isAssistant;
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded) throw new InvalidOperationException(string.Join("; ", updateResult.Errors.Select(error => error.Description)));
+      }
       if (rolesChanged)
       {
         // Role claims live in the JWT; rotating the stamp revokes tokens that still carry the old role.
         await _userManager.UpdateSecurityStampAsync(user);
       }
 
-      return await BuildUserAsync(user, isManager ? "Manager" : "Consultant", cancellationToken);
+      var newType = isManager ? "Manager" : isAssistant ? "Assistant" : "Consultant";
+      new ChangeLog(_context, actor).Field("Employee", user.Id, null, "员工类型", TypeLabel(previousType), TypeLabel(newType));
+      await _context.SaveChangesAsync(cancellationToken);
+      return await BuildUserAsync(user, newType, cancellationToken);
+    }
+
+    private static string TypeLabel(string type) => type switch { "Manager" => "管理", "Assistant" => "助理顾问", _ => "顾问" };
+
+    /// <summary>
+    /// Deactivates or restores a 管理, 顾问 or 助理顾问 account (Admin only; Admin accounts are never deactivated here). Deactivating
+    /// rotates the security stamp, so the employee's open sessions end on their next request.
+    /// </summary>
+    public async Task<StaffPermissionUserDTO?> SetActiveAsync(string userId, bool active, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+      var user = await _userManager.FindByIdAsync(userId);
+      if (user == null) return null;
+      var roles = await _userManager.GetRolesAsync(user);
+      if (roles.Contains("Admin")) throw new ArgumentException("Admin 账号不能在这里停用。");
+      if (!roles.Contains("Staff") && !roles.Contains("Manager")) return null;
+      if (active == (user.DeactivatedAt == null)) return await BuildUserAsync(user, TypeName(user, roles), cancellationToken);
+
+      user.DeactivatedAt = active ? null : DateTime.UtcNow;
+      user.DeactivatedBy = active ? null : actor.Identity?.Name;
+      new ChangeLog(_context, actor).Field("Employee", user.Id, null, "账号状态", active ? "已停用" : "正常", active ? "正常" : "已停用");
+      var result = await _userManager.UpdateAsync(user);
+      if (!result.Succeeded) throw new InvalidOperationException(string.Join("; ", result.Errors.Select(error => error.Description)));
+      if (!active) await _userManager.UpdateSecurityStampAsync(user);
+      return await BuildUserAsync(user, TypeName(user, roles), cancellationToken);
+    }
+
+    private static string TypeName(SchoolUser user, IList<string> roles) =>
+      roles.Contains("Manager") ? "Manager" : user.IsAssistantConsultant ? "Assistant" : "Consultant";
+
+    /// <summary>Every employee account (Admin, 管理, 顾问, 助理顾问) for the student-record pickers; any employee may read it.</summary>
+    public async Task<IList<EmployeeDirectoryEntryDTO>> GetDirectoryAsync(CancellationToken cancellationToken)
+    {
+      var roles = await _context.Roles.AsNoTracking()
+        .Where(role => role.Name == "Admin" || role.Name == "Manager" || role.Name == "Staff")
+        .Select(role => new { role.Id, role.Name })
+        .ToListAsync(cancellationToken);
+      var roleIds = roles.Select(role => role.Id).ToList();
+      var links = await _context.UserRoles.AsNoTracking().Where(link => roleIds.Contains(link.RoleId)).ToListAsync(cancellationToken);
+      var userIds = links.Select(link => link.UserId).Distinct().ToList();
+      var users = await _context.Users.AsNoTracking().Where(user => userIds.Contains(user.Id)).ToListAsync(cancellationToken);
+      string TypeOf(SchoolUser user)
+      {
+        var names = links.Where(link => link.UserId == user.Id).Select(link => roles.First(role => role.Id == link.RoleId).Name).ToList();
+        if (names.Contains("Admin")) return "Admin";
+        if (names.Contains("Manager")) return "Manager";
+        return user.IsAssistantConsultant ? "Assistant" : "Consultant";
+      }
+      return users
+        .Select(user => new EmployeeDirectoryEntryDTO { UserId = user.Id, Name = $"{user.FirstName} {user.LastName}".Trim(), EmployeeType = TypeOf(user), Active = user.DeactivatedAt == null })
+        .OrderBy(entry => entry.EmployeeType switch { "Admin" => 0, "Manager" => 1, "Consultant" => 2, _ => 3 })
+        .ThenBy(entry => entry.Name)
+        .ToList();
     }
 
     private async Task<StaffPermissionUserDTO> BuildUserAsync(
@@ -163,6 +243,9 @@ namespace XiaoJuanSchoolPayment.Server.Services
         Account = user.PhoneNumber ?? user.Email ?? user.UserName ?? string.Empty,
         EmployeeType = employeeType,
         CanPublish = string.Equals(employeeType, "Manager", StringComparison.Ordinal),
+        Active = user.DeactivatedAt == null,
+        DeactivatedAt = user.DeactivatedAt == null ? null : DateTime.SpecifyKind(user.DeactivatedAt.Value, DateTimeKind.Utc),
+        DeactivatedBy = user.DeactivatedBy,
         Schools = schools.Select(school => new StaffSchoolPermissionDTO
         {
           SchoolId = school.Id, SchoolName = school.Name,

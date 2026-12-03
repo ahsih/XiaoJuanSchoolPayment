@@ -1,0 +1,57 @@
+<div class="fin-page">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">财务</span>
+      <h1>规则表</h1>
+      <p>提成比例、助理金额、底薪、合作方成本和底价都在这里改。改规则时新增一条更晚生效的记录，以前的月份继续按当时的规则算。比例按百分数填，例如 51。</p>
+    </div>
+  </header>
+
+  <section class="card add-rule">
+    <h2><mat-icon>add</mat-icon>新增规则</h2>
+    <div class="rule-form">
+      <label>规则
+        <select [(ngModel)]="draft.kind"><option *ngFor="let kind of kinds" [value]="kind.kind">{{ kind.label }}</option></select>
+      </label>
+      <label *ngIf="info.scope === 'employee'">员工
+        <select [(ngModel)]="draft.employeeUserId"><option value="">请选择</option><option *ngFor="let employee of employees" [value]="employee.userId">{{ employee.name || '未填姓名' }}</option></select>
+      </label>
+      <label *ngIf="info.scope === 'key'">适用于
+        <select [(ngModel)]="draft.key"><option value="">请选择</option><option *ngFor="let key of info.keys" [value]="key">{{ key }}{{ info.kind === 'FloorPrice' ? ' 分钟' : '' }}</option></select>
+      </label>
+      <label *ngIf="info.unit === 'percent' || info.unit === 'yuan' || info.unit === 'factor'">{{ info.unit === 'percent' ? '比例（%）' : info.unit === 'yuan' ? '金额（元）' : '系数' }}
+        <input type="number" min="0" [(ngModel)]="draft.value" />
+      </label>
+      <label *ngIf="info.unit === 'switch'" class="check"><input type="checkbox" [(ngModel)]="draft.on" />是</label>
+      <label>{{ info.unit === 'date' ? '开始月份的第一天' : '生效日期' }}<input type="date" [(ngModel)]="draft.effectiveFrom" /></label>
+      <label class="note">备注<input [(ngModel)]="draft.note" maxlength="300" /></label>
+      <button type="button" class="primary" [disabled]="saving" (click)="add()">{{ saving ? '正在保存…' : '添加' }}</button>
+    </div>
+    <p class="hint">{{ info.hint }}</p>
+    <p class="save-error" *ngIf="saveError" role="alert">{{ saveError }}</p>
+  </section>
+
+  <p class="state" *ngIf="loading">正在读取…</p>
+  <p class="state error" *ngIf="error" role="alert">{{ error }}</p>
+
+  <ng-container *ngIf="!loading && !error">
+    <section class="card" *ngFor="let kind of kinds">
+      <h2>{{ kind.label }}</h2>
+      <p class="hint">{{ kind.hint }}</p>
+      <p class="empty" *ngIf="!rulesOf(kind.kind).length">还没有设置。</p>
+      <table *ngIf="rulesOf(kind.kind).length">
+        <thead><tr><th>{{ kind.scope === 'employee' ? '员工' : kind.scope === 'key' ? '适用于' : '' }}</th><th>数值</th><th>生效日期</th><th>备注</th><th>录入</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let rule of rulesOf(kind.kind)">
+            <td>{{ rule.employeeName || rule.key || '全公司' }}</td>
+            <td><strong>{{ display(rule, kind) }}</strong></td>
+            <td class="nowrap">{{ rule.effectiveFrom | date: 'yyyy-MM-dd' }} 起</td>
+            <td>{{ rule.note }}</td>
+            <td><small>{{ rule.createdByName }} · {{ rule.createdAt | date: 'MM-dd HH:mm' }}</small></td>
+            <td><button type="button" class="secondary small" (click)="remove(rule)">删除</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </ng-container>
+</div>
