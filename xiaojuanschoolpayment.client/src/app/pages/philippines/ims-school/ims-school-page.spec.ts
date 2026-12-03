@@ -152,6 +152,14 @@ describe('IMS Academy page on the shared template', () => {
     expect(payment('亲子淡季优惠')).toBeUndefined();
   });
 
+  it('gives a child 75 dollars a week in the family offer for a stay of one to three weeks too', () => {
+    child();
+    page.selectedWeeks = 2;
+    // 100 + 60% of (1,300 + 650) − 5% of 1,170 − 2 × 75
+    expect(page.quote.quoteUsd).toBe(1061.5);
+    expect(payment('亲子淡季优惠')?.amount).toContain('150');
+  });
+
   it('gives a parent on Parents ESL no off-season offer, but lets them join 2+2', () => {
     page.quotePlan.courses[0].optionId = 'parents-esl';
     // 100 + 800 + 650 − 5% of 1,450

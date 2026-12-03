@@ -220,7 +220,7 @@ export class ImsPageStudent implements PhPageStudent {
   private get companionNote(): string {
     return this.companion === 'without-parent'
       ? '只收7–14岁的孩子，另付监护费，由学校安排监护。'
-      : '家长可以报Parents ESL一起上课（报价器里另加一位学生），也可以只陪读；只陪读时家长的住宿等费用待学校确认，报价器不计算。';
+      : '家长可以报Parents ESL一起上课（报价器里另加一位学生）；淡季（1、6、7、8月以外）也可以只陪读，只陪读时家长的住宿等费用待学校确认，报价器不计算。';
   }
 
   private get minorServiceNote(): string {
@@ -354,7 +354,7 @@ export class ImsPageStudent implements PhPageStudent {
       },
       {
         id: IMS_FAMILY_RULE_ID, amount: this.familyOfferDiscount,
-        note: rule => `少儿课程每4周减${rule.discountValue * 4}美元；本次${this.familyOfferWeeks}周在优惠期内`,
+        note: rule => `少儿课程每周减${rule.discountValue}美元（每4周${rule.discountValue * 4}美元）；本次${this.familyOfferWeeks}周在优惠期内`,
       },
       {
         id: IMS_LONG_STAY_RULE_ID, amount: this.longStayDiscount,
