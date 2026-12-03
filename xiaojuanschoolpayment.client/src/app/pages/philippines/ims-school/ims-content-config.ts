@@ -21,8 +21,9 @@ const copyJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 /**
  * Version 1 (2026-11-25): moves a saved document onto the template page's names, notes, fees and offers once.
  * Version 2 (2026-12-03): adds the family off-season offer and the family-course texts.
+ * Version 3 (2026-12-03): a studying parent takes the off-season offer again (offers per head).
  */
-export const IMS_POLICY_VERSION = 2;
+export const IMS_POLICY_VERSION = 3;
 type ImsQuoteSettings = CiaQuoteSettings & { imsPolicyVersion?: number };
 
 export const IMS_SIDA_RULE_ID = 'ims-sida-95';
@@ -200,6 +201,9 @@ export const IMS_TWO_PLUS_TWO_TASKS: readonly string[] = [
 ];
 
 const TWO_PLUS_TWO_V1 = `淡季（1、6、7、8月以外）的前4周只付2周的课程费和住宿费；要求：${IMS_TWO_PLUS_TWO_TASKS.join('；')}`;
+/** Version 2 offer texts that said a studying parent takes no off-season offer. */
+const LOW_SEASON_V2 = '读4周以上，淡季（1、6、7、8月以外）每4周减300美元，不满4周的淡季周每周减75美元；参加2+2的4周不再减；亲子课程的家长不享受，孩子按亲子淡季优惠计算';
+const FAMILY_V2 = '读Junior少儿课程的孩子，2026/11/01–12/31和2027/02/01–06/04上课，每4周减300美元，不满4周的课程周每周减75美元（读1–3周也减），按孩子人数计算；家长不享受，孩子不能参加2+2';
 const LOW_SEASON_V1 = '读4周以上，淡季（1、6、7、8月以外）每4周减300美元，不满4周的淡季周每周减75美元；参加2+2的4周不再减';
 
 const createPromotions = (): CiaPromotionRule[] => [
@@ -213,11 +217,11 @@ const createPromotions = (): CiaPromotionRule[] => [
   }),
   promotion({
     id: IMS_LOW_SEASON_RULE_ID, name: '淡季优惠', sortOrder: 2, ruleKind: 'ims-low-season-300', discountType: 'per-course-week', discountValue: 75, minimumCourseWeeks: 4,
-    description: '读4周以上，淡季（1、6、7、8月以外）每4周减300美元，不满4周的淡季周每周减75美元；参加2+2的4周不再减；亲子课程的家长不享受，孩子按亲子淡季优惠计算',
+    description: '读4周以上，淡季（1、6、7、8月以外）每4周减300美元，不满4周的淡季周每周减75美元；参加2+2的4周不再减；按人头计算，一起上课的亲子家长也减，少儿课程的孩子按亲子淡季优惠计算',
   }),
   promotion({
     id: IMS_FAMILY_RULE_ID, name: '亲子淡季优惠', sortOrder: 3, ruleKind: 'ims-family-off-season', discountType: 'per-course-week', discountValue: 75, minimumCourseWeeks: 0,
-    description: '读Junior少儿课程的孩子，2026/11/01–12/31和2027/02/01–06/04上课，每4周减300美元，不满4周的课程周每周减75美元（读1–3周也减），按孩子人数计算；家长不享受，孩子不能参加2+2',
+    description: '读Junior少儿课程的孩子，2026/11/01–12/31和2027/02/01–06/04上课，每4周减300美元，不满4周的课程周每周减75美元（读1–3周也减），按孩子人数计算；孩子不能参加2+2；一起上课的家长按淡季优惠另减，或选2+2',
   }),
   promotion({
     id: IMS_LONG_STAY_RULE_ID, name: '长期优惠', sortOrder: 4, ruleKind: 'ims-long-stay', appliesTo: 'tuition',
@@ -414,6 +418,13 @@ function upgradeImsPolicy(clone: CiaContentConfig, defaults: CiaContentConfig): 
   if (version >= IMS_POLICY_VERSION) return;
   if (version < 1) upgradeToTemplatePage(clone, defaults);
   if (version < 2) addFamilyOffer(clone, defaults);
+  if (version < 3) {
+    for (const [id, old] of [[IMS_LOW_SEASON_RULE_ID, LOW_SEASON_V2], [IMS_FAMILY_RULE_ID, FAMILY_V2]] as const) {
+      const rule = clone.quoteSettings.promotions.find(item => item.id === id);
+      const fresh = defaults.quoteSettings.promotions.find(item => item.id === id);
+      if (rule && fresh && rule.description === old) rule.description = fresh.description;
+    }
+  }
   settings.imsPolicyVersion = IMS_POLICY_VERSION;
 }
 

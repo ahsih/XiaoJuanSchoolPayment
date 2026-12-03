@@ -85,7 +85,7 @@ and the calculator.
 | --- | --- |
 | Family-course poster | Class periods 2026/11/01–12/31 and 2027/02/01–06/04; children 4–15 with parents, parents' classes optional; children 300 dollars per 4 weeks |
 | Notice on the February 2027 family offer | With parents: child 4–15 (document age under 15), parents may choose not to take classes. Without parents: child 7–15 (under 15), guardian fee required, the school arranges the guardian |
-| School's answer (2026-12-03) | In a family course only the child takes the 300 dollars, counted per child; a child never joins 2+2; a parent who also studies may join 2+2 |
+| School's answer (2026-12-03) | 亲子课程孩子只能-300 (never 2+2), a parent who also studies may join 2+2, counted per head. First read as "only the child gets 300"; the user corrected it the same day: offers are per head, so a studying parent takes the off-season 300 too, or 2+2 instead |
 | IMS Chinese manager Eva, 2026-12-03 chat | A parent may only accompany without classes in the off-season; 4-year-olds with a parent and 6-year-olds are accepted; 2027/02/01 is off-season; a child of 15 or older takes adult courses only (no Junior) and may join 2+2; a parent uses 2+2 once. The user confirmed leftover weeks take the four-week average (75 dollars a week) |
 
 Decisions:
@@ -96,8 +96,11 @@ Decisions:
   confirmed 2026-12-03), and a child staying only 1–3 weeks also takes 75 dollars a week (user decision 2026-12-03;
   adults keep the general offer's 4-week minimum). Junior weeks outside
   the periods (for example September 2027) take no off-season offer until IMS announces one.
-- Junior and Parents ESL weeks no longer take the general off-season offer; Junior courses block 2+2, Parents ESL may
-  join it. The 思达启航 5% and the long-stay tier are unchanged.
+- Junior weeks take the family offer instead of the general off-season offer and block 2+2. A parent on Parents
+  ESL is an ordinary adult student (user decision 2026-12-03, per head): the general off-season offer, or 2+2 once
+  instead; a child and a studying parent in February 2027 take 300 each (600 for the two). `IMS_POLICY_VERSION` 3
+  replaces the version 2 offer texts that said parents take nothing. The 思达启航 5% and the long-stay tier are
+  unchanged.
 - The calculator adds the age 4–6 and a 家长是否同行 choice for children: 4–6 needs a parent; a child without a parent
   must take one of the minor services (Guardian Service 450 dollars per 4 weeks off-season, or School Management).
 - A parent who only accompanies: allowed only in the off-season (1、6、7、8月以外); the school has not given the price,

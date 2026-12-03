@@ -167,11 +167,11 @@ describe('IMS Academy page on the shared template', () => {
     expect(payment('亲子淡季优惠')?.amount).toContain('150');
   });
 
-  it('gives a parent on Parents ESL no off-season offer, but lets them join 2+2', () => {
+  it('gives a studying parent the off-season offer per head, or 2+2 instead', () => {
     page.quotePlan.courses[0].optionId = 'parents-esl';
-    // 100 + 800 + 650 − 5% of 1,450
-    expect(page.quote.quoteUsd).toBe(1477.5);
-    expect(payment('淡季优惠')).toBeUndefined();
+    // 100 + 800 + 650 − 5% of 1,450 − 4 × 75
+    expect(page.quote.quoteUsd).toBe(1177.5);
+    expect(payment('淡季优惠')).toBeDefined();
     student().joinsTwoPlusTwo = true;
     // 100 + 1,450 − (1,450 − 60% of 1,450)
     expect(page.quote.quoteUsd).toBe(970);
@@ -277,6 +277,6 @@ describe('IMS Academy page on the shared template', () => {
     expect(ids.indexOf(IMS_FAMILY_RULE_ID)).toBe(ids.indexOf(IMS_LOW_SEASON_RULE_ID) + 1);
     expect(upgraded.quoteSettings.promotions.find(rule => rule.id === IMS_LOW_SEASON_RULE_ID)?.description).toBe('员工改过的说明');
     expect(upgraded.courses.find(course => course.id === 'junior-esl-6')?.suitable).toBe('4–14岁、和家长一起来的孩子');
-    expect((upgraded.quoteSettings as { imsPolicyVersion?: number }).imsPolicyVersion).toBe(2);
+    expect((upgraded.quoteSettings as { imsPolicyVersion?: number }).imsPolicyVersion).toBe(IMS_POLICY_VERSION);
   });
 });

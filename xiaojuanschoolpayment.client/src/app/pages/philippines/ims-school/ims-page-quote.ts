@@ -8,9 +8,10 @@
 // offer, the off-season 300 dollars per four weeks (75 per off-season week, as the sheet's examples count leftover
 // weeks) and the long-stay tier on paid course weeks. Registration (100 dollars) is charged to every student.
 //
-// Family courses (IMS notice and the school's answer of 2026-12-03): only the child takes 300 dollars off per four
-// weeks, in the family offer's own class dates; Junior and Parents ESL weeks take no off-season offer; children never
-// join 2+2, while a parent on Parents ESL may. Children are 4–14 with a parent, 7–14 alone with the school's guardian.
+// Family courses (IMS notice and the school's answers of 2026-12-03, offers per head): a child on a Junior course
+// takes 300 dollars off per four weeks in the family offer's own class dates and never joins 2+2; a parent who studies
+// is an ordinary adult student (the off-season offer, or 2+2 once). Children are 4–14 with a parent, 7–14 alone with
+// the school's guardian.
 import { SCHOOL_VISA_OPTIONS, SchoolLocalFee, SchoolPaymentLine } from '../../../components/school-group-quote';
 import { nextQuoteSunday, QuotePlanKind, QuotePlanRow, SchoolQuotePlan } from '../../../components/school-quote-plan';
 import { quoteCurrencyText } from '../../../../services/quote-currency-text';
@@ -27,7 +28,6 @@ import {
   IMS_JUNIOR_COURSE_IDS,
   IMS_LONG_STAY_RULE_ID,
   IMS_LOW_SEASON_RULE_ID,
-  IMS_PARENTS_COURSE_ID,
   IMS_PEAK_MONTHS,
   IMS_REGISTRATION_NOTE,
   IMS_SIDA_RULE_ID,
@@ -40,8 +40,6 @@ import { IMS_QUOTE_IMAGE_HERO } from './ims-page-content';
 const DAY = 86400000;
 /** Courses for students aged 20 or older (brochure course table); Senior ESL is for 50 and older. */
 const ADULT_ONLY_COURSE_IDS: readonly string[] = ['toeic-speaking', 'opic', 'mommy-tesol', 'tesol-light', 'parents-esl', 'senior-esl'];
-/** Family-course weeks take no general off-season offer: children have the family offer, parents none. */
-const FAMILY_COURSE_IDS: readonly string[] = [...IMS_JUNIOR_COURSE_IDS, IMS_PARENTS_COURSE_ID];
 
 /** Everything IMS's quote reads; the page component is one. */
 export interface ImsQuotePricing extends PhComparePricing {
@@ -246,7 +244,6 @@ export class ImsPageStudent implements PhPageStudent {
     const wednesday = new Date(weekStart + 3 * DAY).toISOString().slice(0, 10);
     return IMS_FAMILY_OFFER_PERIODS.some(period => wednesday >= period.start && wednesday <= period.end);
   }
-  private get takesParentsCourse(): boolean { return this.quotePlan.courses.some(row => row.optionId === IMS_PARENTS_COURSE_ID); }
   private get peakCourseWeeks(): number { return this.courseWeekStarts.filter(start => !this.isOffSeason(start)).length; }
 
   // ---- offers -----------------------------------------------------------------------------------
@@ -274,11 +271,7 @@ export class ImsPageStudent implements PhPageStudent {
   }
 
   private get twoPlusTwoNote(): string {
-    if (!this.joinsTwoPlusTwo) {
-      return this.takesParentsCourse
-        ? '淡季前4周只付2周的课程费和住宿费，要在社交平台发学习体验；亲子课程的家长不享受淡季减300美元。'
-        : '淡季前4周只付2周的课程费和住宿费，要在社交平台发学习体验；不想发的同学可以选淡季减300美元。';
-    }
+    if (!this.joinsTwoPlusTwo) return '淡季前4周只付2周的课程费和住宿费，要在社交平台发学习体验；不想发的同学可以选淡季减300美元。';
     const blocker = this.twoPlusTwoBlocker;
     if (blocker) return `本次不能参加2+2：${blocker}`;
     return `要求：${IMS_TWO_PLUS_TWO_TASKS.join('；')}。这4周不再享思达启航95折和淡季减免。`;
@@ -305,13 +298,13 @@ export class ImsPageStudent implements PhPageStudent {
     return roundCents(Math.max(0, this.tuition + this.accommodation - this.twoPlusTwoBlock.gross) * rule.discountValue / 100);
   }
 
-  /** Off-season course weeks outside the 2+2 block and outside the family courses. */
+  /** Off-season course weeks outside the 2+2 block; Junior weeks take the family offer instead. */
   get lowSeasonWeeks(): number {
     const rule = this.enabledRule(IMS_LOW_SEASON_RULE_ID);
     if (!rule || this.quotePlan.courseWeeks < rule.minimumCourseWeeks) return 0;
     const skip = this.twoPlusTwoApplies ? 4 : 0;
     return this.courseWeekRows.slice(skip)
-      .filter(week => !FAMILY_COURSE_IDS.includes(week.courseId) && this.isOffSeason(week.start)).length;
+      .filter(week => !IMS_JUNIOR_COURSE_IDS.includes(week.courseId) && this.isOffSeason(week.start)).length;
   }
 
   /** Junior course weeks in the family offer's class periods. */
