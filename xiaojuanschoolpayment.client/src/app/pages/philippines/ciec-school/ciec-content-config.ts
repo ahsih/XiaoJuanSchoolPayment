@@ -47,6 +47,8 @@ export const CIEC_PICKUP_USD = 20;
  * familyGuardianRoom: a 2-person family's guardian room and board instead of 930 dollars per 4 weeks.
  * guardianCourse: the guardian's one-to-one course price per 4 weeks instead of 700 / 800 dollars.
  * craftClass: 2026 only, a free one-hour craft class for primary-school children.
+ * guardianMaySkipClass: the 2027 poster (2026-12-03) says 淡季家长可以不上课, so a parent may take 不上课 in any of
+ * these study weeks; in the 2026 window only in weeks of the 2- or 3-person family room offer (2026 notice).
  */
 export interface CiecLowSeasonWindow {
   start: string;
@@ -55,11 +57,12 @@ export interface CiecLowSeasonWindow {
   familyGuardianRoom: number;
   guardianCourse: Record<string, number>;
   craftClass: boolean;
+  guardianMaySkipClass: boolean;
 }
 export const CIEC_LOW_SEASON_WINDOWS: readonly CiecLowSeasonWindow[] = [
-  { start: '2026-08-31', end: '2027-01-01', label: '2026/08/31–2027/01/01', familyGuardianRoom: 300, guardianCourse: { 'guardian-esl': 400, 'guardian-business-ielts': 500 }, craftClass: true },
-  { start: '2027-03-01', end: '2027-05-21', label: '2027/03/01–05/21', familyGuardianRoom: 400, guardianCourse: { 'guardian-esl': 400, 'guardian-business-ielts': 500 }, craftClass: false },
-  { start: '2027-08-30', end: '2027-12-31', label: '2027/08/30–12/31', familyGuardianRoom: 400, guardianCourse: { 'guardian-esl': 400, 'guardian-business-ielts': 500 }, craftClass: false },
+  { start: '2026-08-31', end: '2027-01-01', label: '2026/08/31–2027/01/01', familyGuardianRoom: 300, guardianCourse: { 'guardian-esl': 400, 'guardian-business-ielts': 500 }, craftClass: true, guardianMaySkipClass: false },
+  { start: '2027-03-01', end: '2027-05-21', label: '2027/03/01–05/21', familyGuardianRoom: 400, guardianCourse: { 'guardian-esl': 400, 'guardian-business-ielts': 500 }, craftClass: false, guardianMaySkipClass: true },
+  { start: '2027-08-30', end: '2027-12-31', label: '2027/08/30–12/31', familyGuardianRoom: 400, guardianCourse: { 'guardian-esl': 400, 'guardian-business-ielts': 500 }, craftClass: false, guardianMaySkipClass: true },
 ];
 
 /** Promotion ids; the amounts and dates are the constants above, the rules only switch them on or off. */
