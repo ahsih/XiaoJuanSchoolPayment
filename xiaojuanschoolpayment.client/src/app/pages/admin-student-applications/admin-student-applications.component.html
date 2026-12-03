@@ -4,7 +4,7 @@
     <p>一位学生一张订单：课程、住宿、费用、付款和资料都在这里。线上英语课在“线上订单”。</p>
   </div>
   <div class="heading-actions">
-    <span class="role-badge"><mat-icon>{{ canPublish ? 'verified_user' : 'support_agent' }}</mat-icon>{{ canPublish ? '管理账号' : '顾问账号' }}</span>
+    <span class="role-badge"><mat-icon>{{ canPublish ? 'verified_user' : 'support_agent' }}</mat-icon>{{ canPublish ? '管理账号' : isAssistant ? '助理顾问账号' : '顾问账号' }}</span>
     <button mat-flat-button color="primary" type="button" (click)="openCreate()">
       <mat-icon>add</mat-icon>新建订单
     </button>
@@ -59,8 +59,8 @@
     </label>
     <div class="progress-pills" aria-label="办理进度">
       <button type="button" [class.active]="activeFilter === 'incomplete'" (click)="setFilter('incomplete')">资料待补<b>{{ incompleteCount }}</b></button>
-      <button type="button" [class.active]="activeFilter === 'draft'" (click)="setFilter('draft')">{{ canPublish ? '待发布' : '待我提交' }}<b>{{ draftCount }}</b></button>
-      <button type="button" [class.active]="activeFilter === 'review'" (click)="setFilter('review')">待管理审核<b>{{ reviewCount }}</b></button>
+      <button type="button" [class.active]="activeFilter === 'draft'" (click)="setFilter('draft')">{{ isAssistant ? '待我提交' : '待发布' }}<b>{{ draftCount }}</b></button>
+      <button type="button" [class.active]="activeFilter === 'review'" (click)="setFilter('review')">待审核<b>{{ reviewCount }}</b></button>
       <button type="button" [class.active]="activeFilter === 'payment-review'" [class.alert]="pendingPaymentCount > 0" (click)="setFilter('payment-review')">付款待确认<b>{{ pendingPaymentCount }}</b></button>
       <button type="button" [class.active]="activeFilter === 'uploads'" [class.alert]="pendingUploadCount > 0" (click)="setFilter('uploads')">学员上传待确认<b>{{ pendingUploadCount }}</b></button>
       <button type="button" [class.active]="activeFilter === 'departing'" [class.alert]="departingCount > 0" (click)="setFilter('departing')">14天内出发、未齐<b>{{ departingCount }}</b></button>
@@ -86,9 +86,9 @@
   </details>
 
   <div class="result-bar" *ngIf="!loading">
-    <p><strong>{{ filterTitle }}</strong> · {{ filteredApplications.length }} 单</p>
-    <button *ngIf="hasRecordFilters" mat-button type="button" (click)="resetFilters()"><mat-icon>restart_alt</mat-icon>清空筛选</button>
-    <div class="view-switch" *ngIf="filteredApplications.length > 0" role="group" aria-label="显示方式">
+    <p><strong>{{ filterTitle }}</strong> · {{ todoMode ? todoRows.length + ' 人' : filteredApplications.length + ' 单' }}<small class="todo-tip" *ngIf="todoMode && todoRows.length">最急的在前；处理好的会自动从这里去掉，上面的数字跟着减少</small></p>
+    <button *ngIf="hasRecordFilters" mat-button type="button" (click)="resetFilters()"><mat-icon>{{ todoMode ? 'arrow_back' : 'restart_alt' }}</mat-icon>{{ todoMode ? '返回全部订单' : '清空筛选' }}</button>
+    <div class="view-switch" *ngIf="filteredApplications.length > 0 && !todoMode" role="group" aria-label="显示方式">
       <button type="button" [class.active]="viewMode === 'table'" (click)="viewMode = 'table'"><mat-icon>table_rows</mat-icon>明细表</button>
       <button type="button" [class.active]="viewMode === 'cards'" (click)="viewMode = 'cards'"><mat-icon>view_agenda</mat-icon>卡片</button>
     </div>
@@ -98,13 +98,17 @@
 
   <div class="empty-state" *ngIf="!loading && filteredApplications.length === 0">
     <span><mat-icon>{{ applications.length === 0 ? 'person_add' : 'filter_alt_off' }}</mat-icon></span>
-    <h3>{{ applications.length === 0 ? '先建立第一张订单' : '这个筛选条件暂时没有订单' }}</h3>
-    <p>{{ applications.length === 0 ? '先登记姓名和报名学校，联系方式、课程和日期都可以后面再补充。' : '可以换一个分类，或者清空筛选条件。' }}</p>
+    <h3>{{ applications.length === 0 ? '先建立第一张订单' : todoMode ? '都处理完了' : '这个筛选条件暂时没有订单' }}</h3>
+    <p>{{ applications.length === 0 ? '先登记姓名和报名学校，联系方式、课程和日期都可以后面再补充。' : todoMode ? '今天这一项没有要提醒的学生了。' : '可以换一个分类，或者清空筛选条件。' }}</p>
     <button *ngIf="applications.length === 0" mat-flat-button color="primary" type="button" (click)="openCreate()">新建订单</button>
     <button *ngIf="applications.length > 0" mat-stroked-button type="button" (click)="resetFilters()">查看全部订单</button>
   </div>
 
-  <div class="ledger-groups" *ngIf="!loading && filteredApplications.length > 0 && viewMode === 'table'">
+  <app-order-todo-list *ngIf="!loading && todoMode && todoRows.length > 0" [rows]="todoRows" [kind]="$any(followUpKind)"
+    [busy]="followUpBusy.split(':')[0]" [statuses]="statuses" [visaStatuses]="visaStatuses"
+    (edit)="edit($event)" (open)="openTodo($event)" (copy)="copyTodo($event)" (mark)="markTodo($event)" (quick)="quickChange($event)"></app-order-todo-list>
+
+  <div class="ledger-groups" *ngIf="!loading && filteredApplications.length > 0 && viewMode === 'table' && !todoMode">
     <section class="ledger-group" *ngFor="let group of applicationGroups; trackBy: trackGroup">
       <header>
         <h3><mat-icon>support_agent</mat-icon>{{ group.label }}</h3>
@@ -172,7 +176,7 @@
     </section>
   </div>
 
-  <div class="student-grid" *ngIf="!loading && filteredApplications.length > 0 && viewMode === 'cards'">
+  <div class="student-grid" *ngIf="!loading && filteredApplications.length > 0 && viewMode === 'cards' && !todoMode">
     <article
       class="student-card"
       *ngFor="let application of filteredApplications"
@@ -284,7 +288,7 @@
       <section class="review-panel" [class.pending]="application.reviewStatus === 'PendingReview'" [class.published]="application.reviewStatus === 'Published'">
         <ng-container *ngIf="application.reviewStatus === 'Draft'">
           <div class="review-copy">
-            <strong>{{ canPublish ? '本次修改尚未同步' : '修改完成后提交给管理' }}</strong>
+            <strong>{{ canReview(application) ? '本次修改尚未同步' : '修改完成后提交给' + reviewerLabel(application) + '审核' }}</strong>
             <p class="return-reason" *ngIf="application.changeSummary">{{ application.changeSummary }}</p>
             <small>请写清楚本次改了哪些报名资料、付款凭证或文件。</small>
           </div>
@@ -295,25 +299,25 @@
             [ngModelOptions]="{ standalone: true }"
             placeholder="例如：更新入学日期；新增定金付款凭证和报价单"
           ></textarea>
-          <button *ngIf="!canPublish" mat-flat-button color="primary" type="button" (click)="submitForReview(application)" [disabled]="reviewBusyId === application.id">
-            <mat-icon>send</mat-icon>提交管理审核
+          <button *ngIf="!canReview(application)" mat-flat-button color="primary" type="button" (click)="submitForReview(application)" [disabled]="reviewBusyId === application.id">
+            <mat-icon>send</mat-icon>提交{{ reviewerLabel(application) }}审核
           </button>
-          <button *ngIf="canPublish" mat-flat-button color="primary" type="button" (click)="publish(application)" [disabled]="reviewBusyId === application.id">
+          <button *ngIf="canReview(application)" mat-flat-button color="primary" type="button" (click)="publish(application)" [disabled]="reviewBusyId === application.id">
             <mat-icon>publish</mat-icon>直接同步学生账号
           </button>
         </ng-container>
 
         <ng-container *ngIf="application.reviewStatus === 'PendingReview'">
           <div class="review-copy">
-            <strong>顾问修改说明</strong>
+            <strong>修改说明</strong>
             <p>{{ application.changeSummary }}</p>
             <small>{{ application.submittedByName || '员工' }} · {{ application.submittedAt | date:'yyyy-MM-dd HH:mm' }}</small>
           </div>
-          <div class="review-actions" *ngIf="canPublish">
+          <div class="review-actions" *ngIf="canReview(application)">
             <button mat-stroked-button type="button" (click)="returnForChanges(application)" [disabled]="reviewBusyId === application.id"><mat-icon>undo</mat-icon>退回修改</button>
             <button mat-flat-button color="primary" type="button" (click)="publish(application)" [disabled]="reviewBusyId === application.id"><mat-icon>publish</mat-icon>审核并同步</button>
           </div>
-          <span class="waiting" *ngIf="!canPublish"><mat-icon>hourglass_top</mat-icon>等待管理审核</span>
+          <span class="waiting" *ngIf="!canReview(application)"><mat-icon>hourglass_top</mat-icon>等待{{ reviewerLabel(application) }}审核</span>
         </ng-container>
 
         <ng-container *ngIf="application.reviewStatus === 'Published'">
@@ -648,7 +652,7 @@
             <mat-form-field appearance="outline" class="wide reason-field" subscriptSizing="dynamic" *ngIf="quoteDiffers">
               <mat-label>和系统报价（{{ orderGroup.controls.systemQuoteAmount.value }}）不一样的原因</mat-label>
               <input matInput formControlName="quoteDifferenceReason" maxlength="300" required />
-              <mat-hint>比如优惠、团报价、改了币种；管理审核时会看到</mat-hint>
+              <mat-hint>比如优惠、团报价、改了币种；审核的人会看到</mat-hint>
             </mat-form-field>
           </div>
           <div class="system-price" *ngIf="systemQuote as quote">
@@ -796,7 +800,7 @@
         <mat-form-field appearance="outline" class="block-field student-visible-field">
           <mat-label>审核后给学生看的说明</mat-label>
           <textarea matInput rows="4" formControlName="studentVisibleNotes" placeholder="例如：学校已收到申请，下一步等待入学通知书"></textarea>
-          <mat-hint>只有管理发布后才会同步到学生账号；发布后会给已注册的学员发邮件</mat-hint>
+          <mat-hint>审核发布后才会同步到学生账号；发布后会给已注册的学员发邮件</mat-hint>
         </mat-form-field>
       </section>
 
@@ -853,10 +857,10 @@
       <section id="order-section-sync" class="sync-card" *ngIf="syncState(selectedApplication) as sync" [attr.data-kind]="sync.kind">
         <mat-icon>{{ sync.kind === 'synced' ? 'verified' : sync.kind === 'pending' ? 'hourglass_top' : 'sync_problem' }}</mat-icon>
         <div class="sync-body">
-          <strong>{{ sync.kind === 'synced' ? '学生看到的是最新内容' : sync.kind === 'pending' ? '等管理审核，通过后同步给学生' : sync.label }}</strong>
-          <small *ngIf="sync.kind === 'synced' && selectedApplication.publishedAt">{{ selectedApplication.publishedByName || '管理' }} · {{ selectedApplication.publishedAt | date: 'yyyy-MM-dd HH:mm' }} 同步</small>
-          <p class="return-reason" *ngIf="sync.kind === 'draft' && returnReason(selectedApplication) as reason">管理退回：{{ reason }}</p>
-          <p class="sync-blockers" *ngIf="sync.kind === 'draft' && !canPublish && !isClosedOrAtSchool(selectedApplication) && selectedApplication.order?.openChecks?.length">
+          <strong>{{ sync.kind === 'synced' ? '学生看到的是最新内容' : sync.kind === 'pending' ? (canReview(selectedApplication) ? '待你审核，通过后同步给学生' : '等' + reviewerLabel(selectedApplication) + '审核，通过后同步给学生') : sync.label }}</strong>
+          <small *ngIf="sync.kind === 'synced' && selectedApplication.publishedAt">{{ selectedApplication.publishedByName || '审核人' }} · {{ selectedApplication.publishedAt | date: 'yyyy-MM-dd HH:mm' }} 同步</small>
+          <p class="return-reason" *ngIf="sync.kind === 'draft' && returnReason(selectedApplication) as reason">退回原因：{{ reason }}</p>
+          <p class="sync-blockers" *ngIf="sync.kind === 'draft' && !canReview(selectedApplication) && !isClosedOrAtSchool(selectedApplication) && selectedApplication.order?.openChecks?.length">
             <mat-icon>error</mat-icon>提交前要先处理 {{ selectedApplication.order?.openChecks?.length }} 项标红：{{ selectedApplication.order?.openChecks?.join('；') }}
             <button type="button" (click)="jumpTo('service')">去处理</button>
           </p>
@@ -866,7 +870,7 @@
             <li *ngFor="let line of selectedApplication.pendingChanges">{{ line }}</li>
             <li class="quiet" *ngIf="!selectedApplication.pendingChanges?.length">学生看到的内容没有变化（只改了内部信息）</li>
           </ul>
-          <label class="sync-notify" *ngIf="sync.kind === 'draft' || (sync.kind === 'pending' && canPublish); else notifyState">
+          <label class="sync-notify" *ngIf="sync.kind === 'draft' || (sync.kind === 'pending' && canReview(selectedApplication)); else notifyState">
             <input type="checkbox" [checked]="notifyFor(selectedApplication)" (change)="notifyChoice[selectedApplication.id] = $any($event.target).checked" />
             同步后把这些变化告诉学生（邮件和微信消息）<small>不勾：内容照样同步，只是不发提醒</small>
           </label>
@@ -875,15 +879,15 @@
         <div class="sync-actions" *ngIf="sync.kind !== 'synced'">
           <ng-container *ngIf="sync.kind === 'draft'">
             <button mat-flat-button color="primary" type="button" (click)="syncToStudent(selectedApplication)" [disabled]="reviewBusyId === selectedApplication.id">
-              <mat-icon>{{ canPublish ? 'publish' : 'send' }}</mat-icon>{{ canPublish ? '同步给学生' : '提交审核' }}
+              <mat-icon>{{ canReview(selectedApplication) ? 'publish' : 'send' }}</mat-icon>{{ canReview(selectedApplication) ? '同步给学生' : '提交' + reviewerLabel(selectedApplication) + '审核' }}
             </button>
           </ng-container>
           <ng-container *ngIf="sync.kind === 'pending'">
-            <ng-container *ngIf="canPublish; else waitReview">
+            <ng-container *ngIf="canReview(selectedApplication); else waitReview">
               <button mat-stroked-button type="button" (click)="returnForChanges(selectedApplication)" [disabled]="reviewBusyId === selectedApplication.id"><mat-icon>undo</mat-icon>退回修改</button>
               <button mat-flat-button color="primary" type="button" (click)="publish(selectedApplication)" [disabled]="reviewBusyId === selectedApplication.id"><mat-icon>publish</mat-icon>审核并同步</button>
             </ng-container>
-            <ng-template #waitReview><span class="waiting"><mat-icon>hourglass_top</mat-icon>已提交，等管理审核</span></ng-template>
+            <ng-template #waitReview><span class="waiting"><mat-icon>hourglass_top</mat-icon>已提交，等{{ reviewerLabel(selectedApplication) }}审核</span></ng-template>
           </ng-container>
         </div>
       </section>
@@ -1059,7 +1063,7 @@
 
       <app-student-library-panel id="order-section-school" [applicationId]="selectedApplication.id" (changed)="onLibraryChanged($event)"></app-student-library-panel>
       <app-student-service-panel id="order-section-service" [applicationId]="selectedApplication.id" [studentName]="selectedApplication.studentName" [schoolName]="selectedApplication.schoolName"
-        [startDate]="selectedApplication.startDate" [canManage]="canPublish"></app-student-service-panel>
+        [startDate]="selectedApplication.startDate" [canManage]="canPublish" [scrollTo]="serviceScrollTo" (changed)="onServiceChanged()"></app-student-service-panel>
 
       <section id="order-section-files" class="student-uploads">
         <div class="checklist-heading"><strong>学员上传的资料</strong><small>学员在官网或小程序上传；确认收到或退回后，学员中心会更新状态，退回时学员会收到邮件</small></div>

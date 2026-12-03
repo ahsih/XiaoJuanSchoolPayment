@@ -178,15 +178,25 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return Ok(result);
     }
 
-    [Authorize(Roles = "Admin,Manager")]
+    /// <summary>Orders waiting for review: 管理 and the owner see all of them, a 主顾问 those they are 主顾问 of, a 助理顾问 none.</summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
     [HttpGet("reviews")]
     public async Task<ActionResult<IList<StudentApplicationDTO>>> GetPendingReviews(CancellationToken cancellationToken)
     {
-      var applications = await BaseQuery()
-        .Where(application => application.ReviewStatus == PendingReviewStatus)
-        .OrderBy(application => application.SubmittedAt)
-        .ToListAsync(cancellationToken);
-      return Ok(applications.Select(application => ToDto(application, includeInternalNotes: true)).ToList());
+      var query = BaseQuery().Where(application => application.ReviewStatus == PendingReviewStatus);
+      if (!SeesAllStudents())
+      {
+        if (await IsAssistantAsync()) return Ok(new List<StudentApplicationDTO>());
+        var userId = await GetCurrentUserIdAsync();
+        query = query.Where(application => application.ConsultantUserId == userId);
+      }
+      var applications = await query.OrderBy(application => application.SubmittedAt).ToListAsync(cancellationToken);
+      var reviewable = new List<StudentApplication>();
+      foreach (var application in applications)
+      {
+        if (await CanReviewApplicationAsync(application, cancellationToken)) reviewable.Add(application);
+      }
+      return Ok(reviewable.Select(application => ToDto(application, includeInternalNotes: true)).ToList());
     }
 
     [Authorize(Roles = "Student")]
@@ -1348,7 +1358,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return Ok(ToDto(application, includeInternalNotes: true));
     }
 
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = "Admin,Manager,Staff")]
     [HttpPost("{id:guid}/publish")]
     public async Task<ActionResult<StudentApplicationDTO>> Publish(
       Guid id,
@@ -1357,6 +1367,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     {
       var application = await BaseQuery().FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
       if (application == null) return NotFound();
+      if (!await CanReviewApplicationAsync(application, cancellationToken)) return Forbid();
       if (application.ReviewStatus != DraftReviewStatus && application.ReviewStatus != PendingReviewStatus)
       {
         return BadRequest("只有草稿或待审核档案可以发布。");
@@ -1403,7 +1414,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return Ok(ToDto(application, includeInternalNotes: true));
     }
 
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = "Admin,Manager,Staff")]
     [HttpPost("{id:guid}/return-to-draft")]
     public async Task<ActionResult<StudentApplicationDTO>> ReturnToDraft(
       Guid id,
@@ -1412,13 +1423,14 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     {
       var application = await BaseQuery().FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
       if (application == null) return NotFound();
+      if (!await CanReviewApplicationAsync(application, cancellationToken)) return Forbid();
       if (application.ReviewStatus != PendingReviewStatus) return BadRequest("只有待审核档案可以退回。");
 
       application.ReviewStatus = DraftReviewStatus;
       var normalizedReason = TrimToNull(request.Reason);
       if (normalizedReason != null)
       {
-        application.ChangeSummary = $"{application.ChangeSummary ?? "待审核修改"}｜管理退回：{normalizedReason}";
+        application.ChangeSummary = $"{application.ChangeSummary ?? "待审核修改"}｜{(SeesAllStudents() ? "管理" : "主顾问")}退回：{normalizedReason}";
         if (application.ChangeSummary.Length > 500) application.ChangeSummary = application.ChangeSummary[..500];
       }
       application.LastUpdated = DateTime.UtcNow;
@@ -1626,6 +1638,93 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         request.Reminded ? null : request.Kind == "sim" ? "已寄出" : "已提醒",
         request.Kind == "sim" ? (request.Reminded ? "手机卡已寄出" : "撤销（还没寄出）") : (request.Reminded ? "已提醒学员" : "撤销（还没提醒）"));
       await _context.SaveChangesAsync(cancellationToken);
+      return Ok(ToDto(application, includeInternalNotes: true));
+    }
+
+    /// <summary>
+    /// Quick 学生状态 / 签证状态 change from the 提醒 to-do list (user request 2026-12-03: update each student in place and watch the
+    /// count drop). The working record changes at once and both fields are logged. A reviewer of the order (管理, the owner, or its
+    /// 主顾问, user decision 2026-12-03) changes the student's published view too and the student gets the usual update email; a
+    /// 助理顾问's change leaves the order 待发布 for the 主顾问, like any edit in the editor.
+    /// </summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    [HttpPost("{id:guid}/quick-status")]
+    public async Task<ActionResult<StudentApplicationDTO>> QuickStatus(Guid id, [FromBody] QuickOrderStatusDTO request, CancellationToken cancellationToken)
+    {
+      var status = TrimToNull(request.Status);
+      var visa = TrimToNull(request.VisaStatus);
+      if (status == null && visa == null) return BadRequest("没有要修改的状态。");
+      if (status != null && !AllowedStatuses.Contains(status)) return BadRequest("报名状态无效。");
+      if (visa != null && !AllowedVisaStatuses.Contains(visa)) return BadRequest("签证状态无效。");
+      var application = await BaseQuery().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (application == null) return NotFound();
+      if (!await CanAccessApplication(application, cancellationToken) ||
+          !await CanManageStudents(application.SchoolId, cancellationToken)) return Forbid();
+
+      EnsurePublishedSnapshot(application);
+      var before = await LoggedFieldsAsync(application);
+      // The automatic summary of an order already waiting for review, so it can follow the new change list (a typed note stays).
+      var autoSummaryBefore = application.ReviewStatus == PendingReviewStatus
+        ? StudentChangeList.Summary(ToDto(application, includeInternalNotes: true).PendingChanges.ToList()) : null;
+      if (status != null) application.Status = NormalizeStatus(status);
+      if (visa != null) application.VisaStatus = NormalizeVisaStatus(visa);
+      var after = await LoggedFieldsAsync(application);
+      if (before.All(field => field.Value == after[field.Key])) return Ok(ToDto(application, includeInternalNotes: true));
+
+      application.LastUpdated = DateTime.UtcNow;
+      StudentApplicationDTO? studentBefore = null, studentAfter = null;
+      if (await CanReviewApplicationAsync(application, cancellationToken))
+      {
+        studentBefore = DeserializeSnapshot(application.PublishedSnapshotJson);
+        studentAfter = DeserializeSnapshot(application.PublishedSnapshotJson);
+        if (studentAfter != null)
+        {
+          studentAfter.Status = application.Status;
+          studentAfter.VisaStatus = application.VisaStatus;
+          application.PublishedSnapshotJson = JsonSerializer.Serialize(studentAfter);
+        }
+      }
+      else
+      {
+        // A 助理顾问's change goes straight to the 主顾问's review, so nobody has to open the order to submit it. The reviewer sees the
+        // server's change list (StudentChangeList), so the summary is the same automatic one 提交审核 writes; an order already waiting
+        // keeps its summary, and its change list now includes this change too. An order with unsubmitted edits of its own stays a
+        // draft: submitting would send those edits unseen. The 提交审核 gate still holds: with open red flags in the registration
+        // phase the order becomes a draft to fix and submit.
+        var blocked = false;
+        if (application.ReviewStatus == PublishedReviewStatus && RegistrationPhase.Contains(application.Status))
+        {
+          await _context.Entry(application).Collection(x => x.Submissions).LoadAsync(cancellationToken);
+          blocked = OrderChecks.Open(application, returning: false).Count > 0;
+        }
+        if (blocked)
+        {
+          MarkDraft(application);
+        }
+        else if (application.ReviewStatus == PublishedReviewStatus)
+        {
+          application.ReviewStatus = PendingReviewStatus; // first: the change list is computed only for unpublished orders
+          var summary = StudentChangeList.Summary(ToDto(application, includeInternalNotes: true).PendingChanges.ToList());
+          application.ChangeSummary = summary.Length <= 500 ? summary : summary[..500];
+          application.SubmittedByUserId = await GetCurrentUserIdAsync();
+          application.SubmittedByName = CurrentUserName();
+          application.SubmittedAt = DateTime.UtcNow;
+        }
+      }
+      if (autoSummaryBefore != null && application.ReviewStatus == PendingReviewStatus && application.ChangeSummary == autoSummaryBefore)
+      {
+        var summary = StudentChangeList.Summary(ToDto(application, includeInternalNotes: true).PendingChanges.ToList());
+        application.ChangeSummary = summary.Length <= 500 ? summary : summary[..500];
+      }
+      var log = new ChangeLog(_context, User);
+      foreach (var (field, oldValue) in before)
+      {
+        log.Field(LogApplication, application.Id.ToString(), application.Id, field, oldValue, after[field]);
+      }
+      var contractConfirmed = ApplyContractStatus(application);
+      await _context.SaveChangesAsync(cancellationToken);
+      if (contractConfirmed) await NotifyContractFilesAsync(application, cancellationToken);
+      if (studentBefore != null && studentAfter != null) _notifications.ApplicationPublished(studentBefore, studentAfter, application.StudentUser);
       return Ok(ToDto(application, includeInternalNotes: true));
     }
 
@@ -1850,6 +1949,20 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var userId = await GetCurrentUserIdAsync();
       var user = userId == null ? null : await _userManager.FindByIdAsync(userId);
       return user == null || user.IsAssistantConsultant;
+    }
+
+    /// <summary>
+    /// Who reviews and publishes an order (user decision 2026-12-03): 管理 and the owner every order; a 主顾问 (Staff, not 助理顾问)
+    /// the orders whose 主顾问 they are. A 助理顾问's change therefore goes to that 主顾问, and the 主顾问's own change can reach the
+    /// student at once. Orders linked to no 主顾问 stay with 管理.
+    /// </summary>
+    private async Task<bool> CanReviewApplicationAsync(StudentApplication application, CancellationToken cancellationToken)
+    {
+      if (SeesAllStudents()) return true;
+      if (!User.IsInRole("Staff") || application.ConsultantUserId == null) return false;
+      var userId = await GetCurrentUserIdAsync();
+      if (userId == null || application.ConsultantUserId != userId || await IsAssistantAsync()) return false;
+      return await CanManageStudents(application.SchoolId, cancellationToken);
     }
 
     private async Task<bool> CanAccessApplication(StudentApplication application, CancellationToken cancellationToken)

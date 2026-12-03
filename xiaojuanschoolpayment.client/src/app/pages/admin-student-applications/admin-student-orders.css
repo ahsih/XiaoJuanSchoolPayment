@@ -276,3 +276,6 @@ app-order-alert-board { display: block; margin-bottom: 14px; }
   .ledger-table td.follow-cell .quiet, .ledger-table td.badges { display: none; }
   .ledger-table td.row-actions { grid-area: action; align-self: end; }
 }
+
+/* 提醒 to-do list header */
+.result-bar .todo-tip { display: block; margin-top: 2px; color: #6b7b85; font-size: 12px; font-weight: 400; }

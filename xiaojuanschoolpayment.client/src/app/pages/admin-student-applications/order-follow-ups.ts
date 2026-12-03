@@ -147,6 +147,9 @@ export function followUpsFor(application: StudentApplicationDTO, today: Date): F
       if (!anyFees) return item('none', '还没有登记应付费用');
       if (!owing.length) return item('done', '已付清');
       const amount = owing.map((s) => moneyText(s.remaining, s.currencyCode)).join(' 和 ');
+      // A payment the consultant has entered but 管理 has not confirmed yet: nothing to remind, it is waiting in 付款待确认.
+      const pending = (application.payments ?? []).filter((payment) => payment.reviewStatus === 'PendingReview');
+      if (pending.length) return item('waiting', `已登记 ${pending.map((payment) => moneyText(payment.amount, payment.currencyCode)).join(' 和 ')}，等确认到账`);
       if (arrived) {
         return item('overdue', `已入学，还欠 ${amount}`, '');
       }

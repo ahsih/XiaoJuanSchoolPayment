@@ -79,7 +79,7 @@
           <article><mat-icon>apartment</mat-icon><div><strong>全部学校页面</strong><small>{{ selected.schools.length }} 所学校的页面、价格、报价和媒体都可以编辑</small></div></article>
           <article><mat-icon>folder_shared</mat-icon><div><strong>{{ roleInfo[selected.employeeType].studentsTitle }}</strong><small>{{ roleInfo[selected.employeeType].studentsText }}</small></div></article>
           <article><mat-icon>send</mat-icon><div><strong>{{ selected.canPublish ? '修改留痕' : '提交审核' }}</strong><small>{{ selected.canPublish ? '直接发布也必须填写本次修改说明' : '学校和学生档案修改都必须写清说明' }}</small></div></article>
-          <article [class.highlight]="selected.canPublish"><mat-icon>{{ selected.canPublish ? 'publish' : 'lock' }}</mat-icon><div><strong>{{ selected.canPublish ? '发布、审核和财务' : '不能直接发布' }}</strong><small>{{ selected.canPublish ? '可审核、发布或退回；收付款由老板确认，或按上面开放的权限' : '官网和学生账号都要等待管理审核；收付款由老板确认' }}</small></div></article>
+          <article [class.highlight]="selected.canPublish"><mat-icon>{{ selected.canPublish ? 'publish' : 'lock' }}</mat-icon><div><strong>{{ selected.canPublish ? '发布、审核和财务' : '不能直接发布' }}</strong><small>{{ selected.canPublish ? '可审核、发布或退回；收付款由老板确认，或按上面开放的权限' : '官网和学生账号的修改都要等主顾问或管理审核；收付款由老板确认' }}</small></div></article>
         </div>
       </div>
 

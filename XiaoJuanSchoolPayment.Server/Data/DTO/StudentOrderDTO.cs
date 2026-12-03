@@ -72,6 +72,15 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public DateTime? ForStartDate { get; set; }
   }
 
+  /// <summary>Quick change from the 提醒 to-do list (2026-12-03): 学生状态 and/or 签证状态 without opening the order editor.</summary>
+  public class QuickOrderStatusDTO
+  {
+    [MaxLength(30)]
+    public string? Status { get; set; }
+    [MaxLength(30)]
+    public string? VisaStatus { get; set; }
+  }
+
   public class MarkOrderReminderDTO
   {
     [Required, MaxLength(20)]

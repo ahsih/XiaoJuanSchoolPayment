@@ -128,8 +128,8 @@
   </section>
 
   <section class="panel" *ngIf="drafts.length">
-    <h2><mat-icon>edit_note</mat-icon>还没提交审核的订单</h2>
-    <p class="rule">学员只能看到管理审核发布后的内容。</p>
+    <h2><mat-icon>edit_note</mat-icon>还没提交或发布的订单</h2>
+    <p class="rule">学员只能看到审核发布后的内容：助理顾问改的由主顾问审核，主顾问自己的学生可以直接发布。</p>
     <ol class="items">
       <li *ngFor="let item of drafts">
         <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: item.id, open: 'sync' }">

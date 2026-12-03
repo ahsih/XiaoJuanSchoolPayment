@@ -1,0 +1,45 @@
+:host { display: block; }
+
+.todo-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+.todo-row {
+  display: grid; grid-template-columns: minmax(150px, 1.1fr) minmax(200px, 1.6fr) auto; gap: 8px 16px; align-items: center;
+  padding: 10px 14px; border: 1px solid #e3e9ec; border-left: 4px solid #f4b27a; border-radius: 12px; background: #fff;
+  transition: opacity 150ms ease;
+}
+.todo-row[data-status='overdue'] { border-left-color: #d92d20; background: #fffafa; }
+.todo-row.busy { opacity: .55; }
+
+.todo-who, .todo-why { display: grid; gap: 2px; min-width: 0; }
+.todo-name {
+  display: inline-flex; align-items: center; gap: 4px; justify-self: start; padding: 0; border: 0; background: none;
+  color: #12263a; font: inherit; font-size: 15px; font-weight: 750; cursor: pointer; text-align: left;
+}
+.todo-name mat-icon { width: 16px; height: 16px; font-size: 16px; color: #8795a0; }
+.todo-name:hover { color: #0b5ed7; }
+.todo-phone { display: inline-flex; align-items: center; gap: 3px; justify-self: start; color: #0b5ed7; font-size: 12px; text-decoration: none; }
+.todo-phone mat-icon { width: 14px; height: 14px; font-size: 14px; }
+.todo-phone:hover { text-decoration: underline; }
+.todo-who small, .todo-why small { color: #6b7b85; font-size: 12px; line-height: 1.4; }
+
+.todo-state { justify-self: start; padding: 1px 8px; border-radius: 999px; background: #fff1e6; color: #b54708; font-size: 12px; font-weight: 700; }
+.todo-row[data-status='overdue'] .todo-state { background: #fde2e1; color: #a61b1b; }
+.todo-why strong { color: #33424d; font-size: 14px; font-weight: 650; line-height: 1.45; }
+
+.todo-fix { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
+.todo-fix button, .todo-select select {
+  min-height: 32px; border: 1px solid #d0d5dd; border-radius: 8px; background: #fff; color: #344054; font: inherit; font-size: 13px;
+}
+.todo-fix button { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; cursor: pointer; white-space: nowrap; }
+.todo-fix button mat-icon { width: 16px; height: 16px; font-size: 16px; }
+.todo-fix button:hover:not(:disabled) { border-color: #98a2b3; background: #f9fafb; }
+.todo-fix button:disabled, .todo-select select:disabled { opacity: .5; cursor: default; }
+.todo-fix .todo-done { border-color: #0e7a5f; background: #0e7a5f; color: #fff; }
+.todo-fix .todo-done:hover:not(:disabled) { border-color: #0b6650; background: #0b6650; }
+.todo-select { display: inline-flex; align-items: center; gap: 4px; color: #6b7b85; font-size: 12px; }
+.todo-select select { padding: 0 6px; cursor: pointer; }
+
+@media (max-width: 900px) {
+  .todo-row { grid-template-columns: 1fr; gap: 6px; }
+  .todo-fix { justify-content: flex-start; }
+}

@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
-import { finalize, forkJoin, of, switchMap } from 'rxjs';
+import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
 import { AuthService } from '../../../services/auth.service';
 import { SchoolContentReviewDTO } from '../../../interfaces/school-content.dto';
 import { StudentApplicationDTO, StudentPaymentDTO } from '../../../interfaces/student-application.dto';
@@ -33,7 +33,7 @@ export class AdminContentReviewsComponent implements OnInit {
   isLoading = true;
   errorMessage = '';
 
-  /** 管理 and the owner also confirm student records and payments; 主顾问 see only school page changes. */
+  /** 管理 and the owner review every student record; a 主顾问 gets their own students' records from the server (user decision 2026-12-03). */
   readonly isPublisher: boolean;
 
   constructor(
@@ -65,7 +65,7 @@ export class AdminContentReviewsComponent implements OnInit {
     this.moneyApi.rights().pipe(
       switchMap((rights) => forkJoin({
         schoolReviews: this.schoolContent.getPendingReviews(),
-        studentReviews: this.isPublisher ? this.studentApplications.getPendingReviews() : of([] as StudentApplicationDTO[]),
+        studentReviews: this.studentApplications.getPendingReviews().pipe(catchError(() => of([] as StudentApplicationDTO[]))),
         paymentReviews: rights.receipts ? this.studentApplications.getPendingPaymentReviews() : of([] as StudentPaymentDTO[]),
         moneyQueue: rights.schoolPayments || rights.refunds
           ? this.moneyApi.queue()

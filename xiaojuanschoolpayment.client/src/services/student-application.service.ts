@@ -58,6 +58,11 @@ export class StudentApplicationService {
     return this.http.post<StudentApplicationDTO>(`${this.apiUrl}/${id}/reminders`, { kind, reminded }, { headers: this.authHeaders() });
   }
 
+  /** 提醒 to-do list: change 学生状态 and/or 签证状态 in place (管理's change reaches the student at once, a 顾问's waits for 发布). */
+  quickStatus(id: string, change: { status?: string; visaStatus?: string }): Observable<StudentApplicationDTO> {
+    return this.http.post<StudentApplicationDTO>(`${this.apiUrl}/${id}/quick-status`, change, { headers: this.authHeaders() });
+  }
+
   getChangeLog(id: string): Observable<ChangeLogEntryDTO[]> {
     return this.http.get<ChangeLogEntryDTO[]>(`${this.apiUrl}/${id}/change-log`, { headers: this.authHeaders() });
   }

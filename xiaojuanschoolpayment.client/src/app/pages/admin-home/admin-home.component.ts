@@ -133,7 +133,8 @@ export class AdminHomeComponent implements OnInit {
       applications: this.students.getAll().pipe(catchError(() => { this.loadError = true; return empty<StudentApplicationDTO>(); })),
       // 主顾问 review school page changes too; 助理顾问 get 403 here, which reads as nothing to review.
       schoolReviews: this.schoolContent.getPendingReviews().pipe(catchError(() => empty<SchoolContentReviewDTO>())),
-      studentReviews: this.isPublisher ? this.students.getPendingReviews().pipe(catchError(() => empty<StudentApplicationDTO>())) : empty<StudentApplicationDTO>(),
+      // A 主顾问 reviews their own students' orders (user decision 2026-12-03); the server sends a 助理顾问 none.
+      studentReviews: this.students.getPendingReviews().pipe(catchError(() => empty<StudentApplicationDTO>())),
       paymentReviews: rights.receipts ? this.students.getPendingPaymentReviews().pipe(catchError(() => empty<StudentPaymentDTO>())) : empty<StudentPaymentDTO>(),
       onlinePaymentReviews: rights.receipts ? this.finance.pendingOnlinePayments().pipe(catchError(() => empty<OnlineOrderPaymentDTO>())) : empty<OnlineOrderPaymentDTO>(),
       moneyQueue: rights.schoolPayments || rights.refunds

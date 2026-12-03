@@ -118,6 +118,15 @@ describe('order follow-ups (提醒学员)', () => {
     expect(payment.hint).toContain('800');
   });
 
+  it('提醒收款 waits while an entered payment awaits confirmation', () => {
+    const pending = order({ startDate: '2026-12-21', feeSummaries: [fee(800)] });
+    (pending as { payments?: unknown[] }).payments = [{ amount: 800, currencyCode: 'USD', reviewStatus: 'PendingReview' }];
+    const payment = item(pending, 'payment');
+    expect(payment.status).toBe('waiting');
+    expect(payment.actionable).toBeFalse();
+    expect(payment.hint).toContain('等确认到账');
+  });
+
   it('a cancelled order has nothing to do', () => {
     expect(followUpsFor(order({ status: '已取消', startDate: '2026-12-06', feeSummaries: [fee(0)] }), TODAY).every((x) => !x.actionable)).toBeTrue();
   });

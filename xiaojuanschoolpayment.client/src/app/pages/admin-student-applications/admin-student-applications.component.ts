@@ -64,6 +64,7 @@ import { AdminAskService } from '../../components/admin-ask.service';
 
 /** Parts of the 资料、付款与提醒 window that links can open directly (?open=…). */
 export type OrderWindowSection = 'sync' | 'follow-ups' | 'money' | 'service' | 'files' | 'school';
+import { OrderTodoListComponent, OrderTodoRow, OrderTodoSection } from './order-todo-list.component';
 import { formatDay, parseDay, reminderWeek } from '../admin-home/admin-todo';
 import {
   LibraryCourse,
@@ -99,6 +100,7 @@ import { FileDropDirective } from '../../components/file-drop.directive';
     MatDatepickerModule,
     MatSnackBarModule,
     OrderAlertBoardComponent,
+    OrderTodoListComponent,
     StudentProfilePickerComponent,
     SchoolPaymentsPanelComponent,
     StudentLibraryPanelComponent,
@@ -131,6 +133,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
   readonly mainConsultantDocumentTypes = ['入学通知书', '学校账单/学生发票', '账单'];
   /** A 助理顾问 (Staff marked as assistant): sees and downloads every file but cannot add or remove those types. */
   isAssistant = false;
+  /** The signed-in employee, to know which orders they are 主顾问 of. */
+  myUserId = '';
   get uploadableDocumentTypes(): string[] {
     return this.isAssistant ? this.assistantDocumentTypes : this.documentTypes;
   }
@@ -1253,7 +1257,13 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.canPublish = roles.includes('admin') || roles.includes('manager');
     this.moneyApi.rights().subscribe({ next: (rights) => (this.moneyRights = rights) });
     if (!this.canPublish) {
-      this.staffPermissions.loadMine().subscribe({ next: (me) => (this.isAssistant = me.employeeType === 'Assistant'), error: () => (this.isAssistant = false) });
+      this.staffPermissions.loadMine().subscribe({
+        next: (me) => {
+          this.isAssistant = me.employeeType === 'Assistant';
+          this.myUserId = me.userId;
+        },
+        error: () => (this.isAssistant = false),
+      });
     }
     this.targetApplicationId = this.route.snapshot.queryParamMap.get('applicationId');
     this.targetPaymentId = this.route.snapshot.queryParamMap.get('paymentId');
@@ -1286,8 +1296,9 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.loadApplications();
   }
 
-  loadApplications(): void {
-    this.loading = true;
+  /** `quiet` keeps the list on screen while it reloads (after a save in the 提醒 to-do flow, so the scroll position stays). */
+  loadApplications(quiet = false): void {
+    if (!quiet) this.loading = true;
     this.applicationService.getAll(this.search.trim()).subscribe({
       next: (applications) => {
         this.applications = applications ?? [];
@@ -1412,12 +1423,19 @@ export class AdminStudentApplicationsComponent implements OnInit {
 
   /** A tile click filters the list to its students; clicking the picked tile again shows everyone. */
   pickAlert(key: OrderAlertKey): void {
+    // The list must hold exactly the tile's students, so a search or another filter left over from before is cleared.
+    this.search = '';
+    this.recordStateFilter = 'all';
+    this.schoolFilter = '';
+    this.visaFilter = 'all';
+    this.consultantFilter = '';
     if (key !== 'entered' && key !== 'registered') {
       if (this.monthCategory) {
         this.monthCategory = '';
         this.monthCategoryIdsCache = null;
       }
       this.showFollowUps(key);
+      this.scrollToResults();
       return;
     }
     const same = this.activeAlert === key;
@@ -1428,6 +1446,13 @@ export class AdminStudentApplicationsComponent implements OnInit {
     else this.summaryMonth = month;
     this.monthCategory = same ? '' : key;
     this.monthCategoryIdsCache = null;
+    this.scrollToResults();
+  }
+
+  /** On a phone the list sits below the board and the filters: after a tile click, bring the picked list into view. */
+  private scrollToResults(): void {
+    if (window.innerWidth >= 900 || !this.activeAlert) return;
+    window.setTimeout(() => document.querySelector('.result-bar')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   }
 
   private useMonthSummary(month: string, summary: OrderMonthSummaryDTO): void {
@@ -1771,8 +1796,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
     const titles: Record<StudentWorkbenchFilter, string> = {
       all: '全部学生',
       incomplete: '待补充资料',
-      draft: this.canPublish ? '待直接发布' : '待我提交',
-      review: '待管理审核',
+      draft: this.isAssistant ? '待我提交' : this.canPublish ? '待直接发布' : '待发布',
+      review: '待审核',
       published: '已同步学生',
       'payment-review': this.canPublish ? '待审核付款' : '付款审核中',
       uploads: '学员上传待确认',
@@ -1829,9 +1854,9 @@ export class AdminStudentApplicationsComponent implements OnInit {
     return labels[item.status] ?? '';
   }
 
-  copyFollowUp(item: FollowUpItem): void {
+  copyFollowUp(item: FollowUpItem, copied?: () => void): void {
     if (!item.message) return;
-    const done = () => this.notify(`提醒话术已复制，粘贴到微信发给学员；办完点“标记${item.done}”。`);
+    const done = copied ?? (() => this.notify(`提醒话术已复制，粘贴到微信发给学员；办完点“标记${item.done}”。`));
     const fallback = () => {
       const area = document.createElement('textarea');
       area.value = item.message;
@@ -1853,13 +1878,111 @@ export class AdminStudentApplicationsComponent implements OnInit {
       next: (saved) => {
         this.followUpBusy = '';
         this.replaceApplication(saved);
-        this.notify(reminded ? `已记下：${item.label} · ${item.done}` : `已撤销“${item.label}”的记录`);
+        if (reminded) {
+          this.notifyWithUndo(`${application.studentName}：${item.label} · ${item.done}`, () => this.markFollowUp(saved, item, false));
+        } else {
+          this.notify(`已撤销“${item.label}”的记录`);
+        }
       },
       error: (error) => {
         this.followUpBusy = '';
         this.notify(this.errorMessage(error));
       },
     });
+  }
+
+  // ---------- 提醒 to-do list (order-todo-list.component.ts): a reminder tile lists its students, each fixed in its own row ----------
+
+  /** A reminder tile is picked: the list becomes its to-do rows. */
+  get todoMode(): boolean {
+    return this.activeFilter === 'follow-up' && !!this.followUpKind;
+  }
+
+  /** Where the order's 学生服务 panel opens (出行 for 填快递单号 / 上传二维码). */
+  serviceScrollTo: '' | 'travel' = '';
+  private todoRowsCache: { key: string; applications: StudentApplicationDTO[]; rows: OrderTodoRow[] } | null = null;
+
+  /** The picked reminder's students, most urgent first (the same rows the tile counts). Cached so the bindings stay stable. */
+  get todoRows(): OrderTodoRow[] {
+    const kind = this.activeFilter === 'follow-up' ? this.followUpKind : '';
+    if (!kind) return [];
+    const apps = this.filteredApplications;
+    const key = `${kind}|${apps.map((application) => application.id).join(',')}`;
+    if (this.todoRowsCache?.key === key && this.todoRowsCache.applications === this.applications) return this.todoRowsCache.rows;
+    const rows: OrderTodoRow[] = [];
+    for (const application of apps) {
+      const item = this.followUps(application).find((candidate) => candidate.kind === kind && candidate.actionable);
+      if (!item) continue;
+      rows.push({
+        application, item,
+        school: this.schoolShort(application.schoolName),
+        start: application.startDate ? `${this.shortDate(application.startDate)} 入学` : '日期待定',
+        consultant: this.employeeName(application.consultantUserId),
+      });
+    }
+    rows.sort((a, b) => Number(b.item.status === 'overdue') - Number(a.item.status === 'overdue')
+      || (a.application.startDate ?? '9999').localeCompare(b.application.startDate ?? '9999'));
+    this.todoRowsCache = { key, applications: this.applications, rows };
+    return rows;
+  }
+
+  /** 登记收款 opens the order's window at a new payment; 填快递单号 / 上传二维码 at 学生服务 → 出行. */
+  openTodo(event: { application: StudentApplicationDTO; section: OrderTodoSection }): void {
+    this.selectApplication(event.application);
+    if (event.section === 'payment') {
+      this.openPaymentForm();
+      // After a confirmed payment (the deposit) the money a reminder brings in is the balance. The amount stays empty: the student
+      // usually pays in 人民币 at that day's rate, not the quote's 美元 figure the row shows.
+      if ((event.application.payments ?? []).some((payment) => payment.reviewStatus === 'Confirmed')) this.paymentForm.patchValue({ paymentType: '尾款' });
+      window.setTimeout(() => document.querySelector('.payment-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+    } else {
+      this.serviceScrollTo = 'travel';
+    }
+  }
+
+  /** 签证 or 学生状态 changed in a to-do row: saved at once; the row leaves the list when nothing is left to do. */
+  quickChange(event: { application: StudentApplicationDTO; field: 'status' | 'visaStatus'; value: string }, undoing = false): void {
+    if (this.followUpBusy) return;
+    const { application, field, value } = event;
+    const previous = field === 'status' ? application.status : application.visaStatus || '未确认';
+    this.followUpBusy = application.id;
+    this.applicationService.quickStatus(application.id, { [field]: value }).subscribe({
+      next: (saved) => {
+        this.followUpBusy = '';
+        this.replaceApplication(saved);
+        const label = field === 'status' ? '学生状态' : '签证';
+        // A 助理顾问's change goes to the 主顾问's review by itself; an order with red flags or other unsubmitted edits stays a draft.
+        const draft = this.canReview(saved) ? ''
+          : saved.reviewStatus === 'PendingReview' ? `（已交给${this.reviewerLabel(saved)}审核，通过后学生那边更新）`
+          : saved.reviewStatus === 'Draft' ? `（还没交给${this.reviewerLabel(saved)}：打开订单，处理标红项或其他修改后提交审核）` : '';
+        if (undoing) this.notify(`${application.studentName}：${label}已改回 ${value}`);
+        else this.notifyWithUndo(`${application.studentName}：${label}改为 ${value}${draft}`, () => this.quickChange({ application: saved, field, value: previous }, true));
+      },
+      error: (error) => {
+        this.followUpBusy = '';
+        this.notify(this.errorMessage(error));
+      },
+    });
+  }
+
+  markTodo(row: OrderTodoRow): void {
+    this.markFollowUp(row.application, row.item, true);
+  }
+
+  /** 复制话术 in a to-do row: the notice offers 标记已提醒 at once, so sending the message and ticking it off is one more tap. */
+  copyTodo(row: OrderTodoRow): void {
+    this.copyFollowUp(row.item, () =>
+      this.snackBar.open(`话术已复制，发给 ${row.application.studentName} 后点这里`, `标记${row.item.done}`, { duration: 10000 })
+        .onAction().subscribe(() => this.markTodo(row)));
+  }
+
+  /** A 学生服务 save (tracking number, entry QR, arrival) may close a reminder: reload without hiding the list. */
+  onServiceChanged(): void {
+    this.loadApplications(true);
+  }
+
+  private notifyWithUndo(message: string, undo: () => void): void {
+    this.snackBar.open(message, '撤销', { duration: 6000 }).onAction().subscribe(undo);
   }
 
   /** Puts a record the server returned in place of the old one (the list, the open window and the reminder caches follow). */
@@ -1993,13 +2116,13 @@ export class AdminStudentApplicationsComponent implements OnInit {
       next: (saved) => {
         if (saved?.id) this.uploadPendingQuote(saved.id);
         this.notify(this.editingId
-          ? `已保存。学生还看不到，${this.canPublish ? '点“同步给学生”' : '点“提交审核”'}就行`
-          : `订单已建立。学生还看不到，${this.canPublish ? '点“同步给学生”' : '点“提交审核”'}就行`);
+          ? `已保存。学生还看不到，${saved && this.canReview(saved) ? '点“同步给学生”' : '点“提交审核”'}就行`
+          : `订单已建立。学生还看不到，${saved && this.canReview(saved) ? '点“同步给学生”' : '点“提交审核”'}就行`);
         this.editorOpen = false;
         this.resetForm();
         // The next step is syncing it to the student: open the order's window at its 同步 card (user request 2026-12-03).
         if (saved?.id) this.selectApplication(saved, 'sync');
-        this.loadApplications();
+        this.loadApplications(true);
       },
       error: (error) => {
         this.saving = false;
@@ -2231,6 +2354,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   selectApplication(application: StudentApplicationDTO, section?: OrderWindowSection): void {
+    this.serviceScrollTo = '';
     this.selectedApplication = application;
     this.selectedFile = null;
     this.closePaymentForm();
@@ -2388,7 +2512,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
         this.rememberReceivingAccount(request.receivingAccount);
         this.notify(this.editingPaymentId ? '付款资料已重新提交老板确认' : shared ? `这笔转账已分到 ${this.sharedParts.length + 1} 个订单，等老板确认` : '付款已提交老板确认');
         this.closePaymentForm();
-        this.loadApplications();
+        this.loadApplications(true);
       },
       error: (error) => {
         this.paymentBusyId = null;
@@ -2564,12 +2688,13 @@ export class AdminStudentApplicationsComponent implements OnInit {
     return summary && summary !== auto && summary !== '只改了内部信息，学生看到的内容没有变化' ? summary : null;
   }
 
-  /** The reason 管理 gave when returning the order (saved as “｜管理退回：…” in the change summary). */
+  /** The reason the reviewer gave when returning the order (saved as “｜管理退回：…” or “｜主顾问退回：…” in the change summary). */
   returnReason(application: StudentApplicationDTO): string | null {
-    const marker = '管理退回：';
     const text = application.changeSummary ?? '';
-    const index = text.lastIndexOf(marker);
-    return index >= 0 ? text.slice(index + marker.length).trim() || null : null;
+    const found = ['管理退回：', '主顾问退回：']
+      .map((marker) => ({ marker, index: text.lastIndexOf(marker) }))
+      .reduce((a, b) => (b.index > a.index ? b : a));
+    return found.index >= 0 ? text.slice(found.index + found.marker.length).trim() || null : null;
   }
 
   copyText(text: string | undefined | null, what: string): void {
@@ -2601,7 +2726,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       )
       .subscribe({
         next: () => {
-          this.notify(`文件已加入草稿，${this.canPublish ? '直接发布后' : '审核发布后'}学生才能看到`);
+          this.notify(`文件已加入草稿，${this.selectedApplication && this.canReview(this.selectedApplication) ? '直接发布后' : '审核发布后'}学生才能看到`);
           this.selectedFile = null;
           this.loadApplications();
         },
@@ -2617,7 +2742,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     if (!(await this.ask.confirm({ title: `删除“${document.displayName}”？`, message: '学生已经能看到的文件，要等同步后才会从学生端去掉。', okText: '删除', danger: true }))) return;
     this.applicationService.deleteDocument(application.id, document.id).subscribe({
       next: () => {
-        this.notify(`删除已保存为草稿，${this.canPublish ? '直接发布后' : '审核发布后'}才会从学生端移除`);
+        this.notify(`删除已保存为草稿，${this.canReview(application) ? '直接发布后' : '审核发布后'}才会从学生端移除`);
         this.loadApplications();
       },
       error: () => this.notify('文件删除失败'),
@@ -2640,22 +2765,23 @@ export class AdminStudentApplicationsComponent implements OnInit {
   async syncToStudent(application: StudentApplicationDTO): Promise<void> {
     if (this.reviewBusyId) return;
     const changes = application.pendingChanges?.length ? application.pendingChanges : ['学生看到的内容没有变化（只改了内部信息）'];
-    if (application.reviewStatus === 'PendingReview' && this.canPublish) {
+    const reviewer = this.canReview(application);
+    if (application.reviewStatus === 'PendingReview' && reviewer) {
       await this.publish(application);
       return;
     }
     if (application.reviewStatus !== 'Draft') return;
     const typed = (this.reviewNotes[application.id] ?? '').trim();
     const note = await this.ask.prompt({
-      title: this.canPublish ? `同步“${application.studentName}”给学生？` : `提交“${application.studentName}”给管理审核？`,
-      message: (this.canPublish ? '同步后学生账号和专属链接马上显示新内容' : '管理同步后学生才会看到')
+      title: reviewer ? `同步“${application.studentName}”给学生？` : `提交“${application.studentName}”给${this.reviewerLabel(application)}审核？`,
+      message: (reviewer ? '同步后学生账号和专属链接马上显示新内容' : `${this.reviewerLabel(application)}审核同步后学生才会看到`)
         + (this.notifyFor(application) ? '，并收到下面这些变化的提醒（邮件和微信消息）：' : '。这次不发变化提醒，学生打开时会看到：'),
       lines: changes,
       input: { label: '补充说明（可不填）', placeholder: '不填就用上面的变化作为说明', value: typed, required: false },
-      okText: this.canPublish ? '同步给学生' : '提交审核',
+      okText: reviewer ? '同步给学生' : '提交审核',
     });
     if (note === null) return;
-    if (this.canPublish) this.runPublish(application, note);
+    if (reviewer) this.runPublish(application, note);
     else this.submitForReview(application, note);
   }
 
@@ -2667,7 +2793,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
         this.reviewNotes[application.id] = '';
         delete this.notifyChoice[application.id];
         this.reviewBusyId = null;
-        this.notify('已提交给管理审核，学生端暂时保持原内容');
+        this.notify(`已提交给${this.reviewerLabel(application)}审核，学生端暂时保持原内容`);
         this.loadApplications();
       },
       error: (error) => {
@@ -2679,8 +2805,18 @@ export class AdminStudentApplicationsComponent implements OnInit {
     });
   }
 
+  /** 管理 and the owner review every order; a 主顾问 the orders whose 主顾问 they are (user decision 2026-12-03). */
+  canReview(application: StudentApplicationDTO): boolean {
+    return this.canPublish || (!this.isAssistant && !!this.myUserId && application.consultantUserId === this.myUserId);
+  }
+
+  /** Who reviews this order's changes: its 主顾问, or 管理 when the order has none. */
+  reviewerLabel(application: StudentApplicationDTO): string {
+    return application.consultantUserId && application.consultantUserId !== this.myUserId ? '主顾问' : '管理';
+  }
+
   async publish(application: StudentApplicationDTO): Promise<void> {
-    if (!this.canPublish || this.reviewBusyId) return;
+    if (!this.canReview(application) || this.reviewBusyId) return;
     if (application.reviewStatus === 'Draft') {
       await this.syncToStudent(application);
       return;
@@ -2714,7 +2850,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   async returnForChanges(application: StudentApplicationDTO): Promise<void> {
-    if (!this.canPublish || this.reviewBusyId) return;
+    if (!this.canReview(application) || this.reviewBusyId) return;
     const reason = await this.ask.prompt({
       title: `退回“${application.studentName}”给顾问修改`,
       message: '学生端内容不变，顾问会在订单上看到原因。',
@@ -2726,7 +2862,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.applicationService.returnToDraft(application.id, reason).subscribe({
       next: () => {
         this.reviewBusyId = null;
-        this.notify('已退回顾问修改，学生端内容没有变化');
+        this.notify('已退回修改，学生端内容没有变化');
         this.loadApplications();
       },
       error: (error) => {
@@ -2745,7 +2881,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   syncState(application: StudentApplicationDTO): { label: string; kind: 'draft' | 'pending' | 'synced'; hint: string } {
     const changes = application.pendingChanges ?? [];
     if (application.reviewStatus === 'PendingReview') {
-      return { label: '待审核', kind: 'pending', hint: `等管理审核后同步给学生：${changes.join('；') || application.changeSummary || ''}` };
+      return { label: '待审核', kind: 'pending', hint: `${this.canReview(application) ? '等你审核' : `等${this.reviewerLabel(application)}审核`}后同步给学生：${changes.join('；') || application.changeSummary || ''}` };
     }
     if (application.reviewStatus === 'Draft') {
       return { label: application.publishedAt ? '有修改未同步' : '未同步给学生', kind: 'draft', hint: changes.join('；') || '学生看到的内容没有变化' };
@@ -2754,7 +2890,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   reviewLabel(application: StudentApplicationDTO): string {
-    if (application.reviewStatus === 'PendingReview') return '等待管理审核';
+    if (application.reviewStatus === 'PendingReview') return this.canReview(application) ? '待你审核' : `等待${this.reviewerLabel(application)}审核`;
     if (application.reviewStatus === 'Published') return '已同步学生账号';
     return '草稿未提交';
   }

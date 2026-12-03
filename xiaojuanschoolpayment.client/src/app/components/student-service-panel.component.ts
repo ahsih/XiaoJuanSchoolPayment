@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, OnChanges, inject } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
@@ -16,6 +16,7 @@ import { CourierTracking, courierTracking } from './courier-tracking';
 import { AdminAskService } from './admin-ask.service';
 import { chinaToday } from '../../services/exchange-rate-rules';
 import { BRAND } from '../pages/about-sida/about/brand-facts';
+import { FileDropDirective } from './file-drop.directive';
 
 /**
  * 学生服务 of one order (user decisions 2026-12-02, docs/agents/student-portal.md): red-flag checks, the student's own link, booking
@@ -25,7 +26,7 @@ import { BRAND } from '../pages/about-sida/about/brand-facts';
 @Component({
   selector: 'app-student-service-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule],
+  imports: [CommonModule, FormsModule, MatIconModule, FileDropDirective],
   template: `
     <section class="ss">
       <h3><mat-icon>support_agent</mat-icon>学生服务 <small>保存后马上生效，不用等审核</small></h3>
@@ -94,7 +95,7 @@ import { BRAND } from '../pages/about-sida/about/brand-facts';
         </p>
         <button type="button" (click)="recordConfirmed()" [disabled]="busy">学生已在微信确认（截图存到订单资料）</button>
 
-        <h4>出行</h4>
+        <h4 [id]="'ss-travel-' + applicationId">出行</h4>
         <div class="ss-grid">
           <label>手机卡快递公司<input [(ngModel)]="travel.simCarrier" maxlength="50" /></label>
           <label>快递单号
@@ -114,7 +115,11 @@ import { BRAND } from '../pages/about-sida/about/brand-facts';
           <button type="button" (click)="saveTravel()" [disabled]="busy">保存出行信息</button>
           <span class="ss-ok" *ngIf="v.travel.arrived; else arriveButton">已到校{{ v.travel.arrivedAt ? ' ' + (v.travel.arrivedAt | date: 'MM-dd HH:mm') : '' }}</span>
           <ng-template #arriveButton><button type="button" class="ss-primary" (click)="markArrived()" [disabled]="busy">确认学生已到校</button></ng-template>
-          <label class="ss-file">上传入境二维码（eTravel）<input type="file" accept="image/*,.pdf" (change)="uploadQr($event)" [disabled]="busy" /></label>
+          <label class="ss-file ss-drop" appFileDrop="self" fileDropAccept=".png,.jpg,.jpeg,.webp,.pdf" [fileDropMaxBytes]="maxQrBytes" [fileDropDisabled]="busy"
+                 (filesSelected)="uploadQr($event)" (fileDropError)="message = $event">
+            {{ v.travel.entryQrUrl ? '换一张入境二维码' : '上传入境二维码' }}<small>选文件、拖进来，或点这里后粘贴截图</small>
+            <input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" [disabled]="busy" />
+          </label>
           <button type="button" *ngIf="v.travel.entryQrUrl" (click)="openQr()">查看二维码</button>
         </div>
 
@@ -210,6 +215,9 @@ import { BRAND } from '../pages/about-sida/about/brand-facts';
     .ss button { border: 1px solid #d0d5dd; background: #fff; border-radius: 6px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
     .ss button:disabled { opacity: .5; cursor: default; }
     .ss-file { font-size: 13px; }
+    .ss-drop { display: inline-grid; gap: 2px; padding: 6px 10px; border: 1px dashed #98a2b3; border-radius: 8px; cursor: pointer; }
+    .ss-drop small { color: #667085; font-size: 11px; }
+    .ss-drop input { font-size: 12px; }
     .ss-warn { color: #b54708; font-size: 13px; margin: 4px 0; }
     .ss-ocr { background: #f9fafb; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
     .ss-ocr p { margin: 3px 0; }
@@ -237,6 +245,11 @@ export class StudentServicePanelComponent implements OnChanges {
   @Input() canManage = false;
   /** Set by the order editor when the Chinese name's pinyin differs from the passport name. */
   @Input() pinyinWarning = '';
+  /** 'travel' opens the panel at 出行 (the 提醒 to-do list's 填单号 / 上传二维码). */
+  @Input() scrollTo: '' | 'travel' = '';
+  /** Fires after every save, so the order list can refresh its reminders (a tracking number or QR closes them). */
+  @Output() readonly changed = new EventEmitter<void>();
+  readonly maxQrBytes = 15 * 1024 * 1024;
 
   view: StudentServiceDTO | null = null;
   ocr: PassportOcrResultDTO | null = null;
@@ -267,7 +280,10 @@ export class StudentServicePanelComponent implements OnChanges {
     { key: 'arrival', label: '到校问候' },
   ];
 
+  private scrolled = false;
+
   ngOnChanges(): void {
+    this.scrolled = false;
     this.linkUrl = '';
     this.bind = null;
     this.reviewText = '';
@@ -318,10 +334,8 @@ export class StudentServicePanelComponent implements OnChanges {
     this.run(this.api.saveTravel(this.applicationId, travel), '出行信息已保存，学生链接里马上能看到');
   }
 
-  uploadQr(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
+  uploadQr(files: File[]): void {
+    const file = files[0];
     if (file) this.run(this.api.uploadEntryQr(this.applicationId, file), '入境二维码已上传，学生链接里会大图显示');
   }
 
@@ -436,6 +450,14 @@ export class StudentServicePanelComponent implements OnChanges {
         this.travel = { ...view.travel };
         this.arrivalLocal = view.travel.arrivalAt ? view.travel.arrivalAt.slice(0, 16) : '';
         this.departureLocal = view.travel.departureAt ? view.travel.departureAt.slice(0, 16) : '';
+        if (this.scrollTo === 'travel' && !this.scrolled) {
+          this.scrolled = true;
+          // Once now and once after the window has finished opening and the sections above have loaded (a smooth scroll while the
+          // window still opens is lost).
+          const go = () => document.getElementById(`ss-travel-${this.applicationId}`)?.scrollIntoView({ block: 'start' });
+          window.setTimeout(go, 50);
+          window.setTimeout(go, 600);
+        }
       },
       error: (error) => this.fail(error, '读取学生服务失败'),
     });
@@ -444,7 +466,7 @@ export class StudentServicePanelComponent implements OnChanges {
   private run(request: Observable<unknown>, done: string): void {
     this.busy = true;
     request.subscribe({
-      next: () => { this.busy = false; this.message = done; this.load(); },
+      next: () => { this.busy = false; this.message = done; this.load(); this.changed.emit(); },
       error: (error) => this.fail(error, '保存失败'),
     });
   }
