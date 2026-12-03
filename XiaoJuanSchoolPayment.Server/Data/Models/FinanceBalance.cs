@@ -45,6 +45,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     /// <summary>The order the use belongs to, and the school payment it paid, when it paid one.</summary>
     public Guid? StudentApplicationId { get; set; }
     public Guid? SchoolPaymentId { get; set; }
+    /// <summary>The school's commission transfer (学校转来佣金) this use belongs to, when it is one.</summary>
+    public Guid? SchoolCommissionReceiptId { get; set; }
     [MaxLength(500)]
     public string? Note { get; set; }
     [MaxLength(256)]

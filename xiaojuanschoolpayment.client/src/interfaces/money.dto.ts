@@ -98,6 +98,12 @@ export interface StudentRefundDTO {
   reviewedByName?: string | null;
   reviewedAt?: string | null;
   reviewNote?: string | null;
+  /** 多付退回, 改付对公退回, 取消报名退款 or 其他. */
+  kind: string;
+  /** A 定金 refunded on cancellation against the company rule; only the owner confirms it. */
+  depositException: boolean;
+  proofFileName?: string | null;
+  proofUrl?: string | null;
 }
 
 export interface SubmitStudentRefundDTO {
@@ -105,6 +111,8 @@ export interface SubmitStudentRefundDTO {
   amount: number;
   method: string;
   reason: string;
+  kind: string;
+  depositException: boolean;
 }
 
 export interface ConfirmStudentRefundDTO {
@@ -116,7 +124,80 @@ export interface ConfirmStudentRefundDTO {
 export interface MoneyQueueDTO {
   schoolPaymentRequests: SchoolPaymentRequestDTO[];
   refunds: StudentRefundDTO[];
+  heldCommissions?: SchoolHeldCommissionDTO[];
 }
+
+/** 在校佣金 on one order (2026-12-03). */
+export interface SchoolHeldCommissionDTO {
+  id: string;
+  studentApplicationId: string;
+  orderNumber?: string | null;
+  studentName?: string | null;
+  schoolName?: string | null;
+  amount: number;
+  currencyCode: string;
+  note?: string | null;
+  status: MoneyRequestStatus;
+  cnyAmount?: number | null;
+  balanceNumber?: string | null;
+  balanceRemaining?: number | null;
+  submittedByName?: string | null;
+  submittedAt: string;
+  reviewedByName?: string | null;
+  reviewedAt?: string | null;
+  reviewNote?: string | null;
+}
+
+export interface SchoolCommissionReceiptDTO {
+  id: string;
+  holder: string;
+  amount: number;
+  currencyCode: string;
+  cnyAmount: number;
+  receivedAt: string;
+  account?: string | null;
+  note?: string | null;
+  ledgerNumber?: string | null;
+  proofFileName?: string | null;
+  proofUrl?: string | null;
+  createdByName?: string | null;
+}
+
+/** Commission one school holds for us in one currency. */
+export interface SchoolHeldSummaryDTO {
+  holder: string;
+  currencyCode: string;
+  total: number;
+  collected: number;
+  offset: number;
+  otherUsed: number;
+  remaining: number;
+  balances: {
+    balanceId: string;
+    number: string;
+    studentApplicationId?: string | null;
+    orderNumber?: string | null;
+    studentName?: string | null;
+    amount: number;
+    remaining: number;
+    date: string;
+  }[];
+  receipts: SchoolCommissionReceiptDTO[];
+}
+
+export interface SaveSchoolCommissionReceiptDTO {
+  holder: string;
+  currencyCode: string;
+  amount: number;
+  cnyAmount: number;
+  receivedAt: string;
+  account?: string | null;
+  note?: string | null;
+}
+
+/** 多付退回, 改付对公退回, 取消报名退款, 其他 (user decision 2026-12-03). */
+export const REFUND_KINDS = ['多付退回', '改付对公退回', '取消报名退款', '其他'] as const;
+export const DEPOSIT_RULE = '按公司规定，报名定金不退（入学前 4 周以上申请的，可以改期或保留一年）。';
 
 /** A payment's date and time as the pages show it: the date alone when no time was entered (older records keep 00:00). */
 export function moneyTime(value: string | null | undefined): string {
@@ -134,4 +215,20 @@ export function nowParts(): { date: string; time: string } {
     date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
     time: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
   };
+}
+
+/**
+ * How close a 付学校申请 is to the school's deadline (2026-12-03): 已过期 N 天, 今天到期 or N 天后到期 within 3 days; empty otherwise.
+ * Days count in China time, like every other money date.
+ */
+export function schoolDueLabel(dueDate: string | null | undefined, today = nowParts().date): { text: string; overdue: boolean } | null {
+  if (!dueDate) return null;
+  const due = Date.parse(dueDate.slice(0, 10) + 'T00:00:00Z');
+  const now = Date.parse(today + 'T00:00:00Z');
+  if (!Number.isFinite(due) || !Number.isFinite(now)) return null;
+  const days = Math.round((due - now) / 86400000);
+  if (days < 0) return { text: `已过期 ${-days} 天`, overdue: true };
+  if (days === 0) return { text: '今天到期', overdue: true };
+  if (days <= 3) return { text: `${days} 天后到期`, overdue: false };
+  return null;
 }

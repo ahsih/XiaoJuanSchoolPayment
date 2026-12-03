@@ -204,6 +204,8 @@ export interface OnlineOrderPaymentDTO {
   note?: string;
   reviewStatus: 'PendingReview' | 'Confirmed' | 'Returned';
   reviewNote?: string;
+  /** Warnings the submitter accepted (疑似重复, 多收), 2026-12-03. */
+  warning?: string | null;
   submittedByName?: string;
   submittedAt: string;
   reviewedByName?: string;
@@ -330,6 +332,9 @@ export interface SchoolPaymentDTO {
   balanceNumber?: string;
   createdByName?: string;
   createdAt: string;
+  /** Bank slip or screenshot (2026-12-03). */
+  proofFileName?: string | null;
+  proofUrl?: string | null;
 }
 
 export interface PayrollLineDTO {

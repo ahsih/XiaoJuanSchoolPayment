@@ -52,6 +52,8 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<SchoolPayeeAccount> SchoolPayeeAccounts { get; set; }
     public DbSet<SchoolPaymentRequest> SchoolPaymentRequests { get; set; }
     public DbSet<StudentRefund> StudentRefunds { get; set; }
+    public DbSet<SchoolHeldCommission> SchoolHeldCommissions { get; set; }
+    public DbSet<SchoolCommissionReceipt> SchoolCommissionReceipts { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -167,6 +169,16 @@ namespace XiaoJuanSchoolPayment.Server.Data
         .HasForeignKey(x => x.StudentPaymentId)
         .OnDelete(DeleteBehavior.Restrict);
       builder.Entity<StudentRefund>().HasIndex(x => new { x.Status, x.SubmittedAt });
+      builder.Entity<SchoolHeldCommission>()
+        .HasOne(x => x.StudentApplication)
+        .WithMany()
+        .HasForeignKey(x => x.StudentApplicationId)
+        .OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<SchoolHeldCommission>().HasIndex(x => new { x.Status, x.SubmittedAt });
+      builder.Entity<SchoolCommissionReceipt>().HasIndex(x => new { x.Holder, x.ReceivedAt });
+      builder.Entity<StudentPayment>().HasIndex(x => x.FileSha256);
+      builder.Entity<StudentPayment>().HasIndex(x => x.PaymentGroupId);
+      builder.Entity<OnlineOrderPayment>().HasIndex(x => x.FileSha256);
       builder.Entity<PayrollAdjustment>().HasIndex(x => new { x.EmployeeUserId, x.Month });
       builder.Entity<PayrollRun>().HasIndex(x => new { x.EmployeeUserId, x.Month }).IsUnique();
       builder.Entity<FinanceBalance>().HasIndex(x => x.Number).IsUnique();

@@ -15,4 +15,14 @@ td.actions { white-space: nowrap; }
 button.small { padding: 5px 10px; font-size: 13px; }
 .tag { display: inline-block; padding: 3px 9px; border-radius: 99px; background: #fff4e5; color: #9a4a12; font-size: 12px; font-weight: 750; white-space: nowrap; }
 .tag.on { background: #edf7f3; color: #006b4f; }
-@media (max-width: 640px) { .form label.wide { grid-column: auto; } }
+.hint { margin: 0 0 10px; color: #697782; font-size: 13px; }
+td small.receipt { color: #006b4f; }
+button.link { padding: 0 4px; border: 0; background: transparent; color: #006b4f; font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
+.receipt-form { margin: 14px 0 0; padding: 14px 0 0; border-top: 1px dashed #d8e0e4; border-bottom: 0; }
+.upload { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border: 1px dashed #c9d4da; border-radius: 8px; font-size: 13px; font-weight: 700; }
+.upload small { flex-basis: 100%; color: #697782; font-weight: 500; }
+.form .upload label.file { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px solid #006b4f; border-radius: 8px; color: #006b4f; cursor: pointer; }
+.upload label.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.upload mat-icon { width: 18px; height: 18px; font-size: 18px; }
+.form .upload { grid-column: span 2; }
+@media (max-width: 640px) { .form label.wide, .form .upload { grid-column: auto; } }

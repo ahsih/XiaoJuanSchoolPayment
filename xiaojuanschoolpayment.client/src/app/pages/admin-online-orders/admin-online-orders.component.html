@@ -142,6 +142,7 @@
               <strong>{{ payment.stage }} {{ money(payment.amount, payment.currencyCode) }}</strong>
               <small>{{ paidTime(payment.paidAt) }} · {{ payment.receivingAccount || '未填账户' }} · {{ payment.payerName }} · {{ payment.submittedByName }} 提交</small>
               <small *ngIf="payment.reviewNote" class="note">{{ payment.reviewStatus === 'Returned' ? '退回原因：' : '备注：' }}{{ payment.reviewNote }}</small>
+              <small *ngIf="payment.warning" class="note">⚠ {{ payment.warning }}</small>
             </div>
             <span class="tag" [class.on]="payment.reviewStatus === 'Confirmed'">{{ reviewLabel(payment) }}</span>
             <div class="row-actions">

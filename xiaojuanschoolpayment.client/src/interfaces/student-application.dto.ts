@@ -39,6 +39,23 @@ export interface StudentPaymentDTO {
   sizeBytes: number;
   isVisibleToStudent: boolean;
   downloadUrl: string;
+  orderNumber?: string | null;
+  /** 学校直收 (2026-12-03): the student paid the school directly; no money reached the company. */
+  paidToSchool?: boolean;
+  /** Yuan value of a confirmed 学校直收 payment. */
+  cnyAmount?: number | null;
+  /** One transfer for several orders: its total and every part. */
+  paymentGroupId?: string | null;
+  groupTotal?: number | null;
+  groupParts?: string[] | null;
+  /** Warnings the submitter accepted (疑似重复, 多收). */
+  warning?: string | null;
+}
+
+export interface SharedPaymentPart {
+  studentApplicationId: string;
+  paymentType: string;
+  amount: number;
 }
 
 export interface StudentPaymentSubmissionDTO {
@@ -51,6 +68,9 @@ export interface StudentPaymentSubmissionDTO {
   receivingAccount?: string;
   referenceNumber?: string;
   note?: string;
+  paidToSchool?: boolean;
+  /** Submit despite the server's warnings (疑似重复, 多收). */
+  confirmWarnings?: boolean;
 }
 
 export interface StudentFeeItemDTO {
@@ -68,6 +88,8 @@ export interface StudentFeeSummaryDTO {
   totalDue: number;
   paid: number;
   remaining: number;
+  /** Paid beyond what is due (多收). */
+  overpaid?: number;
   nextDueDate?: string;
   nextDueAmount?: number;
 }

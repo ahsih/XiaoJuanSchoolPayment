@@ -71,8 +71,9 @@
     <h2><mat-icon>fact_check</mat-icon>等待你审核</h2>
     <ul class="review-counts">
       <li *ngIf="paymentReviews.length"><a routerLink="/admin/reviews">待确认到账的收款 <b>{{ paymentReviews.length }}</b></a></li>
-      <li *ngIf="moneyQueue.schoolPaymentRequests.length"><a routerLink="/admin/reviews">待付款的付学校申请 <b>{{ moneyQueue.schoolPaymentRequests.length }}</b></a></li>
+      <li *ngIf="moneyQueue.schoolPaymentRequests.length"><a routerLink="/admin/reviews">待付款的付学校申请 <b>{{ moneyQueue.schoolPaymentRequests.length }}</b><small *ngIf="schoolPaymentsDueSoon" class="due-soon">其中 {{ schoolPaymentsDueSoon }} 笔快到期或已过期</small></a></li>
       <li *ngIf="moneyQueue.refunds.length"><a routerLink="/admin/reviews">待处理的退款申请 <b>{{ moneyQueue.refunds.length }}</b></a></li>
+      <li *ngIf="moneyQueue.heldCommissions?.length"><a routerLink="/admin/reviews">待确认的在校佣金 <b>{{ moneyQueue.heldCommissions?.length }}</b></a></li>
       <li *ngIf="onlinePaymentReviews.length"><a routerLink="/admin/online-orders" [queryParams]="{ filter: 'pending' }">待确认到账的线上收款 <b>{{ onlinePaymentReviews.length }}</b></a></li>
       <li *ngIf="studentReviews.length"><a routerLink="/admin/reviews">待发布的学生档案 <b>{{ studentReviews.length }}</b></a></li>
       <li *ngIf="schoolReviews.length"><a routerLink="/admin/reviews">待发布的学校内容 <b>{{ schoolReviews.length }}</b></a></li>

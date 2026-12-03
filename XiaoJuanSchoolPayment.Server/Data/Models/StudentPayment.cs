@@ -71,6 +71,27 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public long SizeBytes { get; set; }
     public bool IsVisibleToStudent { get; set; } = true;
 
+    /// <summary>
+    /// 学校直收 (user decision 2026-12-03): the student paid the school directly (often pesos) and the school keeps our commission
+    /// (在校佣金). No money reached the company, so confirming writes no ledger row; for commissions it counts as money received and
+    /// as school cost, so only the 在校佣金 is profit, as for an ordinary order.
+    /// </summary>
+    public bool PaidToSchool { get; set; }
+    /// <summary>Yuan value of a 学校直收 payment, set on confirmation at the day's rate (company receipts keep theirs on the ledger row).</summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? CnyAmount { get; set; }
+    public DateTime? RateDate { get; set; }
+    [MaxLength(50)]
+    public string? RateSource { get; set; }
+    /// <summary>One transfer that pays several orders (家庭、团报): every part carries the same group id and screenshot.</summary>
+    public Guid? PaymentGroupId { get; set; }
+    /// <summary>SHA-256 of the screenshot, to warn when the same screenshot is submitted again.</summary>
+    [MaxLength(64)]
+    public string? FileSha256 { get; set; }
+    /// <summary>Warnings the submitter accepted (疑似重复, 多收), shown to whoever confirms.</summary>
+    [MaxLength(500)]
+    public string? Warning { get; set; }
+
     /// <summary>Refunds of this payment (user decision 2026-12-03); confirmed ones come off what the student has paid.</summary>
     public ICollection<StudentRefund> Refunds { get; set; } = [];
     public DateTime CreatedAt { get; set; }

@@ -137,6 +137,24 @@ export class StudentApplicationService {
     );
   }
 
+  /** One transfer for several orders (2026-12-03): one screenshot, one part per order. */
+  submitSharedPayment(
+    request: Omit<StudentPaymentSubmissionDTO, 'paymentType' | 'amount'>,
+    parts: { studentApplicationId: string; paymentType: string; amount: number }[],
+    file: File,
+  ): Observable<StudentPaymentDTO[]> {
+    const body = this.paymentFormData({ ...request, paymentType: '', amount: 0 }, file);
+    body.delete('paymentType');
+    body.delete('amount');
+    body.append('parts', JSON.stringify(parts));
+    return this.http.post<StudentPaymentDTO[]>(`${this.apiUrl}/payments/shared`, body, { headers: this.authHeaders() });
+  }
+
+  /** Confirms every part of a yuan transfer for several orders at once. */
+  confirmPaymentGroup(groupId: string, note = ''): Observable<StudentPaymentDTO[]> {
+    return this.http.post<StudentPaymentDTO[]>(`${this.apiUrl}/payments/group/${groupId}/confirm`, { note }, { headers: this.authHeaders() });
+  }
+
   confirmPayment(
     applicationId: string,
     paymentId: string,
@@ -265,6 +283,8 @@ export class StudentApplicationService {
     body.append('receivingAccount', request.receivingAccount ?? '');
     body.append('referenceNumber', request.referenceNumber ?? '');
     body.append('note', request.note ?? '');
+    body.append('paidToSchool', String(!!request.paidToSchool));
+    body.append('confirmWarnings', String(!!request.confirmWarnings));
     return body;
   }
 }

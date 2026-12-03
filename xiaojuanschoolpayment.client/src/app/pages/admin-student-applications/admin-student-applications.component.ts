@@ -45,6 +45,7 @@ import { CnyRates, FinanceService } from '../../../services/finance.service';
 import { MoneyService } from '../../../services/money.service';
 import { MoneyRightsDTO, moneyTime, nowParts } from '../../../interfaces/money.dto';
 import { StudentRefundsPanelComponent } from '../../components/student-refunds-panel.component';
+import { SchoolHeldCommissionsPanelComponent } from '../../components/school-held-commissions-panel.component';
 import { SchoolContentService } from '../../../services/school-content.service';
 import { takeQuoteOrderDraft } from '../../../services/quote-order-draft';
 import { ReferralAgentDTO, StudentServiceService } from '../../../services/student-service.service';
@@ -103,6 +104,7 @@ import { FileDropDirective } from '../../components/file-drop.directive';
     SearchSelectComponent,
     FileDropDirective,
     StudentRefundsPanelComponent,
+    SchoolHeldCommissionsPanelComponent,
   ],
   templateUrl: './admin-student-applications.component.html',
   styleUrls: ['./admin-student-applications.component.css', './admin-student-extras.css', './admin-student-orders.css'],
@@ -759,7 +761,41 @@ export class AdminStudentApplicationsComponent implements OnInit {
     receivingAccount: [''],
     referenceNumber: [''],
     note: [''],
+    /** 学生直付学校 (user decision 2026-12-03): the student paid the school itself, so no company account received it. */
+    paidToSchool: [false],
   });
+
+  /** One transfer that also paid other students' fees (2026-12-03): the other orders and their parts; this order's part is the form. */
+  sharedOpen = false;
+  sharedParts: { studentApplicationId: string; paymentType: string; amount: number | null }[] = [];
+
+  /** Orders the shared transfer may also pay: every other order this employee can see. */
+  get sharedOrderOptions(): StudentApplicationDTO[] {
+    return this.applications.filter((application) => application.id !== this.selectedApplication?.id);
+  }
+
+  get sharedTotal(): number {
+    const own = Number(this.paymentForm.controls.amount.value) || 0;
+    return Math.round((own + this.sharedParts.reduce((sum, part) => sum + (Number(part.amount) || 0), 0)) * 100) / 100;
+  }
+
+  addSharedPart(): void {
+    this.sharedOpen = true;
+    this.sharedParts.push({ studentApplicationId: '', paymentType: this.paymentForm.controls.paymentType.value || '定金', amount: null });
+  }
+
+  removeSharedPart(index: number): void {
+    this.sharedParts.splice(index, 1);
+    if (!this.sharedParts.length) this.sharedOpen = false;
+  }
+
+  hasDirectPayments(application: StudentApplicationDTO): boolean {
+    return application.payments.some((payment) => payment.paidToSchool && payment.reviewStatus !== 'Returned');
+  }
+
+  trackApplicationById(_: number, application: StudentApplicationDTO): string {
+    return application.id;
+  }
 
   constructor(
     private schoolService: SchoolService,
@@ -2107,7 +2143,10 @@ export class AdminStudentApplicationsComponent implements OnInit {
       receivingAccount: payment?.receivingAccount ?? '',
       referenceNumber: payment?.referenceNumber ?? '',
       note: payment?.note ?? '',
+      paidToSchool: payment?.paidToSchool ?? false,
     });
+    this.sharedOpen = false;
+    this.sharedParts = [];
     this.paymentFormOpen = true;
   }
 
@@ -2122,7 +2161,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     if (files[0]) this.selectedPaymentFile = files[0];
   }
 
-  submitPayment(): void {
+  submitPayment(confirmWarnings = false): void {
     if (!this.selectedApplication || this.paymentForm.invalid || this.paymentBusyId) {
       this.paymentForm.markAllAsTouched();
       return;
@@ -2131,8 +2170,14 @@ export class AdminStudentApplicationsComponent implements OnInit {
       this.notify('请上传付款截图或银行回单');
       return;
     }
+    const shared = !this.editingPaymentId && this.sharedOpen && this.sharedParts.length > 0;
+    if (shared && this.sharedParts.some((part) => !part.studentApplicationId || !(Number(part.amount) > 0))) {
+      this.notify('同一笔转账的其他订单：请选好订单并填写每单金额');
+      return;
+    }
 
     const value = this.paymentForm.getRawValue();
+    const paidToSchool = !!value.paidToSchool;
     const request: StudentPaymentSubmissionDTO = {
       payerName: value.payerName!.trim(),
       paymentType: value.paymentType!,
@@ -2140,23 +2185,36 @@ export class AdminStudentApplicationsComponent implements OnInit {
       currencyCode: value.currencyCode!,
       paidAt: `${value.paidAt!}T${value.paidTime || '00:00'}`,
       paymentMethod: value.paymentMethod!,
-      receivingAccount: value.receivingAccount?.trim() || undefined,
+      receivingAccount: paidToSchool ? undefined : value.receivingAccount?.trim() || undefined,
       referenceNumber: value.referenceNumber?.trim() || undefined,
       note: value.note?.trim() || undefined,
+      paidToSchool,
+      confirmWarnings,
     };
     const applicationId = this.selectedApplication.id;
     this.paymentBusyId = this.editingPaymentId ?? 'new';
-    const operation = this.editingPaymentId
-      ? this.applicationService.resubmitPayment(applicationId, this.editingPaymentId, request, this.selectedPaymentFile)
-      : this.applicationService.submitPayment(applicationId, request, this.selectedPaymentFile!);
+    const operation: import('rxjs').Observable<unknown> = shared
+      ? this.applicationService.submitSharedPayment(request, [
+          { studentApplicationId: applicationId, paymentType: request.paymentType, amount: request.amount },
+          ...this.sharedParts.map((part) => ({ studentApplicationId: part.studentApplicationId, paymentType: part.paymentType, amount: Number(part.amount) })),
+        ], this.selectedPaymentFile!)
+      : this.editingPaymentId
+        ? this.applicationService.resubmitPayment(applicationId, this.editingPaymentId, request, this.selectedPaymentFile)
+        : this.applicationService.submitPayment(applicationId, request, this.selectedPaymentFile!);
     operation.subscribe({
       next: () => {
-        this.notify(this.editingPaymentId ? '付款资料已重新提交老板确认' : '付款已提交老板确认');
+        this.notify(this.editingPaymentId ? '付款资料已重新提交老板确认' : shared ? `这笔转账已分到 ${this.sharedParts.length + 1} 个订单，等老板确认` : '付款已提交老板确认');
         this.closePaymentForm();
         this.loadApplications();
       },
       error: (error) => {
         this.paymentBusyId = null;
+        // 409 warnings (2026-12-03): 疑似重复收款 or 多收; the submitter reads them and may still submit.
+        if (error?.status === 409 && error?.error?.code === 'warnings') {
+          const warnings: string[] = error.error.warnings ?? [];
+          if (window.confirm(`请先核对：\n\n${warnings.map((w) => '• ' + w).join('\n')}\n\n确认没有问题，仍要提交吗？（提示会一起给老板看）`)) this.submitPayment(true);
+          return;
+        }
         this.notify(this.errorMessage(error));
       },
     });
@@ -2166,8 +2224,22 @@ export class AdminStudentApplicationsComponent implements OnInit {
     if (!this.moneyRights.receipts || !this.selectedApplication || this.paymentBusyId) return;
     const currency = payment.currencyCode.toUpperCase();
     let cny: { cnyAmount: number; rateDate?: string; rateSource?: string } | undefined;
-    if (currency === 'CNY') {
+    if (payment.paidToSchool && currency === 'CNY') {
+      if (!window.confirm(`确认学生已直接付给学校 ${studentMoney(payment.amount, currency)}？会计入学生已付款，但不生成公司收款流水。`)) return;
+    } else if (currency === 'CNY') {
       if (!window.confirm(`确认已收到 ${studentMoney(payment.amount, currency)}？确认后会计入学生已付款金额，并生成一条收款流水。`)) return;
+    } else if (payment.paidToSchool) {
+      // Paid straight to the school: the yuan value at the day's rate, for commission and profit (no company ledger row).
+      const rate = this.rates?.cnyPer[currency];
+      const suggested = rate ? Math.round(payment.amount * rate * 100) / 100 : '';
+      const typed = window.prompt(`确认学生已直接付给学校 ${studentMoney(payment.amount, currency)}。请填写折合人民币${rate ? `（按 ${this.rates!.date} 汇率约 ${suggested} 元）` : ''}：`, `${suggested}`);
+      if (typed == null) return;
+      const cnyAmount = Number(typed.replace(/[,，\s元]/g, ''));
+      if (!Number.isFinite(cnyAmount) || cnyAmount <= 0) {
+        this.notify('人民币金额无效');
+        return;
+      }
+      cny = { cnyAmount, rateDate: this.rates?.date };
     } else {
       // Foreign-currency receipt: record the yuan actually received (prefilled at today's live rate) in the ledger.
       const rate = this.rates?.cnyPer[currency];
@@ -2188,6 +2260,25 @@ export class AdminStudentApplicationsComponent implements OnInit {
       next: () => {
         this.paymentBusyId = null;
         this.notify('已确认到账');
+        this.loadApplications();
+      },
+      error: (error) => {
+        this.paymentBusyId = null;
+        this.notify(this.errorMessage(error));
+      },
+    });
+  }
+
+  /** Confirms every part of a yuan transfer that paid several orders. */
+  confirmPaymentGroup(payment: StudentPaymentDTO): void {
+    if (!this.moneyRights.receipts || !payment.paymentGroupId || this.paymentBusyId) return;
+    const parts = payment.groupParts?.length ? `\n${payment.groupParts.join('\n')}` : '';
+    if (!window.confirm(`确认这笔转账 ${studentMoney(payment.groupTotal ?? payment.amount, payment.currencyCode)} 已到账？会一起确认它分到的每个订单：${parts}`)) return;
+    this.paymentBusyId = payment.id;
+    this.applicationService.confirmPaymentGroup(payment.paymentGroupId).subscribe({
+      next: () => {
+        this.paymentBusyId = null;
+        this.notify('整笔转账已确认到账');
         this.loadApplications();
       },
       error: (error) => {

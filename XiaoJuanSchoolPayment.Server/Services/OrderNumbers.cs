@@ -18,5 +18,13 @@ namespace XiaoJuanSchoolPayment.Server.Services
       var max = numbers.Select(n => int.TryParse(n![prefix.Length..], out var value) ? value : 0).DefaultIfEmpty(0).Max();
       return prefix + (max + 1).ToString(new string('0', digits));
     }
+
+    /// <summary>The next number above every number given (saved ones and ones handed out earlier in the same request).</summary>
+    public static string Next(IEnumerable<string?> existing, string prefix, int digits)
+    {
+      var max = existing.Where(n => n != null && n.StartsWith(prefix))
+        .Select(n => int.TryParse(n![prefix.Length..], out var value) ? value : 0).DefaultIfEmpty(0).Max();
+      return prefix + (max + 1).ToString(new string('0', digits));
+    }
   }
 }

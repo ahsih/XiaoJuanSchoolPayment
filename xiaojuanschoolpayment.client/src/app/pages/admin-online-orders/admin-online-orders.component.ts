@@ -339,7 +339,7 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
     }
   }
 
-  submitPayment(): void {
+  submitPayment(confirmWarnings = false): void {
     if (!this.current || this.paymentBusy) return;
     const draft = this.paymentDraft;
     if (!draft.payerName.trim() || !(Number(draft.amount) > 0) || !draft.paidAt || !this.paymentFile) {
@@ -360,6 +360,7 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
       paidAt: `${draft.paidAt}T${draft.paidTime || '00:00'}`,
       receivingAccount: draft.receivingAccount,
       note: draft.note.trim(),
+      confirmWarnings: String(confirmWarnings),
     }, this.paymentFile).subscribe({
       next: () => {
         this.paymentBusy = false;
@@ -369,6 +370,12 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
       },
       error: (error) => {
         this.paymentBusy = false;
+        // 409 warnings (2026-12-03): 疑似重复收款 or 多收; the submitter reads them and may still submit.
+        if (error?.status === 409 && error?.error?.code === 'warnings') {
+          const warnings: string[] = error.error.warnings ?? [];
+          if (window.confirm(`请先核对：\n\n${warnings.map((w) => '• ' + w).join('\n')}\n\n确认没有问题，仍要提交吗？（提示会一起给老板看）`)) this.submitPayment(true);
+          return;
+        }
         this.paymentError = typeof error?.error === 'string' ? error.error : '提交失败，请稍后重试。';
       },
     });

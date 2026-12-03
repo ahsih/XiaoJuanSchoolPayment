@@ -29,18 +29,24 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     private const string LogSchool = "SchoolPayment";
     private const string LogPayroll = "Payroll";
     private const string OwnerOnlyPayRules = "员工个人的底薪和提成规则只有老板账号可以设置。";
-    private static readonly string[] SchoolStages = { "定金", "尾款", "全款", "违约金", "其他" };
+    private static readonly string[] SchoolStages = { "定金", "尾款", "全款", "违约金", "其他", SchoolRefundStage };
+    /// <summary>Money a school sends back to us (学生提前结束、缩短周数或取消), stored as a negative school payment (user decision 2026-12-03).</summary>
+    public const string SchoolRefundStage = "学校退回";
     private static readonly string[] AdjustmentKinds = { "报销", "补贴", "代扣", "借款扣回", "上月结转", "其他" };
     private static readonly HashSet<string> Currencies = new(StringComparer.OrdinalIgnoreCase) { "CNY", "USD", "PHP", "EUR", "GBP", "SGD", "MYR" };
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private readonly AppDbContext _context;
     private readonly UserManager<SchoolUser> _userManager;
+    private readonly IConfiguration _configuration;
+    private readonly IWebHostEnvironment _environment;
 
-    public PayrollController(AppDbContext context, UserManager<SchoolUser> userManager)
+    public PayrollController(AppDbContext context, UserManager<SchoolUser> userManager, IConfiguration configuration, IWebHostEnvironment environment)
     {
       _context = context;
       _userManager = userManager;
+      _configuration = configuration;
+      _environment = environment;
     }
 
     // ----- rules -----
@@ -158,12 +164,22 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     /// SchoolPaymentRequestId it pays the 主顾问's 付学校申请, which then shows as paid.
     /// </summary>
     [HttpPost("school-payments")]
-    public async Task<ActionResult<SchoolPaymentDTO>> AddSchoolPayment([FromBody] SaveSchoolPaymentDTO request, CancellationToken cancellationToken)
+    [RequestSizeLimit(MoneyFiles.MaxBytes + 1024 * 1024)]
+    public async Task<ActionResult<SchoolPaymentDTO>> AddSchoolPayment([FromForm] SaveSchoolPaymentDTO request, IFormFile? proof, CancellationToken cancellationToken)
     {
       if (!await MoneyRights.CanAsync(_context, User, MoneyRights.SchoolPayments, cancellationToken)) return StatusCode(403, MoneyRights.Denied);
       var order = await _context.StudentApplications.Include(x => x.School).FirstOrDefaultAsync(x => x.Id == request.StudentApplicationId, cancellationToken);
       if (order == null) return NotFound();
       if (!await MoneyRights.CanSeeSchoolMoneyAsync(_context, User, order, cancellationToken)) return Forbid();
+      var schoolRefund = request.Stage == SchoolRefundStage;
+      // An employee the owner opened school payments to pays a 主顾问's request, never their own (user decision 2026-12-03); money a
+      // school sends back is recorded directly.
+      if (!User.IsInRole("Admin") && !schoolRefund && request.SchoolPaymentRequestId == null)
+        return StatusCode(403, "请按顾问提交的付学校申请付款；没有申请的付款只有老板能直接登记。");
+      var closedError = await MoneyRights.ClosedMonthCheckAsync(_context, User, request.Date, cancellationToken);
+      if (closedError != null) return StatusCode(403, closedError);
+      if (schoolRefund && (request.SchoolPaymentRequestId != null || request.FinanceBalanceId != null)) return BadRequest("学校退回的钱直接登记，不关联付学校申请或余额。");
+      if (request.FinanceBalanceId == null && proof == null) return BadRequest(schoolRefund ? "请上传学校退款的到账截图或银行回单。" : "请上传付款凭证（银行回单、汇款水单或转账截图）。");
       SchoolPaymentRequest? paidRequest = null;
       if (request.SchoolPaymentRequestId is Guid requestId)
       {
@@ -171,6 +187,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           .FirstOrDefaultAsync(x => x.Id == requestId && x.StudentApplicationId == order.Id, cancellationToken);
         if (paidRequest == null) return BadRequest("找不到这条付学校申请。");
         if (paidRequest.Status != "Pending") return BadRequest("这条付学校申请已经付过或已退回。");
+        var selfError = MoneyRights.SelfCheck(User, paidRequest.SubmittedByUserId, "付学校申请");
+        if (selfError != null) return StatusCode(403, selfError);
         if (!paidRequest.CurrencyCode.Equals(request.CurrencyCode.Trim(), StringComparison.OrdinalIgnoreCase))
           return BadRequest($"付学校申请是{ChangeLog.CurrencyName(paidRequest.CurrencyCode)}，付款币种要一致。");
       }
@@ -194,12 +212,24 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       }
 
       var now = DateTime.UtcNow;
+      // 学校退回 is stored negative, so every sum of school cost (commissions, overview, the school bill check) takes it off.
+      var sign = schoolRefund ? -1m : 1m;
+      var paymentId = Guid.NewGuid();
+      MoneyFile? savedProof = null;
+      if (proof != null)
+      {
+        var (proofError, file) = await MoneyFiles.SaveAsync(_configuration, _environment, $"{order.Id:N}/school-payments/{paymentId:N}", proof,
+          schoolRefund ? "学校退款凭证" : "付款凭证", cancellationToken);
+        if (proofError != null) return BadRequest(proofError);
+        savedProof = file;
+      }
       var payment = new SchoolPayment
       {
-        Id = Guid.NewGuid(), StudentApplicationId = order.Id, Date = request.Date.Date, Stage = request.Stage, Amount = decimal.Round(request.Amount, 2),
-        CurrencyCode = currency, CnyEstimate = decimal.Round(estimate.Value, 2), RateDate = currency == "CNY" ? null : request.RateDate?.Date ?? now.Date,
-        CnyActual = actual == null ? null : decimal.Round(actual.Value, 2), Account = Clean(request.Account), Note = Clean(request.Note),
+        Id = paymentId, StudentApplicationId = order.Id, Date = request.Date.Date, Stage = request.Stage, Amount = sign * decimal.Round(request.Amount, 2),
+        CurrencyCode = currency, CnyEstimate = sign * decimal.Round(estimate.Value, 2), RateDate = currency == "CNY" ? null : request.RateDate?.Date ?? now.Date,
+        CnyActual = actual == null ? null : sign * decimal.Round(actual.Value, 2), Account = Clean(request.Account), Note = Clean(request.Note),
         CreatedByName = await CurrentUserNameAsync(), CreatedAt = now, FinanceBalanceId = balance?.Id,
+        ProofFileName = savedProof?.OriginalName, ProofFilePath = savedProof?.RelativePath, ProofContentType = savedProof?.ContentType,
       };
       if (balance != null)
       {
@@ -219,17 +249,25 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       {
         Id = Guid.NewGuid(),
         Number = await OrderNumbers.NextAsync(_context.LedgerEntries.Select(x => (string?)x.Number), OrderNumbers.LedgerPrefix, 5, cancellationToken),
-        Date = payment.Date, StudentApplicationId = order.Id, SchoolPaymentId = payment.Id, BusinessType = "线下游学", EntryType = "学校付款",
-        Stage = payment.Stage, Amount = payment.Amount, CurrencyCode = currency, Account = payment.Account, Counterparty = order.School?.Name,
+        Date = payment.Date, StudentApplicationId = order.Id, SchoolPaymentId = payment.Id, BusinessType = "线下游学", EntryType = schoolRefund ? "学校退款" : "学校付款",
+        Stage = payment.Stage, Amount = Math.Abs(payment.Amount), CurrencyCode = currency, Account = payment.Account, Counterparty = order.School?.Name,
         Note = payment.Note, CreatedByUserId = await CurrentUserIdAsync(), CreatedByName = payment.CreatedByName, CreatedAt = now,
       };
       ApplyCny(ledger, payment);
       payment.LedgerEntryId = ledger.Id;
       _context.SchoolPayments.Add(payment);
       _context.LedgerEntries.Add(ledger);
-      new ChangeLog(_context, User).Field(LogSchool, payment.Id.ToString(), order.Id, "登记付学校款", null, SchoolText(payment));
+      new ChangeLog(_context, User).Field(LogSchool, payment.Id.ToString(), order.Id, schoolRefund ? "登记学校退回" : "登记付学校款", null, SchoolText(payment));
       MarkRequestPaid(paidRequest, payment, now);
-      await _context.SaveChangesAsync(cancellationToken);
+      try
+      {
+        await _context.SaveChangesAsync(cancellationToken);
+      }
+      catch
+      {
+        MoneyFiles.Delete(_configuration, _environment, savedProof?.RelativePath);
+        throw;
+      }
       return Ok(ToDto(payment, ledger.Number, null));
     }
 
@@ -241,9 +279,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var payment = await _context.SchoolPayments.Include(x => x.StudentApplication).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
       if (payment == null) return NotFound();
       if (!await MoneyRights.CanSeeSchoolMoneyAsync(_context, User, payment.StudentApplication!, cancellationToken)) return Forbid();
+      var closedError = await MoneyRights.ClosedMonthCheckAsync(_context, User, payment.Date, cancellationToken);
+      if (closedError != null) return StatusCode(403, closedError);
       if (request.CnyActual is <= 0) return BadRequest("实际扣款人民币必须大于 0。");
       var before = SchoolText(payment);
-      if (payment.CurrencyCode != "CNY") payment.CnyActual = request.CnyActual == null ? null : decimal.Round(request.CnyActual.Value, 2);
+      var sign = payment.Stage == SchoolRefundStage ? -1m : 1m;
+      if (payment.CurrencyCode != "CNY") payment.CnyActual = request.CnyActual == null ? null : sign * decimal.Round(request.CnyActual.Value, 2);
       payment.Account = Clean(request.Account);
       payment.Note = Clean(request.Note);
       var ledger = await _context.LedgerEntries.FirstOrDefaultAsync(x => x.Id == payment.LedgerEntryId, cancellationToken);
@@ -265,6 +306,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var payment = await _context.SchoolPayments.Include(x => x.StudentApplication).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
       if (payment == null) return NotFound();
       if (!await MoneyRights.CanSeeSchoolMoneyAsync(_context, User, payment.StudentApplication!, cancellationToken)) return Forbid();
+      var closedError = await MoneyRights.ClosedMonthCheckAsync(_context, User, payment.Date, cancellationToken);
+      if (closedError != null) return StatusCode(403, closedError);
       // A deleted payment puts its 付学校申请 back in the queue, so the request is never shown as paid without a payment.
       foreach (var paidRequest in await _context.SchoolPaymentRequests.Where(x => x.SchoolPaymentId == payment.Id).ToListAsync(cancellationToken))
       {
@@ -280,7 +323,46 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       _context.FinanceBalanceUses.RemoveRange(await _context.FinanceBalanceUses.Where(x => x.SchoolPaymentId == payment.Id).ToListAsync(cancellationToken));
       _context.SchoolPayments.Remove(payment);
       await _context.SaveChangesAsync(cancellationToken);
+      MoneyFiles.Delete(_configuration, _environment, payment.ProofFilePath);
       return NoContent();
+    }
+
+    /// <summary>Adds or replaces the proof of a school payment (for payments recorded before proofs were required, or a wrong file).</summary>
+    [HttpPost("school-payments/{id:guid}/proof")]
+    [RequestSizeLimit(MoneyFiles.MaxBytes + 1024 * 1024)]
+    public async Task<ActionResult<SchoolPaymentDTO>> UploadSchoolPaymentProof(Guid id, IFormFile? proof, CancellationToken cancellationToken)
+    {
+      if (!await MoneyRights.CanAsync(_context, User, MoneyRights.SchoolPayments, cancellationToken)) return StatusCode(403, MoneyRights.Denied);
+      var payment = await _context.SchoolPayments.Include(x => x.StudentApplication).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (payment == null) return NotFound();
+      if (!await MoneyRights.CanSeeSchoolMoneyAsync(_context, User, payment.StudentApplication!, cancellationToken)) return Forbid();
+      if (payment.ProofFilePath != null)
+      {
+        var closedError = await MoneyRights.ClosedMonthCheckAsync(_context, User, payment.Date, cancellationToken);
+        if (closedError != null) return StatusCode(403, closedError);
+      }
+      var (error, file) = await MoneyFiles.SaveAsync(_configuration, _environment, $"{payment.StudentApplicationId:N}/school-payments/{payment.Id:N}", proof, "付款凭证", cancellationToken);
+      if (error != null) return BadRequest(error);
+      var previous = payment.ProofFilePath;
+      new ChangeLog(_context, User).Field(LogSchool, payment.Id.ToString(), payment.StudentApplicationId, "付款凭证", payment.ProofFileName, file!.OriginalName);
+      payment.ProofFileName = file.OriginalName;
+      payment.ProofFilePath = file.RelativePath;
+      payment.ProofContentType = file.ContentType;
+      await _context.SaveChangesAsync(cancellationToken);
+      MoneyFiles.Delete(_configuration, _environment, previous);
+      var ledger = payment.LedgerEntryId == null ? null : await _context.LedgerEntries.AsNoTracking().Where(x => x.Id == payment.LedgerEntryId).Select(x => x.Number).FirstOrDefaultAsync(cancellationToken);
+      return Ok(ToDto(payment, ledger, null));
+    }
+
+    [HttpGet("school-payments/{id:guid}/proof")]
+    public async Task<IActionResult> DownloadSchoolPaymentProof(Guid id, CancellationToken cancellationToken)
+    {
+      var payment = await _context.SchoolPayments.AsNoTracking().Include(x => x.StudentApplication).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (payment?.ProofFilePath == null) return NotFound();
+      if (!await MoneyRights.CanSeeSchoolMoneyAsync(_context, User, payment.StudentApplication!, cancellationToken)) return Forbid();
+      var path = MoneyFiles.Resolve(_configuration, _environment, payment.ProofFilePath);
+      if (!System.IO.File.Exists(path)) return NotFound();
+      return PhysicalFile(path, payment.ProofContentType ?? "application/octet-stream", payment.ProofFileName ?? "proof");
     }
 
     // ----- payroll -----
@@ -551,10 +633,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
     private static void ApplyCny(LedgerEntry ledger, SchoolPayment payment)
     {
-      var cny = payment.CnyActual ?? payment.CnyEstimate;
+      // Ledger amounts are positive; the entry type (学校付款 out, 学校退款 in) gives the direction.
+      var cny = Math.Abs(payment.CnyActual ?? payment.CnyEstimate);
       ledger.CnyAmount = cny;
       ledger.IsEstimate = payment.CnyActual == null;
-      ledger.Rate = payment.CurrencyCode == "CNY" ? 1m : Math.Round(cny / payment.Amount, 6);
+      ledger.Rate = payment.CurrencyCode == "CNY" ? 1m : Math.Round(cny / Math.Abs(payment.Amount), 6);
       ledger.RateDate = payment.CurrencyCode == "CNY" ? null : payment.RateDate;
       ledger.RateSource = payment.CurrencyCode == "CNY" ? null : payment.CnyActual == null ? "实时汇率暂估" : "实际扣款";
     }
@@ -565,6 +648,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       CnyEstimate = x.CnyEstimate, RateDate = x.RateDate, CnyActual = x.CnyActual, Account = x.Account, Note = x.Note, LedgerNumber = ledgerNumber,
       FinanceBalanceId = x.FinanceBalanceId, BalanceNumber = balanceNumber,
       CreatedByName = x.CreatedByName, CreatedAt = DateTime.SpecifyKind(x.CreatedAt, DateTimeKind.Utc),
+      ProofFileName = x.ProofFileName, ProofUrl = x.ProofFilePath == null ? null : $"/finance/school-payments/{x.Id}/proof",
     };
 
     private static string SchoolText(SchoolPayment x) =>

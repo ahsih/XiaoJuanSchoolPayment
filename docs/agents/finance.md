@@ -119,6 +119,39 @@ Finance kept the spreadsheet with these rules; they are kept outside the reposit
 - **退款申请** (`StudentRefund`): the order's 主顾问 or 助理顾问 (or 管理/the owner) asks to refund part or all of one confirmed receipt, for example a WeChat deposit returned after the student paid everything to the company account for an invoice. A receipt can never be refunded beyond its amount (pending refunds count). The owner, or an employee given refunds, sends the money back and confirms with the time (and the yuan actually refunded for a foreign currency); that writes the 学生退款 ledger row, which commissions and the overview already subtract. Confirmed refunds also come off the student's paid totals (`StudentPaymentDTO.RefundedAmount`). Online-order refunds are not built.
 - Queues: `GET finance/money-queue` lists the pending requests and refunds of the kinds the signed-in employee may handle; the 审核 page and the admin home show them with the receipt queues, which now follow the receipts right instead of the 管理 role.
 
+## Money controls after the finance review (user decisions 2026-12-03)
+
+The user approved every point of a finance and industry review and added the details below.
+
+- **Nobody confirms their own submission** (`MoneyRights.SelfCheck`): receipts (single, group and online), 付学校申请 (the payer cannot pay a request they submitted), refunds and 在校佣金. The owner is exempt. A payer other than the owner can only pay a 付学校申请 someone submitted; a payment without a request (or a 学校退回) is the owner's alone.
+- **Proofs are required**: a school payment needs the bank slip unless it is paid from a balance (`SchoolPayment.ProofFile*`; `POST finance/school-payments/{id}/proof` adds or replaces it; rows without one show 缺凭证). A refund is confirmed only with the transfer screenshot (`StudentRefund.ProofFile*`). Files live under `StudentDocuments:RootPath` (`Services/Finance/MoneyFiles.cs`: PDF or image, 15 MB).
+- **Month close** (`MoneyRights.ClosedMonthCheckAsync`): once any employee's pay for a month is paid (the latest `PayrollRun.Month`), only the owner can add, change or remove money records dated in or before that month. That covers confirming receipts and refunds, school payments and school commission receipts. This keeps paid commission from moving underneath. The commission rules themselves are unchanged (`CommissionEngine`):
+  - 助理顾问 are paid at the start of the month after the student arrives.
+  - 顾问 get the deposit prepay, then the rest of their share of net profit after the balance is paid.
+- **Duplicate and overpayment warnings**: every uploaded receipt is hashed (`FileSha256`). The submit answers 409 `{code:'warnings'}` when the receipt has any of these:
+  - a screenshot already used, outside its own shared transfer;
+  - the same amount at the same minute on the same order;
+  - more than the order's fees in that currency (pending receipts count; confirmed refunds come off).
+
+  The consultant reads the list and may submit anyway; the warning stays on the receipt for whoever confirms it. The anomaly list adds 疑似重复收款 and 多收待退, and the fee overview shows 多收.
+- **付学校申请 deadlines**: the 审核 page sorts requests by the school's deadline and marks 已过期, 今天到期 or N 天后到期 (within 3 days); the admin home counts them.
+- **Refund types and the deposit rule**: a refund has a type: 多付退回, 改付对公退回, 取消报名退款 or 其他. The 2,000-yuan 定金 is not refunded on cancellation, so a 定金 refunded as 取消报名退款 must be marked 定金例外, and only the owner confirms it.
+- **学校退回**: money a school sends back is a 付学校款 with stage 学校退回. It is stored negative (amount, estimate and actual), so every school-cost sum nets it. Its ledger row is 学校退款 (money in).
+- **One transfer for several students** (`POST student-applications/payments/shared`): the consultant enters this order's part on the payment form and adds the other orders (any they can see) with their parts.
+  - Each order gets its own receipt with a copy of the screenshot, and all of them share one `PaymentGroupId`.
+  - Each part shows the transfer total and every part; orders the viewer cannot see read 其他顾问的订单.
+  - A yuan transfer is confirmed once for all its parts (`payments/group/{id}/confirm`, one ledger row per part); a foreign-currency one is confirmed part by part.
+- **学生直付学校 and 在校佣金.** The user's answer: 顾问提成正常算的，只是老板后面再拿到学校的钱，或者钱用来抵扣其他学生的学费.
+  - **The receipt.** A receipt can be marked 学生直付学校 (`StudentPayment.PaidToSchool`; no receiving account). Confirming it records its yuan value at the day's rate (`CnyAmount`) and writes no company ledger row. It counts as the student's payment, and the school counts as paid by it.
+  - **The commission** is computed as usual. What the student paid the school counts as received and as school cost; the commission the school kept (在校佣金) is the profit.
+  - **Recording 在校佣金.** The 主顾问 records it on the order (`SchoolHeldCommission`, the 在校佣金 panel). A payer who is not the submitter confirms it at the day's rate, which opens a `FinanceBalance` of kind 在校佣金 held by the school.
+  - **Until one is confirmed**, the order's final commission waits (提成算不出: 在校佣金还没确认) and the anomaly 直付缺在校佣金 shows.
+  - **The 余额 page** lists 在校佣金 by school: the total, what was sent to us, what paid other students' fees, and what is still at the school.
+  - **When the school sends the commission to us**, it is recorded there with its proof (`SchoolCommissionReceipt`, `POST finance/school-commission-receipts`). It uses that school's balances oldest first and writes a 学校佣金到账 ledger row (money in).
+  - **To pay another student's school fee from it**, use the existing 余额抵扣 on 付学校款.
+  - **Refunds.** Money paid to the school is refunded by the school, never through 退款申请.
+- Checked 2026-12-03 with an end-to-end script on a throwaway database: 66 checks covering self-confirm, warnings, the shared transfer and its group confirm, refund types and proofs, school payment proofs and 学校退回, direct payment, 在校佣金, the school commission receipt, month close, and commission waiting for 在校佣金. The new admin screens were type-checked but not opened in a browser.
+
 ## Order editor review (user decisions 2026-12-01)
 
 - Schools and 报名国家 are typed-to-search fields (`components/search-select.component.ts`, a reusable form control); picking a school fills the country.

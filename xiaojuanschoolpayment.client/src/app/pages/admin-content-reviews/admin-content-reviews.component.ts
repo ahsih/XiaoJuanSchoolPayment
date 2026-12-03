@@ -9,7 +9,7 @@ import { StudentApplicationDTO, StudentPaymentDTO } from '../../../interfaces/st
 import { SchoolContentService } from '../../../services/school-content.service';
 import { StudentApplicationService } from '../../../services/student-application.service';
 import { MoneyService } from '../../../services/money.service';
-import { MoneyQueueDTO, SchoolPaymentRequestDTO, StudentRefundDTO, moneyTime } from '../../../interfaces/money.dto';
+import { MoneyQueueDTO, SchoolHeldCommissionDTO, SchoolPaymentRequestDTO, StudentRefundDTO, moneyTime, schoolDueLabel } from '../../../interfaces/money.dto';
 import { studentMoney } from '../../../interfaces/student-application.dto';
 
 @Component({
@@ -26,8 +26,10 @@ export class AdminContentReviewsComponent implements OnInit {
   /** 付学校申请 and 退款申请 waiting for the signed-in employee (only the kinds the owner lets them handle). */
   schoolPaymentRequests: SchoolPaymentRequestDTO[] = [];
   refunds: StudentRefundDTO[] = [];
+  heldCommissions: SchoolHeldCommissionDTO[] = [];
   readonly money = studentMoney;
   readonly time = moneyTime;
+  readonly due = schoolDueLabel;
   isLoading = true;
   errorMessage = '';
 
@@ -76,8 +78,11 @@ export class AdminContentReviewsComponent implements OnInit {
           this.reviews = schoolReviews;
           this.studentReviews = studentReviews;
           this.paymentReviews = paymentReviews;
-          this.schoolPaymentRequests = moneyQueue.schoolPaymentRequests;
+          // Nearest school deadline first; requests without one last.
+          this.schoolPaymentRequests = [...moneyQueue.schoolPaymentRequests].sort((a, b) =>
+            (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || a.submittedAt.localeCompare(b.submittedAt));
           this.refunds = moneyQueue.refunds;
+          this.heldCommissions = moneyQueue.heldCommissions ?? [];
         },
         error: () => this.errorMessage = '审核列表加载失败，请稍后重试。',
       });

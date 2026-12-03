@@ -5,6 +5,10 @@ import {
   ConfirmStudentRefundDTO,
   MoneyQueueDTO,
   MoneyRightsDTO,
+  SaveSchoolCommissionReceiptDTO,
+  SchoolCommissionReceiptDTO,
+  SchoolHeldCommissionDTO,
+  SchoolHeldSummaryDTO,
   SaveSchoolPayeeAccountDTO,
   SchoolPayeeAccountDTO,
   SchoolPaymentRequestDTO,
@@ -56,8 +60,64 @@ export class MoneyService {
     return this.http.post<StudentRefundDTO>(`/student-applications/${applicationId}/refunds`, request, { headers: this.authHeaders() });
   }
 
-  confirmRefund(applicationId: string, refundId: string, request: ConfirmStudentRefundDTO): Observable<StudentRefundDTO> {
-    return this.http.post<StudentRefundDTO>(`/student-applications/${applicationId}/refunds/${refundId}/confirm`, request, { headers: this.authHeaders() });
+  /** Confirms a refund with its screenshot (required, user decision 2026-12-03). */
+  confirmRefund(applicationId: string, refundId: string, request: ConfirmStudentRefundDTO, proof: File): Observable<StudentRefundDTO> {
+    const body = new FormData();
+    if (request.refundedAt) body.append('refundedAt', request.refundedAt);
+    if (request.cnyAmount != null) body.append('cnyAmount', String(request.cnyAmount));
+    if (request.note) body.append('note', request.note);
+    body.append('proof', proof);
+    return this.http.post<StudentRefundDTO>(`/student-applications/${applicationId}/refunds/${refundId}/confirm`, body, { headers: this.authHeaders() });
+  }
+
+  heldCommissions(applicationId: string): Observable<SchoolHeldCommissionDTO[]> {
+    return this.http.get<SchoolHeldCommissionDTO[]>(`/student-applications/${applicationId}/held-commissions`, { headers: this.authHeaders() });
+  }
+
+  submitHeldCommission(applicationId: string, request: { amount: number; currencyCode: string; note?: string | null }): Observable<SchoolHeldCommissionDTO> {
+    return this.http.post<SchoolHeldCommissionDTO>(`/student-applications/${applicationId}/held-commissions`, request, { headers: this.authHeaders() });
+  }
+
+  confirmHeldCommission(applicationId: string, heldId: string, request: { cnyAmount?: number | null; rateDate?: string | null; note?: string | null }): Observable<SchoolHeldCommissionDTO> {
+    return this.http.post<SchoolHeldCommissionDTO>(`/student-applications/${applicationId}/held-commissions/${heldId}/confirm`, request, { headers: this.authHeaders() });
+  }
+
+  returnHeldCommission(applicationId: string, heldId: string, reason: string): Observable<SchoolHeldCommissionDTO> {
+    return this.http.post<SchoolHeldCommissionDTO>(`/student-applications/${applicationId}/held-commissions/${heldId}/return`, { reason }, { headers: this.authHeaders() });
+  }
+
+  deleteHeldCommission(applicationId: string, heldId: string): Observable<void> {
+    return this.http.delete<void>(`/student-applications/${applicationId}/held-commissions/${heldId}`, { headers: this.authHeaders() });
+  }
+
+  /** Which schools hold commission for us, per school and currency. */
+  schoolHeld(): Observable<SchoolHeldSummaryDTO[]> {
+    return this.http.get<SchoolHeldSummaryDTO[]>('/finance/school-held-commissions', { headers: this.authHeaders() });
+  }
+
+  /** A school sent us the commission it held: needs the bank record. */
+  addCommissionReceipt(request: SaveSchoolCommissionReceiptDTO, proof: File): Observable<SchoolCommissionReceiptDTO> {
+    const body = new FormData();
+    Object.entries(request).forEach(([key, value]) => { if (value != null && value !== '') body.append(key, String(value)); });
+    body.append('proof', proof);
+    return this.http.post<SchoolCommissionReceiptDTO>('/finance/school-commission-receipts', body, { headers: this.authHeaders() });
+  }
+
+  deleteCommissionReceipt(id: string): Observable<void> {
+    return this.http.delete<void>(`/finance/school-commission-receipts/${id}`, { headers: this.authHeaders() });
+  }
+
+  /** Opens a private proof file (refund screenshot, bank slip) the server returns for a signed-in employee. */
+  openProof(url: string, fileName?: string | null): void {
+    this.http.get(`/${url.replace(/^\//, '')}`, { headers: this.authHeaders(), responseType: 'blob' }).subscribe((blob) => {
+      const href = URL.createObjectURL(blob);
+      const link = window.document.createElement('a');
+      link.href = href;
+      link.target = '_blank';
+      if (fileName && !blob.type.startsWith('image/') && blob.type !== 'application/pdf') link.download = fileName;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(href), 60_000);
+    });
   }
 
   returnRefund(applicationId: string, refundId: string, reason: string): Observable<StudentRefundDTO> {

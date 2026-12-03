@@ -1580,3 +1580,17 @@ dd {
   .ledger-table th:first-child { z-index: 2; }
   .view-switch small { flex-basis: 100%; }
 }
+
+/* 学生直付学校, shared transfers and submit warnings (2026-12-03). */
+.payment-chip { padding: 2px 8px; border-radius: 999px; background: #e8eefc; color: #2d3f86; font-size: 12px; font-weight: 700; }
+.payment-group { color: #2d3f86; font-weight: 600; overflow-wrap: anywhere; }
+.payment-warning { display: flex; align-items: flex-start; gap: 4px; color: #9a4a12; font-weight: 700; overflow-wrap: anywhere; }
+.payment-warning mat-icon { flex: none; width: 18px; height: 18px; font-size: 18px; }
+.fee-overpaid dd { color: #b42318; font-weight: 700; }
+.payment-direct { display: flex; align-items: center; gap: 8px; color: #4b5b66; font-size: 14px; font-weight: 700; }
+.payment-shared { display: grid; gap: 8px; }
+.payment-shared p { margin: 0; color: #697782; font-size: 13px; }
+.payment-shared-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(90px, 1fr) auto; gap: 8px; align-items: center; }
+.payment-shared-row select, .payment-shared-row input { width: 100%; min-height: 38px; box-sizing: border-box; padding: 6px 9px; border: 1px solid #d8e0e4; border-radius: 8px; font: inherit; background: #fff; }
+.payment-shared-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+@media (max-width: 640px) { .payment-shared-row { grid-template-columns: 1fr 1fr; } .payment-shared-row select:first-child { grid-column: 1 / -1; } }

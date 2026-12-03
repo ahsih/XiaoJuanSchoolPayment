@@ -24,3 +24,4 @@ h1 { margin: 5px 0 6px; font-size: 32px; }
 @media(max-width:900px){.workflow-guide{grid-template-columns:1fr}.workflow-guide>mat-icon{display:none}.review-card{grid-template-columns:1fr}.review-card>a{justify-self:start}.page-heading{align-items:stretch;flex-direction:column}}
 
 .section-tags span.account-warning { background: #fff0ee; color: #a63f34; font-weight: 700; }
+.section-tags span.due-soon { background: #fff4e5; color: #8a4b00; font-weight: 700; }

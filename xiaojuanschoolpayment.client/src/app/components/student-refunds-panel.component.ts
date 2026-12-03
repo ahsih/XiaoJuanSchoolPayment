@@ -3,7 +3,8 @@ import { Component, EventEmitter, Input, OnChanges, Output, inject } from '@angu
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { StudentApplicationDTO, StudentPaymentDTO, studentMoney } from '../../interfaces/student-application.dto';
-import { StudentRefundDTO, moneyTime, nowParts } from '../../interfaces/money.dto';
+import { DEPOSIT_RULE, REFUND_KINDS, StudentRefundDTO, moneyTime, nowParts } from '../../interfaces/money.dto';
+import { FileDropDirective } from './file-drop.directive';
 import { MoneyService } from '../../services/money.service';
 
 /**
@@ -15,7 +16,7 @@ import { MoneyService } from '../../services/money.service';
 @Component({
   selector: 'app-student-refunds-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule],
+  imports: [CommonModule, FormsModule, MatIconModule, FileDropDirective],
   template: `
     <section class="rf" *ngIf="allowed">
       <div class="rf-head">
@@ -28,17 +29,25 @@ import { MoneyService } from '../../services/money.service';
             <div class="rf-title">
               <strong>退 {{ money(refund.amount, refund.currencyCode) }}</strong>
               <span class="rf-status">{{ statusLabel(refund) }}</span>
+              <span class="rf-kind">{{ refund.kind }}</span>
+              <span class="rf-exception" *ngIf="refund.depositException">定金例外 · 只有老板能确认</span>
             </div>
             <small>{{ refund.method }} · {{ refund.reason }}</small>
             <small>原收款：{{ refund.paymentSummary }}</small>
             <small>{{ refund.submittedByName }} 申请于 {{ time(refund.submittedAt) }}</small>
-            <small *ngIf="refund.status === 'Confirmed'">{{ refund.reviewedByName }} 已退款 {{ time(refund.refundedAt) }}{{ refund.currencyCode !== 'CNY' && refund.cnyAmount ? ' · 实退 ' + money(refund.cnyAmount, 'CNY') : '' }}</small>
+            <small *ngIf="refund.status === 'Confirmed'">{{ refund.reviewedByName }} 已退款 {{ time(refund.refundedAt) }}{{ refund.currencyCode !== 'CNY' && refund.cnyAmount ? ' · 实退 ' + money(refund.cnyAmount, 'CNY') : '' }}
+              <button type="button" class="rf-link" *ngIf="refund.proofUrl" (click)="openProof(refund)">退款凭证</button></small>
             <small class="rf-review" *ngIf="refund.reviewNote">{{ refund.status === 'Returned' ? '退回原因' : '备注' }}：{{ refund.reviewNote }}</small>
             <div class="rf-confirm" *ngIf="confirming?.id === refund.id" (keydown.enter)="$event.preventDefault()">
               <label>退款日期<input type="date" [(ngModel)]="confirmDraft.date" /></label>
               <label>时间<input type="time" [(ngModel)]="confirmDraft.time" /></label>
               <label *ngIf="refund.currencyCode !== 'CNY'">实际退出人民币<input type="number" min="0" [(ngModel)]="confirmDraft.cny" /></label>
               <label class="wide">备注（可不填）<input [(ngModel)]="confirmDraft.note" maxlength="500" /></label>
+              <div class="rf-upload wide" appFileDrop="self" [fileDropAccept]="accept" [fileDropMaxBytes]="maxBytes" [fileDropDisabled]="busy" (filesSelected)="proof = $event[0] ?? null" (fileDropError)="error = $event">
+                <label class="rf-file"><mat-icon>upload_file</mat-icon>退款凭证（必传：转账截图或回单）<input type="file" [accept]="accept" [disabled]="busy" /></label>
+                <span class="rf-chosen" *ngIf="proof">{{ proof.name }}</span>
+                <small>PDF 或图片，最多 15MB；也可以拖进来，或点本框后按 Ctrl/⌘+V 粘贴</small>
+              </div>
               <div class="rf-buttons">
                 <button type="button" (click)="confirming = null">取消</button>
                 <button type="button" class="rf-primary" (click)="confirm(refund)" [disabled]="busy">确认已退款</button>
@@ -59,17 +68,25 @@ import { MoneyService } from '../../services/money.service';
             <option *ngFor="let payment of refundablePayments; trackBy: trackById" [value]="payment.id">{{ paymentLabel(payment) }}</option>
           </select>
         </label>
+        <label>退款类型
+          <select [(ngModel)]="draft.kind"><option value="">请选择</option><option *ngFor="let kind of kinds" [value]="kind">{{ kind }}</option></select>
+        </label>
         <label>退款金额<input type="number" min="0" [(ngModel)]="draft.amount" /></label>
         <label>退款方式
           <select [(ngModel)]="draft.method"><option *ngFor="let method of methods" [value]="method">{{ method }}</option></select>
         </label>
         <label class="wide">退款原因<input [(ngModel)]="draft.reason" maxlength="500" placeholder="例如：学生已全额转对公开发票，退回微信定金" /></label>
+        <div class="rf-deposit wide" *ngIf="depositCancel">
+          <p><mat-icon>warning</mat-icon>{{ depositRule }}</p>
+          <label class="rf-check"><input type="checkbox" [(ngModel)]="draft.depositException" />这是例外，仍要退定金（只有老板能确认）</label>
+        </div>
         <div class="rf-buttons">
           <button type="button" (click)="formOpen = false">取消</button>
           <button type="button" class="rf-primary" (click)="submit()" [disabled]="busy">提交给老板退款</button>
         </div>
       </div>
       <p class="rf-hint" *ngIf="!refunds.length && !formOpen">{{ refundablePayments.length ? '还没有退款申请。' : '有已确认到账的收款后，才能申请退款。' }}</p>
+      <p class="rf-hint" *ngIf="hasDirectPayments">学生直接付给学校的钱由学校退，不在这里申请。</p>
       <p class="rf-error" *ngIf="error" role="alert">{{ error }}</p>
     </section>
   `,
@@ -102,6 +119,19 @@ import { MoneyService } from '../../services/money.service';
     .rf-buttons { display: flex; justify-content: flex-end; gap: 8px; }
     .rf-hint { margin: 8px 0 0; color: #697782; font-size: 12px; }
     .rf-error { margin: 8px 0 0; color: #b42318; }
+    .rf-kind { padding: 2px 8px; border-radius: 999px; background: #eef1f3; color: #4b5b66; font-size: 12px; font-weight: 700; }
+    .rf-exception { padding: 2px 8px; border-radius: 999px; background: #fff0ee; color: #a63f34; font-size: 12px; font-weight: 700; }
+    .rf button.rf-link { margin-left: 6px; padding: 0 6px; border: 0; background: transparent; color: #006b4f; text-decoration: underline; font-size: 12px; }
+    .rf-upload { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border: 1px dashed #a9ccc1; border-radius: 8px; background: #fff; }
+    .rf-upload .rf-file { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px solid #006b4f; border-radius: 8px; color: #006b4f; cursor: pointer; }
+    .rf-upload .rf-file input { position: absolute; inset: 0; min-height: 0; opacity: 0; cursor: pointer; }
+    .rf-upload mat-icon, .rf-deposit mat-icon { width: 18px; height: 18px; font-size: 18px; }
+    .rf-chosen { font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+    .rf-upload small { flex-basis: 100%; }
+    .rf-deposit { display: grid; gap: 6px; padding: 8px 10px; border-radius: 8px; background: #fff4e5; color: #8a4b00; font-size: 13px; font-weight: 700; }
+    .rf-deposit p { display: flex; align-items: center; gap: 6px; margin: 0; }
+    .rf label.rf-check { display: flex; align-items: center; gap: 6px; }
+    .rf-check input { width: auto; min-height: 0; }
     @media (max-width: 640px) {
       .rf-list li { grid-template-columns: 1fr; }
       .rf-actions { justify-content: flex-start; max-width: none; }
@@ -117,6 +147,12 @@ export class StudentRefundsPanelComponent implements OnChanges {
   @Output() readonly changed = new EventEmitter<void>();
 
   readonly methods = ['原路退回', '微信', '支付宝', '银行转账', '其他'];
+  readonly kinds = REFUND_KINDS;
+  readonly depositRule = DEPOSIT_RULE;
+  readonly accept = '.pdf,.png,.jpg,.jpeg,.webp';
+  readonly maxBytes = 15 * 1024 * 1024;
+  /** The refund's transfer screenshot or slip, required to confirm (2026-12-03). */
+  proof: File | null = null;
   readonly money = studentMoney;
   readonly time = moneyTime;
   allowed = false;
@@ -125,7 +161,7 @@ export class StudentRefundsPanelComponent implements OnChanges {
   confirming: StudentRefundDTO | null = null;
   busy = false;
   error = '';
-  draft = { paymentId: '', amount: null as number | null, method: '原路退回', reason: '' };
+  draft = { paymentId: '', kind: '', amount: null as number | null, method: '原路退回', reason: '', depositException: false };
   confirmDraft = { date: '', time: '', cny: null as number | null, note: '' };
   private loadedFor = '';
 
@@ -141,9 +177,19 @@ export class StudentRefundsPanelComponent implements OnChanges {
     this.load();
   }
 
-  /** Confirmed payments with something left to refund (pending and done refunds count). */
+  /** Confirmed payments to the company with something left to refund; money paid straight to the school is refunded by the school. */
   get refundablePayments(): StudentPaymentDTO[] {
-    return this.application.payments.filter((payment) => payment.reviewStatus === 'Confirmed' && this.left(payment) > 0);
+    return this.application.payments.filter((payment) => payment.reviewStatus === 'Confirmed' && !payment.paidToSchool && this.left(payment) > 0);
+  }
+
+  get hasDirectPayments(): boolean {
+    return this.application.payments.some((payment) => payment.reviewStatus === 'Confirmed' && payment.paidToSchool);
+  }
+
+  /** A 定金 refunded because the student cancels: against the company rule, so it must be marked an exception. */
+  get depositCancel(): boolean {
+    const payment = this.application.payments.find((item) => item.id === this.draft.paymentId);
+    return this.draft.kind === '取消报名退款' && !!payment?.paymentType.includes('定金');
   }
 
   load(): void {
@@ -160,7 +206,7 @@ export class StudentRefundsPanelComponent implements OnChanges {
 
   openForm(): void {
     const first = this.refundablePayments[0];
-    this.draft = { paymentId: first?.id ?? '', amount: null, method: '原路退回', reason: '' };
+    this.draft = { paymentId: first?.id ?? '', kind: '', amount: null, method: '原路退回', reason: '', depositException: false };
     this.fillAmount();
     this.formOpen = true;
   }
@@ -176,8 +222,16 @@ export class StudentRefundsPanelComponent implements OnChanges {
       this.error = '请选择要退的收款并填写金额。';
       return;
     }
+    if (!this.draft.kind) {
+      this.error = '请选择退款类型。';
+      return;
+    }
     if (!this.draft.reason.trim()) {
       this.error = '请填写退款原因。';
+      return;
+    }
+    if (this.depositCancel && !this.draft.depositException) {
+      this.error = DEPOSIT_RULE + '确实要退的，请勾选例外，由老板确认。';
       return;
     }
     this.run(this.money$.submitRefund(this.application.id, {
@@ -185,12 +239,15 @@ export class StudentRefundsPanelComponent implements OnChanges {
       amount,
       method: this.draft.method,
       reason: this.draft.reason.trim(),
+      kind: this.draft.kind,
+      depositException: this.depositCancel && this.draft.depositException,
     }), () => (this.formOpen = false));
   }
 
   startConfirm(refund: StudentRefundDTO): void {
     const now = nowParts();
     this.confirmDraft = { date: now.date, time: now.time, cny: null, note: '' };
+    this.proof = null;
     this.confirming = refund;
   }
 
@@ -203,14 +260,23 @@ export class StudentRefundsPanelComponent implements OnChanges {
       this.error = '外币退款请填写实际退出的人民币金额。';
       return;
     }
+    if (!this.proof) {
+      this.error = '请上传退款凭证（转账截图或回单）。';
+      return;
+    }
     this.run(this.money$.confirmRefund(this.application.id, refund.id, {
       refundedAt: `${this.confirmDraft.date}T${this.confirmDraft.time}`,
       cnyAmount: refund.currencyCode === 'CNY' ? null : Number(this.confirmDraft.cny),
       note: this.confirmDraft.note.trim() || null,
-    }), () => {
+    }, this.proof), () => {
       this.confirming = null;
+      this.proof = null;
       this.changed.emit();
     });
+  }
+
+  openProof(refund: StudentRefundDTO): void {
+    if (refund.proofUrl) this.money$.openProof(refund.proofUrl, refund.proofFileName);
   }
 
   sendBack(refund: StudentRefundDTO): void {

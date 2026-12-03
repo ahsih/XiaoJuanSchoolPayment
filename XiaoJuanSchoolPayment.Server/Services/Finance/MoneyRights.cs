@@ -75,6 +75,34 @@ namespace XiaoJuanSchoolPayment.Server.Services
     public static DateTime ToMinute(DateTime value) =>
       DateTime.SpecifyKind(new DateTime(value.Year, value.Month, value.Day, value.Hour, value.Minute, 0), DateTimeKind.Unspecified);
 
+    /// <summary>
+    /// Nobody confirms what they submitted themselves (user decision 2026-12-03): a receipt, a refund, a 付学校申请 or a 在校佣金 is
+    /// confirmed by someone else. The owner is the exception, since the owner's own entries need no second person.
+    /// </summary>
+    public static string? SelfCheck(ClaimsPrincipal principal, string? submittedByUserId, string what)
+    {
+      if (principal.IsInRole("Admin")) return null;
+      var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+      return !string.IsNullOrEmpty(userId) && userId == submittedByUserId
+        ? $"不能确认自己提交的{what}，请老板或其他有权限的人确认。"
+        : null;
+    }
+
+    /// <summary>
+    /// Paid months are closed (user decision 2026-12-03): once a month's pay has been paid (a PayrollRun exists for it), money
+    /// records dated in that month or earlier (student receipts, school payments, refunds, school commission) can be changed only by
+    /// the owner. Any change still shows as a difference in the next open payroll month.
+    /// </summary>
+    public static async Task<string?> ClosedMonthCheckAsync(AppDbContext context, ClaimsPrincipal principal, DateTime date, CancellationToken cancellationToken)
+    {
+      if (principal.IsInRole("Admin")) return null;
+      var closed = await context.PayrollRuns.AsNoTracking().MaxAsync(x => (string?)x.Month, cancellationToken);
+      var month = date.ToString("yyyy-MM");
+      return closed != null && string.CompareOrdinal(month, closed) <= 0
+        ? $"{closed} 及以前月份的工资已经发了，{month} 的收付款记录只有老板能改。"
+        : null;
+    }
+
     /// <summary>The three rights of the signed-in employee, for the pages to show or hide the confirm buttons.</summary>
     public static async Task<(bool Receipts, bool SchoolPayments, bool Refunds)> GetAsync(
       AppDbContext context, ClaimsPrincipal principal, CancellationToken cancellationToken) =>

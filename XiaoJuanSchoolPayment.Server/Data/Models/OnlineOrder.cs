@@ -124,5 +124,11 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public required string FilePath { get; set; }
     [MaxLength(100)]
     public required string ContentType { get; set; }
+    /// <summary>SHA-256 of the screenshot, to warn when the same screenshot is submitted again (user decision 2026-12-03).</summary>
+    [MaxLength(64)]
+    public string? FileSha256 { get; set; }
+    /// <summary>Warnings the submitter accepted (疑似重复, 多收), shown to whoever confirms.</summary>
+    [MaxLength(500)]
+    public string? Warning { get; set; }
   }
 }

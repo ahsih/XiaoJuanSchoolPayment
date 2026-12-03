@@ -21,7 +21,7 @@
   <div *ngIf="errorMessage" class="message error">{{ errorMessage }}</div>
   <div *ngIf="isLoading" class="state-card">正在加载待审核修改…</div>
 
-  <section *ngIf="!isLoading && !reviews.length && !studentReviews.length && !paymentReviews.length && !schoolPaymentRequests.length && !refunds.length" class="state-card empty">
+  <section *ngIf="!isLoading && !reviews.length && !studentReviews.length && !paymentReviews.length && !schoolPaymentRequests.length && !refunds.length && !heldCommissions.length" class="state-card empty">
     <mat-icon>task_alt</mat-icon>
     <h2>目前没有待审核内容</h2>
     <p>顾问提交审核后，会自动出现在这里。</p>
@@ -108,8 +108,11 @@
 
       <div class="change-block">
         <span class="label">{{ payment.submittedByName || '顾问' }} 提交的付款</span>
-        <strong class="payment-total">{{ payment.currencyCode }} {{ payment.amount | number:'1.2-2' }}</strong>
+        <strong class="payment-total">{{ money(payment.amount, payment.currencyCode) }}</strong>
         <div class="section-tags">
+          <span class="account-warning" *ngIf="payment.warning">{{ payment.warning }}</span>
+          <span *ngIf="payment.paidToSchool">学生直付学校</span>
+          <span *ngIf="payment.paymentGroupId">同一笔转账 {{ money(payment.groupTotal ?? payment.amount, payment.currencyCode) }}，分到 {{ payment.groupParts?.length || 2 }} 个订单</span>
           <span>付款人：{{ payment.payerName }}</span>
           <span>方式：{{ payment.paymentMethod }}</span>
           <span>付款时间：{{ time(payment.paidAt) }}</span>
@@ -144,7 +147,7 @@
         <span class="label">{{ request.submittedByName || '主顾问' }} 申请付学校</span>
         <strong class="payment-total">{{ money(request.amount, request.currencyCode) }}</strong>
         <div class="section-tags">
-          <span *ngIf="request.dueDate">学校截止：{{ request.dueDate.slice(0, 10) }}</span>
+          <span *ngIf="request.dueDate" [class.account-warning]="due(request.dueDate)?.overdue" [class.due-soon]="due(request.dueDate) && !due(request.dueDate)?.overdue">学校截止：{{ request.dueDate.slice(0, 10) }}{{ due(request.dueDate) ? ' · ' + due(request.dueDate)!.text : '' }}</span>
           <span>{{ request.payeeAccountSnapshot.split('\n').slice(1, 3).join(' · ') }}</span>
           <span class="account-warning" *ngIf="request.payeeAccountStatus !== 'Verified'">{{ request.payeeAccountStatus === 'Changed' ? '账户提交后被修改过' : request.payeeAccountStatus === 'Missing' ? '账户已删除' : '新账户，还没付过款' }}</span>
         </div>
@@ -175,6 +178,8 @@
         <span class="label">{{ refund.submittedByName || '顾问' }} 申请退款</span>
         <strong class="payment-total">{{ money(refund.amount, refund.currencyCode) }}</strong>
         <div class="section-tags">
+          <span>{{ refund.kind }}</span>
+          <span class="account-warning" *ngIf="refund.depositException">定金例外 · 只有老板能确认</span>
           <span>{{ refund.method }}</span>
           <span>{{ refund.reason }}</span>
           <span>原收款：{{ refund.paymentSummary }}</span>
@@ -183,6 +188,33 @@
 
       <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: refund.studentApplicationId }">
         去退款并确认
+        <mat-icon>arrow_forward</mat-icon>
+      </a>
+    </article>
+  </section>
+
+  <section *ngIf="!isLoading && heldCommissions.length" class="review-list review-section payment-review-list">
+    <div class="list-heading">
+      <div><h2>在校佣金待确认</h2><span>{{ heldCommissions.length }} 笔</span></div>
+      <small>学生直付学校时学校留下的佣金；按学校账单核对，确认后记到这所学校名下</small>
+    </div>
+
+    <article *ngFor="let held of heldCommissions" class="review-card payment-card">
+      <div class="school-block">
+        <span class="version payment-version">在校佣金</span>
+        <h3>{{ held.studentName }}</h3>
+        <p><mat-icon>school</mat-icon>{{ held.schoolName }}{{ held.orderNumber ? ' · ' + held.orderNumber : '' }}</p>
+        <p><mat-icon>schedule</mat-icon>{{ time(held.submittedAt) }}</p>
+      </div>
+
+      <div class="change-block">
+        <span class="label">{{ held.submittedByName || '主顾问' }} 登记</span>
+        <strong class="payment-total">{{ money(held.amount, held.currencyCode) }}</strong>
+        <div class="section-tags" *ngIf="held.note"><span>{{ held.note }}</span></div>
+      </div>
+
+      <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: held.studentApplicationId }">
+        核对并确认
         <mat-icon>arrow_forward</mat-icon>
       </a>
     </article>

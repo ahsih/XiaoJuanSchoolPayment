@@ -71,6 +71,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public decimal TotalDue { get; set; }
     public decimal Paid { get; set; }
     public decimal Remaining { get; set; }
+    /// <summary>Paid beyond what is due (多收), to be refunded or carried over (user decision 2026-12-03).</summary>
+    public decimal Overpaid { get; set; }
     /// <summary>Due date of the first fee that confirmed payments do not cover yet.</summary>
     public DateTime? NextDueDate { get; set; }
     /// <summary>What is still owed up to and including that fee.</summary>
@@ -291,6 +293,48 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public long SizeBytes { get; set; }
     public bool IsVisibleToStudent { get; set; }
     public required string DownloadUrl { get; set; }
+    public string? OrderNumber { get; set; }
+    /// <summary>学校直收: the student paid the school directly; no money reached the company (user decision 2026-12-03).</summary>
+    public bool PaidToSchool { get; set; }
+    /// <summary>Yuan value of a confirmed 学校直收 payment.</summary>
+    public decimal? CnyAmount { get; set; }
+    /// <summary>One transfer for several orders: the group, its total and its parts (employees only).</summary>
+    public Guid? PaymentGroupId { get; set; }
+    public decimal? GroupTotal { get; set; }
+    public IList<string>? GroupParts { get; set; }
+    /// <summary>Warnings the submitter accepted (疑似重复, 多收), employees only.</summary>
+    public string? Warning { get; set; }
+  }
+
+  /// <summary>One transfer that pays several orders (user decision 2026-12-03): one screenshot, one part per order.</summary>
+  public class SharedStudentPaymentDTO
+  {
+    public IFormFile? File { get; set; }
+    [Required, MaxLength(100)]
+    public required string PayerName { get; set; }
+    [Required, RegularExpression("^[A-Za-z]{3}$")]
+    public required string CurrencyCode { get; set; }
+    public DateTime PaidAt { get; set; }
+    [Required, MaxLength(50)]
+    public required string PaymentMethod { get; set; }
+    [MaxLength(150)]
+    public string? ReceivingAccount { get; set; }
+    [MaxLength(100)]
+    public string? ReferenceNumber { get; set; }
+    [MaxLength(500)]
+    public string? Note { get; set; }
+    public bool PaidToSchool { get; set; }
+    public bool ConfirmWarnings { get; set; }
+    /// <summary>JSON: [{ "studentApplicationId": "...", "paymentType": "定金", "amount": 2000 }], at least two orders.</summary>
+    [Required]
+    public required string Parts { get; set; }
+  }
+
+  public class SharedStudentPaymentPartDTO
+  {
+    public Guid StudentApplicationId { get; set; }
+    public string? PaymentType { get; set; }
+    public decimal Amount { get; set; }
   }
 
   public class StudentPaymentSubmissionDTO
@@ -313,6 +357,10 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? ReferenceNumber { get; set; }
     [MaxLength(500)]
     public string? Note { get; set; }
+    /// <summary>学校直收: the student paid the school directly (no company receiving account).</summary>
+    public bool PaidToSchool { get; set; }
+    /// <summary>Submit even though the server warned (疑似重复, 多收); the warnings are kept for whoever confirms.</summary>
+    public bool ConfirmWarnings { get; set; }
   }
 
   public class StudentPaymentReviewDTO

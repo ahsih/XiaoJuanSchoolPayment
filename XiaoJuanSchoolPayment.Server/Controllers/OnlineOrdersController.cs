@@ -173,7 +173,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     [RequestSizeLimit(MaxFileBytes + 1024 * 1024)]
     public async Task<ActionResult<OnlineOrderPaymentDTO>> SubmitPayment(Guid id, [FromForm] OnlineOrderPaymentSubmissionDTO request, CancellationToken cancellationToken)
     {
-      var order = await (await VisibleAsync()).Include(x => x.StudentProfile).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      var order = await (await VisibleAsync()).Include(x => x.StudentProfile).Include(x => x.Payments).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
       if (order == null) return NotFound();
       if (order.Status == "已取消") return BadRequest("订单已取消，不能再登记收款。");
       if (string.IsNullOrWhiteSpace(request.PayerName)) return BadRequest("请填写付款人。");
@@ -188,6 +188,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (request.File.Length == 0 || request.File.Length > MaxFileBytes) return BadRequest("付款截图不能为空，且不能超过 15MB。");
       var extension = Path.GetExtension(request.File.FileName);
       if (!FileTypes.TryGetValue(extension, out var contentType)) return BadRequest("付款截图仅支持 PDF、PNG、JPG 和 WebP。");
+      var sha = await MoneyFiles.HashAsync(request.File, cancellationToken);
+      var warnings = await PaymentWarningsAsync(order, sha, request.Amount, currency, request.PaidAt, cancellationToken);
+      if (warnings.Count > 0 && !request.ConfirmWarnings) return Conflict(new { code = "warnings", warnings });
 
       var paymentId = Guid.NewGuid();
       var relativePath = $"online/{id:N}/payments/{paymentId:N}/{Guid.NewGuid():N}{extension.ToLowerInvariant()}";
@@ -219,6 +222,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         OriginalFileName = Path.GetFileName(request.File.FileName),
         FilePath = relativePath,
         ContentType = contentType,
+        FileSha256 = sha,
+        Warning = warnings.Count == 0 ? null : string.Join("；", warnings)[..Math.Min(500, string.Join("；", warnings).Length)],
       };
       try
       {
@@ -270,6 +275,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         .FirstOrDefaultAsync(x => x.Id == paymentId && x.OnlineOrderId == id, cancellationToken);
       if (payment == null) return NotFound();
       if (payment.ReviewStatus != Pending) return BadRequest("只有待确认的收款可以确认到账。");
+      var selfError = MoneyRights.SelfCheck(User, payment.SubmittedByUserId, "收款");
+      if (selfError != null) return StatusCode(403, selfError);
+      var closedError = await MoneyRights.ClosedMonthCheckAsync(_context, User, payment.PaidAt, cancellationToken);
+      if (closedError != null) return StatusCode(403, closedError);
       var cny = payment.CurrencyCode == "CNY" ? payment.Amount : request?.CnyAmount;
       if (cny is not > 0) return BadRequest("外币收款请填写实际到账的人民币金额。");
 
@@ -495,6 +504,34 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       };
     }
 
+    /// <summary>
+    /// Warnings before an online receipt is saved (user decision 2026-12-03): the same screenshot on another receipt, the same amount
+    /// at the same minute on this order, or more yuan than the deal price (pending receipts included).
+    /// </summary>
+    private async Task<List<string>> PaymentWarningsAsync(OnlineOrder order, string sha, decimal amount, string currency, DateTime paidAt, CancellationToken cancellationToken)
+    {
+      var warnings = new List<string>();
+      var online = await _context.OnlineOrderPayments.AsNoTracking().Where(x => x.FileSha256 == sha && x.ReviewStatus != Returned)
+        .Select(x => new { x.OnlineOrder!.OrderNumber, x.Amount, x.CurrencyCode }).Take(3).ToListAsync(cancellationToken);
+      foreach (var row in online) warnings.Add($"疑似重复：这张截图已经在 {row.OrderNumber} 的收款（{ChangeLog.Money(row.Amount, row.CurrencyCode)}）里提交过");
+      var offline = await _context.StudentPayments.AsNoTracking().Where(x => x.FileSha256 == sha && x.ReviewStatus != Returned)
+        .Select(x => new { x.StudentApplication!.OrderNumber, x.Amount, x.CurrencyCode }).Take(3).ToListAsync(cancellationToken);
+      foreach (var row in offline) warnings.Add($"疑似重复：这张截图已经在线下订单 {row.OrderNumber ?? "未编号"} 的收款（{ChangeLog.Money(row.Amount, row.CurrencyCode)}）里提交过");
+      var minute = MoneyRights.ToMinute(paidAt);
+      if (minute.TimeOfDay != TimeSpan.Zero && order.Payments.Any(x => x.ReviewStatus != Returned && x.PaidAt == minute
+        && x.Amount == decimal.Round(amount, 2) && x.CurrencyCode == currency))
+      {
+        warnings.Add("疑似重复：这个订单已经有一笔同金额、同一分钟的收款");
+      }
+      if (currency == "CNY" && order.DealAmount > 0)
+      {
+        var after = order.Payments.Where(x => x.ReviewStatus != Returned && x.CurrencyCode == "CNY").Sum(x => x.Amount) + decimal.Round(amount, 2);
+        if (after > order.DealAmount + 0.005m)
+          warnings.Add($"多收：交完这笔后已收 {ChangeLog.Money(after, "CNY")}（含待确认），成交价 {ChangeLog.Money(order.DealAmount, "CNY")}，多 {ChangeLog.Money(after - order.DealAmount, "CNY")}");
+      }
+      return warnings;
+    }
+
     private static OnlineOrderPaymentDTO ToPaymentDto(OnlineOrderPayment payment) => new()
     {
       Id = payment.Id,
@@ -515,6 +552,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       ReviewedByName = payment.ReviewedByName,
       ReviewedAt = payment.ReviewedAt == null ? null : DateTime.SpecifyKind(payment.ReviewedAt.Value, DateTimeKind.Utc),
       OriginalFileName = payment.OriginalFileName,
+      Warning = payment.Warning,
     };
 
     private static string PaymentText(OnlineOrderPayment payment) =>

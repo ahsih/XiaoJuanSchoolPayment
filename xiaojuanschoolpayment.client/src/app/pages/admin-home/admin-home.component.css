@@ -38,6 +38,7 @@ li.overdue .due b { color: #b42318; }
 .review-counts { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .review-counts a { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 10px; background: #f0faf6; color: #006b4f; font-weight: 700; text-decoration: none; }
 .review-counts b { padding: 1px 8px; border-radius: 99px; background: #006b4f; color: #fff; }
+.review-counts .due-soon { color: #9a4a12; font-size: 12px; }
 @media (max-width: 760px) {
   .page-heading { flex-direction: column; align-items: stretch; }
   h1 { font-size: 27px; }

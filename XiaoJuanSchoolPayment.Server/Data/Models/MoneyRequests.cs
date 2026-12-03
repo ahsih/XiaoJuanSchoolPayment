@@ -76,6 +76,15 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [MaxLength(10)]
     public required string CurrencyCode { get; set; }
 
+    /// <summary>多付退回, 改付对公退回, 取消报名退款 or 其他 (user decision 2026-12-03).</summary>
+    [MaxLength(20)]
+    public string Kind { get; set; } = "其他";
+    /// <summary>
+    /// A 定金 refunded on cancellation: the company's registration deposit is not refundable, so this is an exception that only the
+    /// owner may confirm.
+    /// </summary>
+    public bool DepositException { get; set; }
+
     /// <summary>How the money goes back (原路退回, 微信, 支付宝, 银行转账 or 其他).</summary>
     [MaxLength(50)]
     public required string Method { get; set; }
@@ -92,6 +101,13 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [Column(TypeName = "decimal(18,2)")]
     public decimal? CnyAmount { get; set; }
     public Guid? LedgerEntryId { get; set; }
+    /// <summary>The refund screenshot, required on confirmation.</summary>
+    [MaxLength(255)]
+    public string? ProofFileName { get; set; }
+    [MaxLength(500)]
+    public string? ProofFilePath { get; set; }
+    [MaxLength(100)]
+    public string? ProofContentType { get; set; }
 
     [MaxLength(450)]
     public string? SubmittedByUserId { get; set; }
@@ -104,5 +120,79 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public DateTime? ReviewedAt { get; set; }
     [MaxLength(500)]
     public string? ReviewNote { get; set; }
+  }
+
+  /// <summary>
+  /// 在校佣金 (user decision 2026-12-03): on a 学校直收 order the school keeps our commission. The 主顾问 (or 管理/the owner) enters
+  /// it from the school's invoice; the owner (or an employee given CanPaySchools) confirms it with its yuan value, which opens a
+  /// 在校佣金 balance (FinanceBalance) held by the school. The balance is later collected (SchoolCommissionReceipt) or used to pay
+  /// that school for other students (SchoolPayment from a balance). Commissions treat the yuan value as the order's profit.
+  /// </summary>
+  public class SchoolHeldCommission
+  {
+    public Guid Id { get; set; }
+    public Guid StudentApplicationId { get; set; }
+    public StudentApplication? StudentApplication { get; set; }
+
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal Amount { get; set; }
+    [MaxLength(10)]
+    public required string CurrencyCode { get; set; }
+    [MaxLength(500)]
+    public string? Note { get; set; }
+
+    /// <summary>Pending, Confirmed or Returned.</summary>
+    [MaxLength(20)]
+    public string Status { get; set; } = "Pending";
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? CnyAmount { get; set; }
+    public DateTime? RateDate { get; set; }
+    /// <summary>The 在校佣金 balance opened on confirmation.</summary>
+    public Guid? FinanceBalanceId { get; set; }
+
+    [MaxLength(450)]
+    public string? SubmittedByUserId { get; set; }
+    [MaxLength(256)]
+    public string? SubmittedByName { get; set; }
+    public DateTime SubmittedAt { get; set; }
+    [MaxLength(256)]
+    public string? ReviewedByName { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+    [MaxLength(500)]
+    public string? ReviewNote { get; set; }
+  }
+
+  /// <summary>
+  /// 学校转来佣金 (user decision 2026-12-03): a school sends us the commission it held. The amount is taken from that school's open
+  /// 在校佣金 balances of the same currency, oldest first (one FinanceBalanceUse each), and the yuan received is a ledger row.
+  /// </summary>
+  public class SchoolCommissionReceipt
+  {
+    public Guid Id { get; set; }
+    /// <summary>The school as the balances name it (FinanceBalance.Holder).</summary>
+    [MaxLength(150)]
+    public required string Holder { get; set; }
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal Amount { get; set; }
+    [MaxLength(10)]
+    public required string CurrencyCode { get; set; }
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal CnyAmount { get; set; }
+    public DateTime ReceivedAt { get; set; }
+    /// <summary>Our account the money arrived in.</summary>
+    [MaxLength(150)]
+    public string? Account { get; set; }
+    [MaxLength(500)]
+    public string? Note { get; set; }
+    public Guid? LedgerEntryId { get; set; }
+    [MaxLength(255)]
+    public string? ProofFileName { get; set; }
+    [MaxLength(500)]
+    public string? ProofFilePath { get; set; }
+    [MaxLength(100)]
+    public string? ProofContentType { get; set; }
+    [MaxLength(256)]
+    public string? CreatedByName { get; set; }
+    public DateTime CreatedAt { get; set; }
   }
 }

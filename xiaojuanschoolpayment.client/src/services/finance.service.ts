@@ -114,8 +114,18 @@ export class FinanceService {
   }
 
   /** With schoolPaymentRequestId it pays that 付学校申请 (2026-12-03). */
-  addSchoolPayment(payment: Partial<SchoolPaymentDTO> & { schoolPaymentRequestId?: string }): Observable<SchoolPaymentDTO> {
-    return this.http.post<SchoolPaymentDTO>('/finance/school-payments', payment, { headers: this.authHeaders() });
+  /** Records a school payment (or 学校退回) with its bank slip; the proof is required unless it is paid from a balance. */
+  addSchoolPayment(payment: Partial<SchoolPaymentDTO> & { schoolPaymentRequestId?: string }, proof?: File | null): Observable<SchoolPaymentDTO> {
+    const body = new FormData();
+    Object.entries(payment).forEach(([key, value]) => { if (value != null && value !== '') body.append(key, String(value)); });
+    if (proof) body.append('proof', proof);
+    return this.http.post<SchoolPaymentDTO>('/finance/school-payments', body, { headers: this.authHeaders() });
+  }
+
+  uploadSchoolPaymentProof(id: string, proof: File): Observable<SchoolPaymentDTO> {
+    const body = new FormData();
+    body.append('proof', proof);
+    return this.http.post<SchoolPaymentDTO>(`/finance/school-payments/${id}/proof`, body, { headers: this.authHeaders() });
   }
 
   updateSchoolPayment(payment: SchoolPaymentDTO): Observable<SchoolPaymentDTO> {

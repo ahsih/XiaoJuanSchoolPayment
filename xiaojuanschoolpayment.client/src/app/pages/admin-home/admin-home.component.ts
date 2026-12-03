@@ -10,7 +10,7 @@ import { SchoolContentService } from '../../../services/school-content.service';
 import { StudentApplicationService } from '../../../services/student-application.service';
 import { FinanceService } from '../../../services/finance.service';
 import { MoneyService } from '../../../services/money.service';
-import { MoneyQueueDTO } from '../../../interfaces/money.dto';
+import { MoneyQueueDTO, schoolDueLabel } from '../../../interfaces/money.dto';
 import { SchoolLibraryService, SchoolLibraryTodoDTO } from '../../../services/school-library.service';
 import { ReferralService } from '../../../services/referral.service';
 import { OnlineOrderPaymentDTO } from '../../../interfaces/student-order.dto';
@@ -93,7 +93,12 @@ export class AdminHomeComponent implements OnInit {
 
   get reviewCount(): number {
     return this.schoolReviews.length + this.studentReviews.length + this.paymentReviews.length + this.onlinePaymentReviews.length
-      + this.moneyQueue.schoolPaymentRequests.length + this.moneyQueue.refunds.length;
+      + this.moneyQueue.schoolPaymentRequests.length + this.moneyQueue.refunds.length + (this.moneyQueue.heldCommissions?.length ?? 0);
+  }
+
+  /** 付学校申请 whose school deadline has passed or is within 3 days (2026-12-03). */
+  get schoolPaymentsDueSoon(): number {
+    return this.moneyQueue.schoolPaymentRequests.filter((request) => schoolDueLabel(request.dueDate)).length;
   }
 
   get nothingToDo(): boolean {

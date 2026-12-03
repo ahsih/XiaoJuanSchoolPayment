@@ -46,6 +46,58 @@
     </div>
   </section>
 
+  <section class="card" *ngIf="heldAllowed">
+    <h2><mat-icon>school</mat-icon>在校佣金（按学校）</h2>
+    <p class="hint">学生直付学校时学校留下的佣金。订单里确认后记到学校名下；学校转给公司时在这里登记，会从最早的一笔开始扣减；抵其他学生学费在订单的“付学校款”里选余额抵扣。</p>
+    <p class="empty" *ngIf="!held.length">还没有学校留着在校佣金。</p>
+    <div class="scroll" *ngIf="held.length">
+      <table>
+        <thead><tr><th>学校</th><th class="num">在校佣金</th><th class="num">已转给公司</th><th class="num">抵学费</th><th class="num">其他使用</th><th class="num">还在学校</th><th>订单与到账</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let row of held; trackBy: trackHeld">
+            <td><strong>{{ row.holder }}</strong><small>{{ currencyName(row.currencyCode) }}</small></td>
+            <td class="num">{{ money(row.total, row.currencyCode) }}</td>
+            <td class="num">{{ money(row.collected, row.currencyCode) }}</td>
+            <td class="num">{{ money(row.offset, row.currencyCode) }}</td>
+            <td class="num">{{ money(row.otherUsed, row.currencyCode) }}</td>
+            <td class="num"><strong>{{ money(row.remaining, row.currencyCode) }}</strong></td>
+            <td>
+              <small *ngFor="let balance of row.balances">{{ balance.number }} · {{ balance.orderNumber || '未编号' }} {{ balance.studentName }} · {{ money(balance.amount, row.currencyCode) }}（剩 {{ money(balance.remaining, row.currencyCode) }}）</small>
+              <small *ngFor="let receipt of row.receipts" class="receipt">
+                {{ receipt.receivedAt | date: 'yyyy-MM-dd HH:mm' }} 到账 {{ money(receipt.amount, receipt.currencyCode) }} = {{ money(receipt.cnyAmount, 'CNY') }}{{ receipt.ledgerNumber ? ' · ' + receipt.ledgerNumber : '' }}
+                <button type="button" class="link" *ngIf="receipt.proofUrl" (click)="openProof(receipt.proofUrl, receipt.proofFileName)">凭证</button>
+                <button type="button" class="link" *ngIf="isOwner" (click)="deleteReceipt(receipt)">删除</button>
+              </small>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="form receipt-form" *ngIf="canPaySchools && held.length" (keydown.enter)="$event.preventDefault()">
+      <label class="wide">学校转来佣金
+        <select [(ngModel)]="receiptDraft.key" (ngModelChange)="pickReceiptSchool()">
+          <option value="">选择学校</option>
+          <option *ngFor="let row of held; trackBy: trackHeld" [value]="row.holder + '|' + row.currencyCode">{{ row.holder }} · 还在学校 {{ money(row.remaining, row.currencyCode) }}</option>
+        </select>
+      </label>
+      <label>金额（{{ receiptDraft.currencyCode ? currencyName(receiptDraft.currencyCode) : '原币' }}）<input type="number" min="0" [(ngModel)]="receiptDraft.amount" /></label>
+      <label>到账人民币<input type="number" min="0" [(ngModel)]="receiptDraft.cnyAmount" /></label>
+      <label>到账日期<input type="date" [(ngModel)]="receiptDraft.date" /></label>
+      <label>时间<input type="time" [(ngModel)]="receiptDraft.time" /></label>
+      <label>收款账户
+        <select *ngIf="accounts.length; else freeReceiptAccount" [(ngModel)]="receiptDraft.account"><option value="">请选择</option><option *ngFor="let name of accounts" [value]="name">{{ name }}</option></select>
+        <ng-template #freeReceiptAccount><input [(ngModel)]="receiptDraft.account" maxlength="150" /></ng-template>
+      </label>
+      <label class="wide">备注<input [(ngModel)]="receiptDraft.note" maxlength="500" /></label>
+      <div class="upload wide" appFileDrop="self" fileDropAccept=".pdf,.png,.jpg,.jpeg,.webp" [fileDropMaxBytes]="maxBytes" [fileDropDisabled]="busy" (filesSelected)="receiptProof = $event[0] ?? null" (fileDropError)="error = $event">
+        <label class="file"><mat-icon>upload_file</mat-icon>到账凭证（必传）<input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" [disabled]="busy" /></label>
+        <span *ngIf="receiptProof">{{ receiptProof.name }}</span>
+        <small>PDF 或图片，最多 15MB；也可以拖进来，或点本框后按 Ctrl/⌘+V 粘贴</small>
+      </div>
+      <button type="button" class="primary" [disabled]="busy" (click)="addReceipt()">登记佣金到账</button>
+    </div>
+  </section>
+
   <section class="card">
     <h2><mat-icon>shopping_bag</mat-icon>公司支出
       <span class="head-actions">

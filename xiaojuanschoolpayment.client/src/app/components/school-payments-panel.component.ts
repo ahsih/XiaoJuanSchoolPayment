@@ -8,6 +8,8 @@ import { CnyRates, FinanceService } from '../../services/finance.service';
 import { ReceivingAccountService } from '../../services/receiving-account.service';
 import { SchoolPaymentRequestDTO } from '../../interfaces/money.dto';
 import { SchoolPaymentRequestsComponent } from './school-payment-requests.component';
+import { FileDropDirective } from './file-drop.directive';
+import { MoneyService } from '../../services/money.service';
 
 /**
  * 付学校款 for one offline order (finance phase 2). Since 2026-12-03 (user decision) the owner, 管理 and the order's 主顾问 see it; the
@@ -18,7 +20,7 @@ import { SchoolPaymentRequestsComponent } from './school-payment-requests.compon
 @Component({
   selector: 'app-school-payments-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, SchoolPaymentRequestsComponent],
+  imports: [CommonModule, FormsModule, MatIconModule, SchoolPaymentRequestsComponent, FileDropDirective],
   template: `
     <section class="sp" *ngIf="allowed">
       <h3><mat-icon>account_balance</mat-icon>付学校款 <small>老板、管理和主顾问能看到；由老板付款，登记尾款或全款后才算最终提成</small></h3>
@@ -28,14 +30,21 @@ import { SchoolPaymentRequestsComponent } from './school-payment-requests.compon
       <ul class="sp-list" *ngIf="!loading && payments.length">
         <li *ngFor="let payment of payments">
           <div>
-            <strong>{{ payment.stage }} {{ money(payment.amount, payment.currencyCode) }}</strong>
+            <strong>{{ payment.stage }} {{ money(abs(payment.amount), payment.currencyCode) }}<em *ngIf="payment.amount < 0" class="sp-in">退回我们</em></strong>
             <small>{{ payment.date | date: 'yyyy-MM-dd' }} · {{ payment.balanceNumber ? '余额抵扣 ' + payment.balanceNumber : (payment.account || '未填账户') + ' · 流水 ' + payment.ledgerNumber }}{{ payment.note ? ' · ' + payment.note : '' }}</small>
           </div>
           <div class="sp-cny" *ngIf="canPay && payment.currencyCode !== 'CNY'">
-            <span *ngIf="payment.cnyActual != null">实扣 {{ money(payment.cnyActual, 'CNY') }}</span>
-            <span *ngIf="payment.cnyActual == null" class="estimate">暂估 {{ money(payment.cnyEstimate, 'CNY') }}</span>
-            <input type="number" min="0" [(ngModel)]="actualDrafts[payment.id]" placeholder="实际扣款（元）" [attr.aria-label]="'实际扣款人民币'" />
+            <span *ngIf="payment.cnyActual != null">{{ payment.amount < 0 ? '实收' : '实扣' }} {{ money(abs(payment.cnyActual), 'CNY') }}</span>
+            <span *ngIf="payment.cnyActual == null" class="estimate">暂估 {{ money(abs(payment.cnyEstimate), 'CNY') }}</span>
+            <input type="number" min="0" [(ngModel)]="actualDrafts[payment.id]" [placeholder]="payment.amount < 0 ? '实际到账（元）' : '实际扣款（元）'" [attr.aria-label]="'实际人民币'" />
             <button type="button" (click)="saveActual(payment)" [disabled]="busy || !actualDrafts[payment.id]">保存实扣</button>
+          </div>
+          <div class="sp-proof-row">
+            <button type="button" *ngIf="payment.proofUrl" (click)="openProof(payment)"><mat-icon>receipt_long</mat-icon>凭证</button>
+            <label class="sp-file" *ngIf="canPay && !payment.balanceNumber" appFileDrop="self" [fileDropAccept]="accept" [fileDropMaxBytes]="maxBytes" [fileDropDisabled]="busy" (filesSelected)="replaceProof(payment, $event)" (fileDropError)="error = $event">
+              <mat-icon>upload_file</mat-icon>{{ payment.proofUrl ? '换凭证' : '补凭证' }}<input type="file" [accept]="accept" [disabled]="busy" />
+            </label>
+            <span class="sp-missing" *ngIf="!payment.proofUrl && !payment.balanceNumber">缺凭证</span>
           </div>
           <button type="button" class="sp-delete" *ngIf="canPay" (click)="remove(payment)" [disabled]="busy" aria-label="删除这笔付学校款"><mat-icon>delete</mat-icon></button>
         </li>
@@ -70,13 +79,21 @@ import { SchoolPaymentRequestsComponent } from './school-payment-requests.compon
             <option *ngFor="let balance of usableBalances" [value]="balance.id">余额抵扣 {{ balance.number }} · {{ balance.holder }}（剩 {{ money(balance.remaining, balance.currencyCode) }}）</option>
           </select>
         </label>
-        <label *ngIf="!draft.balanceId">付款账户
+        <label *ngIf="!draft.balanceId">{{ draft.stage === refundStage ? '收款账户' : '付款账户' }}
           <select *ngIf="accounts.length; else freeAccount" [(ngModel)]="draft.account"><option value="">请选择</option><option *ngFor="let name of accounts" [value]="name">{{ name }}</option></select>
           <ng-template #freeAccount><input [(ngModel)]="draft.account" maxlength="150" /></ng-template>
         </label>
         <label class="wide">备注<input [(ngModel)]="draft.note" maxlength="500" /></label>
-        <button type="button" class="sp-add" (click)="add()" [disabled]="busy">登记付学校款</button>
+        <div class="sp-upload wide" *ngIf="!draft.balanceId" appFileDrop="form" [fileDropAccept]="accept" [fileDropMaxBytes]="maxBytes" [fileDropDisabled]="busy" (filesSelected)="proof = $event[0] ?? null" (fileDropError)="error = $event">
+          <label class="sp-file"><mat-icon>upload_file</mat-icon>{{ draft.stage === refundStage ? '学校退款到账凭证' : '银行付款凭证' }}（必传）
+            <input type="file" [accept]="accept" [disabled]="busy" />
+          </label>
+          <span class="sp-chosen" *ngIf="proof">{{ proof.name }}</span>
+          <small class="file-drop-hint">PDF 或图片，最多 15MB；也可以拖进来或 Ctrl/⌘+V 粘贴</small>
+        </div>
+        <button type="button" class="sp-add" (click)="add()" [disabled]="busy">{{ draft.stage === refundStage ? '登记学校退款' : '登记付学校款' }}</button>
       </div>
+      <p class="sp-hint" *ngIf="canPay && draft.stage === refundStage">学校退回：学校把钱退给公司（例如学生取消），金额填正数，记作收入并抵减这单的学校成本。</p>
       <p class="sp-hint" *ngIf="rates && draft.currencyCode !== 'CNY'">暂估按 {{ rates.date }} 的实时汇率，实际扣款知道后再补。</p>
       <p class="sp-error" *ngIf="error" role="alert">{{ error }}</p>
     </section>
@@ -108,12 +125,22 @@ import { SchoolPaymentRequestsComponent } from './school-payment-requests.compon
     .sp-paying mat-icon { width: 18px; height: 18px; font-size: 18px; }
     .sp-paying span { flex: 1 1 240px; overflow-wrap: anywhere; }
     .sp-error { margin: 8px 0 0; color: #b42318; }
-    @media (max-width: 640px) { .sp-list li { grid-template-columns: 1fr auto; } .sp-cny { grid-column: 1 / -1; } .sp-form .wide { grid-column: auto; } }
+    .sp-in { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #e3f4ec; color: #006b4f; font-size: 12px; font-style: normal; }
+    .sp-proof-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .sp-proof-row button, .sp-file { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; border: 1px solid #d8e0e4; border-radius: 8px; background: #fff; color: #344b43; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .sp mat-icon { width: 18px; height: 18px; font-size: 18px; }
+    .sp-file input { position: absolute; inset: 0; width: 100%; min-height: 0; opacity: 0; cursor: pointer; }
+    .sp-missing { color: #b42318; font-size: 12px; font-weight: 700; }
+    .sp-upload { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border: 1px dashed #c9d4da; border-radius: 8px; }
+    .sp-chosen { font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+    .sp-upload small { flex-basis: 100%; color: #697782; font-size: 12px; }
+    @media (max-width: 640px) { .sp-list li { grid-template-columns: 1fr auto; } .sp-cny, .sp-proof-row { grid-column: 1 / -1; } .sp-form .wide { grid-column: auto; } }
   `],
 })
 export class SchoolPaymentsPanelComponent implements OnChanges {
   private readonly finance = inject(FinanceService);
   private readonly receivingAccounts = inject(ReceivingAccountService);
+  private readonly moneyService = inject(MoneyService);
   @Input({ required: true }) applicationId!: string;
   @Input({ required: true }) schoolId!: string;
   /** The owner, or an employee given 付学校款 (MoneyRights): pays, corrects and deletes school payments. */
@@ -126,7 +153,14 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
   /** The 付学校申请 being paid with the form, if any. */
   paying: SchoolPaymentRequestDTO | null = null;
 
-  readonly stages = ['定金', '尾款', '全款', '违约金', '其他'];
+  /** 学校退回 (2026-12-03): money a school sends back; the server stores it negative. */
+  readonly refundStage = '学校退回';
+  readonly stages = ['定金', '尾款', '全款', '违约金', '其他', '学校退回'];
+  readonly accept = '.pdf,.png,.jpg,.jpeg,.webp';
+  readonly maxBytes = 15 * 1024 * 1024;
+  /** The bank slip for the payment being added; required unless it is paid from a balance. */
+  proof: File | null = null;
+  readonly abs = (value: number | null | undefined) => Math.abs(Number(value) || 0);
   readonly currencies = ['USD', 'PHP', 'CNY', 'EUR', 'GBP', 'SGD', 'MYR'];
   readonly money = studentMoney;
   payments: SchoolPaymentDTO[] = [];
@@ -168,6 +202,7 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
   cancelPay(): void {
     this.paying = null;
     this.draft = this.empty();
+    this.proof = null;
   }
 
   /** Open balances in the payment's currency with money left (余额抵扣). */
@@ -211,6 +246,10 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
       this.error = '请填写日期和金额。';
       return;
     }
+    if (!this.draft.balanceId && !this.proof) {
+      this.error = this.draft.stage === this.refundStage ? '请上传学校退款的到账凭证。' : '请上传银行付款凭证（转账回单或截图）。';
+      return;
+    }
     this.run(this.finance.addSchoolPayment({
       studentApplicationId: this.applicationId,
       date: this.draft.date,
@@ -224,12 +263,21 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
       note: this.draft.note.trim() || undefined,
       financeBalanceId: this.draft.balanceId || undefined,
       schoolPaymentRequestId: this.paying?.id,
-    }), () => {
+    }, this.draft.balanceId ? null : this.proof), () => {
       this.draft = this.empty();
+      this.proof = null;
       this.paying = null;
       this.requestsPanel?.load();
       this.finance.balances().subscribe({ next: (balances) => (this.balances = balances) });
     });
+  }
+
+  openProof(payment: SchoolPaymentDTO): void {
+    if (payment.proofUrl) this.moneyService.openProof(payment.proofUrl, payment.proofFileName);
+  }
+
+  replaceProof(payment: SchoolPaymentDTO, files: File[]): void {
+    if (files[0]) this.run(this.finance.uploadSchoolPaymentProof(payment.id, files[0]));
   }
 
   saveActual(payment: SchoolPaymentDTO): void {

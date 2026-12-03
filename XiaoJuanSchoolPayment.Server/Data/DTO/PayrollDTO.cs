@@ -48,6 +48,9 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? BalanceNumber { get; set; }
     public string? CreatedByName { get; set; }
     public DateTime CreatedAt { get; set; }
+    /// <summary>The bank slip or screenshot of the payment (user decision 2026-12-03).</summary>
+    public string? ProofFileName { get; set; }
+    public string? ProofUrl { get; set; }
   }
 
   public class SaveSchoolPaymentDTO

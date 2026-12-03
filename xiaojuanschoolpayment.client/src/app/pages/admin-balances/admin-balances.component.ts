@@ -9,6 +9,10 @@ import { FinanceService } from '../../../services/finance.service';
 import { ReceivingAccountService } from '../../../services/receiving-account.service';
 import { currentMonth } from '../admin-ledger/admin-ledger.component';
 import { downloadCsv } from '../admin-export';
+import { MoneyService } from '../../../services/money.service';
+import { AuthService } from '../../../services/auth.service';
+import { SchoolCommissionReceiptDTO, SchoolHeldSummaryDTO, nowParts } from '../../../interfaces/money.dto';
+import { FileDropDirective } from '../../components/file-drop.directive';
 
 /**
  * 余额与支出 (finance phase 3, 管理): balances (BAL: school credit, commission held by schools, personal advances, employee loans)
@@ -17,12 +21,22 @@ import { downloadCsv } from '../admin-export';
 @Component({
   selector: 'app-admin-balances',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule],
+  imports: [CommonModule, FormsModule, MatIconModule, FileDropDirective],
   templateUrl: './admin-balances.component.html',
   styleUrls: ['../admin-finance.css', './admin-balances.component.css'],
 })
 export class AdminBalancesComponent implements OnInit {
   private readonly finance = inject(FinanceService);
+  private readonly moneyApi = inject(MoneyService);
+  /** The owner removes a commission transfer entered by mistake. */
+  readonly isOwner = inject(AuthService).getRoles().some((role) => role.toLowerCase() === 'admin');
+  readonly maxBytes = 15 * 1024 * 1024;
+  /** 在校佣金 by school (2026-12-03); hidden when the server says no. */
+  held: SchoolHeldSummaryDTO[] = [];
+  heldAllowed = false;
+  canPaySchools = false;
+  receiptDraft = this.emptyReceipt();
+  receiptProof: File | null = null;
   readonly kinds = BALANCE_KINDS;
   readonly categories = EXPENSE_CATEGORIES;
   readonly currencies = ['CNY', 'USD', 'PHP', 'EUR', 'GBP', 'SGD', 'MYR'];
@@ -49,6 +63,67 @@ export class AdminBalancesComponent implements OnInit {
   ngOnInit(): void {
     this.loadBalances();
     this.loadExpenses();
+    this.loadHeld();
+    this.moneyApi.rights().subscribe({ next: (rights) => (this.canPaySchools = rights.schoolPayments) });
+  }
+
+  loadHeld(): void {
+    this.moneyApi.schoolHeld().subscribe({
+      next: (rows) => {
+        this.heldAllowed = true;
+        this.held = rows;
+      },
+      error: () => (this.heldAllowed = false),
+    });
+  }
+
+  trackHeld(_: number, row: SchoolHeldSummaryDTO): string {
+    return `${row.holder}|${row.currencyCode}`;
+  }
+
+  pickReceiptSchool(): void {
+    const row = this.held.find((item) => `${item.holder}|${item.currencyCode}` === this.receiptDraft.key);
+    this.receiptDraft.currencyCode = row?.currencyCode ?? '';
+    this.receiptDraft.amount = row ? row.remaining : null;
+  }
+
+  addReceipt(): void {
+    const d = this.receiptDraft;
+    const row = this.held.find((item) => `${item.holder}|${item.currencyCode}` === d.key);
+    if (!row || !(Number(d.amount) > 0) || !(Number(d.cnyAmount) > 0) || !d.date) {
+      this.error = '请选择学校，填写金额、到账人民币和日期。';
+      return;
+    }
+    if (!this.receiptProof) {
+      this.error = '请上传到账凭证（银行回单或截图）。';
+      return;
+    }
+    this.run(this.moneyApi.addCommissionReceipt({
+      holder: row.holder,
+      currencyCode: row.currencyCode,
+      amount: Number(d.amount),
+      cnyAmount: Number(d.cnyAmount),
+      receivedAt: `${d.date}T${d.time || '00:00'}`,
+      account: d.account || null,
+      note: d.note.trim() || null,
+    }, this.receiptProof), () => {
+      this.receiptDraft = this.emptyReceipt();
+      this.receiptProof = null;
+      this.loadHeld();
+      this.loadBalances();
+    });
+  }
+
+  deleteReceipt(receipt: SchoolCommissionReceiptDTO): void {
+    if (!window.confirm(`删除这笔学校佣金到账（${studentMoney(receipt.amount, receipt.currencyCode)}）？对应的流水和余额扣减会一起删除。`)) return;
+    this.run(this.moneyApi.deleteCommissionReceipt(receipt.id), () => {
+      this.loadHeld();
+      this.loadBalances();
+    });
+  }
+
+  openProof(url: string, fileName?: string | null): void {
+    this.moneyApi.openProof(url, fileName);
   }
 
   loadBalances(): void {
@@ -129,6 +204,11 @@ export class AdminBalancesComponent implements OnInit {
   private today(): string {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }
+
+  private emptyReceipt() {
+    const now = nowParts();
+    return { key: '', currencyCode: '', amount: null as number | null, cnyAmount: null as number | null, date: now.date, time: now.time, account: '', note: '' };
   }
 
   private emptyBalance() {

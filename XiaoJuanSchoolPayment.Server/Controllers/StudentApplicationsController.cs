@@ -173,7 +173,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       }
 
       var applications = await query.OrderByDescending(x => x.LastUpdated).ToListAsync(cancellationToken);
-      return Ok(applications.Select(x => ToDto(x, includeInternalNotes: true)).ToList());
+      var result = applications.Select(x => ToDto(x, includeInternalNotes: true)).ToList();
+      await FillPaymentGroupsAsync(result.SelectMany(x => x.Payments), cancellationToken);
+      return Ok(result);
     }
 
     [Authorize(Roles = "Admin,Manager")]
@@ -733,7 +735,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         query = query.Where(payment => visible.Contains(payment.StudentApplicationId));
       }
       var payments = await query.OrderBy(payment => payment.SubmittedAt).ToListAsync(cancellationToken);
-      return Ok(payments.Select(ToPaymentDto).ToList());
+      var result = payments.Select(payment => ToPaymentDto(payment)).ToList();
+      await FillPaymentGroupsAsync(result, cancellationToken);
+      return Ok(result);
     }
 
     [Authorize(Roles = "Admin,Manager,Staff")]
@@ -749,8 +753,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
       var validationError = ValidatePayment(request, requireFile: true);
       if (validationError != null) return BadRequest(validationError);
-      var accountError = await ValidateReceivingAccountAsync(request.ReceivingAccount, null, cancellationToken);
+      if (request.PaidToSchool) request.ReceivingAccount = null;
+      var accountError = request.PaidToSchool ? null : await ValidateReceivingAccountAsync(request.ReceivingAccount, null, cancellationToken);
       if (accountError != null) return BadRequest(accountError);
+      var sha = await MoneyFiles.HashAsync(request.File!, cancellationToken);
+      var warnings = await PaymentWarningsAsync(application, null, null, sha, request.Amount, request.CurrencyCode, request.PaidAt, cancellationToken);
+      if (warnings.Count > 0 && !request.ConfirmWarnings) return Conflict(new { code = "warnings", warnings });
 
       var paymentId = Guid.NewGuid();
       var savedFile = await SavePaymentFileAsync(id, paymentId, request.File!, cancellationToken);
@@ -771,6 +779,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         ReceivingAccount = Limit(TrimToNull(request.ReceivingAccount), 150),
         ReferenceNumber = Limit(TrimToNull(request.ReferenceNumber), 100),
         Note = Limit(TrimToNull(request.Note), 500),
+        PaidToSchool = request.PaidToSchool,
+        FileSha256 = sha,
+        Warning = warnings.Count == 0 ? null : Limit(string.Join("；", warnings), 500),
         ReviewStatus = PendingPaymentStatus,
         SubmittedByUserId = await GetCurrentUserIdAsync(),
         SubmittedByName = CurrentUserName(),
@@ -800,6 +811,207 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return Ok(ToPaymentDto(payment));
     }
 
+    /// <summary>
+    /// One transfer for several orders (user decision 2026-12-03: a family or group often pays everyone at once): one screenshot,
+    /// one part per order, each a normal receipt that carries the same group id. The confirmer sees the whole transfer and can
+    /// confirm it at once.
+    /// </summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    [HttpPost("payments/shared")]
+    [RequestSizeLimit(MaxDocumentSizeBytes + 1024 * 1024)]
+    public async Task<ActionResult<IList<StudentPaymentDTO>>> SubmitSharedPayment([FromForm] SharedStudentPaymentDTO request, CancellationToken cancellationToken)
+    {
+      List<SharedStudentPaymentPartDTO>? parts;
+      try
+      {
+        parts = JsonSerializer.Deserialize<List<SharedStudentPaymentPartDTO>>(request.Parts, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+      }
+      catch (JsonException)
+      {
+        parts = null;
+      }
+      if (parts == null || parts.Count < 2) return BadRequest("一笔转账付多个学生时，请至少选两个订单。");
+      if (parts.Select(x => x.StudentApplicationId).Distinct().Count() != parts.Count) return BadRequest("同一个订单只能出现一次。");
+      var common = new StudentPaymentSubmissionDTO
+      {
+        File = request.File, PayerName = request.PayerName, PaymentType = "其他", Amount = 1, CurrencyCode = request.CurrencyCode,
+        PaidAt = request.PaidAt, PaymentMethod = request.PaymentMethod, ReceivingAccount = request.PaidToSchool ? null : request.ReceivingAccount,
+      };
+      var validationError = ValidatePayment(common, requireFile: true);
+      if (validationError != null) return BadRequest(validationError);
+      var accountError = request.PaidToSchool ? null : await ValidateReceivingAccountAsync(request.ReceivingAccount, null, cancellationToken);
+      if (accountError != null) return BadRequest(accountError);
+
+      var ids = parts.Select(x => x.StudentApplicationId).ToList();
+      var applications = await BaseQuery().Where(x => ids.Contains(x.Id)).ToListAsync(cancellationToken);
+      if (applications.Count != parts.Count) return BadRequest("有订单找不到了，请刷新后再选。");
+      var sha = await MoneyFiles.HashAsync(request.File!, cancellationToken);
+      var groupId = Guid.NewGuid();
+      var warnings = new List<string>();
+      foreach (var part in parts)
+      {
+        var application = applications.First(x => x.Id == part.StudentApplicationId);
+        if (!await CanAccessApplication(application, cancellationToken)) return StatusCode(403, "只能选你能看到的订单。");
+        if (!AllowedPaymentTypes.Contains(part.PaymentType?.Trim() ?? "")) return BadRequest($"{OrderLabel(application)}：付款类型无效。");
+        if (part.Amount <= 0) return BadRequest($"{OrderLabel(application)}：金额必须大于 0。");
+        foreach (var warning in await PaymentWarningsAsync(application, null, groupId, sha, part.Amount, request.CurrencyCode, request.PaidAt, cancellationToken))
+        {
+          var labelled = $"{OrderLabel(application)}：{warning}";
+          if (!warnings.Contains(labelled)) warnings.Add(labelled);
+        }
+      }
+      if (warnings.Count > 0 && !request.ConfirmWarnings) return Conflict(new { code = "warnings", warnings });
+
+      var now = DateTime.UtcNow;
+      var userId = await GetCurrentUserIdAsync();
+      var total = parts.Sum(x => decimal.Round(x.Amount, 2));
+      var created = new List<StudentPayment>();
+      var savedPaths = new List<string>();
+      try
+      {
+        foreach (var part in parts)
+        {
+          var application = applications.First(x => x.Id == part.StudentApplicationId);
+          var paymentId = Guid.NewGuid();
+          var savedFile = await SavePaymentFileAsync(application.Id, paymentId, request.File!, cancellationToken);
+          if (savedFile.Error != null) return BadRequest(savedFile.Error);
+          savedPaths.Add(savedFile.RelativePath!);
+          var own = warnings.Where(x => x.StartsWith(OrderLabel(application) + "：")).Select(x => x[(OrderLabel(application).Length + 1)..]).ToList();
+          var payment = new StudentPayment
+          {
+            Id = paymentId,
+            StudentApplicationId = application.Id,
+            StudentApplication = application,
+            PayerName = request.PayerName.Trim(),
+            PaymentType = part.PaymentType!.Trim(),
+            Amount = decimal.Round(part.Amount, 2),
+            CurrencyCode = request.CurrencyCode.Trim().ToUpperInvariant(),
+            PaidAt = MoneyRights.ToMinute(request.PaidAt),
+            PaymentMethod = request.PaymentMethod.Trim(),
+            ReceivingAccount = request.PaidToSchool ? null : Limit(TrimToNull(request.ReceivingAccount), 150),
+            ReferenceNumber = Limit(TrimToNull(request.ReferenceNumber), 100),
+            Note = Limit(TrimToNull(request.Note), 500),
+            PaidToSchool = request.PaidToSchool,
+            PaymentGroupId = groupId,
+            FileSha256 = sha,
+            Warning = own.Count == 0 ? null : Limit(string.Join("；", own), 500),
+            ReviewStatus = PendingPaymentStatus,
+            SubmittedByUserId = userId,
+            SubmittedByName = CurrentUserName(),
+            SubmittedAt = now,
+            OriginalFileName = savedFile.OriginalFileName!,
+            StoredFileName = savedFile.StoredFileName!,
+            FilePath = savedFile.RelativePath!,
+            ContentType = savedFile.ContentType!,
+            SizeBytes = request.File!.Length,
+            CreatedAt = now,
+            LastUpdated = now,
+          };
+          _context.StudentPayments.Add(payment);
+          new ChangeLog(_context, User).Field(LogPayment, payment.Id.ToString(), application.Id, "提交收款", null,
+            $"{PaymentText(payment)} · 同一笔转账 {ChangeLog.Money(total, payment.CurrencyCode)} 付 {parts.Count} 个订单");
+          application.LastUpdated = now;
+          created.Add(payment);
+        }
+        await _context.SaveChangesAsync(cancellationToken);
+      }
+      catch
+      {
+        foreach (var path in savedPaths) DeletePrivateFile(path);
+        throw;
+      }
+      var result = created.Select(payment => ToPaymentDto(payment)).ToList();
+      await FillPaymentGroupsAsync(result, cancellationToken);
+      return Ok(result);
+    }
+
+    private static string OrderLabel(StudentApplication application) =>
+      $"{application.OrderNumber ?? "未编号"} {$"{application.StudentFirstName} {application.StudentLastName}".Trim()}";
+
+    /// <summary>
+    /// Warnings before a receipt is saved (user decision 2026-12-03): the same screenshot already used by another receipt (outside
+    /// this transfer), the same amount at the same minute on this order, or more paid than the order's fees in that currency.
+    /// Returned receipts are ignored. The submitter may go on; the warnings stay on the receipt for whoever confirms it.
+    /// </summary>
+    private async Task<List<string>> PaymentWarningsAsync(
+      StudentApplication application, Guid? excludePaymentId, Guid? groupId, string? sha, decimal amount, string currencyCode, DateTime paidAt, CancellationToken cancellationToken)
+    {
+      var warnings = new List<string>();
+      var currency = (currencyCode ?? "").Trim().ToUpperInvariant();
+      if (!string.IsNullOrEmpty(sha))
+      {
+        var same = await _context.StudentPayments.AsNoTracking()
+          .Where(x => x.FileSha256 == sha && x.ReviewStatus != ReturnedPaymentStatus && x.Id != excludePaymentId
+            && (groupId == null || x.PaymentGroupId != groupId))
+          .Select(x => new { x.StudentApplication!.OrderNumber, x.StudentApplication.StudentFirstName, x.StudentApplication.StudentLastName, x.Amount, x.CurrencyCode })
+          .Take(3).ToListAsync(cancellationToken);
+        foreach (var row in same)
+        {
+          warnings.Add($"疑似重复：这张截图已经在 {row.OrderNumber ?? "未编号"} {$"{row.StudentFirstName} {row.StudentLastName}".Trim()} 的收款（{ChangeLog.Money(row.Amount, row.CurrencyCode)}）里提交过");
+        }
+        var online = await _context.OnlineOrderPayments.AsNoTracking()
+          .Where(x => x.FileSha256 == sha && x.ReviewStatus != ReturnedPaymentStatus)
+          .Select(x => new { x.OnlineOrder!.OrderNumber, x.Amount, x.CurrencyCode }).Take(3).ToListAsync(cancellationToken);
+        foreach (var row in online)
+        {
+          warnings.Add($"疑似重复：这张截图已经在线上订单 {row.OrderNumber} 的收款（{ChangeLog.Money(row.Amount, row.CurrencyCode)}）里提交过");
+        }
+      }
+      var minute = MoneyRights.ToMinute(paidAt);
+      if (minute.TimeOfDay != TimeSpan.Zero && application.Payments.Any(x => x.Id != excludePaymentId && x.ReviewStatus != ReturnedPaymentStatus
+        && (groupId == null || x.PaymentGroupId != groupId) && x.PaidAt == minute && x.Amount == decimal.Round(amount, 2)
+        && x.CurrencyCode.Equals(currency, StringComparison.OrdinalIgnoreCase)))
+      {
+        warnings.Add("疑似重复：这个订单已经有一笔同金额、同一分钟的收款");
+      }
+      var due = DeserializeDetails<StudentFeeItemDTO>(application.FeeItemsJson)
+        .Where(x => x.CurrencyCode.Equals(currency, StringComparison.OrdinalIgnoreCase)).Sum(x => x.Amount);
+      if (due > 0)
+      {
+        var paid = application.Payments.Where(x => x.Id != excludePaymentId && x.ReviewStatus != ReturnedPaymentStatus
+            && x.CurrencyCode.Equals(currency, StringComparison.OrdinalIgnoreCase))
+          .Sum(x => x.Amount - x.Refunds.Where(r => r.Status == "Confirmed").Sum(r => r.Amount));
+        var after = paid + decimal.Round(amount, 2);
+        if (after > due + 0.005m)
+        {
+          warnings.Add($"多收：交完这笔后已收 {ChangeLog.Money(after, currency)}（含待确认），应收 {ChangeLog.Money(due, currency)}，多 {ChangeLog.Money(after - due, currency)}");
+        }
+      }
+      return warnings;
+    }
+
+    /// <summary>
+    /// Fills in the other parts of each shared transfer. Parts on orders the employee cannot see show only their amount.
+    /// </summary>
+    private async Task FillPaymentGroupsAsync(IEnumerable<StudentPaymentDTO> payments, CancellationToken cancellationToken)
+    {
+      var list = payments.Where(x => x.PaymentGroupId != null).ToList();
+      if (list.Count == 0) return;
+      var groupIds = list.Select(x => x.PaymentGroupId!.Value).Distinct().ToList();
+      var parts = await _context.StudentPayments.AsNoTracking()
+        .Where(x => x.PaymentGroupId != null && groupIds.Contains(x.PaymentGroupId.Value))
+        .Select(x => new
+        {
+          GroupId = x.PaymentGroupId!.Value, x.Amount, x.CurrencyCode, x.ReviewStatus, x.PaymentType,
+          x.StudentApplication!.OrderNumber, x.StudentApplication.StudentFirstName, x.StudentApplication.StudentLastName,
+          x.StudentApplication.ConsultantUserId, x.StudentApplication.AssistantUserId,
+        }).ToListAsync(cancellationToken);
+      var seesAll = SeesAllStudents();
+      var userId = seesAll ? "" : await GetCurrentUserIdAsync() ?? "";
+      foreach (var payment in list)
+      {
+        var mine = parts.Where(x => x.GroupId == payment.PaymentGroupId).ToList();
+        payment.GroupTotal = mine.Sum(x => x.Amount);
+        payment.GroupParts = mine.Select(x =>
+        {
+          var status = x.ReviewStatus == ConfirmedPaymentStatus ? "已确认" : x.ReviewStatus == ReturnedPaymentStatus ? "已退回" : "待确认";
+          var visible = seesAll || StudentOwnership.CanSee(x.ConsultantUserId, x.AssistantUserId, userId);
+          var who = visible ? $"{x.OrderNumber ?? "未编号"} {$"{x.StudentFirstName} {x.StudentLastName}".Trim()} {x.PaymentType}" : "其他顾问的订单";
+          return $"{who} {ChangeLog.Money(x.Amount, x.CurrencyCode)}（{status}）";
+        }).ToList();
+      }
+    }
+
     [Authorize(Roles = "Admin,Manager,Staff")]
     [HttpPut("{applicationId:guid}/payments/{paymentId:guid}")]
     [RequestSizeLimit(MaxDocumentSizeBytes + 1024 * 1024)]
@@ -817,8 +1029,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (payment.ReviewStatus == ConfirmedPaymentStatus) return BadRequest("已确认到账的记录不能修改。");
       var validationError = ValidatePayment(request, requireFile: false);
       if (validationError != null) return BadRequest(validationError);
-      var accountError = await ValidateReceivingAccountAsync(request.ReceivingAccount, payment.ReceivingAccount, cancellationToken);
+      if (request.PaidToSchool) request.ReceivingAccount = null;
+      var accountError = request.PaidToSchool ? null : await ValidateReceivingAccountAsync(request.ReceivingAccount, payment.ReceivingAccount, cancellationToken);
       if (accountError != null) return BadRequest(accountError);
+      var sha = request.File != null ? await MoneyFiles.HashAsync(request.File, cancellationToken) : payment.FileSha256;
+      var warnings = await PaymentWarningsAsync(application, payment.Id, payment.PaymentGroupId, sha, request.Amount, request.CurrencyCode, request.PaidAt, cancellationToken);
+      if (warnings.Count > 0 && !request.ConfirmWarnings) return Conflict(new { code = "warnings", warnings });
 
       PaymentFileResult? savedFile = null;
       if (request.File != null)
@@ -839,6 +1055,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       payment.ReceivingAccount = Limit(TrimToNull(request.ReceivingAccount), 150);
       payment.ReferenceNumber = Limit(TrimToNull(request.ReferenceNumber), 100);
       payment.Note = Limit(TrimToNull(request.Note), 500);
+      payment.PaidToSchool = request.PaidToSchool;
+      payment.FileSha256 = sha;
+      payment.Warning = warnings.Count == 0 ? null : Limit(string.Join("；", warnings), 500);
       payment.ReviewStatus = PendingPaymentStatus;
       payment.SubmittedByUserId = await GetCurrentUserIdAsync();
       payment.SubmittedByName = CurrentUserName();
@@ -886,38 +1105,110 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
       var payment = application.Payments.FirstOrDefault(item => item.Id == paymentId);
       if (payment == null) return NotFound();
+      var error = await ConfirmCoreAsync(application, payment, request, cancellationToken);
+      if (error != null) return error;
+      await _context.SaveChangesAsync(cancellationToken);
+
+      var paymentDto = ToPaymentDto(payment);
+      var view = StudentView(application);
+      if (view != null) _notifications.PaymentConfirmed(view, paymentDto, application.StudentUser);
+      return Ok(paymentDto);
+    }
+
+    /// <summary>
+    /// Confirms every part of one transfer for several orders at once (user decision 2026-12-03). Only for yuan transfers; a
+    /// foreign-currency transfer is confirmed part by part with the yuan of each.
+    /// </summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    [HttpPost("payments/group/{groupId:guid}/confirm")]
+    public async Task<ActionResult<IList<StudentPaymentDTO>>> ConfirmPaymentGroup(Guid groupId, [FromBody] StudentPaymentReviewDTO? request, CancellationToken cancellationToken)
+    {
+      if (!await MoneyRights.CanAsync(_context, User, MoneyRights.Receipts, cancellationToken)) return StatusCode(403, MoneyRights.Denied);
+      var applicationIds = await _context.StudentPayments.AsNoTracking()
+        .Where(item => item.PaymentGroupId == groupId && item.ReviewStatus == PendingPaymentStatus)
+        .Select(item => item.StudentApplicationId).Distinct().ToListAsync(cancellationToken);
+      if (applicationIds.Count == 0) return BadRequest("这笔转账没有待确认的部分。");
+      var applications = await BaseQuery().Where(item => applicationIds.Contains(item.Id)).ToListAsync(cancellationToken);
+      var confirmed = new List<(StudentApplication Application, StudentPayment Payment)>();
+      foreach (var application in applications)
+      {
+        if (!await CanAccessApplication(application, cancellationToken)) return StatusCode(403, "这笔转账里有你看不到的订单，请逐笔确认或请老板确认。");
+        foreach (var payment in application.Payments.Where(item => item.PaymentGroupId == groupId && item.ReviewStatus == PendingPaymentStatus))
+        {
+          if (!payment.CurrencyCode.Equals("CNY", StringComparison.OrdinalIgnoreCase)) return BadRequest("外币转账请逐笔确认，并填写每笔实际到账的人民币。");
+          var error = await ConfirmCoreAsync(application, payment, request, cancellationToken);
+          if (error != null) return error;
+          confirmed.Add((application, payment));
+        }
+      }
+      await _context.SaveChangesAsync(cancellationToken);
+      var result = new List<StudentPaymentDTO>();
+      foreach (var (application, payment) in confirmed)
+      {
+        var paymentDto = ToPaymentDto(payment);
+        result.Add(paymentDto);
+        var view = StudentView(application);
+        if (view != null) _notifications.PaymentConfirmed(view, paymentDto, application.StudentUser);
+      }
+      return Ok(result);
+    }
+
+    /// <summary>
+    /// Confirms one receipt without saving: checks it, then writes its ledger row, or for 学校直收 keeps the yuan value on the payment
+    /// (no money reached the company). Nobody confirms their own submission, and closed months belong to the owner.
+    /// </summary>
+    private async Task<ActionResult?> ConfirmCoreAsync(StudentApplication application, StudentPayment payment, StudentPaymentReviewDTO? request, CancellationToken cancellationToken)
+    {
       if (payment.ReviewStatus != PendingPaymentStatus) return BadRequest("只有待审核付款可以确认到账。");
+      var selfError = MoneyRights.SelfCheck(User, payment.SubmittedByUserId, "收款");
+      if (selfError != null) return StatusCode(403, selfError);
+      var closedError = await MoneyRights.ClosedMonthCheckAsync(_context, User, payment.PaidAt, cancellationToken);
+      if (closedError != null) return StatusCode(403, closedError);
       var currency = payment.CurrencyCode.ToUpperInvariant();
       var cnyAmount = currency == "CNY" ? payment.Amount : request?.CnyAmount;
-      if (cnyAmount is not > 0) return BadRequest("外币收款请填写实际到账的人民币金额。");
+      if (cnyAmount is not > 0)
+      {
+        return BadRequest(payment.PaidToSchool ? "外币直付学校请填写折合人民币金额（按当天汇率）。" : "外币收款请填写实际到账的人民币金额。");
+      }
 
       var now = DateTime.UtcNow;
-      // Finance requirement: a confirmed payment becomes a ledger row (LS-00001) that keeps the yuan amount and the rate it used.
-      _context.LedgerEntries.Add(new LedgerEntry
+      if (payment.PaidToSchool)
       {
-        Id = Guid.NewGuid(),
-        Number = await OrderNumbers.NextAsync(_context.LedgerEntries.Select(x => (string?)x.Number), OrderNumbers.LedgerPrefix, 5, cancellationToken),
-        Date = payment.PaidAt.Date,
-        StudentApplicationId = application.Id,
-        StudentPaymentId = payment.Id,
-        BusinessType = "线下游学",
-        EntryType = "学生收款",
-        Stage = payment.PaymentType,
-        Amount = payment.Amount,
-        CurrencyCode = currency,
-        CnyAmount = cnyAmount.Value,
-        Rate = currency == "CNY" ? 1m : Math.Round(cnyAmount.Value / payment.Amount, 6),
-        RateDate = currency == "CNY" ? null : (request?.RateDate?.Date ?? now.Date),
-        RateSource = currency == "CNY" ? null : Limit(TrimToNull(request?.RateSource) ?? "实际到账", 50),
-        Account = payment.ReceivingAccount ?? payment.PaymentMethod,
-        Counterparty = payment.PayerName,
-        Note = Limit(TrimToNull(request?.Note), 500),
-        CreatedByUserId = await GetCurrentUserIdAsync(),
-        CreatedByName = CurrentUserName(),
-        CreatedAt = now,
-      });
+        // 学校直收: the school has the money, so there is no cash ledger row; the yuan value counts as received and as school cost.
+        payment.CnyAmount = decimal.Round(cnyAmount.Value, 2);
+        payment.RateDate = currency == "CNY" ? null : (request?.RateDate?.Date ?? now.Date);
+        payment.RateSource = currency == "CNY" ? null : Limit(TrimToNull(request?.RateSource) ?? "当天汇率", 50);
+      }
+      else
+      {
+        // Finance requirement: a confirmed payment becomes a ledger row (LS-00001) that keeps the yuan amount and the rate it used.
+        _context.LedgerEntries.Add(new LedgerEntry
+        {
+          Id = Guid.NewGuid(),
+          Number = await NextLedgerNumberAsync(cancellationToken),
+          Date = payment.PaidAt.Date,
+          StudentApplicationId = application.Id,
+          StudentPaymentId = payment.Id,
+          BusinessType = "线下游学",
+          EntryType = "学生收款",
+          Stage = payment.PaymentType,
+          Amount = payment.Amount,
+          CurrencyCode = currency,
+          CnyAmount = cnyAmount.Value,
+          Rate = currency == "CNY" ? 1m : Math.Round(cnyAmount.Value / payment.Amount, 6),
+          RateDate = currency == "CNY" ? null : (request?.RateDate?.Date ?? now.Date),
+          RateSource = currency == "CNY" ? null : Limit(TrimToNull(request?.RateSource) ?? "实际到账", 50),
+          Account = payment.ReceivingAccount ?? payment.PaymentMethod,
+          Counterparty = payment.PayerName,
+          Note = Limit(TrimToNull(request?.Note), 500),
+          CreatedByUserId = await GetCurrentUserIdAsync(),
+          CreatedByName = CurrentUserName(),
+          CreatedAt = now,
+        });
+      }
       new ChangeLog(_context, User) { Reason = TrimToNull(request?.Note) }
-        .Field(LogPayment, payment.Id.ToString(), application.Id, "收款状态", $"待确认 · {PaymentText(payment)}", $"已确认到账 · {PaymentText(payment)}");
+        .Field(LogPayment, payment.Id.ToString(), application.Id, "收款状态", $"待确认 · {PaymentText(payment)}",
+          $"{(payment.PaidToSchool ? "已确认学生直付学校" : "已确认到账")} · {PaymentText(payment)}");
       payment.ReviewStatus = ConfirmedPaymentStatus;
       payment.ReviewedByUserId = await GetCurrentUserIdAsync();
       payment.ReviewedByName = CurrentUserName();
@@ -925,12 +1216,18 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       payment.ReviewNote = Limit(TrimToNull(request?.Note), 500);
       payment.LastUpdated = now;
       application.LastUpdated = now;
-      await _context.SaveChangesAsync(cancellationToken);
+      return null;
+    }
 
-      var paymentDto = ToPaymentDto(payment);
-      var view = StudentView(application);
-      if (view != null) _notifications.PaymentConfirmed(view, paymentDto, application.StudentUser);
-      return Ok(paymentDto);
+    /// <summary>
+    /// Ledger numbers handed out in this request but not saved yet count too, so confirming several parts of one transfer at
+    /// once gives each its own LS number.
+    /// </summary>
+    private async Task<string> NextLedgerNumberAsync(CancellationToken cancellationToken)
+    {
+      var saved = await OrderNumbers.NextAsync(_context.LedgerEntries.Select(x => (string?)x.Number), OrderNumbers.LedgerPrefix, 5, cancellationToken);
+      var pending = _context.ChangeTracker.Entries<LedgerEntry>().Where(x => x.State == EntityState.Added).Select(x => (string?)x.Entity.Number).ToList();
+      return pending.Count == 0 ? saved : OrderNumbers.Next(pending.Append(saved), OrderNumbers.LedgerPrefix, 5);
     }
 
     [Authorize(Roles = "Admin,Manager,Staff")]
@@ -1527,7 +1824,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     }
 
     private static string PaymentText(StudentPayment payment) =>
-      $"{payment.PaymentType} {ChangeLog.Money(payment.Amount, payment.CurrencyCode)} · {ChangeLog.Date(payment.PaidAt)} · {payment.ReceivingAccount ?? payment.PaymentMethod}";
+      $"{payment.PaymentType} {ChangeLog.Money(payment.Amount, payment.CurrencyCode)} · {ChangeLog.Date(payment.PaidAt)} · "
+      + (payment.PaidToSchool ? $"学生直付学校（{payment.PaymentMethod}）" : payment.ReceivingAccount ?? payment.PaymentMethod);
 
     /// <summary>管理 and Admin see every student; 顾问 and 助理顾问 only their own (user decision 2026-11-30).</summary>
     private bool SeesAllStudents() => User.IsInRole("Admin") || User.IsInRole("Manager");
@@ -1688,7 +1986,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           .Where(payment => includeInternalNotes || (payment.ReviewStatus == ConfirmedPaymentStatus && payment.IsVisibleToStudent))
           .OrderByDescending(payment => payment.PaidAt)
           .ThenByDescending(payment => payment.SubmittedAt)
-          .Select(ToPaymentDto)
+          .Select(payment => ToPaymentDto(payment, includeInternalNotes))
           .ToList(),
       };
     }
@@ -1705,7 +2003,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       DownloadUrl = $"student-applications/{document.StudentApplicationId}/documents/{document.Id}",
     };
 
-    private static StudentPaymentDTO ToPaymentDto(StudentPayment payment)
+    private static StudentPaymentDTO ToPaymentDto(StudentPayment payment, bool employeeView = true)
     {
       var application = payment.StudentApplication;
       var studentName = $"{application?.StudentFirstName ?? application?.StudentUser?.FirstName} {application?.StudentLastName ?? application?.StudentUser?.LastName}".Trim();
@@ -1735,6 +2033,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         SizeBytes = payment.SizeBytes,
         IsVisibleToStudent = payment.IsVisibleToStudent,
         DownloadUrl = $"student-applications/{payment.StudentApplicationId}/payments/{payment.Id}/receipt",
+        OrderNumber = employeeView ? application?.OrderNumber : null,
+        PaidToSchool = payment.PaidToSchool,
+        CnyAmount = employeeView ? payment.CnyAmount : null,
+        PaymentGroupId = employeeView ? payment.PaymentGroupId : null,
+        Warning = employeeView ? payment.Warning : null,
       };
     }
 
@@ -1783,7 +2086,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         .Where(payment => payment.ReviewStatus == ConfirmedPaymentStatus && payment.IsVisibleToStudent)
         .OrderByDescending(payment => payment.PaidAt)
         .ThenByDescending(payment => payment.SubmittedAt)
-        .Select(ToPaymentDto)
+        .Select(payment => ToPaymentDto(payment, employeeView: false))
         .ToList();
 
     private static IList<StudentSubmissionDTO> StudentSubmissions(StudentApplication application) =>
@@ -1822,6 +2125,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           .Sum(payment => payment.Amount - payment.RefundedAmount));
         var totalDue = group.Sum(item => item.Amount);
         var remaining = Math.Max(0, totalDue - paid);
+        var overpaid = Math.Max(0, paid - totalDue);
         DateTime? nextDueDate = null;
         decimal? nextDueAmount = null;
         if (remaining > 0)
@@ -1846,6 +2150,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           TotalDue = totalDue,
           Paid = paid,
           Remaining = remaining,
+          Overpaid = overpaid,
           NextDueDate = nextDueDate,
           NextDueAmount = nextDueAmount,
         });

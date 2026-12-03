@@ -41,6 +41,10 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
   /// 4 weeks × course weeks / 4, in the start month. Online orders count in the month they are fully paid: self-run = received −
   /// purchased lessons × floor price, split by the order's shares; partner courses = (received − partner cost − assistant) × the main
   /// consultant's rate, the assistant getting received × assistant rate × the main consultant's factor. Agency orders earn nothing.
+  /// 学校直收 (user decision 2026-12-03, "顾问提成正常算"): a receipt the student paid to the school counts as received and, less the
+  /// confirmed 在校佣金 the school keeps for us, as school cost; a direct 尾款 or 学费/住宿费 means the school is paid in full. The
+  /// final amount waits until the 在校佣金 is confirmed; when the school later sends it, or it pays another student's fees, commissions
+  /// do not change.
   /// </summary>
   public static class CommissionEngine
   {
@@ -78,6 +82,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
         .ToListAsync(cancellationToken);
       var schoolPayments = (await context.SchoolPayments.AsNoTracking().ToListAsync(cancellationToken))
         .GroupBy(x => x.StudentApplicationId).ToDictionary(g => g.Key, g => g.ToList());
+      var held = await HeldCommissionCnyAsync(context, cancellationToken);
 
       foreach (var order in orders)
       {
@@ -86,8 +91,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
         var cancelled = order.Status == "已取消";
         var cancelMonth = RuleBook.Month(order.CancelledAt ?? order.LastUpdated);
         var confirmed = order.Payments.Where(x => x.ReviewStatus == Confirmed).OrderBy(x => x.PaidAt).ToList();
-        decimal? Cny(StudentPayment payment) => paymentCny.TryGetValue(payment.Id, out var cny) ? cny
-          : payment.CurrencyCode.Equals("CNY", StringComparison.OrdinalIgnoreCase) ? payment.Amount : null;
+        decimal? Cny(StudentPayment payment) => PaymentCny(payment, paymentCny);
 
         // Assistant: a fixed amount per 4 weeks of course, counted once the student starts.
         decimal assistantAmount = 0;
@@ -131,7 +135,8 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
         }
 
         var payments = schoolPayments.GetValueOrDefault(order.Id) ?? new List<SchoolPayment>();
-        var schoolFinal = payments.Where(x => x.Stage is "尾款" or "全款").Select(x => (DateTime?)x.Date).Min();
+        var direct = confirmed.Where(x => x.PaidToSchool).ToList();
+        var schoolFinal = SchoolPaidInFull(payments, confirmed);
         if (cancelled)
         {
           if (prepaid != 0)
@@ -142,16 +147,23 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
           continue;
         }
         if (order.StartDate == null || schoolFinal == null) continue;
+        var heldCny = held.GetValueOrDefault(order.Id);
+        if (direct.Count > 0 && !held.ContainsKey(order.Id))
+        {
+          Issue("学生直付学校，在校佣金还没确认，整单提成先不算");
+          continue;
+        }
 
         var received = confirmed.Sum(x => Cny(x) ?? 0) - refunds.GetValueOrDefault(order.Id);
         if (confirmed.Any(x => Cny(x) == null)) Issue("有外币收款缺人民币金额，学生实收可能偏少");
-        var schoolCost = payments.Sum(x => x.CnyActual ?? x.CnyEstimate);
+        var schoolCost = payments.Sum(x => x.CnyActual ?? x.CnyEstimate) + direct.Sum(x => Cny(x) ?? 0) - heldCny;
         var referral = order.ReferralFee ?? 0;
         var net = received - schoolCost - referral - assistantAmount;
         var whole = Math.Max(0, Math.Round(net * rate.Value, 2));
         var month = string.CompareOrdinal(RuleBook.Month(order.StartDate.Value), RuleBook.Month(schoolFinal.Value)) >= 0
           ? RuleBook.Month(order.StartDate.Value) : RuleBook.Month(schoolFinal.Value);
-        var estimate = payments.Any(x => x.CnyActual == null) ? "；学校成本含暂估" : "";
+        var estimate = (payments.Any(x => x.CnyActual == null) ? "；学校成本含暂估" : "")
+          + (direct.Count > 0 ? $"；学生直付学校 ¥{direct.Sum(x => Cny(x) ?? 0):#,0.##}，在校佣金 ¥{heldCny:#,0.##}" : "");
         items.Add(new Entitlement(consultant, $"offline-final:{order.Id}", month, whole - prepaid, "线下主顾问提成",
           $"{order.OrderNumber ?? "未编号"} {name} {(staged ? "尾款补发" : "整单提成")}", order.Id, order.OrderNumber, false,
           $"（实收 ¥{received:#,0.##} − 学校 ¥{schoolCost:#,0.##} − 推荐费 ¥{referral:#,0.##} − 助理 ¥{assistantAmount:#,0.##}）× {rate.Value:0.##%} = ¥{whole:#,0.##}"
@@ -159,6 +171,27 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
         if (net < 0) Issue("可分配净利润是负数，提成按 0 计");
       }
     }
+
+    /// <summary>Yuan of a receipt: its ledger row, the yuan kept on a 学校直收 receipt, or the amount itself in yuan.</summary>
+    public static decimal? PaymentCny(StudentPayment payment, IReadOnlyDictionary<Guid, decimal> ledgerCny) =>
+      ledgerCny.TryGetValue(payment.Id, out var cny) ? cny
+        : payment.PaidToSchool && payment.CnyAmount != null ? payment.CnyAmount
+        : payment.CurrencyCode.Equals("CNY", StringComparison.OrdinalIgnoreCase) ? payment.Amount : null;
+
+    /// <summary>
+    /// When the school was paid in full: the first 尾款/全款 we paid, or the first confirmed 尾款 or 学费/住宿费 the student paid the
+    /// school directly (学校直收).
+    /// </summary>
+    public static DateTime? SchoolPaidInFull(IEnumerable<SchoolPayment> schoolPayments, IEnumerable<StudentPayment> confirmedReceipts) =>
+      schoolPayments.Where(x => x.Stage is "尾款" or "全款").Select(x => (DateTime?)x.Date)
+        .Concat(confirmedReceipts.Where(x => x.PaidToSchool && x.PaymentType is "尾款" or "学费/住宿费").Select(x => (DateTime?)x.PaidAt.Date))
+        .Min();
+
+    /// <summary>Confirmed 在校佣金 in yuan per order (only orders that have one).</summary>
+    public static async Task<Dictionary<Guid, decimal>> HeldCommissionCnyAsync(AppDbContext context, CancellationToken cancellationToken) =>
+      (await context.SchoolHeldCommissions.AsNoTracking().Where(x => x.Status == "Confirmed")
+        .Select(x => new { x.StudentApplicationId, x.CnyAmount }).ToListAsync(cancellationToken))
+        .GroupBy(x => x.StudentApplicationId).ToDictionary(g => g.Key, g => g.Sum(x => x.CnyAmount ?? 0));
 
     private static async Task OnlineAsync(AppDbContext context, RuleBook rules, Dictionary<Guid, decimal> paymentCny, Dictionary<Guid, decimal> refunds,
       List<Entitlement> items, List<CommissionIssue> issues, CancellationToken cancellationToken)

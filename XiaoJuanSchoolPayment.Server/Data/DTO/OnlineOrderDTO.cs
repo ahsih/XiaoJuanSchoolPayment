@@ -115,6 +115,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? ReviewedByName { get; set; }
     public DateTime? ReviewedAt { get; set; }
     public required string OriginalFileName { get; set; }
+    /// <summary>Warnings the submitter accepted (疑似重复, 多收).</summary>
+    public string? Warning { get; set; }
   }
 
   public class OnlineOrderPaymentSubmissionDTO
@@ -132,5 +134,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? ReceivingAccount { get; set; }
     [MaxLength(500)]
     public string? Note { get; set; }
+    /// <summary>Submit even though the server warned (疑似重复, 多收).</summary>
+    public bool ConfirmWarnings { get; set; }
   }
 }
