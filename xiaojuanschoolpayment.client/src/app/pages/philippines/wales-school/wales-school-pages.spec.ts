@@ -12,6 +12,9 @@ import { cloneWalesContentConfig, createDefaultWalesContentConfig } from './wale
 import { walesNewClarkCamps, walesNewClarkFamilyPackages } from './wales-new-clark-page-content';
 import { WalesNewClarkSchoolPageComponent } from './wales-new-clark-school-page.component';
 import { WalesSchoolPageComponent } from './wales-school-page.component';
+import { WALES_NCA_FAMILY_ROOM_ID } from './wales-new-clark-content-config';
+import { QuoteImageDownloadButtonComponent } from '../../../components/quote-image-download-button.component';
+import type { QuoteImageCardData } from '../../../components/quote-image-types';
 
 // The two WALES pages on the shared Philippine school template. Most expected amounts are the ones the school's own agent
 // portal quote tool showed for the same plan on 2026-12-02 (docs/wales-source-2026-12-02.md), so the page must match it.
@@ -192,4 +195,47 @@ describe('WALES New Clark page on the shared template', () => {
     expect(camps[0].price).toContain('早鸟价 2,700 美元');
     expect(walesNewClarkCamps(new Date(2027, 3, 1))[0].price).toBe('2,900 美元');
   });
+});
+
+describe('WALES quote images on both campuses', () => {
+  const draw = async (quote: QuoteImageCardData): Promise<Blob> => {
+    const renderer = TestBed.runInInjectionContext(() => new QuoteImageDownloadButtonComponent());
+    renderer.quote = quote;
+    try {
+      return await (renderer as unknown as { createQuoteImageBlob(): Promise<Blob> }).createQuoteImageBlob();
+    } finally {
+      renderer.ngOnDestroy();
+    }
+  };
+
+  it('New Clark 方案对比 never defaults a plan to the family-package room', () => {
+    const page = create(WalesNewClarkSchoolPageComponent);
+    for (const room of ['twin', 'single']) {
+      page.setQuoteView('single');
+      page.selectedRoomId = room;
+      page.comparison.plans.splice(0);
+      page.setQuoteView('compare');
+      page.applyCompareFocus('room');
+      const rooms = page.comparison.plans.map(plan => page.comparison.roomId(plan));
+      expect(rooms).withContext(room).not.toContain(WALES_NCA_FAMILY_ROOM_ID);
+      expect(rooms.length).withContext(room).toBeGreaterThanOrEqual(2);
+      expect(page.compareSheet.plans.filter(plan => plan.error).map(plan => plan.error)).withContext(room).toEqual([]);
+    }
+  });
+
+  for (const [campus, type] of [['Baguio', WalesSchoolPageComponent], ['New Clark', WalesNewClarkSchoolPageComponent]] as Array<[string, Type<Page>]>) {
+    it(`${campus} draws the single, 方案对比 and group quote images`, async () => {
+      const page = create(type);
+      const images: Array<[string, () => QuoteImageCardData]> = [
+        ['single', () => page.quoteImageData],
+        ['compare', () => { page.setQuoteView('compare'); return page.compareImageData; }],
+        ['group', () => { page.setQuoteView('group'); return page.quoteImageData; }],
+      ];
+      for (const [view, quote] of images) {
+        const blob = await draw(quote());
+        expect(blob.type).withContext(view).toBe('image/png');
+        expect(blob.size).withContext(view).toBeGreaterThan(1000);
+      }
+    }, 60000);
+  }
 });
