@@ -6,6 +6,7 @@ import { studentCurrencyName, studentMoney } from '../../interfaces/student-appl
 import { SchoolHeldCommissionDTO, moneyTime } from '../../interfaces/money.dto';
 import { CnyRates, FinanceService } from '../../services/finance.service';
 import { MoneyService } from '../../services/money.service';
+import { AdminAskService } from './admin-ask.service';
 
 /**
  * 在校佣金 of one order (user decision 2026-12-03, docs/agents/finance.md). When the student pays the school directly (often in pesos),
@@ -101,6 +102,7 @@ import { MoneyService } from '../../services/money.service';
 })
 export class SchoolHeldCommissionsPanelComponent implements OnChanges {
   private readonly money$ = inject(MoneyService);
+  private readonly ask = inject(AdminAskService);
   private readonly finance = inject(FinanceService);
   @Input({ required: true }) applicationId!: string;
   /** The order has a confirmed or pending payment the student made straight to the school. */
@@ -198,14 +200,14 @@ export class SchoolHeldCommissionsPanelComponent implements OnChanges {
     });
   }
 
-  sendBack(row: SchoolHeldCommissionDTO): void {
-    const reason = window.prompt('退回原因（会显示给登记的顾问）')?.trim();
+  async sendBack(row: SchoolHeldCommissionDTO): Promise<void> {
+    const reason = await this.ask.prompt({ title: '退回这条在校佣金', input: { label: '退回原因（会显示给登记的顾问）' }, okText: '退回' });
     if (!reason) return;
     this.run(this.money$.returnHeldCommission(this.applicationId, row.id, reason));
   }
 
-  withdraw(row: SchoolHeldCommissionDTO): void {
-    if (!window.confirm(`撤回这条在校佣金（${studentMoney(row.amount, row.currencyCode)}）？`)) return;
+  async withdraw(row: SchoolHeldCommissionDTO): Promise<void> {
+    if (!(await this.ask.confirm({ title: `撤回这条在校佣金（${studentMoney(row.amount, row.currencyCode)}）？`, okText: '撤回', danger: true }))) return;
     this.run(this.money$.deleteHeldCommission(this.applicationId, row.id));
   }
 

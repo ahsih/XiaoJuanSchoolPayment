@@ -6,6 +6,7 @@ import { StudentApplicationDTO, StudentPaymentDTO, studentMoney } from '../../in
 import { DEPOSIT_RULE, REFUND_KINDS, StudentRefundDTO, moneyTime, nowParts } from '../../interfaces/money.dto';
 import { FileDropDirective } from './file-drop.directive';
 import { MoneyService } from '../../services/money.service';
+import { AdminAskService } from './admin-ask.service';
 
 /**
  * 退款 for one offline order (user decision 2026-12-03), for example a WeChat deposit returned after the student paid everything to the
@@ -140,6 +141,7 @@ import { MoneyService } from '../../services/money.service';
 })
 export class StudentRefundsPanelComponent implements OnChanges {
   private readonly money$ = inject(MoneyService);
+  private readonly ask = inject(AdminAskService);
   @Input({ required: true }) application!: StudentApplicationDTO;
   /** The owner, or an employee given 确认退款. */
   @Input() canConfirm = false;
@@ -279,14 +281,14 @@ export class StudentRefundsPanelComponent implements OnChanges {
     if (refund.proofUrl) this.money$.openProof(refund.proofUrl, refund.proofFileName);
   }
 
-  sendBack(refund: StudentRefundDTO): void {
-    const reason = window.prompt('退回原因（会显示给申请的顾问）')?.trim();
+  async sendBack(refund: StudentRefundDTO): Promise<void> {
+    const reason = await this.ask.prompt({ title: '退回这条退款申请', input: { label: '退回原因（会显示给申请的顾问）' }, okText: '退回' });
     if (!reason) return;
     this.run(this.money$.returnRefund(this.application.id, refund.id, reason));
   }
 
-  withdraw(refund: StudentRefundDTO): void {
-    if (!window.confirm(`撤回这条退款申请（${studentMoney(refund.amount, refund.currencyCode)}）？`)) return;
+  async withdraw(refund: StudentRefundDTO): Promise<void> {
+    if (!(await this.ask.confirm({ title: `撤回这条退款申请（${studentMoney(refund.amount, refund.currencyCode)}）？`, okText: '撤回', danger: true }))) return;
     this.run(this.money$.deleteRefund(this.application.id, refund.id));
   }
 

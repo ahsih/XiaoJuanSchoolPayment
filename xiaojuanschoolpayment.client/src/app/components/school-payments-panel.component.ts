@@ -10,6 +10,7 @@ import { SchoolPaymentRequestDTO } from '../../interfaces/money.dto';
 import { SchoolPaymentRequestsComponent } from './school-payment-requests.component';
 import { FileDropDirective } from './file-drop.directive';
 import { MoneyService } from '../../services/money.service';
+import { AdminAskService } from './admin-ask.service';
 
 /**
  * 付学校款 for one offline order (finance phase 2). Since 2026-12-03 (user decision) the owner, 管理 and the order's 主顾问 see it; the
@@ -139,6 +140,7 @@ import { MoneyService } from '../../services/money.service';
 })
 export class SchoolPaymentsPanelComponent implements OnChanges {
   private readonly finance = inject(FinanceService);
+  private readonly ask = inject(AdminAskService);
   private readonly receivingAccounts = inject(ReceivingAccountService);
   private readonly moneyService = inject(MoneyService);
   @Input({ required: true }) applicationId!: string;
@@ -286,8 +288,8 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
     this.run(this.finance.updateSchoolPayment({ ...payment, cnyActual: actual }), () => delete this.actualDrafts[payment.id]);
   }
 
-  remove(payment: SchoolPaymentDTO): void {
-    if (!window.confirm(`删除这笔付学校款（${payment.stage} ${studentMoney(payment.amount, payment.currencyCode)}）？对应的流水 ${payment.ledgerNumber} 也会删除，修改记录会保留。`)) return;
+  async remove(payment: SchoolPaymentDTO): Promise<void> {
+    if (!(await this.ask.confirm({ title: `删除这笔付学校款（${payment.stage} ${studentMoney(payment.amount, payment.currencyCode)}）？`, message: `对应的流水 ${payment.ledgerNumber} 也会删除，修改记录会保留。`, okText: '删除', danger: true }))) return;
     this.run(this.finance.deleteSchoolPayment(payment.id));
   }
 

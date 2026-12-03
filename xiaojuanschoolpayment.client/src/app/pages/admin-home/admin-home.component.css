@@ -46,3 +46,25 @@ li.overdue .due b { color: #b42318; }
   .items a { grid-template-columns: minmax(0, 1fr) auto; }
   .amount { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* 今天要跟进的学生 (2026-12-03): one row per student, tasks as chips. */
+.panel h2 small { margin-left: 4px; color: #697782; font-size: 13px; font-weight: 600; }
+.student-todo { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.student-todo li { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); align-items: start; gap: 12px; padding: 9px 12px; border: 1px solid #e8ecee; border-left: 4px solid #e8ecee; border-radius: 11px; }
+.student-todo li.overdue { border-left-color: #d92d20; }
+.student-todo .who { display: grid; gap: 2px; color: inherit; text-decoration: none; }
+.student-todo .who strong { color: #17324a; }
+.student-todo .who small { color: #697782; font-size: 12.5px; line-height: 1.45; }
+.student-todo .who:hover strong { color: #006b4f; text-decoration: underline; }
+.student-todo .tasks { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.student-todo .task { display: inline-flex; align-items: baseline; gap: 6px; max-width: 100%; padding: 4px 10px; border-radius: 9px; background: #f2f6f8; color: #24394d; font-size: 13px; text-decoration: none; }
+.student-todo .task b { flex-shrink: 0; color: #0f5f49; }
+.student-todo .task span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.student-todo .task.overdue { background: #fdecec; }
+.student-todo .task.overdue b { color: #b42318; }
+.student-todo .task:hover { box-shadow: inset 0 0 0 1px #9cc7b6; }
+.more-rows { margin-top: 8px; padding: 6px 12px; border: 1px solid #d6e0e7; border-radius: 9px; background: #fff; color: #24394d; font: inherit; cursor: pointer; }
+@media (max-width: 720px) {
+  .student-todo li { grid-template-columns: 1fr; gap: 6px; }
+  .student-todo .task span { white-space: normal; }
+}

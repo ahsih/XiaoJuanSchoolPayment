@@ -61,6 +61,10 @@ import { campusCourseName, matchQuoteSources, OrderQuote, orderQuoteCampuses, Or
 import { DAY_STRING_DATE_PROVIDERS } from '../../components/day-string-date-adapter';
 import { FOLLOW_UP_KINDS, FollowUpItem, OrderAlertKey, OrderAlertTile, followUpsFor, localMonth, orderAlertTiles } from './order-follow-ups';
 import { OrderAlertBoardComponent } from './order-alert-board.component';
+import { AdminAskService } from '../../components/admin-ask.service';
+
+/** Parts of the 资料、付款与提醒 window that links can open directly (?open=…). */
+export type OrderWindowSection = 'sync' | 'follow-ups' | 'money' | 'service' | 'files' | 'school';
 import { formatDay, parseDay, reminderWeek } from '../admin-home/admin-todo';
 import {
   LibraryCourse,
@@ -215,6 +219,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
     feePlan: this.fb.nonNullable.group({
       depositKey: [''],
       deposit: [null as number | null, Validators.min(0)],
+      /** '' = the quote's currency; 'CNY' for the usual 2,000 元 deposit on a foreign-currency quote (2026-12-03). */
+      depositCurrency: [''],
       depositDue: [''],
       balanceKey: [''],
       balanceDue: [''],
@@ -658,11 +664,17 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   /** Fills the quote's yuan amount at today's live rate (user decision 2026-11-30: accounting also uses live rates). */
+  /** The quote amount and currency an opened order had; its 折合人民币 is left as saved until one of them changes (2026-12-03). */
+  private loadedQuoteKey: string | null = null;
+
   private fillQuoteCny(): void {
     const order = this.orderGroup.controls;
     const amount = Number(order.quoteAmount.value);
     const currency = order.quoteCurrencyCode.value || 'USD';
     if (order.quoteAmount.value == null || !Number.isFinite(amount)) return;
+    // Opening an order never fills or changes its yuan by itself: finance leaves a 美元 quote's yuan empty until the balance day,
+    // and a silent fill made the server ask for a 修改原因 when only a note was edited.
+    if (this.editingId && this.loadedQuoteKey === `${amount}|${currency}`) return;
     if (currency === 'CNY') {
       order.quoteCnyAmount.setValue(amount);
       order.quoteRateDate.setValue('');
@@ -808,6 +820,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
     private studentServiceApi: StudentServiceService,
   ) {}
 
+  private readonly ask = inject(AdminAskService);
+
   /** Standard receiving accounts in use; once 管理 sets any up, payments must pick one (user decision 2026-11-30). */
   receivingAccountNames: string[] = [];
   /** The active accounts, plus the old name an edited payment already has, so it is not silently cleared. */
@@ -900,8 +914,47 @@ export class AdminStudentApplicationsComponent implements OnInit {
   get balanceAmount(): number | null {
     const total = this.quoteTotal;
     if (total == null) return null;
+    return this.unchangedBalance ?? Math.round((total - this.depositInQuoteCurrency) * 100) / 100;
+  }
+
+  /** The 尾款 as loaded, kept while the quote, deposit and rate are unchanged (opening and saving never changes fees, 2026-12-03). */
+  private loadedFeePlan: { signature: string; yuan: number; balance: number; name: string } | null = null;
+
+  /** Quote, deposit and currencies; the 折合人民币 is compared apart because the editor fills an empty one by itself. */
+  private feePlanSignature(): string {
+    const plan = this.applicationForm.controls.feePlan.controls;
+    return JSON.stringify([this.quoteTotal, Number(plan.deposit.value) || 0, plan.depositCurrency.value, this.orderGroup.controls.quoteCurrencyCode.value || 'USD']);
+  }
+
+  /** The loaded 尾款 when nothing that decides it has changed. */
+  private get unchangedBalance(): number | null {
+    const loaded = this.loadedFeePlan;
+    if (!loaded || loaded.signature !== this.feePlanSignature()) return null;
+    const yuan = Number(this.orderGroup.controls.quoteCnyAmount.value) || 0;
+    return loaded.yuan === 0 || loaded.yuan === yuan || !this.depositInYuan ? loaded.balance : null;
+  }
+
+  /** A 人民币 deposit on a foreign-currency quote (2026-12-03: the standard 2,000 元 定金 on a 美元 quote). */
+  get depositInYuan(): boolean {
+    const quoteCurrency = this.orderGroup.controls.quoteCurrencyCode.value || 'USD';
+    return quoteCurrency !== 'CNY' && this.applicationForm.controls.feePlan.controls.depositCurrency.value === 'CNY';
+  }
+
+  /** Yuan per unit of the quote's currency: the order's own 折合人民币, else today's rate. */
+  get quoteYuanRate(): number | null {
+    const amount = this.quoteTotal;
+    const yuan = Number(this.orderGroup.controls.quoteCnyAmount.value);
+    if (amount && yuan > 0) return yuan / amount;
+    const quoteCurrency = this.orderGroup.controls.quoteCurrencyCode.value || 'USD';
+    return this.rates?.cnyPer[quoteCurrency] ?? null;
+  }
+
+  /** The deposit expressed in the quote's currency, for 尾款 = 报价 − 定金. */
+  get depositInQuoteCurrency(): number {
     const deposit = Number(this.applicationForm.controls.feePlan.controls.deposit.value) || 0;
-    return Math.round((total - deposit) * 100) / 100;
+    if (!this.depositInYuan) return deposit;
+    const rate = this.quoteYuanRate;
+    return rate ? Math.round((deposit / rate) * 100) / 100 : 0;
   }
 
   /** The Friday of the balance-reminder week (CIA and overseas 4 weeks, other Philippine schools 3 weeks before the course Monday). */
@@ -920,7 +973,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
 
   get depositTooLarge(): boolean {
     const total = this.quoteTotal;
-    return total != null && (Number(this.applicationForm.controls.feePlan.controls.deposit.value) || 0) > total;
+    return total != null && this.depositInQuoteCurrency > total;
   }
 
   onQuoteFilesPicked(files: File[]): void {
@@ -942,16 +995,24 @@ export class AdminStudentApplicationsComponent implements OnInit {
     const planned = (name: string) => application.order?.quoteAmount != null
       ? fees.find((fee) => fee.name === name && fee.currencyCode === currency)
       : undefined;
-    const deposit = planned('定金');
+    // A 人民币 定金 next to a foreign-currency quote is the deposit too; without this, saving rewrote 尾款 as a full 全款 (2026-12-03).
+    const yuanDeposit = currency !== 'CNY' && application.order?.quoteAmount != null
+      ? fees.find((fee) => fee.name === '定金' && fee.currencyCode === 'CNY')
+      : undefined;
+    const deposit = planned('定金') ?? yuanDeposit;
     const balance = planned('尾款') ?? planned('全款');
     this.applicationForm.controls.feePlan.reset({
       depositKey: deposit?.key ?? '',
       deposit: deposit?.amount ?? null,
+      depositCurrency: deposit && deposit === yuanDeposit ? 'CNY' : '',
       depositDue: this.dateInput(deposit?.dueDate),
       balanceKey: balance?.key ?? '',
       balanceDue: this.dateInput(balance?.dueDate),
     });
     fees.filter((fee) => fee !== deposit && fee !== balance).forEach((fee) => this.addFee(fee));
+    this.loadedFeePlan = balance
+      ? { signature: this.feePlanSignature(), yuan: Number(this.orderGroup.controls.quoteCnyAmount.value) || 0, balance: balance.amount, name: balance.name }
+      : null;
     this.editingQuoteFiles = application.documents
       .filter((document) => ['学生报价单', '报价单'].includes(document.documentType))
       .map((document) => document.displayName || document.originalFileName);
@@ -964,15 +1025,17 @@ export class AdminStudentApplicationsComponent implements OnInit {
     const plan = this.applicationForm.controls.feePlan.getRawValue();
     const currencyCode = this.orderGroup.controls.quoteCurrencyCode.value || 'USD';
     const deposit = Number(plan.deposit) || 0;
+    const depositCurrency = this.depositInYuan ? 'CNY' : currencyCode;
+    const depositInQuote = this.depositInQuoteCurrency;
     // An existing 尾款 keeps its own (possibly empty) due date, so opening and saving an order never changes its fees by itself.
     const balanceDue = plan.balanceDue || (plan.balanceKey ? '' : this.defaultBalanceDue) || undefined;
     if (deposit <= 0) {
       return [{ key: plan.balanceKey || this.newKey('fee'), name: '全款', amount: total, currencyCode, dueDate: balanceDue }];
     }
     const items: StudentFeeItemDTO[] = [
-      { key: plan.depositKey || this.newKey('fee'), name: '定金', amount: Math.min(deposit, total), currencyCode, dueDate: plan.depositDue || undefined },
+      { key: plan.depositKey || this.newKey('fee'), name: '定金', amount: depositCurrency === currencyCode ? Math.min(deposit, total) : deposit, currencyCode: depositCurrency, dueDate: plan.depositDue || undefined },
     ];
-    const rest = Math.round((total - deposit) * 100) / 100;
+    const rest = this.unchangedBalance ?? Math.round((total - depositInQuote) * 100) / 100;
     if (rest > 0) items.push({ key: plan.balanceKey || this.newKey('fee'), name: '尾款', amount: rest, currencyCode, dueDate: balanceDue });
     return items;
   }
@@ -1236,15 +1299,22 @@ export class AdminStudentApplicationsComponent implements OnInit {
         }
         this.loading = false;
         const focus = this.route.snapshot.queryParamMap.get('focus') as OrderAlertKey | null;
-        if (focus && !this.focusHandled) {
+        const filter = this.route.snapshot.queryParamMap.get('filter') as StudentWorkbenchFilter | null;
+        if ((focus || filter) && !this.focusHandled) {
           this.focusHandled = true;
-          if (this.alertTiles.some((tile) => tile.key === focus)) this.pickAlert(focus);
+          if (focus && this.alertTiles.some((tile) => tile.key === focus)) this.pickAlert(focus);
+          // ?filter= (from 我的待办's tiles, 2026-12-03): 14 天内出发, 待提交 / 待审核 and the other progress pills.
+          else if (filter && ['incomplete', 'draft', 'review', 'payment-review', 'uploads', 'departing'].includes(filter)) this.setFilter(filter);
         }
         if (this.targetApplicationId && !this.targetHandled) {
           this.targetHandled = true;
           const target = this.applications.find((application) => application.id === this.targetApplicationId);
-          // ?open=follow-ups (from 我的待办 → 今天要提醒学员) opens the order's 资料、付款与提醒 window at once.
-          if (target && (this.targetPaymentId || this.targetSubmissionId || this.route.snapshot.queryParamMap.get('open') === 'follow-ups')) this.selectApplication(target);
+          // ?open=<part> (from 我的待办, 异常待办 and 审核与发布) opens the order where the work is: the editor (edit), or the
+          // 资料、付款与提醒 window at that part (sync, follow-ups, money, service, files, school). User request 2026-12-03.
+          const open = this.route.snapshot.queryParamMap.get('open');
+          if (target && open === 'edit') this.edit(target);
+          else if (target && open && ['sync', 'follow-ups', 'money', 'service', 'files', 'school'].includes(open)) this.selectApplication(target, open as OrderWindowSection);
+          else if (target && (this.targetPaymentId || this.targetSubmissionId)) this.selectApplication(target);
           window.setTimeout(() => document.getElementById(`application-${this.targetApplicationId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
           if (this.targetPaymentId) {
             window.setTimeout(() => document.getElementById(`payment-${this.targetPaymentId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
@@ -1500,13 +1570,36 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   /** 应收 (the order's quote) and 已收 (confirmed payments in the quote's currency) for the 明细表. */
-  moneyLine(application: StudentApplicationDTO): { due?: number; paid: number; rest?: number; currency: string } {
+  /**
+   * 未收 / 应收 for the table. Fee lines decide what is owed per currency (a 人民币 deposit and a 美元 balance are both counted, user
+   * report 2026-12-03: fully paid students showed 281.69 美元 owing). Orders without fee lines (imported ones) compare the quote with
+   * confirmed payments, converting other currencies through the yuan the ledger recorded.
+   */
+  moneyLine(application: StudentApplicationDTO): { due?: number; currency: string; owing: { amount: number; currency: string }[]; settled: boolean } {
     const currency = application.order?.quoteCurrencyCode || 'CNY';
-    const paid = (application.payments ?? [])
-      .filter((payment) => payment.reviewStatus === 'Confirmed' && payment.currencyCode === currency)
-      .reduce((sum, payment) => sum + payment.amount - (payment.refundedAmount ?? 0), 0);
     const due = application.order?.quoteAmount ?? undefined;
-    return { due, paid, rest: due == null ? undefined : Math.round((due - paid) * 100) / 100, currency };
+    const summaries = application.feeSummaries ?? [];
+    if (summaries.length) {
+      const owing = summaries
+        .filter((summary) => summary.remaining > 0.005)
+        .sort((a, b) => (a.currencyCode === currency ? -1 : b.currencyCode === currency ? 1 : 0))
+        .map((summary) => ({ amount: Math.round(summary.remaining * 100) / 100, currency: summary.currencyCode }));
+      return { due: due ?? (summaries.length === 1 ? summaries[0].totalDue : undefined), currency: due != null ? currency : summaries[0].currencyCode, owing, settled: owing.length === 0 };
+    }
+    if (due == null) return { currency, owing: [], settled: false };
+    const quoteRate = application.order?.quoteCnyAmount && application.order?.quoteAmount
+      ? application.order.quoteCnyAmount / application.order.quoteAmount
+      : currency === 'CNY' ? 1 : this.rates?.cnyPer[currency];
+    const paid = (application.payments ?? [])
+      .filter((payment) => payment.reviewStatus === 'Confirmed')
+      .reduce((sum, payment) => {
+        const net = payment.amount - (payment.refundedAmount ?? 0);
+        if (payment.currencyCode === currency) return sum + net;
+        const yuan = payment.currencyCode === 'CNY' ? net : payment.cnyAmount ? payment.cnyAmount * (net / payment.amount) : undefined;
+        return yuan != null && quoteRate ? sum + yuan / quoteRate : sum;
+      }, 0);
+    const rest = Math.round((due - paid) * 100) / 100;
+    return { due, currency, owing: rest > 0.005 ? [{ amount: rest, currency }] : [], settled: rest <= 0.005 };
   }
 
   /** 2026-12-06 周日: a table date with its weekday (arrivals are Sundays, so the weekday shows a wrong date at once). */
@@ -1647,10 +1740,15 @@ export class AdminStudentApplicationsComponent implements OnInit {
     });
   }
 
-  returnSubmission(submission: StudentSubmissionDTO): void {
+  async returnSubmission(submission: StudentSubmissionDTO): Promise<void> {
     if (!this.selectedApplication || this.submissionBusyId) return;
-    const reason = window.prompt('请写清需要重新上传的原因，学员会收到邮件，例如：照片太模糊，请拍清楚护照首页：')?.trim();
-    if (!reason) return;
+    const reason = await this.ask.prompt({
+      title: '退回学员上传的资料',
+      message: '学员会收到邮件，按原因重新上传。',
+      input: { placeholder: '例如：照片太模糊，请拍清楚护照首页' },
+      okText: '退回',
+    });
+    if (!reason || !this.selectedApplication) return;
     this.submissionBusyId = submission.id;
     this.applicationService.returnSubmission(this.selectedApplication.id, submission.id, reason).subscribe({
       next: () => {
@@ -1743,7 +1841,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       area.select();
       const ok = document.execCommand('copy');
       area.remove();
-      if (ok) done(); else window.prompt('复制下面的提醒话术：', item.message);
+      if (ok) done(); else void this.ask.prompt({ title: '复制下面的提醒话术', input: { value: item.message, required: false }, okText: '关闭' });
     };
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(item.message).then(done, fallback); else fallback();
   }
@@ -1796,8 +1894,14 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.markQuoteBaseline();
   }
 
-  closeEditor(): void {
-    if (this.hasUnsavedChanges && !window.confirm('这张订单有修改还没有保存，关闭后会丢失。确定关闭吗？')) return;
+  async closeEditor(): Promise<void> {
+    if (this.hasUnsavedChanges && !(await this.ask.confirm({
+      title: '关闭这张订单？',
+      message: '有修改还没有保存，关闭后会丢失。',
+      okText: '不保存，直接关闭',
+      cancelText: '回去继续改',
+      danger: true,
+    }))) return;
     this.editorOpen = false;
     this.resetForm();
   }
@@ -1889,10 +1993,12 @@ export class AdminStudentApplicationsComponent implements OnInit {
       next: (saved) => {
         if (saved?.id) this.uploadPendingQuote(saved.id);
         this.notify(this.editingId
-          ? `修改已保存为草稿，${this.canPublish ? '可填写说明后直接同步' : '尚未同步给学生'}`
-          : `订单已建立（草稿），${this.canPublish ? '可填写说明后直接同步' : '提交审核后才会同步'}`);
+          ? `已保存。学生还看不到，${this.canPublish ? '点“同步给学生”' : '点“提交审核”'}就行`
+          : `订单已建立。学生还看不到，${this.canPublish ? '点“同步给学生”' : '点“提交审核”'}就行`);
         this.editorOpen = false;
         this.resetForm();
+        // The next step is syncing it to the student: open the order's window at its 同步 card (user request 2026-12-03).
+        if (saved?.id) this.selectApplication(saved, 'sync');
         this.loadApplications();
       },
       error: (error) => {
@@ -1989,6 +2095,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.editingOrderNumber = order.orderNumber ?? '';
     this.profileLabel = order.studentProfileName ?? '';
     this.referrerLabel = order.referrerProfileId ? order.referrerName ?? '' : '';
+    this.loadedQuoteKey = `${Number(order.quoteAmount ?? NaN)}|${order.quoteCurrencyCode || 'USD'}`;
     this.feeItemsArray.clear();
     this.loadFeePlan(application);
     this.requestedDocumentsArray.clear();
@@ -2032,6 +2139,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   resetForm(): void {
+    this.loadedFeePlan = null;
+    this.loadedQuoteKey = null;
     this.quoteBaselineKey = null;
     this.systemQuoteReplaced = null;
     this.quoteRequestSchoolId = '';
@@ -2121,26 +2230,82 @@ export class AdminStudentApplicationsComponent implements OnInit {
     application.order.campus = view.campus;
   }
 
-  selectApplication(application: StudentApplicationDTO): void {
+  selectApplication(application: StudentApplicationDTO, section?: OrderWindowSection): void {
     this.selectedApplication = application;
     this.selectedFile = null;
     this.closePaymentForm();
     this.documentForm.reset({ documentType: '学生报价单', displayName: '', isVisibleToStudent: true });
+    if (section) this.jumpTo(section);
+  }
+
+  /** Scrolls the 资料、付款与提醒 window to one of its parts (the section bar at its top, and links from 待办, 异常 and 审核). */
+  jumpTo(section: OrderWindowSection): void {
+    window.setTimeout(() => {
+      const target = document.getElementById(`order-section-${section}`);
+      const container = document.querySelector('.document-modal') as HTMLElement | null;
+      const top = container?.querySelector('.window-top') as HTMLElement | null;
+      if (target && container) {
+        // Below what stays on top: header and section bar, or on phones (window-top display: contents) the section bar alone.
+        const sticky = top && getComputedStyle(top).display === 'contents' ? container.querySelector('.window-sections') as HTMLElement | null : top;
+        const offset = target.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop - (sticky?.offsetHeight ?? 0) - 10;
+        container.scrollTo({ top: section === 'sync' ? 0 : Math.max(0, offset), behavior: 'smooth' });
+      }
+      target?.classList.add('flash');
+      window.setTimeout(() => target?.classList.remove('flash'), 1600);
+    }, 60);
+  }
+
+  /** The parts of the window with a count or state for the section bar. */
+  windowSections(application: StudentApplicationDTO): { key: OrderWindowSection; label: string; badge?: string; alert?: boolean }[] {
+    const follow = this.actionableFollowUps(application).length;
+    const owing = this.moneyLine(application).owing.length;
+    const waitingPay = this.paymentCount(application, 'PendingReview');
+    const red = this.isClosedOrAtSchool(application) ? 0 : application.order?.openChecks?.length ?? 0;
+    const uploads = this.pendingUploads(application);
+    return [
+      { key: 'follow-ups', label: '提醒', badge: follow ? `${follow}` : undefined, alert: follow > 0 },
+      { key: 'money', label: '费用付款', badge: waitingPay ? `${waitingPay} 待确认` : owing ? '未付清' : undefined, alert: owing > 0 },
+      { key: 'service', label: '学生服务', badge: red ? `${red} 标红` : undefined, alert: red > 0 },
+      { key: 'files', label: '文件', badge: uploads ? `${uploads} 待确认` : `${application.documents.length}`, alert: uploads > 0 },
+      { key: 'school', label: '学校资料' },
+    ];
+  }
+
+  /** The next amount the student owes, for a new payment: the earliest unpaid fee line not already covered by a payment waiting for confirmation. */
+  nextPaymentDefaults(application: StudentApplicationDTO): { paymentType: string; amount: number | null; currencyCode: string } {
+    const waiting = (currency: string) => (application.payments ?? [])
+      .filter((payment) => payment.reviewStatus === 'PendingReview' && payment.currencyCode === currency)
+      .reduce((sum, payment) => sum + payment.amount, 0);
+    const open = (application.feeSummaries ?? [])
+      .map((summary) => ({ summary, rest: Math.round((summary.remaining - waiting(summary.currencyCode)) * 100) / 100 }))
+      .filter((item) => item.rest > 0.005)
+      .sort((a, b) => (a.summary.nextDueDate ?? '9999').localeCompare(b.summary.nextDueDate ?? '9999'));
+    const first = open[0];
+    if (!first) return { paymentType: application.payments?.length ? '尾款' : '定金', amount: null, currencyCode: application.payments?.length ? application.order?.quoteCurrencyCode || 'CNY' : 'CNY' };
+    const currency = first.summary.currencyCode;
+    const item = (application.feeItems ?? []).find((fee) => fee.currencyCode === currency && (!first.summary.nextDueDate || (fee.dueDate ?? '').slice(0, 10) === first.summary.nextDueDate.slice(0, 10)));
+    const name = item?.name ?? '';
+    const type = name.includes('定金') ? '定金' : name.includes('尾款') ? '尾款' : name.includes('全款') ? '学费/住宿费' : this.paymentTypes.includes(name) ? name : '其他';
+    const amount = Math.min(first.rest, first.summary.nextDueAmount ?? first.rest);
+    return { paymentType: type, amount: Math.round(amount * 100) / 100, currencyCode: currency };
   }
 
   openPaymentForm(payment?: StudentPaymentDTO): void {
     if (!this.selectedApplication) return;
     this.editingPaymentId = payment?.id ?? null;
     this.selectedPaymentFile = null;
+    // A new payment starts from what is due next and the account used last (user request 2026-12-03: 少填).
+    const next = payment ? null : this.nextPaymentDefaults(this.selectedApplication);
+    const lastAccount = payment ? '' : this.lastReceivingAccount();
     this.paymentForm.reset({
       payerName: payment?.payerName ?? this.selectedApplication.studentName,
-      paymentType: payment?.paymentType ?? '定金',
-      amount: payment?.amount ?? null,
-      currencyCode: payment?.currencyCode ?? 'CNY',
+      paymentType: payment?.paymentType ?? next?.paymentType ?? '定金',
+      amount: payment?.amount ?? next?.amount ?? null,
+      currencyCode: payment?.currencyCode ?? next?.currencyCode ?? 'CNY',
       paidAt: this.dateInput(payment?.paidAt) || this.todayInput(),
       paidTime: payment?.paidAt ? payment.paidAt.slice(11, 16) || '00:00' : nowParts().time,
       paymentMethod: payment?.paymentMethod ?? '微信支付',
-      receivingAccount: payment?.receivingAccount ?? '',
+      receivingAccount: payment?.receivingAccount ?? lastAccount,
       referenceNumber: payment?.referenceNumber ?? '',
       note: payment?.note ?? '',
       paidToSchool: payment?.paidToSchool ?? false,
@@ -2148,6 +2313,23 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.sharedOpen = false;
     this.sharedParts = [];
     this.paymentFormOpen = true;
+  }
+
+  private lastReceivingAccount(): string {
+    try {
+      const name = localStorage.getItem('admin-last-receiving-account') ?? '';
+      return this.receivingAccountNames.includes(name) ? name : '';
+    } catch {
+      return '';
+    }
+  }
+
+  private rememberReceivingAccount(name?: string | null): void {
+    try {
+      if (name) localStorage.setItem('admin-last-receiving-account', name);
+    } catch {
+      /* private mode: nothing to remember */
+    }
   }
 
   closePaymentForm(): void {
@@ -2203,6 +2385,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
         : this.applicationService.submitPayment(applicationId, request, this.selectedPaymentFile!);
     operation.subscribe({
       next: () => {
+        this.rememberReceivingAccount(request.receivingAccount);
         this.notify(this.editingPaymentId ? '付款资料已重新提交老板确认' : shared ? `这笔转账已分到 ${this.sharedParts.length + 1} 个订单，等老板确认` : '付款已提交老板确认');
         this.closePaymentForm();
         this.loadApplications();
@@ -2212,7 +2395,12 @@ export class AdminStudentApplicationsComponent implements OnInit {
         // 409 warnings (2026-12-03): 疑似重复收款 or 多收; the submitter reads them and may still submit.
         if (error?.status === 409 && error?.error?.code === 'warnings') {
           const warnings: string[] = error.error.warnings ?? [];
-          if (window.confirm(`请先核对：\n\n${warnings.map((w) => '• ' + w).join('\n')}\n\n确认没有问题，仍要提交吗？（提示会一起给老板看）`)) this.submitPayment(true);
+          void this.ask.confirm({
+            title: '提交前请先核对',
+            lines: warnings,
+            message: '确认没有问题，仍要提交吗？这些提示会一起给老板看。',
+            okText: '仍要提交',
+          }).then((ok) => { if (ok) this.submitPayment(true); });
           return;
         }
         this.notify(this.errorMessage(error));
@@ -2220,19 +2408,24 @@ export class AdminStudentApplicationsComponent implements OnInit {
     });
   }
 
-  confirmPayment(payment: StudentPaymentDTO): void {
+  async confirmPayment(payment: StudentPaymentDTO): Promise<void> {
     if (!this.moneyRights.receipts || !this.selectedApplication || this.paymentBusyId) return;
     const currency = payment.currencyCode.toUpperCase();
     let cny: { cnyAmount: number; rateDate?: string; rateSource?: string } | undefined;
     if (payment.paidToSchool && currency === 'CNY') {
-      if (!window.confirm(`确认学生已直接付给学校 ${studentMoney(payment.amount, currency)}？会计入学生已付款，但不生成公司收款流水。`)) return;
+      if (!(await this.ask.confirm({ title: `确认学生已直接付给学校 ${studentMoney(payment.amount, currency)}？`, message: '会计入学生已付款，但不生成公司收款流水。', okText: '确认' }))) return;
     } else if (currency === 'CNY') {
-      if (!window.confirm(`确认已收到 ${studentMoney(payment.amount, currency)}？确认后会计入学生已付款金额，并生成一条收款流水。`)) return;
+      if (!(await this.ask.confirm({ title: `确认已收到 ${studentMoney(payment.amount, currency)}？`, message: '确认后会计入学生已付款金额，并生成一条收款流水。', okText: '确认到账' }))) return;
     } else if (payment.paidToSchool) {
       // Paid straight to the school: the yuan value at the day's rate, for commission and profit (no company ledger row).
       const rate = this.rates?.cnyPer[currency];
       const suggested = rate ? Math.round(payment.amount * rate * 100) / 100 : '';
-      const typed = window.prompt(`确认学生已直接付给学校 ${studentMoney(payment.amount, currency)}。请填写折合人民币${rate ? `（按 ${this.rates!.date} 汇率约 ${suggested} 元）` : ''}：`, `${suggested}`);
+      const typed = await this.ask.prompt({
+        title: `确认学生已直接付给学校 ${studentMoney(payment.amount, currency)}`,
+        message: `请填写折合人民币${rate ? `（按 ${this.rates!.date} 汇率约 ${suggested} 元）` : ''}。`,
+        input: { label: '折合人民币（元）', value: `${suggested}`, multiline: false },
+        okText: '确认',
+      });
       if (typed == null) return;
       const cnyAmount = Number(typed.replace(/[,，\s元]/g, ''));
       if (!Number.isFinite(cnyAmount) || cnyAmount <= 0) {
@@ -2244,7 +2437,12 @@ export class AdminStudentApplicationsComponent implements OnInit {
       // Foreign-currency receipt: record the yuan actually received (prefilled at today's live rate) in the ledger.
       const rate = this.rates?.cnyPer[currency];
       const suggested = rate ? Math.round(payment.amount * rate * 100) / 100 : '';
-      const typed = window.prompt(`确认已收到 ${studentMoney(payment.amount, currency)}。请填写实际到账的人民币金额${rate ? `（按 ${this.rates!.date} 汇率约 ${suggested} 元）` : ''}：`, `${suggested}`);
+      const typed = await this.ask.prompt({
+        title: `确认已收到 ${studentMoney(payment.amount, currency)}`,
+        message: `请填写实际到账的人民币金额${rate ? `（按 ${this.rates!.date} 汇率约 ${suggested} 元）` : ''}。`,
+        input: { label: '实际到账（元）', value: `${suggested}`, multiline: false },
+        okText: '确认到账',
+      });
       if (typed == null) return;
       const cnyAmount = Number(typed.replace(/[,，\s元]/g, ''));
       if (!Number.isFinite(cnyAmount) || cnyAmount <= 0) {
@@ -2255,6 +2453,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
         ? { cnyAmount, rateDate: this.rates!.date, rateSource: this.rates!.source }
         : { cnyAmount, rateSource: '实际到账' };
     }
+    if (!this.selectedApplication) return;
     this.paymentBusyId = payment.id;
     this.applicationService.confirmPayment(this.selectedApplication.id, payment.id, '', cny).subscribe({
       next: () => {
@@ -2270,10 +2469,14 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   /** Confirms every part of a yuan transfer that paid several orders. */
-  confirmPaymentGroup(payment: StudentPaymentDTO): void {
+  async confirmPaymentGroup(payment: StudentPaymentDTO): Promise<void> {
     if (!this.moneyRights.receipts || !payment.paymentGroupId || this.paymentBusyId) return;
-    const parts = payment.groupParts?.length ? `\n${payment.groupParts.join('\n')}` : '';
-    if (!window.confirm(`确认这笔转账 ${studentMoney(payment.groupTotal ?? payment.amount, payment.currencyCode)} 已到账？会一起确认它分到的每个订单：${parts}`)) return;
+    if (!(await this.ask.confirm({
+      title: `确认这笔转账 ${studentMoney(payment.groupTotal ?? payment.amount, payment.currencyCode)} 已到账？`,
+      message: '会一起确认它分到的每个订单：',
+      lines: payment.groupParts ?? [],
+      okText: '确认到账',
+    })) || !payment.paymentGroupId) return;
     this.paymentBusyId = payment.id;
     this.applicationService.confirmPaymentGroup(payment.paymentGroupId).subscribe({
       next: () => {
@@ -2288,10 +2491,15 @@ export class AdminStudentApplicationsComponent implements OnInit {
     });
   }
 
-  returnPayment(payment: StudentPaymentDTO): void {
+  async returnPayment(payment: StudentPaymentDTO): Promise<void> {
     if (!this.moneyRights.receipts || !this.selectedApplication || this.paymentBusyId) return;
-    const reason = window.prompt('请填写退回原因，例如：金额与截图不一致、收款账户不清楚：')?.trim();
-    if (!reason) return;
+    const reason = await this.ask.prompt({
+      title: '退回这笔付款',
+      message: '顾问会看到原因，改好后重新提交。',
+      input: { placeholder: '例如：金额与截图不一致、收款账户不清楚' },
+      okText: '退回',
+    });
+    if (!reason || !this.selectedApplication) return;
     this.paymentBusyId = payment.id;
     this.applicationService.returnPayment(this.selectedApplication.id, payment.id, reason).subscribe({
       next: () => {
@@ -2306,9 +2514,10 @@ export class AdminStudentApplicationsComponent implements OnInit {
     });
   }
 
-  deletePayment(payment: StudentPaymentDTO): void {
+  async deletePayment(payment: StudentPaymentDTO): Promise<void> {
     if (!this.selectedApplication || payment.reviewStatus === 'Confirmed' || this.paymentBusyId) return;
-    if (!window.confirm(`删除这笔 ${payment.paymentType} 付款记录？`)) return;
+    if (!(await this.ask.confirm({ title: `删除这笔${payment.paymentType}付款记录？`, message: `${studentMoney(payment.amount, payment.currencyCode)} · ${payment.payerName}`, okText: '删除', danger: true }))) return;
+    if (!this.selectedApplication) return;
     this.paymentBusyId = payment.id;
     this.applicationService.deletePayment(this.selectedApplication.id, payment.id).subscribe({
       next: () => {
@@ -2344,8 +2553,31 @@ export class AdminStudentApplicationsComponent implements OnInit {
       .filter((payment) => payment.reviewStatus === 'Confirmed')
       .forEach((payment) => totals.set(payment.currencyCode, (totals.get(payment.currencyCode) ?? 0) + payment.amount - (payment.refundedAmount ?? 0)));
     return [...totals.entries()]
-      .map(([currency, amount]) => `${currency} ${amount.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
+      .map(([currency, amount]) => studentMoney(amount, currency))
       .join(' / ') || '暂无';
+  }
+
+  /** The submitter's own words, or null when the summary is just the automatic change list (shown below it anyway). */
+  ownNote(application: StudentApplicationDTO): string | null {
+    const summary = (application.changeSummary ?? '').trim();
+    const auto = (application.pendingChanges ?? []).join('；');
+    return summary && summary !== auto && summary !== '只改了内部信息，学生看到的内容没有变化' ? summary : null;
+  }
+
+  /** The reason 管理 gave when returning the order (saved as “｜管理退回：…” in the change summary). */
+  returnReason(application: StudentApplicationDTO): string | null {
+    const marker = '管理退回：';
+    const text = application.changeSummary ?? '';
+    const index = text.lastIndexOf(marker);
+    return index >= 0 ? text.slice(index + marker.length).trim() || null : null;
+  }
+
+  copyText(text: string | undefined | null, what: string): void {
+    const value = (text ?? '').trim();
+    if (!value) return;
+    const done = () => this.notify(`已复制${what}`);
+    const fallback = () => void this.ask.prompt({ title: `复制${what}`, input: { value, required: false, multiline: false }, okText: '关闭' });
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(value).then(done, fallback); else fallback();
   }
 
   onFilesSelected(files: File[]): void {
@@ -2381,8 +2613,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.applicationService.downloadDocument(application.id, document);
   }
 
-  deleteDocument(application: StudentApplicationDTO, document: StudentApplicationDocumentDTO): void {
-    if (!window.confirm(`删除“${document.displayName}”？`)) return;
+  async deleteDocument(application: StudentApplicationDTO, document: StudentApplicationDocumentDTO): Promise<void> {
+    if (!(await this.ask.confirm({ title: `删除“${document.displayName}”？`, message: '学生已经能看到的文件，要等同步后才会从学生端去掉。', okText: '删除', danger: true }))) return;
     this.applicationService.deleteDocument(application.id, document.id).subscribe({
       next: () => {
         this.notify(`删除已保存为草稿，${this.canPublish ? '直接发布后' : '审核发布后'}才会从学生端移除`);
@@ -2396,12 +2628,33 @@ export class AdminStudentApplicationsComponent implements OnInit {
     return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
   }
 
-  submitForReview(application: StudentApplicationDTO): void {
-    const summary = (this.reviewNotes[application.id] ?? '').trim();
-    if (!summary) {
-      this.notify('请先填写本次具体修改了哪些内容');
+  /**
+   * 同步给学生 (user request 2026-12-03): one button per role. The consultant submits, 管理 and the owner publish; both see the list of
+   * what the student will see change (server StudentChangeList), so nobody types a change summary unless they want to add one.
+   */
+  async syncToStudent(application: StudentApplicationDTO): Promise<void> {
+    if (this.reviewBusyId) return;
+    const changes = application.pendingChanges?.length ? application.pendingChanges : ['学生看到的内容没有变化（只改了内部信息）'];
+    if (application.reviewStatus === 'PendingReview' && this.canPublish) {
+      await this.publish(application);
       return;
     }
+    if (application.reviewStatus !== 'Draft') return;
+    const typed = (this.reviewNotes[application.id] ?? '').trim();
+    const note = await this.ask.prompt({
+      title: this.canPublish ? `同步“${application.studentName}”给学生？` : `提交“${application.studentName}”给管理审核？`,
+      message: this.canPublish ? '同步后学生账号和专属链接马上显示新内容，学生会收到变化提醒。这次学生会看到：' : '管理同步后学生才会看到。这次学生会看到：',
+      lines: changes,
+      input: { label: '补充说明（可不填）', placeholder: '不填就用上面的变化作为说明', value: typed, required: false },
+      okText: this.canPublish ? '同步给学生' : '提交审核',
+    });
+    if (note === null) return;
+    if (this.canPublish) this.runPublish(application, note);
+    else this.submitForReview(application, note);
+  }
+
+  submitForReview(application: StudentApplicationDTO, note?: string): void {
+    const summary = (note ?? this.reviewNotes[application.id] ?? '').trim();
     this.reviewBusyId = application.id;
     this.applicationService.submitForReview(application.id, summary).subscribe({
       next: () => {
@@ -2413,28 +2666,35 @@ export class AdminStudentApplicationsComponent implements OnInit {
       error: (error) => {
         this.reviewBusyId = null;
         this.notify(this.errorMessage(error));
+        // Red flags block the submission: open 学生服务, where they are fixed or marked as checked.
+        if (this.selectedApplication?.id === application.id && this.errorMessage(error).includes('标红')) this.jumpTo('service');
       },
     });
   }
 
-  publish(application: StudentApplicationDTO): void {
-    if (!this.canPublish) return;
-    const isDirectPublish = application.reviewStatus === 'Draft';
-    const summary = (this.reviewNotes[application.id] ?? '').trim();
-    if (isDirectPublish && !summary) {
-      this.notify('管理直接发布前，请先填写本次具体修改了哪些内容');
+  async publish(application: StudentApplicationDTO): Promise<void> {
+    if (!this.canPublish || this.reviewBusyId) return;
+    if (application.reviewStatus === 'Draft') {
+      await this.syncToStudent(application);
       return;
     }
-    const confirmText = isDirectPublish
-      ? `确认直接同步“${application.studentName}”的本次申请与档案修改到学生账号？`
-      : `确认审核通过并同步“${application.studentName}”的申请与档案到学生账号？`;
-    if (!window.confirm(confirmText)) return;
+    const ok = await this.ask.confirm({
+      title: `审核通过并同步“${application.studentName}”？`,
+      message: `${this.ownNote(application) ? `${application.submittedByName || '顾问'}补充：${this.ownNote(application)}\n` : ''}同步后学生会看到：`,
+      lines: application.pendingChanges?.length ? application.pendingChanges : ['学生看到的内容没有变化（只改了内部信息）'],
+      okText: '审核并同步',
+    });
+    if (ok) this.runPublish(application);
+  }
+
+  private runPublish(application: StudentApplicationDTO, note?: string): void {
+    const isDirectPublish = application.reviewStatus === 'Draft';
     this.reviewBusyId = application.id;
-    this.applicationService.publish(application.id, isDirectPublish ? summary : undefined).subscribe({
+    this.applicationService.publish(application.id, isDirectPublish ? (note ?? '').trim() : undefined).subscribe({
       next: () => {
         this.reviewNotes[application.id] = '';
         this.reviewBusyId = null;
-        this.notify(isDirectPublish ? '本次修改已直接同步到学生账号' : '审核通过，最新申请与档案已同步到学生账号');
+        this.notify(isDirectPublish ? '已同步给学生' : '审核通过，已同步给学生');
         this.loadApplications();
       },
       error: (error) => {
@@ -2444,9 +2704,14 @@ export class AdminStudentApplicationsComponent implements OnInit {
     });
   }
 
-  returnForChanges(application: StudentApplicationDTO): void {
-    if (!this.canPublish) return;
-    const reason = window.prompt('请填写退回原因，顾问会在记录中看到：')?.trim();
+  async returnForChanges(application: StudentApplicationDTO): Promise<void> {
+    if (!this.canPublish || this.reviewBusyId) return;
+    const reason = await this.ask.prompt({
+      title: `退回“${application.studentName}”给顾问修改`,
+      message: '学生端内容不变，顾问会在订单上看到原因。',
+      input: { placeholder: '例如：入学日期和报价单不一致，请核对' },
+      okText: '退回修改',
+    });
     if (!reason) return;
     this.reviewBusyId = application.id;
     this.applicationService.returnToDraft(application.id, reason).subscribe({
@@ -2460,6 +2725,23 @@ export class AdminStudentApplicationsComponent implements OnInit {
         this.notify(this.errorMessage(error));
       },
     });
+  }
+
+  /** Red flags matter only until the student starts (the server blocks submitting only then); closed orders hide them. */
+  isClosedOrAtSchool(application: StudentApplicationDTO): boolean {
+    return ['已入学', '已完成', '已取消', '保留'].includes(application.status);
+  }
+
+  /** Short sync state for the table and the window: 未同步 (draft), 待审核, or nothing when the student sees the current version. */
+  syncState(application: StudentApplicationDTO): { label: string; kind: 'draft' | 'pending' | 'synced'; hint: string } {
+    const changes = application.pendingChanges ?? [];
+    if (application.reviewStatus === 'PendingReview') {
+      return { label: '待审核', kind: 'pending', hint: `等管理审核后同步给学生：${changes.join('；') || application.changeSummary || ''}` };
+    }
+    if (application.reviewStatus === 'Draft') {
+      return { label: application.publishedAt ? '有修改未同步' : '未同步给学生', kind: 'draft', hint: changes.join('；') || '学生看到的内容没有变化' };
+    }
+    return { label: '已同步', kind: 'synced', hint: application.publishedAt ? `学生看到的是 ${application.publishedAt.slice(0, 10)} 同步的版本` : '学生看到的是最新版本' };
   }
 
   reviewLabel(application: StudentApplicationDTO): string {

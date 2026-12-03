@@ -8,6 +8,7 @@ import {
   SchoolLibraryService,
   libraryErrorText,
 } from '../../services/school-library.service';
+import { AdminAskService } from './admin-ask.service';
 
 /**
  * 学校资料 of one order (user decisions 2026-12-01, docs/agents/school-library.md). The consultant confirms 合同已签 once the deposit
@@ -124,6 +125,7 @@ import {
 })
 export class StudentLibraryPanelComponent implements OnChanges {
   private readonly library = inject(SchoolLibraryService);
+  private readonly ask = inject(AdminAskService);
 
   @Input({ required: true }) applicationId!: string;
   /** Emits after 合同已签 or the campus changes, so the order list can show it. */
@@ -168,18 +170,18 @@ export class StudentLibraryPanelComponent implements OnChanges {
         || a.schoolName.localeCompare(b.schoolName) || a.title.localeCompare(b.title));
   }
 
-  confirm(): void {
+  async confirm(): Promise<void> {
     const view = this.view;
     if (!view) return;
     const payment = view.hasConfirmedPayment ? '' : '这个订单还没有确认的收款。';
-    if (!window.confirm(`${payment}确认已收到定金并且合同已签？确认后学生账号会显示这所学校的学生资料。`)) return;
+    if (!(await this.ask.confirm({ title: '确认已收到定金并且合同已签？', message: `${payment}确认后学生账号会显示这所学校的学生资料。`, okText: '确认合同已签' }))) return;
     this.run(this.library.confirmContract(view.applicationId, this.campus), true);
   }
 
-  undo(): void {
+  async undo(): Promise<void> {
     const view = this.view;
     if (!view) return;
-    const reason = window.prompt('撤销“合同已签”的原因（自动显示的资料会从学生账号消失）：')?.trim();
+    const reason = await this.ask.prompt({ title: '撤销“合同已签”', message: '自动显示的资料会从学生账号消失。', input: { label: '撤销原因' }, okText: '撤销', danger: true });
     if (!reason) return;
     this.run(this.library.undoContract(view.applicationId, reason), true);
   }
@@ -192,8 +194,8 @@ export class StudentLibraryPanelComponent implements OnChanges {
     if (this.view && this.pick) this.run(this.library.grant(this.view.applicationId, this.pick), false);
   }
 
-  remove(documentId: string): void {
-    if (this.view && window.confirm('从这位学生的账号移除这份资料？')) {
+  async remove(documentId: string): Promise<void> {
+    if (this.view && (await this.ask.confirm({ title: '从这位学生的账号移除这份资料？', okText: '移除', danger: true }))) {
       this.run(this.library.removeGrant(this.view.applicationId, documentId), false);
     }
   }

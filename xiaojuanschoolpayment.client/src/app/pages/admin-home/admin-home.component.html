@@ -14,11 +14,11 @@
   <app-order-alert-board *ngIf="!isLoading" [tiles]="alertTiles" (picked)="openAlert($event)"></app-order-alert-board>
 
   <section class="summary" *ngIf="!isLoading" aria-label="待办概览">
-    <a class="tile" routerLink="/admin/student-applications">
+    <a class="tile" routerLink="/admin/student-applications" [queryParams]="{ filter: 'departing' }">
       <mat-icon>flight_takeoff</mat-icon>
       <strong>{{ departures.length }}</strong><span>14 天内出发，资料或费用未齐</span>
     </a>
-    <a class="tile" *ngIf="!isPublisher" routerLink="/admin/student-applications">
+    <a class="tile" *ngIf="!isPublisher" routerLink="/admin/student-applications" [queryParams]="{ filter: 'draft' }">
       <mat-icon>undo</mat-icon>
       <strong>{{ returned.length + drafts.length }}</strong><span>被退回或未提交审核</span>
     </a>
@@ -38,17 +38,6 @@
     <h2><mat-icon>report</mat-icon>异常待办</h2>
     <ul class="review-counts">
       <li><a routerLink="/admin/anomalies">{{ isPublisher ? '订单资料或账目有问题' : '你的订单有资料待补' }} <b>{{ anomalyCount }}</b></a></li>
-    </ul>
-  </section>
-
-  <section class="panel" *ngIf="serviceTodo.length">
-    <h2><mat-icon>support_agent</mat-icon>学生服务</h2>
-    <ul class="review-counts">
-      <li *ngFor="let item of serviceTodo">
-        <a routerLink="/admin/student-applications" [queryParams]="{ q: item.orderNumber || item.studentName }">
-          <span>{{ item.due ? (item.due | date: 'MM-dd') + ' ' : '' }}{{ item.kind }} · {{ item.studentName }} {{ item.orderNumber }}：{{ item.text }}</span>
-        </a>
-      </li>
     </ul>
   </section>
 
@@ -80,52 +69,32 @@
     </ul>
   </section>
 
-  <section class="panel" *ngIf="balance.length">
-    <h2><mat-icon>payments</mat-icon>尾款提醒</h2>
-    <p class="rule">CIA 和菲律宾以外的学校开课前 4 周、其他菲律宾学校开课前 3 周，那一周周一到周五每天提醒学员；周五截止，逾期学校会取消学位并不退预付定金。</p>
-    <ol class="items">
-      <li *ngFor="let item of balance" [class.overdue]="item.overdue" [class.today]="item.daysLeft === 0">
-        <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: item.application.id }">
-          <span class="who"><strong>{{ item.application.studentName || '未填姓名' }}</strong><small>{{ item.application.schoolName }} · {{ item.application.startDate | date: 'yyyy-MM-dd' }} 入学</small></span>
-          <span class="amount"><ng-container *ngFor="let r of item.remaining; let last = last">{{ money(r.amount, r.currencyCode) }}<ng-container *ngIf="!last">；</ng-container></ng-container></span>
-          <span class="due"><b>{{ dueText(item) }}</b><small>截止 {{ item.deadline }}</small></span>
+  <section class="panel student-rows" *ngIf="studentRows.length">
+    <h2><mat-icon>notifications_active</mat-icon>今天要跟进的学生<small>{{ studentRows.length }} 人</small></h2>
+    <p class="rule">一位学生一行，红色是已逾期。点学生打开“资料、付款与提醒”，复制话术发到学员微信，办完点“标记”。尾款：CIA 和菲律宾以外的学校开课前 4 周、其他菲律宾学校开课前 3 周的周一到周五每天提醒，周五截止。</p>
+    <ol class="student-todo">
+      <li *ngFor="let row of visibleRows" [class.overdue]="row.overdueCount > 0">
+        <a class="who" [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: row.applicationId, open: row.section }">
+          <strong>{{ row.name }}</strong>
+          <small>{{ row.orderNumber ? row.orderNumber + ' · ' : '' }}{{ row.school || '' }}{{ row.startDate ? ' · ' + row.startDate + ' 入学' : '' }}</small>
         </a>
+        <div class="tasks">
+          <a *ngFor="let task of row.tasks" class="task" [class.overdue]="task.overdue" [title]="task.text"
+             [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: row.applicationId, open: task.section }">
+            <b>{{ task.label }}</b><span>{{ task.text }}</span>
+          </a>
+        </div>
       </li>
     </ol>
+    <button type="button" class="more-rows" *ngIf="studentRows.length > rowLimit" (click)="showAllRows = !showAllRows">
+      {{ showAllRows ? '收起' : '展开全部 ' + studentRows.length + ' 人' }}
+    </button>
   </section>
-
-  <section class="panel" *ngIf="followUps.length">
-    <h2><mat-icon>notifications_active</mat-icon>今天要提醒学员</h2>
-    <p class="rule">点学生打开“资料、付款与提醒”，复制话术发到学员微信，办完点“标记”记下。</p>
-    <ol class="items">
-      <li *ngFor="let todo of followUps" [class.overdue]="todo.item.status === 'overdue'">
-        <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: todo.application.id, open: 'follow-ups' }">
-          <span class="who"><strong>{{ todo.application.studentName || '未填姓名' }}</strong><small>{{ todo.application.schoolName }}{{ todo.application.startDate ? ' · ' + (todo.application.startDate | date: 'yyyy-MM-dd') + ' 入学' : '' }}</small></span>
-          <span class="amount">{{ todo.item.hint }}</span>
-          <span class="due"><b>{{ todo.item.label }}</b></span>
-        </a>
-      </li>
-    </ol>
-  </section>
-
-  <section class="panel" *ngIf="departures.length">
-    <h2><mat-icon>flight_takeoff</mat-icon>14 天内出发</h2>
-    <ol class="items">
-      <li *ngFor="let item of departures">
-        <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: item.application.id }">
-          <span class="who"><strong>{{ item.application.studentName || '未填姓名' }}</strong><small>{{ item.application.schoolName }} · {{ item.application.startDate | date: 'yyyy-MM-dd' }} 入学</small></span>
-          <span class="amount">{{ item.missingDocuments.length ? '缺：' + item.missingDocuments.join('、') : '' }}{{ item.missingDocuments.length && item.unpaid ? '；' : '' }}{{ item.unpaid ? '费用未付清' : '' }}</span>
-          <span class="due"><b>{{ item.daysLeft }} 天后开课</b></span>
-        </a>
-      </li>
-    </ol>
-  </section>
-
   <section class="panel" *ngIf="holds.length">
     <h2><mat-icon>pause_circle</mat-icon>保留快到期</h2>
     <ol class="items">
       <li *ngFor="let item of holds">
-        <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: item.application.id }">
+        <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: item.application.id, open: 'edit' }">
           <span class="who"><strong>{{ item.application.studentName || '未填姓名' }}</strong><small>{{ item.application.schoolName }}{{ item.application.order?.orderNumber ? ' · ' + item.application.order?.orderNumber : '' }}</small></span>
           <span class="amount">{{ item.holdUntil ? '保留至 ' + item.holdUntil : '还没有填保留到期日' }}</span>
           <span class="due"><b>{{ item.daysLeft == null ? '请补日期' : item.daysLeft < 0 ? '已过期 ' + (-item.daysLeft) + ' 天' : item.daysLeft + ' 天后到期' }}</b></span>
@@ -152,7 +121,7 @@
     <p class="rule">学员只能看到管理审核发布后的内容。</p>
     <ol class="items">
       <li *ngFor="let item of drafts">
-        <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: item.id }">
+        <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: item.id, open: 'sync' }">
           <span class="who"><strong>{{ item.studentName || '未填姓名' }}</strong><small>{{ item.schoolName }}</small></span>
           <span class="amount">更新于 {{ item.lastUpdated | date: 'yyyy-MM-dd HH:mm' }}</span>
           <span class="due"><b>草稿</b></span>

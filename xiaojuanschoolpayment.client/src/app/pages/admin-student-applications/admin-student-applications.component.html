@@ -133,11 +133,20 @@
               <td>
                 <span class="pill" [attr.data-status]="application.status">{{ application.status }}</span>
                 <small class="visa" [class.missing]="application.visaStatus === '未确认'">签证 {{ visaStatusLabel(application) }}</small>
+                <span class="row-flags" *ngIf="syncState(application) as sync">
+                  <button type="button" class="sync-chip" *ngIf="sync.kind !== 'synced'" [attr.data-kind]="sync.kind" [title]="sync.hint"
+                          (click)="selectApplication(application, 'sync')">{{ sync.kind === 'pending' ? '待审核' : '未同步' }}</button>
+                  <button type="button" class="flag-chip" *ngIf="application.order?.openChecks?.length && !isClosedOrAtSchool(application)" [title]="application.order?.openChecks?.join('；')"
+                          (click)="selectApplication(application, 'service')"><mat-icon>error</mat-icon>{{ application.order?.openChecks?.length }} 项标红</button>
+                </span>
               </td>
               <td class="num money-cell" *ngIf="moneyLine(application) as money">
-                <ng-container *ngIf="money.due != null; else noQuote">
-                  <span [class.owing]="(money.rest ?? 0) > 0" [class.settled]="(money.rest ?? 0) <= 0">{{ (money.rest ?? 0) > 0 ? currencyPrefix(money.currency) + (money.rest | number: '1.0-2') : '已付清' }}</span>
-                  <small>应收 {{ currencyPrefix(money.currency) }}{{ money.due | number: '1.0-2' }}</small>
+                <ng-container *ngIf="money.due != null || money.owing.length || money.settled; else noQuote">
+                  <span class="settled" *ngIf="money.settled">已付清</span>
+                  <span class="owing" *ngFor="let part of money.owing" [class.muted]="application.status === '已取消' || application.status === '保留'"
+                        [title]="application.status === '已取消' ? '订单已取消，不用再收' : application.status === '保留' ? '保留中，恢复入学后再收' : ''">{{ currencyPrefix(part.currency) }}{{ part.amount | number: '1.0-2' }}</span>
+                  <small *ngIf="money.due != null">应收 {{ currencyPrefix(money.currency) }}{{ money.due | number: '1.0-2' }}</small>
+                  <small class="pending-pay" *ngIf="paymentCount(application, 'PendingReview') as waiting">{{ waiting }} 笔待确认</small>
                 </ng-container>
                 <ng-template #noQuote><span class="missing">报价待填</span></ng-template>
               </td>
@@ -657,7 +666,12 @@
             <mat-form-field appearance="outline">
               <mat-label>定金</mat-label>
               <input matInput type="number" min="0" formControlName="deposit" />
-              <mat-hint [class.plan-warn]="depositTooLarge">{{ depositTooLarge ? '定金不能大于报价' : '不收定金就留空，按全款一笔记' }}</mat-hint>
+              <select matSuffix class="deposit-currency" formControlName="depositCurrency" aria-label="定金币种"
+                      *ngIf="(orderGroup.controls.quoteCurrencyCode.value || 'USD') !== 'CNY'">
+                <option value="">{{ currencyName(orderGroup.controls.quoteCurrencyCode.value || 'USD') }}</option>
+                <option value="CNY">人民币</option>
+              </select>
+              <mat-hint [class.plan-warn]="depositTooLarge">{{ depositTooLarge ? '定金不能大于报价' : depositInYuan ? (quoteYuanRate ? '尾款按订单汇率 1 : ' + (quoteYuanRate | number: '1.2-4') + ' 扣除定金' : '先填折合人民币，才能算尾款') : '不收定金就留空，按全款一笔记' }}</mat-hint>
             </mat-form-field>
             <mat-form-field appearance="outline">
               <mat-label>定金截止日期</mat-label>
@@ -808,16 +822,68 @@
 
 <div class="modal-backdrop" *ngIf="selectedApplication && !editorOpen" (click)="selectedApplication = null">
   <mat-card class="document-modal" (click)="$event.stopPropagation()">
+    <div class="window-top">
     <header class="document-header">
-      <div>
+      <div class="dh-main">
         <p class="section-label">资料、付款与提醒</p>
-        <h2>{{ selectedApplication.studentName }}<small class="order-no" *ngIf="selectedApplication.order?.orderNumber">{{ selectedApplication.order?.orderNumber }}</small></h2>
-        <p>{{ selectedApplication.schoolName }}<ng-container *ngIf="selectedApplication.startDate"> · {{ shortDate(selectedApplication.startDate) }} 开课</ng-container></p>
+        <h2>{{ selectedApplication.studentName }}<small class="order-no" *ngIf="selectedApplication.order?.orderNumber">{{ selectedApplication.order?.orderNumber }}</small>
+          <span class="pill" [attr.data-status]="selectedApplication.status">{{ selectedApplication.status }}</span></h2>
+        <div class="dh-facts">
+          <span [title]="selectedApplication.schoolName"><mat-icon>school</mat-icon>{{ schoolShort(selectedApplication.schoolName) }} · {{ selectedApplication.courseName || '课程待补' }} · {{ selectedApplication.accommodationName || '住宿待补' }}</span>
+          <span><mat-icon>event</mat-icon><ng-container *ngIf="selectedApplication.startDate; else noDates">{{ shortDate(selectedApplication.startDate) }} → {{ shortDate(selectedApplication.endDate) || '结束日期待补' }}{{ selectedApplication.studyWeeks ? ' · ' + selectedApplication.studyWeeks + ' 周' : '' }}</ng-container><ng-template #noDates>入学日期待定</ng-template></span>
+          <span [class.missing]="selectedApplication.visaStatus === '未确认'"><mat-icon>badge</mat-icon>签证 {{ visaStatusLabel(selectedApplication) }}</span>
+          <button type="button" class="copy-fact" *ngIf="selectedApplication.studentPhone" (click)="copyText(selectedApplication.studentPhone, '电话')" title="复制电话"><mat-icon>call</mat-icon>{{ selectedApplication.studentPhone }}</button>
+          <span class="missing" *ngIf="!selectedApplication.studentPhone"><mat-icon>call</mat-icon>电话待补</span>
+          <span><mat-icon>support_agent</mat-icon>{{ employeeName(selectedApplication.consultantUserId) || selectedApplication.consultantName || '未指定顾问' }}<ng-container *ngIf="employeeName(selectedApplication.assistantUserId) as assistant"> · 助理 {{ assistant }}</ng-container></span>
+          <span *ngIf="moneyLine(selectedApplication) as money" [class.owing]="money.owing.length" [class.settled]="money.settled"><mat-icon>payments</mat-icon><ng-container *ngIf="money.settled">已付清</ng-container><ng-container *ngIf="money.owing.length">还欠 <ng-container *ngFor="let part of money.owing; let last = last">{{ currencyPrefix(part.currency) }}{{ part.amount | number: '1.0-2' }}{{ last ? '' : ' + ' }}</ng-container></ng-container><ng-container *ngIf="!money.settled && !money.owing.length">费用待填</ng-container></span>
+        </div>
       </div>
-      <button class="icon-button" type="button" aria-label="关闭" (click)="selectedApplication = null"><mat-icon>close</mat-icon></button>
+      <div class="dh-actions">
+        <button mat-stroked-button type="button" (click)="edit(selectedApplication)"><mat-icon>edit</mat-icon>编辑订单</button>
+        <button class="icon-button" type="button" aria-label="关闭" (click)="selectedApplication = null"><mat-icon>close</mat-icon></button>
+      </div>
     </header>
+    <nav class="window-sections" aria-label="跳到">
+      <button type="button" *ngFor="let part of windowSections(selectedApplication)" [class.alert]="part.alert" (click)="jumpTo(part.key)">
+        {{ part.label }}<b *ngIf="part.badge">{{ part.badge }}</b>
+      </button>
+    </nav>
+    </div>
     <mat-card-content>
-      <section class="follow-up-panel" *ngIf="followUps(selectedApplication) as items">
+      <section id="order-section-sync" class="sync-card" *ngIf="syncState(selectedApplication) as sync" [attr.data-kind]="sync.kind">
+        <mat-icon>{{ sync.kind === 'synced' ? 'verified' : sync.kind === 'pending' ? 'hourglass_top' : 'sync_problem' }}</mat-icon>
+        <div class="sync-body">
+          <strong>{{ sync.kind === 'synced' ? '学生看到的是最新内容' : sync.kind === 'pending' ? '等管理审核，通过后同步给学生' : sync.label }}</strong>
+          <small *ngIf="sync.kind === 'synced' && selectedApplication.publishedAt">{{ selectedApplication.publishedByName || '管理' }} · {{ selectedApplication.publishedAt | date: 'yyyy-MM-dd HH:mm' }} 同步</small>
+          <p class="return-reason" *ngIf="sync.kind === 'draft' && returnReason(selectedApplication) as reason">管理退回：{{ reason }}</p>
+          <p class="sync-blockers" *ngIf="sync.kind === 'draft' && !canPublish && !isClosedOrAtSchool(selectedApplication) && selectedApplication.order?.openChecks?.length">
+            <mat-icon>error</mat-icon>提交前要先处理 {{ selectedApplication.order?.openChecks?.length }} 项标红：{{ selectedApplication.order?.openChecks?.join('；') }}
+            <button type="button" (click)="jumpTo('service')">去处理</button>
+          </p>
+          <p class="sync-note" *ngIf="sync.kind === 'pending' && ownNote(selectedApplication) as note">{{ selectedApplication.submittedByName || '顾问' }}补充：{{ note }}</p>
+          <small *ngIf="sync.kind === 'pending' && selectedApplication.submittedAt">{{ selectedApplication.submittedByName || '顾问' }} · {{ selectedApplication.submittedAt | date: 'MM-dd HH:mm' }} 提交</small>
+          <ul class="sync-changes" *ngIf="sync.kind !== 'synced'">
+            <li *ngFor="let line of selectedApplication.pendingChanges">{{ line }}</li>
+            <li class="quiet" *ngIf="!selectedApplication.pendingChanges?.length">学生看到的内容没有变化（只改了内部信息）</li>
+          </ul>
+        </div>
+        <div class="sync-actions" *ngIf="sync.kind !== 'synced'">
+          <ng-container *ngIf="sync.kind === 'draft'">
+            <button mat-flat-button color="primary" type="button" (click)="syncToStudent(selectedApplication)" [disabled]="reviewBusyId === selectedApplication.id">
+              <mat-icon>{{ canPublish ? 'publish' : 'send' }}</mat-icon>{{ canPublish ? '同步给学生' : '提交审核' }}
+            </button>
+          </ng-container>
+          <ng-container *ngIf="sync.kind === 'pending'">
+            <ng-container *ngIf="canPublish; else waitReview">
+              <button mat-stroked-button type="button" (click)="returnForChanges(selectedApplication)" [disabled]="reviewBusyId === selectedApplication.id"><mat-icon>undo</mat-icon>退回修改</button>
+              <button mat-flat-button color="primary" type="button" (click)="publish(selectedApplication)" [disabled]="reviewBusyId === selectedApplication.id"><mat-icon>publish</mat-icon>审核并同步</button>
+            </ng-container>
+            <ng-template #waitReview><span class="waiting"><mat-icon>hourglass_top</mat-icon>已提交，等管理审核</span></ng-template>
+          </ng-container>
+        </div>
+      </section>
+
+      <section id="order-section-follow-ups" class="follow-up-panel" *ngIf="followUps(selectedApplication) as items">
         <h3><mat-icon>notifications_active</mat-icon>提醒学员<small>复制话术发到学员微信，办完点“标记”记下；改期后会重新提醒</small></h3>
         <div class="follow-up-list">
           <div class="follow-up-item" *ngFor="let item of items" [attr.data-status]="item.status">
@@ -833,7 +899,7 @@
         </div>
       </section>
 
-      <div class="document-summary">
+      <div id="order-section-money" class="document-summary">
         <div><strong>{{ selectedApplication.documents.length }}</strong><span>办理资料</span></div>
         <div><strong>{{ paymentCount(selectedApplication, 'PendingReview') }}</strong><span>付款待审核</span></div>
         <div><strong>{{ paymentCount(selectedApplication, 'Confirmed') }}</strong><span>已确认到账</span></div>
@@ -987,11 +1053,11 @@
 
       <app-school-invoice-panel [applicationId]="selectedApplication.id"></app-school-invoice-panel>
 
-      <app-student-library-panel [applicationId]="selectedApplication.id" (changed)="onLibraryChanged($event)"></app-student-library-panel>
-      <app-student-service-panel [applicationId]="selectedApplication.id" [studentName]="selectedApplication.studentName" [schoolName]="selectedApplication.schoolName"
+      <app-student-library-panel id="order-section-school" [applicationId]="selectedApplication.id" (changed)="onLibraryChanged($event)"></app-student-library-panel>
+      <app-student-service-panel id="order-section-service" [applicationId]="selectedApplication.id" [studentName]="selectedApplication.studentName" [schoolName]="selectedApplication.schoolName"
         [startDate]="selectedApplication.startDate" [canManage]="canPublish"></app-student-service-panel>
 
-      <section class="student-uploads">
+      <section id="order-section-files" class="student-uploads">
         <div class="checklist-heading"><strong>学员上传的资料</strong><small>学员在官网或小程序上传；确认收到或退回后，学员中心会更新状态，退回时学员会收到邮件</small></div>
         <div class="request-chips" *ngIf="selectedApplication.requestedDocuments?.length">
           <span *ngFor="let request of selectedApplication.requestedDocuments" [attr.data-status]="request.uploadStatus">

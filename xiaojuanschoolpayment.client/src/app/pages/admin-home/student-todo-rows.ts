@@ -1,0 +1,126 @@
+import type { StudentApplicationDTO } from '../../../interfaces/student-application.dto';
+import type { StudentServiceTodoDTO } from '../../../services/student-service.service';
+import type { FollowUpTodo } from '../admin-student-applications/order-follow-ups';
+import type { BalanceTodo, DepartureTodo } from './admin-todo';
+
+/**
+ * 今天要跟进的学生 on 我的待办 (user request 2026-12-03, "让学生的信息看着一目了然"): one row per student with every task as a chip,
+ * instead of the same student spread over 尾款提醒, 今天要提醒学员, 14 天内出发 and 学生服务. Pure, so it can be tested.
+ */
+
+/** The part of the order's 资料、付款与提醒 window a task opens (see OrderWindowSection). */
+export type StudentTodoSection = 'money' | 'follow-ups' | 'service' | 'files';
+
+export interface StudentTodoTask {
+  key: string;
+  /** Chip word: 尾款, 签证, 手机卡, 出发, 回访, 航班… */
+  label: string;
+  /** One short line: amount and deadline, what is missing, the follow-up text. */
+  text: string;
+  overdue: boolean;
+  /** Days to the deadline (negative when overdue), null when there is none. */
+  days: number | null;
+  section: StudentTodoSection;
+}
+
+export interface StudentTodoRow {
+  applicationId: string;
+  name: string;
+  orderNumber?: string;
+  school?: string;
+  startDate?: string;
+  tasks: StudentTodoTask[];
+  /** Where a click on the student opens: the most urgent task's part. */
+  section: StudentTodoSection;
+  overdueCount: number;
+}
+
+function money(amount: number, currencyCode: string): string {
+  const names: Record<string, string> = { USD: '美元', PHP: '比索', CNY: '人民币', GBP: '英镑', EUR: '欧元', SGD: '新加坡元', MYR: '林吉特' };
+  return `${amount.toLocaleString('zh-CN', { maximumFractionDigits: 2 })} ${names[currencyCode.toUpperCase()] ?? currencyCode}`;
+}
+
+function daysBetween(today: Date, day: string): number {
+  const [y, m, d] = day.slice(0, 10).split('-').map(Number);
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((new Date(y, m - 1, d).getTime() - start.getTime()) / 86_400_000);
+}
+
+export function studentTodoRows(input: {
+  today: Date;
+  applications: StudentApplicationDTO[];
+  balance: BalanceTodo[];
+  followUps: FollowUpTodo[];
+  departures: DepartureTodo[];
+  service: StudentServiceTodoDTO[];
+}): StudentTodoRow[] {
+  const byId = new Map(input.applications.map((application) => [application.id, application]));
+  const rows = new Map<string, StudentTodoRow>();
+  const rowFor = (applicationId: string, fallbackName = '', fallbackOrder?: string): StudentTodoRow => {
+    let row = rows.get(applicationId);
+    if (!row) {
+      const application = byId.get(applicationId);
+      row = {
+        applicationId,
+        name: application?.studentName || fallbackName || '未填姓名',
+        orderNumber: application?.order?.orderNumber || fallbackOrder,
+        school: application?.schoolName,
+        startDate: application?.startDate?.slice(0, 10),
+        tasks: [],
+        section: 'follow-ups',
+        overdueCount: 0,
+      };
+      rows.set(applicationId, row);
+    }
+    return row;
+  };
+
+  for (const item of input.balance) {
+    const remaining = item.remaining.map((part) => money(part.amount, part.currencyCode)).join(' + ');
+    const due = item.overdue ? `已逾期 ${-item.daysLeft} 天` : item.daysLeft === 0 ? '今天截止' : `${item.daysLeft} 天后截止`;
+    rowFor(item.application.id).tasks.push({
+      key: 'balance', label: '尾款', text: `还欠 ${remaining}，${due}（${item.deadline.slice(5)}）`,
+      overdue: item.overdue, days: item.daysLeft, section: 'money',
+    });
+  }
+  for (const todo of input.followUps) {
+    rowFor(todo.application.id).tasks.push({
+      key: `follow-${todo.item.kind}`, label: todo.item.short, text: todo.item.hint,
+      overdue: todo.item.status === 'overdue', days: todo.item.status === 'overdue' ? -1 : null, section: 'follow-ups',
+    });
+  }
+  for (const item of input.departures) {
+    const missing = item.missingDocuments.length ? `缺${item.missingDocuments.join('、')}` : '';
+    const parts = [missing, item.unpaid ? '费用未付清' : ''].filter(Boolean).join('；');
+    rowFor(item.application.id).tasks.push({
+      key: 'departure', label: '出发', text: `${item.daysLeft} 天后开课${parts ? '，' + parts : ''}`,
+      overdue: false, days: item.daysLeft, section: item.missingDocuments.length ? 'files' : 'money',
+    });
+  }
+  for (const item of input.service) {
+    const days = item.due ? daysBetween(input.today, item.due) : null;
+    rowFor(item.applicationId, item.studentName, item.orderNumber).tasks.push({
+      key: `service-${item.kind}-${item.text}`, label: item.kind, text: item.text,
+      overdue: days != null && days < 0, days, section: 'service',
+    });
+  }
+
+  const urgency = (task: StudentTodoTask) => (task.overdue ? -1000 : 0) + (task.days ?? 500);
+  const result = [...rows.values()];
+  for (const row of result) {
+    // 出发 only repeats "费用未付清" when the row already has a money chip; drop it, and drop 出发 when nothing else is missing.
+    const departure = input.departures.find((item) => item.application.id === row.applicationId);
+    const hasMoneyTask = row.tasks.some((task) => task.key === 'balance' || task.key.startsWith('service-收款'));
+    if (departure?.unpaid && hasMoneyTask) {
+      row.tasks = departure.missingDocuments.length
+        ? row.tasks.map((task) => task.key === 'departure'
+          ? { ...task, text: `${departure.daysLeft} 天后开课，缺${departure.missingDocuments.join('、')}` }
+          : task)
+        : row.tasks.filter((task) => task.key !== 'departure');
+    }
+    row.tasks.sort((a, b) => urgency(a) - urgency(b));
+    row.overdueCount = row.tasks.filter((task) => task.overdue).length;
+    row.section = row.tasks[0]?.section ?? 'follow-ups';
+  }
+  return result.sort((a, b) => urgency(a.tasks[0]) - urgency(b.tasks[0]) || (a.startDate ?? '9999').localeCompare(b.startDate ?? '9999'));
+}

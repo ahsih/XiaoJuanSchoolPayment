@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { LIBRARY_ACCEPT, libraryErrorText, libraryFileSize } from '../../services/school-library.service';
 import { FileDropDirective } from './file-drop.directive';
+import { AdminAskService } from './admin-ask.service';
 
 interface SchoolInvoiceFileDTO {
   id: string;
@@ -69,6 +70,7 @@ interface SchoolInvoiceFileDTO {
 })
 export class SchoolInvoicePanelComponent implements OnChanges {
   private readonly http = inject(HttpClient);
+  private readonly ask = inject(AdminAskService);
 
   @Input({ required: true }) applicationId!: string;
 
@@ -138,8 +140,8 @@ export class SchoolInvoicePanelComponent implements OnChanges {
     });
   }
 
-  remove(file: SchoolInvoiceFileDTO): void {
-    if (!window.confirm(`删除发票“${file.originalFileName}”？`)) return;
+  async remove(file: SchoolInvoiceFileDTO): Promise<void> {
+    if (!(await this.ask.confirm({ title: `删除发票“${file.originalFileName}”？`, okText: '删除', danger: true }))) return;
     this.busy = true;
     this.http.delete(`${this.url}/${file.id}`, { headers: this.headers() }).subscribe({
       next: () => {

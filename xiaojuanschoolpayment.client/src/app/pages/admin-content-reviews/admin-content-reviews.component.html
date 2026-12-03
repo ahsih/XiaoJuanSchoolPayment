@@ -74,19 +74,22 @@
       </div>
 
       <div class="change-block">
-        <span class="label">{{ review.submittedByName || '顾问' }} 填写的修改说明</span>
-        <strong>{{ review.changeSummary }}</strong>
-        <div class="section-tags">
-          <span>进度：{{ review.status }}</span>
-          <span>文件：{{ review.documents.length }} 个</span>
-        </div>
+        <ng-container *ngIf="ownNote(review) as note">
+          <span class="label">{{ review.submittedByName || '顾问' }} 的说明</span>
+          <strong>{{ note }}</strong>
+        </ng-container>
+        <span class="label">{{ review.submittedByName || '顾问' }} 提交 · 同步后学生会看到</span>
+        <ul class="change-lines">
+          <li *ngFor="let line of review.pendingChanges">{{ line }}</li>
+          <li class="quiet" *ngIf="!review.pendingChanges?.length">学生看到的内容没有变化</li>
+        </ul>
       </div>
 
       <a
         [routerLink]="['/admin/student-applications']"
-        [queryParams]="{ applicationId: review.id }"
+        [queryParams]="{ applicationId: review.id, open: 'sync' }"
       >
-        打开学生档案核对
+        打开订单审核
         <mat-icon>arrow_forward</mat-icon>
       </a>
     </article>

@@ -1328,8 +1328,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         }
       }
 
-      var summary = TrimToNull(request.ChangeSummary);
-      if (summary == null) return BadRequest("请填写本次修改说明后再提交审核。");
+      // An empty summary is written from the changes the student will see (user request 2026-12-03: no typing needed).
+      var summary = TrimToNull(request.ChangeSummary) ?? StudentChangeList.Summary(ToDto(application, includeInternalNotes: true).PendingChanges.ToList());
       application.ChangeSummary = summary.Length <= 500 ? summary : summary[..500];
       application.ReviewStatus = PendingReviewStatus;
       application.SubmittedByUserId = await GetCurrentUserIdAsync();
@@ -1355,8 +1355,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
       if (application.ReviewStatus == DraftReviewStatus)
       {
-        var summary = TrimToNull(request?.ChangeSummary);
-        if (summary == null) return BadRequest("管理直接发布前，请填写本次修改说明。");
+        var summary = TrimToNull(request?.ChangeSummary) ?? StudentChangeList.Summary(ToDto(application, includeInternalNotes: true).PendingChanges.ToList());
         application.ChangeSummary = summary.Length <= 500 ? summary : summary[..500];
         application.SubmittedByUserId = await GetCurrentUserIdAsync();
         application.SubmittedByName = CurrentUserName();
@@ -1939,7 +1938,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var requestedDocuments = DeserializeDetails<StudentRequestedDocumentDTO>(application.RequestedDocumentsJson);
       ApplyUploadStatuses(requestedDocuments, application.Submissions);
 
-      return new StudentApplicationDTO
+      var dto = new StudentApplicationDTO
       {
         Id = application.Id,
         FeeItems = feeItems,
@@ -1989,6 +1988,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           .Select(payment => ToPaymentDto(payment, includeInternalNotes))
           .ToList(),
       };
+      // Employees see what publishing would change for the student (user request 2026-12-03).
+      if (includeInternalNotes && application.ReviewStatus != PublishedReviewStatus)
+      {
+        dto.PendingChanges = StudentChangeList.Describe(DeserializeSnapshot(application.PublishedSnapshotJson), dto);
+      }
+      return dto;
     }
 
     private static StudentApplicationDocumentDTO ToDocumentDto(StudentApplicationDocument document) => new()

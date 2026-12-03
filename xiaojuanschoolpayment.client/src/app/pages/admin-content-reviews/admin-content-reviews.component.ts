@@ -87,4 +87,11 @@ export class AdminContentReviewsComponent implements OnInit {
         error: () => this.errorMessage = '审核列表加载失败，请稍后重试。',
       });
   }
+
+  /** The submitter's own words; hidden when the summary is just the automatic change list shown below it. */
+  ownNote(review: StudentApplicationDTO): string | null {
+    const summary = (review.changeSummary ?? '').trim();
+    const auto = (review.pendingChanges ?? []).join('；');
+    return summary && summary !== auto && summary !== '只改了内部信息，学生看到的内容没有变化' ? summary : null;
+  }
 }

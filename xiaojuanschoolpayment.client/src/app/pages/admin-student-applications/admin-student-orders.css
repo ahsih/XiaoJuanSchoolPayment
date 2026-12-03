@@ -159,3 +159,117 @@ app-order-alert-board { display: block; margin-bottom: 14px; }
 .fee-overview-card dl { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px 14px; }
 .fee-overview-card dl div { flex-direction: column; justify-content: flex-start; gap: 1px; }
 .fee-overview-card dd { text-align: left; }
+
+/* 2026-12-03: sync state and red flags in the table, per-currency 未收, and the 资料、付款与提醒 window header, section bar and sync card. */
+.ledger-table .row-flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.ledger-table .sync-chip, .ledger-table .flag-chip {
+  display: inline-flex; align-items: center; gap: 2px; padding: 0 7px; border: 0; border-radius: 999px;
+  font: inherit; font-size: 12px; font-weight: 650; line-height: 20px; cursor: pointer; white-space: nowrap;
+}
+.ledger-table .sync-chip[data-kind='draft'] { background: #fff1e0; color: #9a4a00; }
+.ledger-table .sync-chip[data-kind='pending'] { background: #e8f0ff; color: #1d4ed8; }
+.ledger-table .flag-chip { background: #fdecec; color: #b42318; }
+.ledger-table .flag-chip mat-icon { width: 14px; height: 14px; font-size: 14px; }
+.ledger-table .money-cell span { display: block; }
+.ledger-table .money-cell .pending-pay { display: block; color: #1d4ed8; }
+
+.document-modal { padding: 0; }
+.document-modal .window-top { position: sticky; top: 0; z-index: 6; background: #fff; border-bottom: 1px solid #e6ecf0; }
+.document-modal .document-header { padding: 16px 20px 8px; }
+.document-header .dh-main { min-width: 0; }
+.document-header h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.document-header h2 .pill { padding: 1px 9px; border-radius: 999px; background: #eef4ff; color: #1d3f8f; font-size: 13px; font-weight: 650; }
+.document-header h2 .pill[data-status='已入学'] { background: #e7f6ec; color: #14532d; }
+.document-header h2 .pill[data-status='已取消'] { background: #fdecec; color: #9b1c1c; }
+.document-header h2 .pill[data-status='保留'] { background: #fff4e0; color: #8a4b00; }
+.document-header .dh-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; color: #3c5163; font-size: 13.5px; }
+.document-header .dh-facts > * { display: inline-flex; align-items: center; gap: 4px; }
+.document-header .dh-facts mat-icon { width: 16px; height: 16px; font-size: 16px; color: #7a8b99; }
+.document-header .dh-facts .missing { color: #b45309; }
+.document-header .dh-facts .owing { color: #b42318; font-weight: 650; }
+.document-header .dh-facts .settled { color: #15803d; font-weight: 650; }
+.document-header .copy-fact { padding: 0; border: 0; background: none; font: inherit; color: #1d4ed8; cursor: pointer; }
+.document-header .dh-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.window-sections { display: flex; gap: 6px; overflow-x: auto; padding: 0 20px 10px; }
+.window-sections button {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border: 1px solid #d6e0e7; border-radius: 999px;
+  background: #fff; color: #24394d; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap;
+}
+.window-sections button:hover { border-color: #2f6f62; }
+.window-sections button b { padding: 0 6px; border-radius: 999px; background: #eef2f5; color: #42566a; font-size: 12px; font-weight: 650; }
+.window-sections button.alert b { background: #fdecec; color: #b42318; }
+
+.sync-card { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid #cfe5d6; background: #f3faf5; scroll-margin-top: 140px; }
+.sync-card > mat-icon { color: #15803d; flex-shrink: 0; }
+.sync-card[data-kind='draft'] { border-color: #f3d2a8; background: #fff8ef; }
+.sync-card[data-kind='draft'] > mat-icon { color: #b45309; }
+.sync-card[data-kind='pending'] { border-color: #c9d8fb; background: #f3f7ff; }
+.sync-card[data-kind='pending'] > mat-icon { color: #1d4ed8; }
+.sync-card .sync-body { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.sync-card .sync-body small { color: #5b6d7c; }
+.sync-card .sync-changes { margin: 2px 0 0; padding-left: 18px; color: #24394d; font-size: 13.5px; line-height: 1.6; }
+.sync-card .sync-changes .quiet { color: #6b7c8c; list-style: none; margin-left: -18px; }
+.sync-card .sync-note { margin: 0; color: #24394d; font-size: 13.5px; }
+.sync-card .return-reason { margin: 0; color: #b42318; font-weight: 600; }
+.sync-card .sync-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex-shrink: 0; }
+.sync-card .waiting { display: inline-flex; align-items: center; gap: 4px; color: #1d4ed8; font-weight: 600; }
+.document-modal [id^='order-section-'] { scroll-margin-top: 140px; }
+.document-modal .flash { animation: section-flash 1.6s ease-out; }
+@keyframes section-flash { 0% { box-shadow: 0 0 0 3px #f59e0b; } 100% { box-shadow: 0 0 0 3px transparent; } }
+
+@media (max-width: 720px) {
+  /* Phones: the header scrolls away and only the section bar stays on top, so the window keeps room for its content. */
+  .document-modal .window-top { display: contents; }
+  .document-modal .window-sections { position: sticky; top: 0; z-index: 6; flex-shrink: 0; padding-top: 8px; background: #fff; border-bottom: 1px solid #e6ecf0; }
+  .document-modal .document-header { position: relative; display: block; flex-shrink: 0; padding: 12px 14px 6px; }
+  .document-header .section-label { min-height: 36px; padding-right: 150px; display: flex; align-items: center; margin: 0; }
+  .document-header .dh-actions { position: absolute; top: 10px; right: 10px; }
+  .document-header .dh-facts { gap: 3px 12px; font-size: 13px; }
+  .document-header .dh-actions button[mat-stroked-button] { min-width: 0; padding: 0 10px; }
+  .window-sections { padding: 0 14px 8px; }
+  .document-modal .document-summary { grid-template-columns: repeat(2, 1fr); gap: 6px; margin: 10px 0 8px; }
+  .document-modal .document-summary div { padding: 8px 10px; }
+  .document-modal .document-summary strong { font-size: 18px; }
+  .document-modal .fee-overview-card dl { grid-template-columns: 1fr; gap: 4px; }
+  .document-modal .fee-overview-card dl div { flex-direction: row; justify-content: space-between; align-items: baseline; padding: 6px 10px; }
+  .document-modal .fee-overview-card dd { overflow: visible; text-align: right; }
+  .document-modal .fee-overview-card dt { flex-shrink: 0; white-space: nowrap; }
+  .sync-card { flex-wrap: wrap; }
+  .sync-card .sync-actions { width: 100%; justify-content: flex-end; }
+}
+.ledger-table td.money-cell .owing.muted { color: #8a98a5; font-weight: 600; text-decoration: line-through; text-decoration-color: #c3ccd3; }
+.sync-card .sync-blockers { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 2px 0 0; color: #b42318; font-size: 13.5px; }
+.sync-card .sync-blockers mat-icon { width: 16px; height: 16px; font-size: 16px; }
+.sync-card .sync-blockers button { padding: 1px 10px; border: 1px solid #f3b8b3; border-radius: 999px; background: #fff; color: #b42318; font: inherit; font-weight: 650; cursor: pointer; }
+.fee-split .deposit-currency { margin-left: 6px; padding: 2px 4px; border: 1px solid #c7d3dc; border-radius: 6px; background: #fff; font: inherit; font-size: 13px; color: #24394d; }
+
+/* Phones (2026-12-03): each order row is a compact block instead of a 1,000-px table to swipe sideways.
+   Name and what is still owed on the first line, then school, dates, status and the reminder chips. */
+@media (max-width: 720px) {
+  .orders-card .ledger-groups { padding: 0 8px 12px; }
+  .ledger-groups .ledger-scroll { overflow: visible; }
+  .ledger-table, .ledger-table tbody { display: block; width: 100%; min-width: 0; }
+  .ledger-table thead { display: none; }
+  .ledger-table tbody tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 3px;
+    grid-template-areas: 'name money' 'school money' 'dates action' 'status status' 'follow follow';
+    padding: 10px 8px; border-bottom: 1px solid #e6ecf0;
+  }
+  .ledger-table td { display: block; padding: 0; border: 0; }
+  .ledger-table td:nth-child(1) { grid-area: name; }
+  .ledger-table td:nth-child(1) small.mono { display: inline; margin-left: 6px; }
+  .ledger-table .name-link { max-width: none; font-size: 14.5px; }
+  .ledger-table td:nth-child(2) { grid-area: school; }
+  .ledger-table td:nth-child(2) .school, .ledger-table td:nth-child(2) small.course { display: inline; max-width: none; }
+  .ledger-table td:nth-child(2) small.course::before { content: ' · '; }
+  .ledger-table td.dates { grid-area: dates; display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; }
+  .ledger-table td.dates small { margin: 0; }
+  .ledger-table td:nth-child(4) { grid-area: status; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .ledger-table td:nth-child(4) small.visa { margin: 0; }
+  .ledger-table td:nth-child(4) .row-flags { margin: 0; }
+  .ledger-table td.money-cell { grid-area: money; text-align: right; }
+  .ledger-table td.money-cell span, .ledger-table td.money-cell small { display: block; }
+  .ledger-table td.follow-cell { grid-area: follow; display: flex; flex-wrap: wrap; gap: 4px; }
+  .ledger-table td.follow-cell .quiet, .ledger-table td.badges { display: none; }
+  .ledger-table td.row-actions { grid-area: action; align-self: end; }
+}

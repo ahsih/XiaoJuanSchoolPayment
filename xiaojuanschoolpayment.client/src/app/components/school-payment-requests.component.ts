@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { studentCurrencyName, studentMoney } from '../../interfaces/student-application.dto';
 import { SchoolPayeeAccountDTO, SchoolPaymentRequestDTO, moneyTime, nowParts } from '../../interfaces/money.dto';
 import { MoneyService } from '../../services/money.service';
+import { AdminAskService } from './admin-ask.service';
 
 /**
  * 付学校申请 (user decision 2026-12-03). The order's 主顾问 (or 管理/the owner) submits a payment to the school from its agency invoice,
@@ -162,6 +163,7 @@ import { MoneyService } from '../../services/money.service';
 })
 export class SchoolPaymentRequestsComponent implements OnChanges {
   private readonly money$ = inject(MoneyService);
+  private readonly ask = inject(AdminAskService);
   @Input({ required: true }) applicationId!: string;
   @Input({ required: true }) schoolId!: string;
   /** The owner, or an employee given 付学校款: pays or sends back requests. */
@@ -234,14 +236,14 @@ export class SchoolPaymentRequestsComponent implements OnChanges {
     }), () => (this.formOpen = false));
   }
 
-  sendBack(request: SchoolPaymentRequestDTO): void {
-    const reason = window.prompt('退回原因（会显示给提交的顾问）')?.trim();
+  async sendBack(request: SchoolPaymentRequestDTO): Promise<void> {
+    const reason = await this.ask.prompt({ title: '退回这条付学校申请', input: { label: '退回原因（会显示给提交的顾问）' }, okText: '退回' });
     if (!reason) return;
     this.run(this.money$.returnSchoolPaymentRequest(this.applicationId, request.id, reason));
   }
 
-  withdraw(request: SchoolPaymentRequestDTO): void {
-    if (!window.confirm(`撤回这条付学校申请（${request.stage} ${studentMoney(request.amount, request.currencyCode)}）？`)) return;
+  async withdraw(request: SchoolPaymentRequestDTO): Promise<void> {
+    if (!(await this.ask.confirm({ title: `撤回这条付学校申请（${request.stage} ${studentMoney(request.amount, request.currencyCode)}）？`, okText: '撤回', danger: true }))) return;
     this.run(this.money$.deleteSchoolPaymentRequest(this.applicationId, request.id));
   }
 
@@ -279,9 +281,9 @@ export class SchoolPaymentRequestsComponent implements OnChanges {
     this.runAccounts(this.money$.makeSchoolAccountDefault(account.id));
   }
 
-  archive(account: SchoolPayeeAccountDTO, event: Event): void {
+  async archive(account: SchoolPayeeAccountDTO, event: Event): Promise<void> {
     event.preventDefault();
-    if (!window.confirm(`停用这个收款账户（${account.bankName} ${account.accountNumber}）？已提交的申请会保留原来的账户信息。`)) return;
+    if (!(await this.ask.confirm({ title: `停用这个收款账户（${account.bankName} ${account.accountNumber}）？`, message: '已提交的申请会保留原来的账户信息。', okText: '停用', danger: true }))) return;
     this.runAccounts(this.money$.setSchoolAccountArchived(account.id, true));
   }
 

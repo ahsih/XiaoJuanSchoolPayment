@@ -24,6 +24,7 @@ import {
   returnedPayments,
   unsubmittedDrafts,
 } from './admin-todo';
+import { StudentTodoRow, studentTodoRows } from './student-todo-rows';
 import { FollowUpTodo, OrderAlertKey, OrderAlertTile, followUpTodos, localMonth, orderAlertTiles } from '../admin-student-applications/order-follow-ups';
 import { OrderAlertBoardComponent } from '../admin-student-applications/order-alert-board.component';
 import { OrderMonthSummaryDTO } from '../../../interfaces/student-order.dto';
@@ -56,6 +57,11 @@ export class AdminHomeComponent implements OnInit {
   private readonly service = inject(StudentServiceService);
   /** Registration-service to-dos (user decisions 2026-12-02): SIM card, flight, entry QR, arrival, follow-ups, feedback, pending schools. */
   serviceTodo: StudentServiceTodoDTO[] = [];
+  /** 今天要跟进的学生: every task above, one row per student (user request 2026-12-03). */
+  studentRows: StudentTodoRow[] = [];
+  /** Tasks shown before 展开全部 on a long list. */
+  readonly rowLimit = 12;
+  showAllRows = false;
   private readonly router = inject(Router);
 
   readonly isPublisher: boolean;
@@ -111,8 +117,8 @@ export class AdminHomeComponent implements OnInit {
     this.referrals.todo().subscribe({ next: (due) => (this.referralDue = due) });
     // 手机卡 and 入境二维码 are on the reminder board above (user rules 2026-12-03), so the 学生服务 list leaves them out.
     this.service.todo().subscribe({
-      next: (items) => (this.serviceTodo = items.filter((item) => !BOARD_SERVICE_KINDS.includes(item.kind))),
-      error: () => (this.serviceTodo = []),
+      next: (items) => { this.serviceTodo = items.filter((item) => !BOARD_SERVICE_KINDS.includes(item.kind)); this.buildRows(); },
+      error: () => { this.serviceTodo = []; this.buildRows(); },
     });
     this.finance.anomalies().subscribe({ next: (items) => (this.anomalyCount = items.filter((item) => item.type !== '待确认收款').length) });
     this.students.getMonthlySummary(localMonth(this.today)).subscribe({
@@ -142,12 +148,28 @@ export class AdminHomeComponent implements OnInit {
       this.followUps = followUpTodos(result.applications, this.today).filter((todo) => todo.item.kind !== 'payment' || !inBalance.has(todo.application.id));
       this.returned = returnedPayments(result.applications);
       this.drafts = this.isPublisher ? [] : unsubmittedDrafts(result.applications);
+      this.buildRows();
       this.schoolReviews = result.schoolReviews;
       this.studentReviews = result.studentReviews;
       this.paymentReviews = result.paymentReviews;
       this.onlinePaymentReviews = result.onlinePaymentReviews;
       this.isLoading = false;
     });
+  }
+
+  private buildRows(): void {
+    this.studentRows = studentTodoRows({
+      today: this.today,
+      applications: this.applications,
+      balance: this.balance,
+      followUps: this.followUps,
+      departures: this.departures,
+      service: this.serviceTodo,
+    });
+  }
+
+  get visibleRows(): StudentTodoRow[] {
+    return this.showAllRows ? this.studentRows : this.studentRows.slice(0, this.rowLimit);
   }
 
   private buildTiles(): void {

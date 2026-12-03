@@ -1,0 +1,55 @@
+import type { StudentApplicationDTO } from '../../../interfaces/student-application.dto';
+import { studentTodoRows } from './student-todo-rows';
+
+describe('studentTodoRows', () => {
+  const today = new Date(2026, 11, 3);
+  const app = (id: string, name: string, startDate: string) =>
+    ({ id, studentName: name, schoolName: 'CIA', startDate, order: { orderNumber: `LX-${id}` } }) as unknown as StudentApplicationDTO;
+  const a = app('a', '王小明', '2026-12-14');
+  const b = app('b', '陈思雨', '2027-02-01');
+
+  it('puts every task of one student in one row, most urgent student first', () => {
+    const rows = studentTodoRows({
+      today,
+      applications: [a, b],
+      balance: [{ application: a, deadline: '2026-11-20', daysLeft: -13, overdue: true, remaining: [{ currencyCode: 'USD', amount: 1800 }] }],
+      followUps: [],
+      departures: [],
+      service: [
+        { applicationId: 'b', studentName: '陈思雨', kind: '签证', text: '签证未确认', due: '2026-12-20' },
+        { applicationId: 'a', studentName: '王小明', kind: '航班', text: '还没有航班信息', due: '2026-12-10' },
+      ],
+    });
+
+    expect(rows.map((row) => row.name)).toEqual(['王小明', '陈思雨']);
+    expect(rows[0].tasks.map((task) => task.label)).toEqual(['尾款', '航班']);
+    expect(rows[0].tasks[0].text).toContain('1,800 美元');
+    expect(rows[0].overdueCount).toBe(1);
+    expect(rows[0].section).toBe('money');
+    expect(rows[1].section).toBe('service');
+  });
+
+  it('does not repeat 费用未付清 under 出发 when the row already has a money chip', () => {
+    const balance = [{ application: a, deadline: '2026-11-20', daysLeft: -13, overdue: true, remaining: [{ currencyCode: 'USD', amount: 1800 }] }];
+    const onlyUnpaid = studentTodoRows({
+      today, applications: [a], balance, followUps: [], service: [],
+      departures: [{ application: a, daysLeft: 11, missingDocuments: [], unpaid: true }],
+    });
+    expect(onlyUnpaid[0].tasks.map((task) => task.label)).toEqual(['尾款']);
+
+    const alsoMissing = studentTodoRows({
+      today, applications: [a], balance, followUps: [], service: [],
+      departures: [{ application: a, daysLeft: 11, missingDocuments: ['机票'], unpaid: true }],
+    });
+    expect(alsoMissing[0].tasks.find((task) => task.label === '出发')?.text).toBe('11 天后开课，缺机票');
+  });
+
+  it('keeps 费用未付清 under 出发 when there is no other money chip', () => {
+    const rows = studentTodoRows({
+      today, applications: [a], balance: [], followUps: [], service: [],
+      departures: [{ application: a, daysLeft: 11, missingDocuments: [], unpaid: true }],
+    });
+    expect(rows[0].tasks[0].text).toBe('11 天后开课，费用未付清');
+    expect(rows[0].section).toBe('money');
+  });
+});

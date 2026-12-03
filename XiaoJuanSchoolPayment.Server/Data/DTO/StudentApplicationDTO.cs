@@ -49,6 +49,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public StudentOrderFieldsDTO? Order { get; set; }
     /// <summary>Files the student uploaded; live data, never part of the published snapshot.</summary>
     public IList<StudentSubmissionDTO> Submissions { get; set; } = new List<StudentSubmissionDTO>();
+    /// <summary>Employees only, while not published: what the student will see change (StudentChangeList).</summary>
+    public IList<string> PendingChanges { get; set; } = new List<string>();
   }
 
   public class StudentFeeItemDTO
@@ -383,8 +385,9 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
 
   public class SubmitStudentApplicationReviewDTO
   {
-    [Required, MaxLength(500)]
-    public required string ChangeSummary { get; set; }
+    /// <summary>Optional since 2026-12-03: an empty summary is filled from StudentChangeList.</summary>
+    [MaxLength(500)]
+    public string? ChangeSummary { get; set; }
   }
 
   public class PublishStudentApplicationDTO

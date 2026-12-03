@@ -11,6 +11,7 @@ import {
   studentLinkUrl,
 } from '../../services/student-service.service';
 import { CourierTracking, courierTracking } from './courier-tracking';
+import { AdminAskService } from './admin-ask.service';
 
 /**
  * 学生服务 of one order (user decisions 2026-12-02, docs/agents/student-portal.md): red-flag checks, the student's own link, booking
@@ -171,6 +172,7 @@ import { CourierTracking, courierTracking } from './courier-tracking';
 })
 export class StudentServicePanelComponent implements OnChanges {
   private readonly api = inject(StudentServiceService);
+  private readonly ask = inject(AdminAskService);
   @Input({ required: true }) applicationId = '';
   @Input() studentName = '';
   @Input() schoolName = '';
@@ -287,8 +289,8 @@ export class StudentServicePanelComponent implements OnChanges {
     });
   }
 
-  purge(): void {
-    if (!window.confirm('删除这张订单的护照首页、证件照、签证材料和入境二维码？删除后不能恢复。')) return;
+  async purge(): Promise<void> {
+    if (!(await this.ask.confirm({ title: '删除这张订单的证件文件？', message: '护照首页、证件照、签证材料和入境二维码都会删除，删除后不能恢复。', okText: '删除', danger: true }))) return;
     this.busy = true;
     this.api.purgeIdentityFiles(this.applicationId).subscribe({
       next: (count) => { this.busy = false; this.message = `已删除 ${count} 个证件文件`; this.load(); },
