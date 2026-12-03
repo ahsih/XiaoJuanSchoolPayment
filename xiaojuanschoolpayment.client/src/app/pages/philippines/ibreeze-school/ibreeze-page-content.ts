@@ -144,6 +144,8 @@ export interface IbreezeVideo {
   roomId?: string;
   /** Hero album chip for school-wide videos; campus when left out. */
   topic?: 'interview' | 'camp';
+  /** 'tall' for a vertical phone video; wide (16:9) when left out. */
+  shape?: 'tall';
 }
 
 export const ibreezeVideoSrc = (video: IbreezeVideo) => `/assets/ibreeze/videos/${video.name}.mp4`;
@@ -152,6 +154,10 @@ export const ibreezeVideoPoster = (video: IbreezeVideo) => `/assets/ibreeze/vide
 export const IBREEZE_VIDEOS: IbreezeVideo[] = [
   { name: 'ibreeze-school-film', title: 'I.BREEZE 学校介绍片', duration: '3:36', description: '一支片子看完校园、教室、宿舍、餐厅和课后生活。' },
   { name: 'ibreeze-prime-film', title: 'I.BREEZE 2025宣传片', duration: '3:48', description: '学校2025年官方宣传片：泳池、教室、一对一课、健身房、瑜伽、宿舍和餐厅。' },
+  {
+    name: 'ielts-story-wilson', title: '学员访谈：雅思5.0到6.5', duration: '2:08', topic: 'interview', shape: 'tall',
+    description: '中国学员Wilson来之前是软件工程师，在I.BREEZE读了三个月雅思课程，入学测试5.0，官方雅思总分6.5；中文字幕。',
+  },
   {
     name: 'ielts-story-jianna', title: '学员访谈：雅思5.0到7.0', duration: '1:50', topic: 'interview',
     description: '越南学员在I.BREEZE读青少年雅思营，入学测试5.0，官方雅思考到7.0；英文字幕。',

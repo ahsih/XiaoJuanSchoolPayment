@@ -178,7 +178,7 @@ const albumVideo = (item: IbreezeVideo): PhVideoItem => ({
   src: ibreezeVideoSrc(item),
   poster: ibreezeVideoPoster(item),
   duration: item.duration,
-  shape: 'wide',
+  shape: item.shape ?? 'wide',
 });
 const videoCard = (item: IbreezeVideo): CiaVideoCard => ({
   code: 'I.BREEZE',

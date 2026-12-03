@@ -67,3 +67,7 @@ User request: check the official YouTube channel again for videos that help sale
 ## Chinese subtitles on the school's other videos (2026-12-01)
 
 Chinese subtitles are now also burned into `ibreeze/videos/ielts-story-jianna.mp4` (same file names). Videos with only music, song lyrics or unusable speech, and videos that already carry Chinese subtitles, were left as they are. The `.srt` files are in `docs/agents/subtitles/`; method and rules in its `README.md`. Promises, superlatives, prices and counts heard in the audio were softened or left out, so the subtitles are not a word-for-word transcript.
+
+## Student interview Wilson (2026-12-03)
+
+User request 2026-12-03 (“加上中文字幕然后上传到ibreeze网页吧”, the school's finished vertical interview sent over WeChat): `ielts-story-wilson` is the first 访谈 video, `shape: 'tall'` (new optional `IbreezeVideo.shape`, wide when left out). The school's edit is kept whole with its sound; Chinese subtitles are burned in at one fixed bottom position under the school's English captions, translated from those captions, and the IDP sign/logo, the IELTS report and the two graduation certificates are pixelated. Details and times: `docs/ibreeze-page-2026-11-23.md`.
