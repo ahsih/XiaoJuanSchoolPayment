@@ -182,13 +182,15 @@ export class JicStudentQuote {
   }
   /**
    * The off-season offer counts study weeks inside each window (the rule's arrivalStart–arrivalEnd, Sunday to
-   * Saturday), not the arrival date; peak weeks never count. Every complete four weeks inside a window earns that
-   * window's rate for the room; a block across two room types takes the lower rate.
+   * Saturday), not the arrival date; peak weeks never count. Each such week earns a quarter of the window's
+   * four-week rate for that week's room (user decision 2026-12-03: six twin-room weeks give 75 dollars). The stay
+   * must be at least the rule's minimum weeks (four).
    */
-  private get offSeasonBlocks(): Array<{ rule: CiaPromotionRule; blocks: number; amount: number }> {
+  private get offSeasonBlocks(): Array<{ rule: CiaPromotionRule; weeks: number; amount: number }> {
     if (this.isExtensionStudent) return [];
-    const results: Array<{ rule: CiaPromotionRule; blocks: number; amount: number }> = [];
+    const results: Array<{ rule: CiaPromotionRule; weeks: number; amount: number }> = [];
     for (const rule of this.promotions.filter(item => item.ruleKind?.startsWith('jic-off-season'))) {
+      if (this.roomWeeks < (rule.minimumAccommodationWeeks || 4)) continue;
       const start = parseDay(rule.arrivalStart, -Infinity), end = parseDay(rule.arrivalEnd, Infinity);
       const weeks = this.quotePlan.rooms.flatMap(row => {
         const room = this.prices.roomFees.find(item => item.id === row.optionId);
@@ -197,27 +199,23 @@ export class JicStudentQuote {
         return this.quotePlan.weekStarts([row])
           .filter(week => week >= start && week + 6 * DAY <= end && !this.isPeakWeek(week))
           .map(week => ({ week, rate }));
-      }).sort((a, b) => a.week - b.week);
-      let blocks = 0, amount = 0;
-      for (let index = 0; index + 4 <= weeks.length; index += 4) {
-        const rate = Math.min(...weeks.slice(index, index + 4).map(item => item.rate));
-        if (rate > 0) { blocks += 1; amount += rate; }
-      }
-      if (amount > 0) results.push({ rule, blocks, amount });
+      }).filter(item => item.rate > 0);
+      const amount = Math.round(weeks.reduce((sum, item) => sum + item.rate / 4, 0) * 100) / 100;
+      if (amount > 0) results.push({ rule, weeks: weeks.length, amount });
     }
     return results;
   }
   get offSeasonDiscount(): number {
     return this.offSeasonBlocks.reduce((sum, item) => sum + item.amount, 0);
   }
-  get offSeasonBlockCount(): number {
-    return this.offSeasonBlocks.reduce((sum, item) => sum + item.blocks, 0);
+  get offSeasonWeekCount(): number {
+    return this.offSeasonBlocks.reduce((sum, item) => sum + item.weeks, 0);
   }
   private get offSeasonRule(): CiaPromotionRule | undefined { return this.offSeasonBlocks[0]?.rule; }
   get offSeasonNote(): string {
     if (this.isExtensionStudent) return '淡季优惠不适用于在校延长。';
     if (!this.offSeasonDiscount) return '学习日期或房型不符合淡季优惠。';
-    return `淡季学习每满4周按房型优惠，本次${this.offSeasonBlockCount}个4周，共减${money(this.offSeasonDiscount)}美元；旺季周不计。`;
+    return `淡季学习周按房型每周优惠，本次${this.offSeasonWeekCount}周符合，共减${money(this.offSeasonDiscount)}美元；旺季周不计。`;
   }
 
   get besaEligible(): boolean {
