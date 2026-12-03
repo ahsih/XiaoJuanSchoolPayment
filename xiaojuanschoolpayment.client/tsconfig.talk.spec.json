@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.spec.json",
+  "include": [
+    "src/app/pages/philippines/clark-talk-school/talk-school-page.spec.ts",
+    "src/**/*.d.ts"
+  ]
+}

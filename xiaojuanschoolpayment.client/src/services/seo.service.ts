@@ -622,7 +622,7 @@ const SCHOOL_DETAIL_SEO: Array<{ path: string; name: string; brand: string; alia
   { path: '/philippines-study/boracay/paradise-english-boracay-language-institute', name: '菲律宾长滩岛Paradise English语言学校', brand: 'Paradise English', quote: false },
   { path: '/philippines-study/clark/hana-academy', name: '菲律宾克拉克HANA语言学校', brand: 'HANA Academy', aliases: 'HANA Academy Clark', quote: true, image: '/assets/hana/campus/pool-fountain.webp' },
   { path: '/philippines-study/clark/bela-e4u-academy', name: '菲律宾克拉克BELA语言学校', brand: 'BELA E4U Academy', aliases: 'BELA Academy Clark', quote: true, image: '/assets/bela/campus/pool-view.jpg' },
-  { path: '/philippines-study/clark/talk-academy', name: '菲律宾克拉克TALK Academy语言学校', brand: 'TALK Academy', quote: false },
+  { path: '/philippines-study/clark/talk-academy', name: '菲律宾克拉克TALK Academy语言学校', brand: 'TALK Academy', aliases: 'TALK Academy Clark', quote: true, image: '/assets/talk/campus/team.jpg' },
   { path: '/philippines-study/iloilo/gitc-college-international-language-center', name: '菲律宾伊洛伊洛GITC College语言学校', brand: 'GITC', aliases: 'GITC Iloilo', quote: true, image: '/assets/gitc-iloilo/campus-main.webp' },
   { path: '/philippines-study/cebu/gitc-cebu-campus', name: '菲律宾宿务GITC College语言学校（Cebu校区）', brand: 'GITC', aliases: 'GITC Cebu', quote: true, image: '/assets/gitc-cebu/campus-main.webp' },
   { path: '/philippines-study/iloilo/we-academy', name: '菲律宾伊洛伊洛WE Academy语言学校', brand: 'WE Academy', quote: true },

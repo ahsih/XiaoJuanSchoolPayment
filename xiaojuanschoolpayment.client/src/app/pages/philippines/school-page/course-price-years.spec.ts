@@ -22,6 +22,7 @@ import { CpilsSchoolPageComponent } from '../cpils-school/cpils-school-page.comp
 import { CwaSchoolPageComponent } from '../curious-world-school/cwa-school-page.component';
 import { ElsaSchoolPageComponent } from '../elsa-school/elsa-school-page.component';
 import { TargetSchoolPageComponent } from '../target-school/target-school-page.component';
+import { TalkSchoolPageComponent } from '../clark-talk-school/talk-school-page.component';
 import { BtesSchoolComponent } from '../btes-school/btes-school.component';
 import { WalesSchoolPageComponent } from '../wales-school/wales-school-page.component';
 import { MintSchoolPageComponent } from '../english-mint-school/mint-school-page.component';
@@ -137,6 +138,7 @@ describe('one or two course prices on the shared Philippine template', () => {
     ['EV La Mer', LaMerSchoolPageComponent],
     ['MONOL Sparta', MonolSpartaSchoolPageComponent],
     ['TARGET', TargetSchoolPageComponent],
+    ['TALK', TalkSchoolPageComponent],
     ['BTES', BtesSchoolComponent],
     ['WALES', WalesSchoolPageComponent],
     ['English MINT', MintSchoolPageComponent],

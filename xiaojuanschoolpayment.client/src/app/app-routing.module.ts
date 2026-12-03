@@ -573,8 +573,8 @@ const routes: Routes = [
       {
         path: 'philippines-study/clark/talk-academy',
         loadComponent: () =>
-          import('./pages/philippines/clark-talk-school/clark-talk-school.component').then(
-            (m) => m.ClarkTalkSchoolComponent,
+          import('./pages/philippines/clark-talk-school/talk-school-page.component').then(
+            (m) => m.TalkSchoolPageComponent,
           ),
       },
       {
