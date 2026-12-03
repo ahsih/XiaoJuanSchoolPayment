@@ -23,6 +23,23 @@ export const CWA_LONG_TERM_RULE_ID = 'cwa-long-term';
 export const CWA_RETURNING_RULE_ID = 'cwa-returning-registration';
 export const CWA_LONG_TERM_RULE_KIND = 'cwa-long-term-discount';
 /**
+ * The school's off-season offer (its 全年度淡季优惠 flyer; user decision 2026-12-03: it stacks with the long-term
+ * discount and runs through 2027). No offer for arrivals in the peak, which follows CPILS's 2027 offer blackout
+ * (classes starting 2027-05-31 to 08-29, i.e. Sunday arrivals 2027-05-30 to 08-22), so it is two arrival windows.
+ */
+export const CWA_OFF_SEASON_RULE_KIND = 'cwa-off-season';
+export const CWA_OFF_SEASON_RULE_IDS = ['cwa-off-season-spring-2027', 'cwa-off-season-autumn-2027'] as const;
+/** The off-season offer also waives registration from this many course weeks. */
+export const CWA_OFF_SEASON_FREE_REGISTRATION_WEEKS = 8;
+const CWA_OFF_SEASON_TIERS = { '4': 300, '8': 650, '12': 1000, '16': 1350, '20': 1700, '24': 2050 };
+/** Visa extensions on a 59-day entry (school's 2027 local fee list), one every 4 weeks from week 9. */
+export const CWA_VISA_RATES_59: readonly number[] = [5130, 6400, 5430, 4430];
+/**
+ * A 30-day entry first extends to 59 days at the usual Cebu fee of about 5,130 pesos, then follows the 59-day steps
+ * (cross-school rule, user decision 2026-12-03; the school gives no 30-day list).
+ */
+export const CWA_VISA_RATES_30: readonly number[] = [5130, ...CWA_VISA_RATES_59];
+/**
  * Arrivals from this Sunday pay the 2027 local fees (electricity, water, cleaning, pickup); earlier arrivals pay the
  * 2026 list's amounts. Course and room prices are the same in both lists.
  */
@@ -90,9 +107,9 @@ const createLocalFees = (): CiaLocalFeeRule[] => [
   fee({ id: 'ssp-e-card', name: 'SSP E-CARD', amount: 4500, billingRule: 'once', waiveForLongTermVisa: true, includeInTotal: true, note: '与SSP一起办理，只收一次。', sortOrder: 1 }),
   fee({ id: 'acr-i-card', name: 'ACR I-CARD 外国人身份证', amount: 4500, billingRule: 'first-visa-extension', waiveForLongTermVisa: true, includeInTotal: true, note: '第一次续签时办理，只收一次。', sortOrder: 2 }),
   fee({
-    id: 'visa-extension', name: '签证续签', amount: 5130, tourist59Rates: [5130, 6400, 5430, 4430],
+    id: 'visa-extension', name: '签证续签', amount: 5130, rates: [...CWA_VISA_RATES_30], tourist59Rates: [...CWA_VISA_RATES_59],
     billingRule: 'visa-extension-schedule', waiveForLongTermVisa: true, includeInTotal: true,
-    note: '59天签证入境：9–12周共5,130比索，13–16周共11,530比索，17–20周共16,960比索，21–24周共21,390比索。', sortOrder: 3,
+    note: '59天签证入境：9–12周共5,130比索，13–16周共11,530比索，17–20周共16,960比索，21–24周共21,390比索。30天签证入境第5周先续签到59天，约5,130比索，之后同59天签证。以实际办理为准。', sortOrder: 3,
   }),
   fee({ id: 'student-id', name: '学生证', amount: 500, billingRule: 'once', includeInTotal: true, note: '一次性费用。', sortOrder: 4 }),
   fee({ id: 'electricity', name: '电费', amount: 800, futureEffectiveStart: CWA_2027_LOCAL_FEE_START, futureAmount: 900, billingRule: 'per-accommodation-period', periodWeeks: 1, includeInTotal: true, note: '2027年1月3日起入学每周900比索（此前入学每周800比索），按住宿周数计算。', sortOrder: 5 }),
@@ -111,6 +128,16 @@ const createPromotions = (): CiaPromotionRule[] => [
     discountTiers: { '8': 20, '12': 40, '16': 60, '20': 80, '24': 100 },
   }),
   promotion({ id: CWA_RETURNING_RULE_ID, name: '老学员返校', description: '老学员返校免收一次性注册费。', sortOrder: 1, appliesTo: 'school-total', waiveRegistration: true }),
+  promotion({
+    id: CWA_OFF_SEASON_RULE_IDS[0], name: '学校淡季优惠', sortOrder: 2, ruleKind: CWA_OFF_SEASON_RULE_KIND, discountType: 'fixed',
+    description: '2027/05/29前入学：课程报满4周减300美元，8周650，12周1,000，16周1,350，20周1,700，24周2,050美元；报满8周免注册费；可与长期报名折扣叠加',
+    discountTiers: { ...CWA_OFF_SEASON_TIERS }, waiveRegistration: true, minimumCourseWeeks: 4, arrivalEnd: '2027-05-29',
+  }),
+  promotion({
+    id: CWA_OFF_SEASON_RULE_IDS[1], name: '学校淡季优惠', sortOrder: 3, ruleKind: CWA_OFF_SEASON_RULE_KIND, discountType: 'fixed',
+    description: '2027/08/29–12/31入学：课程报满4周减300美元，8周650，12周1,000，16周1,350，20周1,700，24周2,050美元；报满8周免注册费；可与长期报名折扣叠加',
+    discountTiers: { ...CWA_OFF_SEASON_TIERS }, waiveRegistration: true, minimumCourseWeeks: 4, arrivalStart: '2027-08-29', arrivalEnd: '2027-12-31',
+  }),
 ];
 
 const LOCAL_FEE_INTRO = '以下费用由学校、移民局及相关部门收取，入学说明会时用比索缴纳，仅供准备现金参考。签证费用按每位学生选择的签证类型和停留时间预估；电费、水费和清洁管理费按住宿周数计算。';

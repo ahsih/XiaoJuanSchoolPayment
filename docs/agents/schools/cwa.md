@@ -33,9 +33,21 @@ Files in `curious-world-school/`:
   electricity, water and cleaning per room week; pickup and deposit 1,500 once. Arrivals from 2027-01-03 pay
   900/400/700 a week and pickup 1,600 (2027 list); earlier arrivals pay 800/300/600 and 1,500 (2026 list), through
   `futureEffectiveStart`/`futureAmount`. Once no quote can start before 2027-01-03, the 2026 amounts can be dropped.
-- A 30-day entry with a stay over 4 weeks blocks the quote (待学校确认: the school gives no 30-day extension fees).
-  Student and long-term visas estimate SSP, ACR and extensions at 0 with a note.
-- Parents' accommodation-only prices appear in the course guide and FAQ only (meals 待学校确认), not in the calculator.
+- 30-day entry (user decision 2026-12-03, the cross-school rule): ACR and the first extension from week 5; the
+  first extension to 59 days is the usual Cebu fee of about 5,130 pesos, then the school's 59-day steps
+  (`CWA_VISA_RATES_30`: 5,130 / 5,130 / 6,400 / 5,430 / 4,430). Student and long-term visas estimate SSP, ACR and
+  extensions at 0 with a note.
+- Local fees go by arrival date (user decision 2026-12-03), also for a stay that crosses 2027-01-03.
+- Parents may book accommodation only at the room prices, three meals included (user decision 2026-12-03). It is in
+  the course guide, room note and FAQ, not in the calculator (a parent's registration and local fees are unknown).
+- Off-season offer (school flyer 全年度淡季优惠; user decision 2026-12-03): by total course weeks, highest tier
+  reached: 4 weeks 300, 8 weeks 650, 12 weeks 1,000, 16 weeks 1,350, 20 weeks 1,700, 24 weeks 2,050 dollars; from 8
+  weeks registration is also waived; 5 online lessons after graduation (school's gift, not priced). It stacks with
+  the long-term discount and runs through 2027. No offer for courses starting in the peak, which follows CPILS's 2027
+  offer blackout (classes starting 2027-05-31 to 08-29, Sunday arrivals 2027-05-30 to 08-22). Two promotion rules
+  (`CWA_OFF_SEASON_RULE_IDS`, arrival up to 2027-05-29 and 2027-08-29 to 12-31) and an offer card in
+  `CWA_OFFERS` that hides from 2027-12-27. The flyer says the school may end the offer early; the offers note says
+  so. Ask the user whether it continues in 2028 before that date.
 - Textbooks: the first book is free; later books about 1,000–1,800 pesos (optional row, outside the total).
 
 ## Media (school Drive "CWA CN 中国", read 2026-12-03)
@@ -49,17 +61,14 @@ hotlinked images remain.
 
 ## Holiday table
 
-2027 weekday holidays from the school's 2027 calendar (list page plus month grid). Aug 6 and Sep 9 appear only on the
-month grid and are marked provisional; the Eid dates are pending. EDSA (Feb 25) is listed with 照常上课.
+2027 weekday holidays from the school's 2027 calendar (list page plus month grid). User decision 2026-12-03: a day the
+school marks as a holiday has no class, and days the school has not dated are left out. Aug 6 and Sep 9 are red on
+the school's month grid and listed as 学校假日 (no name given); EDSA (Feb 25) is a special working day and is not
+listed; the two Eid holidays (TBA on the calendar) are left out until the school dates them.
 
-## Open questions (ask the school)
+## Open questions
 
-1. The off-season offer flyer (`low-season-offer.jpg`) is not on the page: its conditions, end date, stacking and
-   2027 validity are unknown, and it says it may end at any time.
-2. Visa extension fees for a 30-day entry visa.
-3. Whether parents' accommodation-only prices include meals.
-4. Whether Aug 6 and Sep 9 2027 are days without class; the 2027 Eid dates.
-5. Whether the 2027 local fees go by arrival date (assumed) or by study week for a stay that crosses 2027-01-03.
+None at present (the five questions of 2026-12-03 were answered by the user the same day; see above).
 
 Tests: `node node_modules/@angular/cli/bin/ng.js test --watch=false --browsers=ChromeHeadless --ts-config=tsconfig.cwa.spec.json --include=src/app/pages/philippines/curious-world-school/cwa-school-page.spec.ts --progress=false`
 in the client directory (`course-price-years.spec.ts` also covers CWA).

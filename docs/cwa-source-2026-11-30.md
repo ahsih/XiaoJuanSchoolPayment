@@ -21,7 +21,7 @@ sources on the page.
 | `入学前说明指南.pdf`, `入学指南.pdf`, `学生入住指南.pdf` | Drive 2026-01 | First day (Monday 08:00 lobby, orientation and level test), check-in and check-out, meals and hours, laundry, cleaning, clinic. |
 | Textbook fee list (PDF) | — | First textbook free; later books about 1,000–1,800 pesos. Individual titles are not listed on the page. |
 | Refund policy (Google Doc) | — | Not on the page (no refund section unless the user asks). |
-| Off-season offer flyer (image) | undated | Not used: conditions, end date, stacking and 2027 validity are unknown, and it says the offer may end at any time. |
+| Off-season offer flyer `全年度淡季优惠` (image) | undated; its peak line 7/4–8/28 matches 2027 | Discounts by enrolled weeks (4/8/12/16/20/24 weeks: 300/650/1,000/1,350/1,700/2,050 dollars, none for 1–3 weeks), registration waived from 8 weeks, 5 online lessons after graduation; no offer for peak entries; the school may end it at any time. On the page since 2026-12-03 with the user's decisions (see below). |
 | Photo folders 1–11 (campus, restaurant, accommodation, pool, lessons, lesson rooms, yoga, gym, nearby) | Drive 2024-10 to 2025-11 | Gallery and room photos in `public/assets/cwa/` (resized JPEG, metadata stripped). Left out: SM City, nearby shops, Zumba, panoramas, photos with brand logos, the welcome kit, the router shots with Wi-Fi labels, and single-room photos that show a second bed. |
 | Room walk-through videos (twin, triple, quad) | Drive | Cut to 0:16 / 0:27 / 0:30, re-encoded H.264 1280×720 at about 2.2 Mbps with BT.709 colour (the HDR source turned green without it). The single-room video shows two beds and is left out; the promo films are left out. |
 
@@ -32,10 +32,10 @@ sources on the page.
   the 2027 list, two totals of the 2026 list, a group quote and the peak, Workcation and visa rules.
 - The calculator offers 1–24 weeks, because the long-term discount past 24 weeks is not given.
 - Business and Working Holiday are priced like the TEST course (800 tuition), as the summary page lists them.
-- Local fees: the school's table assumes a 59-day entry visa. On a 30-day entry with a stay over 4 weeks the quote is
-  blocked (待学校确认), because the school gives no 30-day extension prices.
-- Local fees go by arrival date: from 2027-01-03 the 2027 amounts, before it the 2026 amounts (assumption, see the
-  open questions).
+- Local fees: the school's table assumes a 59-day entry visa. A 30-day entry adds a first extension of about 5,130
+  pesos at week 5 and then follows the 59-day steps (user decision 2026-12-03).
+- Local fees go by arrival date: from 2027-01-03 the 2027 amounts, before it the 2026 amounts (user decision
+  2026-12-03).
 - Workcation Light is blocked when any day of the course falls outside April–June or September–January.
 - School fees (dollars) and local fees (pesos) are shown separately and never added.
 
@@ -45,10 +45,19 @@ sources on the page.
 - The 2026 summer surcharge note of about 5,000 yen a week and the registration fee range of 100–150 dollars.
 - 英检 from the TEST course.
 
+## User decisions 2026-12-03 (answers to the open questions)
+
+1. 30-day visa: use the cross-school rule. The first extension (30 to 59 days) is the usual Cebu fee of about 5,130
+   pesos (B'Cebu, SMEAG Encanto, CPILS's 2027 note), then the school's 59-day steps; ACR with the first extension.
+2. Parents' accommodation-only prices include meals.
+3. Holidays: a day the school marks as a holiday has no class; days the school has not dated are left out of the
+   table. Aug 6 and Sep 9 (red on the month grid) are holidays; EDSA (yellow, special working day) has class; the Eid
+   holidays (TBA) are left out.
+4. Local fees go by arrival date.
+5. Off-season offer: the peak follows CPILS's 2027 offer blackout (class start 2027-05-31 to 08-29); it stacks with the
+   long-term discount; it continues in 2027. Weeks between tiers take the highest tier reached (our reading of the
+   flyer's 4-week tiers).
+
 ## Open questions
 
-1. Visa extension fees for a 30-day entry visa (the school's table covers a 59-day visa only).
-2. Whether the parents' accommodation-only price includes meals.
-3. Whether Aug 6 and Sep 9 2027 are days without class (month grid only); the 2027 Eid dates.
-4. Whether a stay that crosses 2027-01-03 pays the 2027 local fees by arrival date (assumed) or per study week.
-5. The off-season offer: conditions, end date, stacking and whether it runs in 2027.
+None at present.

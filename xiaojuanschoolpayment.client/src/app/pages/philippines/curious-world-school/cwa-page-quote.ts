@@ -12,6 +12,8 @@ import { PhSchoolQuote } from '../school-page/ph-school-quote';
 import type { PhPageStudent } from '../school-page/ph-school-profile';
 import {
   CWA_LONG_TERM_RULE_ID,
+  CWA_OFF_SEASON_FREE_REGISTRATION_WEEKS,
+  CWA_OFF_SEASON_RULE_KIND,
   CWA_RETURNING_RULE_ID,
   CWA_WORKCATION_COURSE_ID,
   CWA_WORKCATION_MONTHS,
@@ -104,19 +106,12 @@ export class CwaPageStudent implements PhPageStudent {
     return outside ? '轻工作度假 Workcation Light 只在淡季开课（4–6月、9月–次年1月），整段课程都须在淡季内，请调整日期或课程。' : '';
   }
 
-  /** The school gives visa extension fees only for a 59-day entry, so a longer 30-day-entry stay cannot be priced. */
-  get visaError(): string {
-    return this.visaType === 'tourist30' && this.quotePlan.stayWeeks > 4
-      ? '30天签证入境、停留超过4周的续签费用学校还没有提供（待学校确认），请先按59天签证报价或联系顾问。'
-      : '';
-  }
-
   /** Shown right under the plan: a course or stay CWA does not accept. */
   get courseLengthError(): string { return this.workcationError; }
 
   get quoteError(): string {
     if (!this.visaOptions.some(option => option.value === this.visaType)) return '请选择有效的签证类型。';
-    return this.quotePlan.error || this.workcationError || this.visaError;
+    return this.quotePlan.error || this.workcationError;
   }
 
   // ---- discounts -------------------------------------------------------------------------------
@@ -130,16 +125,39 @@ export class CwaPageStudent implements PhPageStudent {
     return cwaLongTermDiscount(this.enabledRule(CWA_LONG_TERM_RULE_ID), this.quotePlan.courseWeeks);
   }
 
-  get promotionDiscountTotal(): number { return this.longTermDiscount; }
+  /** The off-season offer whose arrival window holds this student's course start, if any. */
+  get offSeasonRule(): CiaPromotionRule | undefined {
+    const start = this.quotePlan.courses[0]?.startDate ?? '';
+    return this.pricing.promotions.find(rule => rule.enabled && rule.ruleKind === CWA_OFF_SEASON_RULE_KIND
+      && (!rule.arrivalStart || start >= rule.arrivalStart) && (!rule.arrivalEnd || start <= rule.arrivalEnd));
+  }
+
+  /** The school's off-season offer by total course weeks (4+ weeks); none for courses starting in the peak. */
+  get offSeasonDiscount(): number {
+    const rule = this.offSeasonRule;
+    return rule && this.quotePlan.courseWeeks >= rule.minimumCourseWeeks ? cwaLongTermDiscount(rule, this.quotePlan.courseWeeks) : 0;
+  }
+
+  get promotionDiscountTotal(): number { return this.longTermDiscount + this.offSeasonDiscount; }
 
   get discountNames(): string {
-    return this.longTermDiscount ? this.enabledRule(CWA_LONG_TERM_RULE_ID)?.name ?? '' : '';
+    return [
+      this.longTermDiscount ? this.enabledRule(CWA_LONG_TERM_RULE_ID)?.name ?? '' : '',
+      this.offSeasonDiscount ? this.offSeasonRule?.name ?? '' : '',
+    ].filter(Boolean).join('、');
+  }
+
+  /** The off-season offer waives registration from 8 course weeks. */
+  get registrationWaiverName(): string | undefined {
+    const rule = this.offSeasonRule;
+    return rule?.waiveRegistration && this.quotePlan.courseWeeks >= CWA_OFF_SEASON_FREE_REGISTRATION_WEEKS ? rule.name : undefined;
   }
 
   // ---- school payment ---------------------------------------------------------------------------
 
   get registration(): number {
-    return this.returningStudent && !!this.enabledRule(CWA_RETURNING_RULE_ID) ? 0 : this.pricing.registrationFee;
+    if (this.returningStudent && this.enabledRule(CWA_RETURNING_RULE_ID)) return 0;
+    return this.registrationWaiverName !== undefined ? 0 : this.pricing.registrationFee;
   }
 
   get tuition(): number { return money(this.quotePlan.total('course')); }
@@ -160,11 +178,17 @@ export class CwaPageStudent implements PhPageStudent {
 
   get paymentLines(): SchoolPaymentLine[] {
     const rule = this.enabledRule(CWA_LONG_TERM_RULE_ID);
+    const offSeason = this.offSeasonRule;
     return [
       ...(rule && this.longTermDiscount ? [{
         icon: '惠', label: rule.name, value: -this.longTermDiscount,
         note: `课程共${this.quotePlan.courseWeeks}周，按学校2027年价格表减${this.longTermDiscount}美元`,
         promotionKey: rule.id,
+      }] : []),
+      ...(offSeason && this.offSeasonDiscount ? [{
+        icon: '惠', label: offSeason.name, value: -this.offSeasonDiscount,
+        note: `淡季入学、课程共${this.quotePlan.courseWeeks}周，减${this.offSeasonDiscount}美元，可与长期报名折扣叠加`,
+        promotionKey: offSeason.id,
       }] : []),
       ...(this.seasonalSurcharge ? [{
         icon: '旺', label: '暑期旺季附加费', value: this.seasonalSurcharge,
@@ -185,7 +209,7 @@ export class CwaPageStudent implements PhPageStudent {
 
   private get longTermVisa(): boolean { return !['tourist30', 'tourist59'].includes(this.visaType); }
 
-  /** 59-day entry: from the school's table; 30-day entry: one from week 5 (amounts not given, the quote is blocked). */
+  /** 59-day entry: one every 4 weeks from week 9 (school's table); 30-day entry: one every 4 weeks from week 5. */
   get visaExtensionCount(): number {
     if (this.longTermVisa) return 0;
     const weeks = this.quotePlan.stayWeeks;
@@ -214,14 +238,12 @@ export class CwaPageStudent implements PhPageStudent {
       }];
     };
     const visaRule = this.rule('visa-extension');
-    const steps = visaRule?.tourist59Rates ?? [visaRule?.amount ?? 0];
-    const visaTotal = this.visaType === 'tourist59'
-      ? Array.from({ length: extensions }, (_, index) => steps[index] ?? steps.at(-1) ?? 0).reduce((sum, amount) => sum + amount, 0)
-      : 0;
+    const steps = (this.visaType === 'tourist30' ? visaRule?.rates : visaRule?.tourist59Rates) ?? [visaRule?.amount ?? 0];
+    const visaTotal = longTerm ? 0
+      : Array.from({ length: extensions }, (_, index) => steps[index] ?? steps.at(-1) ?? 0).reduce((sum, amount) => sum + amount, 0);
+    const visaDays = this.visaType === 'tourist30' ? 30 : 59;
     const visaNote = longTerm ? longTermNote
-      : this.visaType === 'tourist30'
-        ? (extensions ? '30天签证入境的续签费用待学校确认。' : '按30天签证预估，本次无需续签。')
-        : `${extensions ? `按59天签证预估，本次${extensions}次` : '按59天签证预估，本次无需续签'}；${visaRule?.note ?? ''}`;
+      : `${extensions ? `按${visaDays}天签证预估，本次${extensions}次` : `按${visaDays}天签证预估，本次无需续签`}；${visaRule?.note ?? ''}`;
     return [
       ...create('ssp', longTerm ? 0 : 1, longTerm ? longTermNote : undefined),
       ...create('ssp-e-card', longTerm ? 0 : 1, longTerm ? longTermNote : undefined),

@@ -13,9 +13,9 @@ import type {
   GalleryImage,
   HolidayCalendar,
 } from '../cia-school/cia-page-content';
-import type { PhRoomProfile } from '../school-page/ph-school-profile';
+import type { PhOfferCard, PhRoomProfile } from '../school-page/ph-school-profile';
 import { SCHOOL_REFERENCE_NOTE } from '../school-page/school-reference-note';
-import { CWA_WORKCATION_COURSE_ID } from './cwa-content-config';
+import { CWA_LONG_TERM_RULE_ID, CWA_OFF_SEASON_RULE_IDS, CWA_WORKCATION_COURSE_ID } from './cwa-content-config';
 
 /** Closes every content section once; the same line as on every Philippine school page. */
 export const CWA_REFERENCE_NOTE = SCHOOL_REFERENCE_NOTE;
@@ -256,7 +256,7 @@ export const CWA_COURSE_DETAIL_GUIDES: CourseDetailGuide[] = [
       { label: '分龄', value: '学校按儿童（5–11岁）和青少年（12–17岁）安排' },
       { label: '家长只住宿', value: '2027年每4周：四人间700、三人间800、双人间900、单人间1,400美元' },
     ],
-    points: ['家长只住宿是否含餐待学校确认，网页报价器暂不计算，请联系顾问报价。'],
+    points: ['家长只住宿同样含每天三餐；网页报价器暂不计算，请联系顾问报价。'],
   },
   {
     icon: 'rule',
@@ -318,14 +318,16 @@ export const CWA_PRACTICAL_GUIDES: CampusPracticalGuide[] = [
   },
 ];
 
-/** The school's 2027 holiday calendar: the weekdays without class, and one special working day. */
+/**
+ * The school's 2027 holiday calendar: the weekdays without class (user decision 2026-12-03: a day the school marks
+ * as a holiday has no class; days the school has not dated, such as the two Eid holidays, are left out).
+ */
 export const CWA_HOLIDAY_CALENDARS: HolidayCalendar[] = [
   {
     year: 2027,
     label: '规划2027年入学时优先查看',
     months: [
       { month: 1, holidays: [{ day: '1日', name: '元旦（停课）' }] },
-      { month: 2, holidays: [{ day: '25日', name: 'EDSA革命纪念日（学校照常上课）' }] },
       {
         month: 3,
         holidays: [
@@ -337,11 +339,11 @@ export const CWA_HOLIDAY_CALENDARS: HolidayCalendar[] = [
       {
         month: 8,
         holidays: [
-          { day: '6日', name: '学校月历标注的假日（停课）', provisional: true },
+          { day: '6日', name: '学校假日（停课）' },
           { day: '30日', name: '国家英雄日（停课）' },
         ],
       },
-      { month: 9, holidays: [{ day: '9日', name: '学校月历标注的假日（停课）', provisional: true }] },
+      { month: 9, holidays: [{ day: '9日', name: '学校假日（停课）' }] },
       {
         month: 11,
         holidays: [
@@ -363,16 +365,34 @@ export const CWA_HOLIDAY_CALENDARS: HolidayCalendar[] = [
   },
 ];
 
-export const CWA_HOLIDAY_FOOTNOTE = '开斋节和宰牲节的日期待政府公布；8月6日和9月9日只在学校月历上标为假日、假日列表未列出，以学校通知为准。';
-
 export const CWA_FAQS: FaqItem[] = [
   { question: '网页报价是哪一年的价格？', answer: '学校2026年和2027年价格表的课程和住宿价格相同，报价器按这个价格计算。到校学杂费按入学日期：2027年1月3日起入学按学校2027年标准，此前入学按2026年标准。' },
   { question: 'CWA有旺季附加费吗？', answer: '有。2027/07/04–08/28期间的学习周每周加收60美元，课程和住宿重叠的周只收一次，不参与折扣。报价器会按你的日期自动计算。' },
-  { question: '长期报名有优惠吗？', answer: '学校2027年价格表：课程报满8周减20美元，12周减40美元，16周减60美元，20周减80美元，24周减100美元，报价器会自动扣除。' },
+  { question: '报名有什么优惠？', answer: '学校长期报名折扣全年适用（课程报满8周减20美元，最多24周减100美元）；淡季入学另有学校淡季优惠（4周减300美元，最多24周减2,050美元，报满8周免注册费），两者可以叠加。2027/05/30–08/22入学不参加淡季优惠。报价器会按入学日期和课程周数自动扣除。' },
   { question: 'CWA的管理严格吗？', answer: '有门禁：成人周日至周四22:00前回校，周五、周六24:00前；未成年人须由成人陪同外出，20:00前回校。出勤率须达80%以上。' },
-  { question: '家长可以只陪读不上课吗？', answer: '可以只住宿：2027年每4周四人间700、三人间800、双人间900、单人间1,400美元。是否含餐待学校确认，网页报价器暂不计算，请联系顾问报价。' },
+  { question: '家长可以只陪读不上课吗？', answer: '可以只住宿：2027年每4周四人间700、三人间800、双人间900、单人间1,400美元，含每天三餐。网页报价器暂不计算，请联系顾问报价。' },
   { question: '页面上的报价包含全部费用吗？', answer: '学校费用包含注册费、课程费和住宿费，并自动扣除长期报名折扣、加上暑期旺季附加费；到校学杂费单独列出。两者分开显示，不相加。' },
   { question: '思达启航会协助签证和入境吗？', answer: '会。通过思达启航报名，顾问会免费协助菲律宾入境和签证相关手续，你只需要按顾问指引准备个人资料。' },
 ];
 
 export const CWA_FINAL_CTA_BADGES = ['免费选校建议', '确认空房和价格', '签证与入境协助'];
+
+/**
+ * Offer cards above the quote. The off-season offer is the school's flyer (user decision 2026-12-03: stacks with the
+ * long-term discount, runs through 2027, no offer for arrivals in the CPILS-dated peak); each card hides itself when
+ * its rules are switched off, and the off-season card from its end date.
+ */
+export const CWA_OFFERS: PhOfferCard[] = [
+  {
+    icon: 'eco', title: '学校淡季优惠', amount: '4周起减300美元',
+    text: '2027/05/29前或2027/08/29–12/31入学、课程报满4周；报满8周另免注册费，毕业后学校赠送5节线上课。2027/05/30–08/22入学不参加。',
+    detail: '4周减300 · 8周650 · 12周1,000 · 16周1,350 · 20周1,700 · 24周2,050美元',
+    until: '2027-12-27', promotionIds: [...CWA_OFF_SEASON_RULE_IDS],
+  },
+  {
+    icon: 'event_repeat', title: '长期报名折扣', amount: '8周起减20美元',
+    text: '学校价格表的长期报名折扣，全年适用，按课程总周数计算，可与淡季优惠叠加。',
+    detail: '8周减20 · 12周40 · 16周60 · 20周80 · 24周100美元',
+    promotionIds: [CWA_LONG_TERM_RULE_ID],
+  },
+];

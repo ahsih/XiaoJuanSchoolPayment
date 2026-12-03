@@ -49,7 +49,8 @@ describe('CWA school page on the shared template', () => {
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
     ] });
     page = TestBed.runInInjectionContext(() => new CwaSchoolPageComponent());
-    page.selectedStartDate = '2027-09-05';
+    // Inside the off-season offer's blackout and before the summer surcharge, so the plain price list applies.
+    page.selectedStartDate = '2027-05-30';
   });
 
   const student = () => page.students[0];
@@ -93,14 +94,39 @@ describe('CWA school page on the shared template', () => {
     expect(payment('长期报名折扣')).toBeUndefined();
     expect(page.quoteImageData.headingText).toContain('CWA');
     expect(page.quoteImageData.headingText).toContain('4周报价');
+    student().returningStudent = true;
+    expect(page.quote.quoteUsd).toBe(700 + 900);
   });
 
-  it('takes the long-term discount by total course weeks', () => {
+  it('stacks the off-season offer on the long-term discount and waives registration from 8 weeks', () => {
+    page.selectedStartDate = '2027-09-05';
     page.selectedWeeks = 12;
-    expect(page.quote.quoteUsd).toBe(150 + 3 * (700 + 900) - 40);
+    expect(page.quote.quoteUsd).toBe(3 * (700 + 900) - 40 - 1000);
     expect(payment('长期报名折扣')?.amount).toBe('− 40 美元');
-    student().returningStudent = true;
-    expect(page.quote.quoteUsd).toBe(3 * (700 + 900) - 40);
+    expect(payment('学校淡季优惠')?.amount).toBe('− 1,000 美元');
+    expect(student().registration).toBe(0);
+    expect(page.quote.registrationNote).toContain('学校淡季优惠免收注册费');
+    page.selectedWeeks = 4;
+    expect(page.quote.quoteUsd).toBe(150 + 1600 - 300);
+    page.selectedWeeks = 3;
+    expect(student().offSeasonDiscount).toBe(0);
+    page.selectedWeeks = 24;
+    expect(student().promotionDiscountTotal).toBe(100 + 2050);
+  });
+
+  it('gives no off-season offer to courses starting from 2027-05-30 to 08-22', () => {
+    page.selectedStartDate = '2027-05-23';
+    expect(student().offSeasonDiscount).toBe(300);
+    page.selectedStartDate = '2027-05-30';
+    expect(student().offSeasonDiscount).toBe(0);
+    page.selectedStartDate = '2027-08-22';
+    expect(student().offSeasonDiscount).toBe(0);
+    page.selectedStartDate = '2027-08-29';
+    expect(student().offSeasonDiscount).toBe(300);
+    page.selectedStartDate = '2026-12-06';
+    expect(student().offSeasonDiscount).toBe(300);
+    page.selectedStartDate = '2028-01-02';
+    expect(student().offSeasonDiscount).toBe(0);
   });
 
   it('adds every student of a group quote, each with their own long-term discount', () => {
@@ -108,10 +134,13 @@ describe('CWA school page on the shared template', () => {
     const second = page.students[1].quotePlan;
     second.courses[0].optionId = 'test-intensive';
     second.rooms[0].optionId = 'quad';
+    second.setStayStart('2027-09-05');
     second.setStayWeeks(12);
-    // Student 1: 150 + 700 + 900. Student 2: 150 + 3 × (1,000 + 700) − 40 (the 12-week cell of the price table is 5,060).
-    expect(page.students[1].tuition + page.students[1].accommodation - page.students[1].promotionDiscountTotal).toBe(5060);
-    expect(page.quote.quoteUsd).toBe(1750 + 5210);
+    // Student 1 (no offer): 150 + 700 + 900. Student 2 (off-season): 3 × (1,000 + 700) − 40 − 1,000, registration waived;
+    // 5,060 is the 12-week cell of the school's price table.
+    const other = page.students[1];
+    expect(other.tuition + other.accommodation - other.longTermDiscount).toBe(5060);
+    expect(page.quote.quoteUsd).toBe(1750 + 5060 - 1000);
     expect(page.quoteImageData.headingText).toContain('2人报价');
   });
 
@@ -135,7 +164,7 @@ describe('CWA school page on the shared template', () => {
     expect(cwaWorkcationAllowed('2027-06-20', 2)).toBeFalse();
   });
 
-  it('charges the extension and ACR from week 9 on a 59-day visa and blocks a long 30-day-entry stay', () => {
+  it('charges the extension and ACR from week 9 on a 59-day visa and from week 5 on a 30-day visa', () => {
     page.selectedWeeks = 8;
     expect(localFee('签证续签')).toBe(0);
     expect(localFee('ACR I-CARD')).toBe(0);
@@ -143,9 +172,14 @@ describe('CWA school page on the shared template', () => {
     expect(localFee('签证续签')).toBe(11530);
     expect(localFee('ACR I-CARD')).toBe(4500);
     student().visaType = 'tourist30';
-    expect(student().quoteError).toContain('待学校确认');
-    page.selectedWeeks = 4;
     expect(student().quoteError).toBe('');
+    expect(localFee('签证续签')).toBe(5130 + 5130 + 6400);
+    expect(localFee('ACR I-CARD')).toBe(4500);
+    page.selectedWeeks = 24;
+    expect(localFee('签证续签')).toBe(5130 + 21390);
+    page.selectedWeeks = 4;
+    expect(localFee('签证续签')).toBe(0);
+    expect(localFee('ACR I-CARD')).toBe(0);
     student().visaType = 'student';
     page.selectedWeeks = 13;
     expect(localFee('SSP特殊学习许可')).toBe(0);
