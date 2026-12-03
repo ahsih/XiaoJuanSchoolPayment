@@ -74,6 +74,30 @@ export const GITC_PROGRAM_GUIDES: CourseDetailGuide[] = [
   },
 ];
 
+/**
+ * Iloilo's score-guarantee program from the 2027-02-15 intake (the school's IELTS/TOEIC Score Guarantee Program sheet
+ * of 2026-11-26): intake, evening study, places and the cash reward, shown only as the school's own examples (user
+ * decision 2026-11-30). Iloilo page only; Cebu sends students who want to push their scores to Iloilo.
+ */
+export const GITC_ILOILO_GUARANTEE_GUIDE: CourseDetailGuide = {
+  icon: 'paid',
+  title: '伊洛伊洛保分课程（2027/02/15起开课）',
+  subtitle: '每月第三个周一开课 · 达标现金奖励',
+  courseIds: ['il-ielts-guarantee', 'il-toeic-guarantee'],
+  facts: [
+    { label: '开课', value: '每月第三个周一开课，前一天周日入住；报价器按开课日计算' },
+    { label: '晚自习', value: '每天18:30–22:30必修晚自习（4小时，老师在场）' },
+    { label: '名额', value: '每期雅思10人、托业10人，先报先得' },
+    { label: '雅思奖励示例', value: '4.5分 → 7.0分：提高2.5分 × 200 = 500美元' },
+    { label: '托业奖励示例', value: '400分 → 900分：提高100分 × 5 = 500美元（只算听力+阅读）' },
+  ],
+  points: [
+    '领取现金奖励须达到目标分数、提交官方成绩单复印件，并在个人社交平台发布学习心得（文字至少1页A4纸），同意学校使用。',
+    '违反保分规定的，即使达到目标分数也不发放现金奖励。',
+  ],
+  notice: '开课日、名额、保分条件和现金奖励以学校当期规定为准，报名前顾问会和你逐项确认。',
+};
+
 /** Family and junior camps (2027 brochure pages 15–17); seasonal programs quoted by the adviser, not by the calculator. */
 export const GITC_CAMP_GUIDE: CourseDetailGuide = {
   icon: 'family_restroom',

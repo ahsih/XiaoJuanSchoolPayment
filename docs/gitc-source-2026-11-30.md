@@ -1,5 +1,7 @@
 # GITC College source record (2026-11-30)
 
+> 2026-12-03: the pages follow the 2026-11-26 version (`docs/gitc-source-2026-11-26.md`, `docs/agents/schools/gitc.md`). This record is kept for the 2026-11-26 Score Guarantee Program sheet; its intake, evening study, places, cash reward and extra one-to-one were added to those pages. File names and the Cebu route below belong to the replaced version.
+
 Internal record for the two GITC College pages (Iloilo and Cebu campus). Never cite these sources on the pages.
 
 ## Sources

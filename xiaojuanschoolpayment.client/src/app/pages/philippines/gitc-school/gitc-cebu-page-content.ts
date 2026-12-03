@@ -12,7 +12,7 @@ export const GITC_CEBU_PAGE: GitcCampusPageContent = {
   text: {
     breadcrumb: '菲律宾游学 / 宿务学校 / GITC College Cebu校区',
     heroTitle: '菲律宾宿务 GITC College 语言学校 Cebu 校区',
-    heroLead: 'GITC学院在宿务麦克坦岛Lapu-Lapu市的新校区：可以住校内胶囊式单人间（含三餐），下楼就上课，也可以住附近的公寓坐班车上学。课程有ESL、口语强化、雅思和托业入门及保分课程；校内有桑拿、休息区和化妆间。',
+    heroLead: 'GITC学院在宿务麦克坦岛Lapu-Lapu市的新校区：可以住校内胶囊式单人间（含三餐），下楼就上课，也可以住附近的公寓坐班车上学。课程有ESL、口语强化、雅思和托业入门及保分课程；校内有休息区和化妆间。',
     heroTags: [
       { icon: 'king_bed', text: '校内单人间' },
       { icon: 'restaurant', text: '含三餐' },
@@ -23,7 +23,7 @@ export const GITC_CEBU_PAGE: GitcCampusPageContent = {
     advisorTitle: '顾问怎么看 GITC Cebu',
     advisorText: 'Cebu校区适合想住单人间、又不想每天通勤的学生：校内宿舍全部是胶囊式单人间，价格比公寓低，住宿费含三餐，水电按周在学杂费里收取；老师也住在校内宿舍（学校安排），课后容易找到人说英语。校区在麦克坦岛，周末去潜水、跳岛很方便。想要更大空间可以选附近的公寓。',
     campusTitle: 'GITC Cebu 校区介绍',
-    campusIntro: '教学楼、校内宿舍、餐厅和休息区在同一个校园；一对一教室区和小组教室分开，另有学习休息区、桑拿、淋浴间、化妆间和小卖部。',
+    campusIntro: '教学楼、校内宿舍、餐厅和休息区在同一个校园；一对一教室区和小组教室分开，另有学习休息区、淋浴间、化妆间和小卖部。',
     galleryTitle: '按区域查看 GITC Cebu 校区环境',
     galleryIntro: '按区域查看校园、教室、宿舍和设施；相册内用左右箭头或缩略图切换，点击主图可放大。',
     coursesTitle: 'Cebu 校区课程怎么选？',
@@ -43,7 +43,7 @@ export const GITC_CEBU_PAGE: GitcCampusPageContent = {
     { icon: 'apartment', title: '校外公寓', text: '单人或双人，班车约10分钟到校' },
     { icon: 'record_voice_over', title: '课后英语环境', text: '老师住校内宿舍（学校安排）' },
     { icon: 'workspace_premium', title: '保分课程', text: '雅思、托业保分，最低12周' },
-    { icon: 'spa', title: '校内设施', text: '桑拿、休息区、化妆间、小卖部' },
+    { icon: 'spa', title: '校内设施', text: '休息区、化妆间、淋浴间、小卖部' },
     { icon: 'scuba_diving', title: '海岛活动', text: '潜水、跳岛、海洋公园等，自费参加' },
   ],
   overviewFacts: [
@@ -75,7 +75,6 @@ export const GITC_CEBU_PAGE: GitcCampusPageContent = {
     { code: 'CLASS', title: '教学区', icon: 'school', facilities: ['一对一教室区', '小组教室', '学习休息区'] },
     { code: 'DORM', title: '校内宿舍', icon: 'king_bed', facilities: ['胶囊式单人间', '更衣室', '淋浴间', '化妆间'] },
     { code: 'LIFE', title: '生活', icon: 'restaurant', facilities: ['餐厅', '小卖部', '休息区'] },
-    { code: 'RELAX', title: '放松', icon: 'spa', facilities: ['桑拿'] },
   ],
   galleryImages: [
     { category: '校园', title: 'GITC Cebu 校舍', description: 'Cebu校区的教学楼。', src: img('campus-main') },
@@ -99,7 +98,6 @@ export const GITC_CEBU_PAGE: GitcCampusPageContent = {
     { category: '设施', title: '小卖部', description: '零食、饮料和日用品。', src: img('canteen') },
     { category: '设施', title: '更衣室', description: '储物柜和洗手台。', src: img('locker-room') },
     { category: '设施', title: '化妆间', description: '化妆间。', src: img('powder-room') },
-    { category: '设施', title: '桑拿', description: '校内的桑拿房。', src: img('sauna') },
     { category: '设施', title: '淋浴间', description: '宿舍的淋浴间。', src: img('shower-room') },
   ],
   albumDescriptions: {
@@ -107,10 +105,10 @@ export const GITC_CEBU_PAGE: GitcCampusPageContent = {
     教室: '一对一和小组教室',
     住宿: '校内胶囊式单人间和校外公寓',
     餐厅: '学生餐',
-    设施: '休息区、小卖部、桑拿和淋浴间',
+    设施: '休息区、小卖部和淋浴间',
   },
   videos: [
-    { name: 'campus-intro', title: 'GITC Cebu 校区介绍', description: '学校拍摄的介绍片：校内单人间、教室、餐厅、休息区、桑拿和校外公寓。', duration: '1:05', topic: '校园', shape: 'wide' },
+    { name: 'campus-intro', title: 'GITC Cebu 校区介绍', description: '学校拍摄的介绍片：校内单人间、教室、餐厅、休息区和校外公寓。', duration: '1:05', topic: '校园', shape: 'wide' },
     { name: 'academy-lounge', title: '学习休息区', description: '教学区的学习休息区。', duration: '0:32', topic: '教室', shape: 'tall' },
     { name: 'classroom-zone', title: '一对一教室区', description: '一对一教室所在的走廊和教室。', duration: '2:42', topic: '教室', shape: 'tall' },
     { name: 'group-zone', title: '小组教室区', description: '小组教室和等候区。', duration: '1:45', topic: '教室', shape: 'tall' },
@@ -124,7 +122,7 @@ export const GITC_CEBU_PAGE: GitcCampusPageContent = {
   roomProfiles: [
     {
       id: 'cb-capsule', rateIds: ['cb-capsule-regular', 'cb-capsule-big'],
-      label: '校内胶囊单人间', location: '校内', service: '含三餐（水电按周在学杂费里收取）；更衣室、淋浴间、化妆间和桑拿共用',
+      label: '校内胶囊单人间', location: '校内', service: '含三餐（水电按周在学杂费里收取）；更衣室、淋浴间和化妆间共用',
       suitable: '想住单人间、控制预算、不想通勤的学生', note: '胶囊式单人间，有标准和大尺寸两种；照片来自学校的宿舍视频，没有标出尺寸。',
       image: img('capsule-rooms'), gallery: [img('capsule-rooms'), img('capsule-desk'), img('capsule-inside'), img('locker-room'), img('shower-room'), img('powder-room')],
       imageAlt: 'GITC Cebu校内胶囊单人间实景',
