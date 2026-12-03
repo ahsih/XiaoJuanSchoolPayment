@@ -23,6 +23,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public required string CurrencyCode { get; set; }
     [Column(TypeName = "decimal(18,2)")]
     public decimal OriginalAmount { get; set; }
+    [WallClockTime]
     public DateTime Date { get; set; }
     /// <summary>A balance closed by hand (written off or settled outside the backend).</summary>
     public bool Closed { get; set; }
@@ -39,6 +40,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public Guid Id { get; set; }
     public Guid FinanceBalanceId { get; set; }
     public FinanceBalance? FinanceBalance { get; set; }
+    [WallClockTime]
     public DateTime Date { get; set; }
     [Column(TypeName = "decimal(18,2)")]
     public decimal Amount { get; set; }
@@ -61,6 +63,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
   public class CompanyExpense
   {
     public Guid Id { get; set; }
+    [WallClockTime]
     public DateTime Date { get; set; }
     [MaxLength(30)]
     public required string Category { get; set; }
@@ -79,6 +82,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [MaxLength(7)]
     public required string ProfitMonth { get; set; }
     public bool Paid { get; set; }
+    [WallClockTime]
     public DateTime? PaidDate { get; set; }
     public Guid? LedgerEntryId { get; set; }
     [MaxLength(500)]

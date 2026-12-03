@@ -4,6 +4,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
+import { moneyTime } from '../../../interfaces/money.dto';
 import { studentMoney } from '../../../interfaces/student-application.dto';
 import { StudentProfileDTO } from '../../../interfaces/student-order.dto';
 import { ReferralFeeListDTO, ReferralFeeRowDTO, ReferralService } from '../../../services/referral.service';
@@ -129,7 +130,7 @@ export class AdminReferralsComponent implements OnInit {
     const rows = this.list?.rows ?? [];
     downloadCsv(`推荐费-${this.month}`, ['订单', '学生', '学校', '入学日期', '应付月份', '推荐人', '推荐人电话', '推荐费（人民币）', '状态', '付款日期', '确认人'],
       rows.map((row) => [row.orderNumber, row.studentName, row.schoolName, row.startDate?.slice(0, 10), row.dueMonth, row.referrerName,
-        row.referrerPhone, row.referralFee, this.stateText(row), row.paidAt?.slice(0, 10), row.paidByName]));
+        row.referrerPhone, row.referralFee, this.stateText(row), moneyTime(row.paidAt).slice(0, 10), row.paidByName]));
   }
 }
 

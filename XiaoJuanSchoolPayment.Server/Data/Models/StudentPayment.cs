@@ -20,6 +20,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [MaxLength(10)]
     public required string CurrencyCode { get; set; }
 
+    [WallClockTime]
     public DateTime PaidAt { get; set; }
 
     [MaxLength(50)]
@@ -80,6 +81,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     /// <summary>Yuan value of a 学校直收 payment, set on confirmation at the day's rate (company receipts keep theirs on the ledger row).</summary>
     [Column(TypeName = "decimal(18,2)")]
     public decimal? CnyAmount { get; set; }
+    [WallClockTime]
     public DateTime? RateDate { get; set; }
     [MaxLength(50)]
     public string? RateSource { get; set; }

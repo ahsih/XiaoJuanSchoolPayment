@@ -222,6 +222,7 @@ Write every new or reworked school page so the WeChat mini program can reuse it 
 1. Change server model/DTO/filter/service/controller layers as appropriate.
 2. Create an EF Core migration; do not rewrite an already-deployed migration.
 3. Update the matching TypeScript interface and service call.
+   A new `DateTime` column is a UTC instant and goes out with `Z`; one that holds a day or a typed-in local time needs `[WallClockTime]` (see `docs/agents/employee-backend.md`, "Times and time zones").
 4. Check authorization explicitly: reads are generally public; employee drafts allow Admin/Manager/Staff, publishing allows only Admin/Manager (school pages also 主顾问, never 助理顾问), and employee account/role management allows Admin and Manager (user decision 2026-12-02: 老板 and 管理 have every function).
 5. Build both projects and exercise the endpoint through the Angular proxy.
 

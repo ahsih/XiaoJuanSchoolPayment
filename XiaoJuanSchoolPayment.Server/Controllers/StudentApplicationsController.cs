@@ -281,7 +281,15 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (string.IsNullOrWhiteSpace(json)) return null;
       try
       {
-        return JsonSerializer.Deserialize<StudentApplicationDTO>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        var snapshot = JsonSerializer.Deserialize<StudentApplicationDTO>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        if (snapshot == null) return null;
+        // Snapshots saved before 2026-12-04 hold UTC times without a zone (see UtcDateTimes); dates stay as they are.
+        snapshot.CreatedAt = UtcDateTimes.AsUtc(snapshot.CreatedAt);
+        snapshot.LastUpdated = UtcDateTimes.AsUtc(snapshot.LastUpdated);
+        snapshot.SubmittedAt = UtcDateTimes.AsUtc(snapshot.SubmittedAt);
+        snapshot.PublishedAt = UtcDateTimes.AsUtc(snapshot.PublishedAt);
+        foreach (var document in snapshot.Documents) document.UploadedAt = UtcDateTimes.AsUtc(document.UploadedAt);
+        return snapshot;
       }
       catch (JsonException)
       {

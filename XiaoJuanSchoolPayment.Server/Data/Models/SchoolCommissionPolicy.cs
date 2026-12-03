@@ -15,6 +15,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [MaxLength(200)]
     public string Title { get; set; } = string.Empty;
 
+    [WallClockTime]
     public DateTime EffectiveRegistrationDate { get; set; }
     public bool NewStudentsOnly { get; set; }
 

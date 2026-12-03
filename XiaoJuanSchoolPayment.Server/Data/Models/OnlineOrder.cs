@@ -37,8 +37,11 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public int BonusLessons { get; set; }
 
     /// <summary>成交日期 (the day the student signed up).</summary>
+    [WallClockTime]
     public DateTime EnrollmentDate { get; set; }
+    [WallClockTime]
     public DateTime? StartDate { get; set; }
+    [WallClockTime]
     public DateTime? ExpiryDate { get; set; }
 
     /// <summary>Deal price in yuan.</summary>
@@ -99,6 +102,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public decimal Amount { get; set; }
     [MaxLength(10)]
     public required string CurrencyCode { get; set; }
+    [WallClockTime]
     public DateTime PaidAt { get; set; }
     [MaxLength(150)]
     public string? ReceivingAccount { get; set; }

@@ -24,6 +24,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public required string CurrencyCode { get; set; }
 
     /// <summary>The school's payment deadline from its invoice, when it gives one.</summary>
+    [WallClockTime]
     public DateTime? DueDate { get; set; }
 
     public Guid? SchoolPayeeAccountId { get; set; }
@@ -97,6 +98,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public string Status { get; set; } = "Pending";
 
     /// <summary>When the money went back, to the minute; set on confirmation.</summary>
+    [WallClockTime]
     public DateTime? RefundedAt { get; set; }
     [Column(TypeName = "decimal(18,2)")]
     public decimal? CnyAmount { get; set; }
@@ -146,6 +148,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public string Status { get; set; } = "Pending";
     [Column(TypeName = "decimal(18,2)")]
     public decimal? CnyAmount { get; set; }
+    [WallClockTime]
     public DateTime? RateDate { get; set; }
     /// <summary>The 在校佣金 balance opened on confirmation.</summary>
     public Guid? FinanceBalanceId { get; set; }
@@ -178,6 +181,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public required string CurrencyCode { get; set; }
     [Column(TypeName = "decimal(18,2)")]
     public decimal CnyAmount { get; set; }
+    [WallClockTime]
     public DateTime ReceivedAt { get; set; }
     /// <summary>Our account the money arrived in.</summary>
     [MaxLength(150)]

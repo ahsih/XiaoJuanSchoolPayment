@@ -297,6 +297,9 @@ namespace XiaoJuanSchoolPayment.Server.Data
         .WithMany(x => x.RoomBases)
         .HasForeignKey(x => x.SchoolCommissionPolicyId)
         .OnDelete(DeleteBehavior.Cascade);
+
+      // Last, so it sees every DateTime property configured above.
+      UtcDateTimes.Apply(builder);
     }
   }
 }

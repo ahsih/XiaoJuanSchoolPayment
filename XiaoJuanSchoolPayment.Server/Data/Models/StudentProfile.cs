@@ -25,6 +25,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [MaxLength(10)]
     public string? Gender { get; set; }
 
+    [WallClockTime]
     public DateTime? BirthDate { get; set; }
 
     [MaxLength(32)]
@@ -73,6 +74,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     /// <summary>Passport number and expiry (checked against the course end: at least six months).</summary>
     [MaxLength(20)]
     public string? PassportNumber { get; set; }
+    [WallClockTime]
     public DateTime? PassportExpiry { get; set; }
 
     [MaxLength(1000)]

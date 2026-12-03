@@ -15,6 +15,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [MaxLength(20)]
     public required string Number { get; set; }
 
+    [WallClockTime]
     public DateTime Date { get; set; }
 
     /// <summary>The offline order (LX) this row belongs to; exactly one of this and OnlineOrderId is set.</summary>
@@ -62,6 +63,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [Column(TypeName = "decimal(18,6)")]
     public decimal Rate { get; set; }
 
+    [WallClockTime]
     public DateTime? RateDate { get; set; }
 
     [MaxLength(50)]

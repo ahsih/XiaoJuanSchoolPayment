@@ -26,6 +26,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [Column(TypeName = "decimal(18,4)")]
     public decimal Value { get; set; }
 
+    [WallClockTime]
     public DateTime EffectiveFrom { get; set; }
 
     [MaxLength(300)]
@@ -79,6 +80,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public Guid StudentApplicationId { get; set; }
     public StudentApplication? StudentApplication { get; set; }
 
+    [WallClockTime]
     public DateTime Date { get; set; }
 
     /// <summary>定金, 尾款, 全款, 违约金 or 其他. 尾款 and 全款 mean the school is paid in full (final commission).</summary>
@@ -92,6 +94,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
 
     [Column(TypeName = "decimal(18,2)")]
     public decimal CnyEstimate { get; set; }
+    [WallClockTime]
     public DateTime? RateDate { get; set; }
     [Column(TypeName = "decimal(18,2)")]
     public decimal? CnyActual { get; set; }

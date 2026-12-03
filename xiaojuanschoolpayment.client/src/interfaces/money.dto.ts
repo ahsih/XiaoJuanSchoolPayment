@@ -199,9 +199,19 @@ export interface SaveSchoolCommissionReceiptDTO {
 export const REFUND_KINDS = ['多付退回', '改付对公退回', '取消报名退款', '其他'] as const;
 export const DEPOSIT_RULE = '按公司规定，报名定金不退（入学前 4 周以上申请的，可以改期或保留一年）。';
 
-/** A payment's date and time as the pages show it: the date alone when no time was entered (older records keep 00:00). */
+/**
+ * A money time as the pages show it. A UTC time from the server (submitted, reviewed: it ends in Z) shows in the browser's
+ * time. A time someone entered (when a student paid, a refund went out: no zone) shows as entered, the date alone when no
+ * time was entered (older records keep 00:00).
+ */
 export function moneyTime(value: string | null | undefined): string {
   if (!value) return '';
+  if (/(Z|[+-]\d{2}:?\d{2})$/.test(value)) {
+    const at = new Date(value);
+    if (Number.isNaN(at.getTime())) return value;
+    const pad = (part: number) => String(part).padStart(2, '0');
+    return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}`;
+  }
   const [date, time = ''] = value.split('T');
   const minute = time.slice(0, 5);
   return minute && minute !== '00:00' ? `${date} ${minute}` : date;

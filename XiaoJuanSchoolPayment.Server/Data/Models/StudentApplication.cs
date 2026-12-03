@@ -24,6 +24,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [MaxLength(20)]
     public string EnrollmentType { get; set; } = "单人报名";
 
+    [WallClockTime]
     public DateTime? EnrollmentDate { get; set; }
 
     [MaxLength(30)]
@@ -44,7 +45,9 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [MaxLength(200)]
     public string? AccommodationName { get; set; }
 
+    [WallClockTime]
     public DateTime? StartDate { get; set; }
+    [WallClockTime]
     public DateTime? EndDate { get; set; }
 
     [MaxLength(50)]
@@ -125,6 +128,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public string? QuoteCurrencyCode { get; set; }
     [Column(TypeName = "decimal(18,2)")]
     public decimal? QuoteCnyAmount { get; set; }
+    [WallClockTime]
     public DateTime? QuoteRateDate { get; set; }
 
     /// <summary>Who recommended the student (a student record when possible) and the referral fee in yuan.</summary>
@@ -145,6 +149,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public DateTime? CancelledAt { get; set; }
 
     /// <summary>保留 until this date (the 2,000-yuan deposit is kept at most one year); reminders come before it ends.</summary>
+    [WallClockTime]
     public DateTime? HoldUntil { get; set; }
 
     /// <summary>
@@ -208,9 +213,11 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public string? SimCarrier { get; set; }
     [MaxLength(60)]
     public string? SimTrackingNumber { get; set; }
+    [WallClockTime]
     public DateTime? SimShippedAt { get; set; }
     [MaxLength(30)]
     public string? ArrivalFlight { get; set; }
+    [WallClockTime]
     public DateTime? ArrivalAt { get; set; }
     public bool HasReturnTicket { get; set; }
     [MaxLength(1000)]
@@ -222,6 +229,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     /// <summary>Follow-up calls done: {"day2":"2027-01-05 Lemon", ...}.</summary>
     public string? FollowUpsJson { get; set; }
     /// <summary>Take-off time of the outbound flight (China time), so 我的待办 lists who flies today (user request 2026-12-03).</summary>
+    [WallClockTime]
     public DateTime? DepartureAt { get; set; }
 
     /// <summary>
@@ -236,6 +244,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     /// </summary>
     [MaxLength(500)]
     public string? SocialReviewLink { get; set; }
+    [WallClockTime]
     public DateTime? SocialReviewPostedAt { get; set; }
     public DateTime? SocialReviewCheckedAt { get; set; }
     public bool? SocialReviewRewarded { get; set; }
