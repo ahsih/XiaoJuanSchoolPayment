@@ -10,6 +10,7 @@ import {
   serviceErrorText,
   studentLinkUrl,
 } from '../../services/student-service.service';
+import { CourierTracking, courierTracking } from './courier-tracking';
 
 /**
  * 学生服务 of one order (user decisions 2026-12-02, docs/agents/student-portal.md): red-flag checks, the student's own link, booking
@@ -74,7 +75,13 @@ import {
         <h4>出行</h4>
         <div class="ss-grid">
           <label>手机卡快递公司<input [(ngModel)]="travel.simCarrier" maxlength="50" /></label>
-          <label>快递单号<input [(ngModel)]="travel.simTrackingNumber" maxlength="60" /></label>
+          <label>快递单号
+            <span class="ss-track">
+              <input [(ngModel)]="travel.simTrackingNumber" maxlength="60" />
+              <a *ngIf="tracking as track" [href]="track.url" target="_blank" rel="noopener noreferrer">查物流</a>
+            </span>
+            <small *ngIf="tracking?.needsPhoneDigits">顺丰会要寄件人或收件人手机后 4 位</small>
+          </label>
           <label>航班号<input [(ngModel)]="travel.arrivalFlight" maxlength="30" placeholder="如 PR337" /></label>
           <label>到达时间（当地）<input type="datetime-local" [(ngModel)]="arrivalLocal" /></label>
           <label class="ss-check"><input type="checkbox" [(ngModel)]="travel.hasReturnTicket" />已有回程或离境机票</label>
@@ -143,6 +150,11 @@ import {
     .ss-grid label { display: grid; gap: 3px; font-size: 12px; color: #475467; }
     .ss-grid .ss-wide { grid-column: 1 / -1; }
     .ss-grid .ss-check { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+    .ss-track { display: flex; align-items: center; gap: 8px; }
+    .ss-track input { flex: 1 1 auto; min-width: 0; }
+    .ss-track a { flex: none; color: #1570ef; font-size: 13px; font-weight: 600; text-decoration: none; }
+    .ss-track a:hover { text-decoration: underline; }
+    .ss-grid label small { color: #667085; font-size: 11px; }
     .ss input:not([type=checkbox]):not([type=file]), .ss textarea { border: 1px solid #d0d5dd; border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 13px; }
     .ss-url { flex: 1 1 260px; }
     .ss-form { width: 100%; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
@@ -179,6 +191,12 @@ export class StudentServicePanelComponent implements OnChanges {
   linkNeedsRegistration = false;
   busy = false;
   message = '';
+
+  /** 查物流: 快递100's query page for the number typed above (no API, nothing read back). */
+  get tracking(): CourierTracking | null {
+    return courierTracking(this.travel.simCarrier, this.travel.simTrackingNumber);
+  }
+
   readonly templates = [
     { key: 'link', label: '发链接' },
     { key: 'documents', label: '催资料' },
