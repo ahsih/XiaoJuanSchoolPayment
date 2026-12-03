@@ -607,7 +607,7 @@ const SCHOOL_DETAIL_SEO: Array<{ path: string; name: string; brand: string; alia
   { path: '/philippines-study/cebu/glant', name: '菲律宾宿务GLANT语言学校', brand: 'GLANT', quote: false },
   { path: '/philippines-study/cebu/cij-academy-premium-campus', name: '菲律宾宿务CIJ Academy Premium校区', brand: 'CIJ Premium', aliases: 'CIJ Academy', quote: false },
   { path: '/philippines-study/cebu/3d-academy', name: '菲律宾宿务3D Academy语言学校', brand: '3D Academy', quote: false },
-  { path: '/philippines-study/cebu/curious-world-academy', name: '菲律宾宿务Curious World Academy', brand: 'Curious World', quote: false },
+  { path: '/philippines-study/cebu/curious-world-academy', name: '菲律宾宿务Curious World Academy', brand: 'Curious World', quote: true },
   { path: '/philippines-study/cebu/ethos-language-school', name: '菲律宾宿务ETHOS语言学校', brand: 'ETHOS', aliases: 'ETHOS Language School', quote: false },
   { path: '/philippines-study/cebu/first-english-global-college', name: '菲律宾宿务First English Global College', brand: 'First English', quote: false },
   { path: '/philippines-study/cebu/genius-english-academy', name: '菲律宾宿务Genius English Academy语言学校', brand: 'Genius English', quote: true },

@@ -15,6 +15,7 @@ export const CONTENT_ONLY_PRICE_SCHOOL_CODES: readonly string[] = [
   'CG-SPARTA',
   'CIEC',
   'CPILS',
+  'CWA',
   'ELSA',
   'FELLA',
   'QQ',

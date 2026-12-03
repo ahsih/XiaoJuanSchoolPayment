@@ -19,6 +19,7 @@ import { CgSpartaSchoolPageComponent } from '../cg-sparta-school/cg-sparta-schoo
 import { CiecSchoolPageComponent } from '../ciec-school/ciec-school-page.component';
 import { CpiSchoolPageComponent } from '../cpi-school/cpi-school-page.component';
 import { CpilsSchoolPageComponent } from '../cpils-school/cpils-school-page.component';
+import { CwaSchoolPageComponent } from '../curious-world-school/cwa-school-page.component';
 import { ElsaSchoolPageComponent } from '../elsa-school/elsa-school-page.component';
 import { TargetSchoolPageComponent } from '../target-school/target-school-page.component';
 import { BtesSchoolComponent } from '../btes-school/btes-school.component';
@@ -112,6 +113,7 @@ describe('one or two course prices on the shared Philippine template', () => {
     ['CG Sparta', CgSpartaSchoolPageComponent],
     ['CIEC', CiecSchoolPageComponent],
     ['CPI', CpiSchoolPageComponent],
+    ['CWA', CwaSchoolPageComponent],
     ['ELSA', ElsaSchoolPageComponent],
     ['EV', EvSchoolPageComponent],
     ['English Fella First', FellaFirstCampusSchoolComponent],

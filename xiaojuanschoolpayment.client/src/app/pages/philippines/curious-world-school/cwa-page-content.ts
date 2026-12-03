@@ -1,0 +1,378 @@
+// Text and data of the CWA (Curious World Academy, Cebu) page, from the school's own files: the 2027 price list,
+// the brochure, the course and campus introductions, the new-student check-in guide, the textbook fee list, the 2027
+// holiday calendar, and the school's own photos and room videos (school Drive, read 2026-12-03). The shared Philippine
+// school template reads it through cwa-page-profile.ts. Keep it pure data (no Angular, DOM or storage), so the WeChat
+// mini program can reuse it. Never add the school's phone, address, website, social accounts, Wi-Fi details or map link.
+import type {
+  BasicInfoRow,
+  CampusBuildingCard,
+  CampusPracticalGuide,
+  CourseDetailGuide,
+  DailyScheduleRow,
+  FaqItem,
+  GalleryImage,
+  HolidayCalendar,
+} from '../cia-school/cia-page-content';
+import type { PhRoomProfile } from '../school-page/ph-school-profile';
+import { SCHOOL_REFERENCE_NOTE } from '../school-page/school-reference-note';
+import { CWA_WORKCATION_COURSE_ID } from './cwa-content-config';
+
+/** Closes every content section once; the same line as on every Philippine school page. */
+export const CWA_REFERENCE_NOTE = SCHOOL_REFERENCE_NOTE;
+
+export const CWA_PAGE_TEXT = {
+  heroLead: '宿务市区的日资语言学校，由酒店改建，宿舍、教室、餐厅和泳池都在同一个校区；步行约7–9分钟到SM City Cebu商场。课程以一对一为主，每天4–7节，按需要选强度。',
+  advisorText: 'CWA 2022年开办，日本公司经营，校舍由酒店改建，下楼就能上课，生活上不用来回奔波。学校在宿务市区Mabolo，走路就能到SM City Cebu换钱、购物。课程分一般英语、考试英语、商务英语和打工度假英语，每种都可选标准（4节一对一）、进阶（6节）或密集（7节）。成人有门禁，次日有课22:00前回校，适合想要市区生活、又希望有一定管理的学生；5岁起可由监护人陪同入学。2027年7–8月暑期旺季每周加收60美元。',
+  campusIntro: '宿舍、教室、餐厅、泳池和健身房都在同一个校区，楼里有电梯，24小时有保安。',
+  galleryIntro: '按区域查看校园、教室、住宿、餐厅和设施；相册内用左右箭头或缩略图切换，点击主图可放大。',
+  coursesIntro: '按学习目标分组，每门课下面是每天的课时；点开可看适合人群和说明。每节课50分钟，小组课一般最多8人。',
+  roomsPhotoIntro: '点选房型查看实景和视频；各房型价格见上方住宿费表。',
+  finalCtaTitle: '想确认 CWA 的空房和2027年报价？',
+  finalCtaText: '告诉顾问入学日期、周数、同行人数和想住的房型，我们帮你确认房间并做一份完整报价。',
+} as const;
+
+export const CWA_QUICK_INFO = [
+  { icon: 'location_on', title: '宿务市区', text: '步行约7–9分钟到SM City Cebu' },
+  { icon: 'apartment', title: '酒店改建校舍', text: '宿舍、教室和餐厅在同一个校区' },
+  { icon: 'record_voice_over', title: '一对一为主', text: '每天4–7节一对一，三种强度可选' },
+  { icon: 'rule', title: '有门禁', text: '成人次日有课22:00前回校' },
+  { icon: 'restaurant', title: '每天三餐', text: '含周末和节假日，自助餐' },
+  { icon: 'event_busy', title: '暑期旺季', text: '2027/07/04–08/28每周加收60美元' },
+];
+
+/** Key facts under the hero title (compact layout); what each area has is in CWA_CAMPUS_BUILDINGS. */
+export const CWA_OVERVIEW_FACTS: ReadonlyArray<{ icon: string; label: string; value: string }> = [
+  { icon: 'location_on', label: '位置', value: '菲律宾宿务市区Mabolo，距麦克坦机场约30分钟车程，步行约7–9分钟到SM City Cebu' },
+  { icon: 'rule', label: '管理', value: '有门禁：成人次日有课22:00前回校、次日无课24:00前；未成年人须由成人陪同外出，20:00前回校' },
+  { icon: 'menu_book', label: '课程', value: '一般英语、考试英语（雅思／托福／托业）、商务英语、打工度假英语，各有标准／进阶／密集三种强度；淡季另有Workcation Light' },
+  { icon: 'event', label: '入学', value: '周日入住；周一说明会和分级测试，不上正式课程' },
+  { icon: 'bed', label: '住宿', value: '校内宿舍：单人间、双人间、三人间、四人间，含每天三餐' },
+  { icon: 'event_busy', label: '旺季', value: '2027/07/04–08/28的学习周每周加收60美元' },
+];
+
+export const CWA_BASIC_INFO: BasicInfoRow[] = [
+  { label: '学校', value: 'Curious World Academy（CWA）' },
+  { label: '位置', value: '菲律宾宿务市区（Mabolo）' },
+  { label: '开办', value: '2022年，日本公司经营' },
+  { label: '管理方式', value: '有门禁（成人次日有课22:00前回校）' },
+  { label: '课程', value: '一般英语、考试英语、商务英语、打工度假英语、Workcation Light' },
+  { label: '住宿', value: '校内宿舍，单人间到四人间' },
+];
+
+export const CWA_SUITABLE_FOR = [
+  '第一次出国游学、想住在市区生活方便的学生',
+  '想以一对一为主、按需要选每天课量的学生',
+  '准备雅思、托福、托业或商务英语的学生',
+  '带5岁以上孩子的亲子家庭',
+];
+
+export const CWA_NOT_SUITABLE_FOR = [
+  '想完全自由、不想有门禁的成人（CWA成人有门禁）',
+  '想要海边度假环境的学生（CWA在市区）',
+  '需要保分班的考试学生（CWA没有保分课程）',
+];
+
+export const CWA_CAMPUS_BUILDINGS: CampusBuildingCard[] = [
+  { code: 'STUDY', title: '教学区', icon: 'school', facilities: ['一对一教室和小组教室', '自习室和学生休息区', '旺季另用外部教学楼'] },
+  { code: 'DORM', title: '宿舍', icon: 'bed', facilities: ['单人间、双人间、三人间、四人间', '房内有卫浴（马桶、洗手台、淋浴）', '男女分楼层'] },
+  { code: 'LIFE', title: '生活设施', icon: 'pool', facilities: ['餐厅：每天三餐自助餐', '泳池、健身房', '医务室，24小时保安'] },
+  { code: 'AROUND', title: '学校周边', icon: 'storefront', facilities: ['步行约7–9分钟到SM City Cebu', '附近有便利店、洗衣店和面包店', '距麦克坦机场约30分钟车程'] },
+];
+
+const asset = (path: string) => `assets/cwa/${path}.jpg`;
+
+/** Photos come only from CWA's own photo folders (school Drive) and match the labelled area or room. */
+export const CWA_GALLERY_IMAGES: GalleryImage[] = [
+  { category: '校园', title: '校舍外观', description: '由酒店改建的校舍，宿舍和教室在同一栋楼。', src: asset('campus/building') },
+  { category: '校园', title: '校园夜景', description: '晚上的校舍和泳池。', src: asset('campus/building-night') },
+  { category: '校园', title: '学校入口', description: 'CWA的正门。', src: asset('campus/entrance') },
+  { category: '校园', title: '一楼大厅', description: '新生第一天在这里集合。', src: asset('campus/lobby') },
+  { category: '校园', title: '服务台', description: '一楼的学校办公室。', src: asset('campus/front-desk') },
+  { category: '校园', title: '保安', description: '学校24小时有保安。', src: asset('campus/security') },
+  { category: '校园', title: '老师们', description: 'CWA的菲律宾老师。', src: asset('campus/teachers') },
+  { category: '教室', title: '一对一课', description: '一对一课每节50分钟。', src: asset('class/one-to-one') },
+  { category: '教室', title: '一对一课', description: '一对一上课。', src: asset('class/one-to-one-2') },
+  { category: '教室', title: '一对一课', description: '一对一上课。', src: asset('class/one-to-one-3') },
+  { category: '教室', title: '小组课', description: '小组课一般最多8人。', src: asset('class/group-class') },
+  { category: '教室', title: '小组课', description: '小组课上课。', src: asset('class/group-class-2') },
+  { category: '教室', title: '一对一教室', description: '一对一教室走廊。', src: asset('class/one-to-one-rooms') },
+  { category: '教室', title: '一对一教室', description: '一对一教室内部。', src: asset('class/one-to-one-booth') },
+  { category: '教室', title: '小组教室', description: '小组课教室。', src: asset('class/group-room') },
+  { category: '教室', title: '小组教室', description: '小组课教室。', src: asset('class/group-room-2') },
+  { category: '住宿', title: '单人间', description: '一人一间。', src: asset('rooms/single-01') },
+  { category: '住宿', title: '双人间', description: '两人一间。', src: asset('rooms/twin-01') },
+  { category: '住宿', title: '三人间', description: '三人一间。', src: asset('rooms/triple-01') },
+  { category: '住宿', title: '四人间', description: '四人一间，上下铺。', src: asset('rooms/quad-01') },
+  { category: '住宿', title: '房间卫浴', description: '房内有马桶、洗手台和淋浴。', src: asset('rooms/bath-01') },
+  { category: '餐厅', title: '学生餐厅', description: '每天三餐，含周末和节假日。', src: asset('dining/dining-hall') },
+  { category: '餐厅', title: '自助餐', description: '餐食以自助餐形式供应。', src: asset('dining/buffet') },
+  { category: '餐厅', title: '自助餐', description: '每天的菜色会更换。', src: asset('dining/buffet-2') },
+  { category: '餐厅', title: '学生餐', description: '荤素搭配。', src: asset('dining/meal') },
+  { category: '餐厅', title: '学生餐', description: '学生餐示例。', src: asset('dining/meal-2') },
+  { category: '设施', title: '泳池', description: '校内泳池，水深约110厘米。', src: asset('facility/pool-day') },
+  { category: '设施', title: '泳池', description: '白天的泳池。', src: asset('facility/pool-day-2') },
+  { category: '设施', title: '泳池夜景', description: '泳池开放时间以学校安排为准。', src: asset('facility/pool-night') },
+  { category: '设施', title: '健身房', description: '校内健身房。', src: asset('facility/gym') },
+  { category: '设施', title: '健身房', description: '有跑步机和力量器械。', src: asset('facility/gym-2') },
+  { category: '设施', title: '瑜伽活动', description: '课后活动，自愿参加。', src: asset('facility/yoga') },
+];
+
+export const CWA_ALBUM_DESCRIPTIONS = {
+  校园: '校舍、大厅、服务台和老师',
+  教室: '一对一、小组课和教室',
+  住宿: '单人间到四人间和房间卫浴',
+  餐厅: '学生餐厅和每天的自助餐',
+  设施: '泳池、健身房和课后活动',
+} as const;
+
+/**
+ * A room video from CWA's own photo folders (school Drive, received 2026-12-03), never from an agency. Each shows
+ * exactly one room type. Re-encoded to 720p H.264 in public/assets/cwa/videos/; the seconds showing the room's Wi-Fi
+ * name and password label were cut out. The single-room video was left out because it shows a second bed and is
+ * titled Single/Double room; the school's promo film was left out (older room shots and a closing search-bar frame).
+ */
+export interface CwaVideo {
+  name: string;
+  roomId: string;
+  title: string;
+  description: string;
+  duration: string;
+  label: string;
+  details: string[];
+}
+
+export const cwaVideoSrc = (video: CwaVideo) => `/assets/cwa/videos/${video.name}.mp4`;
+export const cwaVideoPoster = (video: CwaVideo) => `/assets/cwa/videos/poster-${video.name}.jpg`;
+
+export const CWA_VIDEOS: CwaVideo[] = [
+  {
+    name: 'room-twin', roomId: 'twin', title: '双人间', duration: '0:16', label: 'TWIN ROOM',
+    description: '双人间的床位、冰箱和卫浴。', details: ['两人一间', '房内卫浴'],
+  },
+  {
+    name: 'room-triple', roomId: 'triple', title: '三人间', duration: '0:27', label: 'TRIPLE ROOM',
+    description: '三人间的床位、衣柜、冰箱和卫浴。', details: ['三人一间', '房内卫浴'],
+  },
+  {
+    name: 'room-quad', roomId: 'quad', title: '四人间', duration: '0:30', label: 'QUAD ROOM',
+    description: '四人间的上下铺、书桌、衣柜和卫浴。', details: ['四人一间，上下铺', '房内卫浴'],
+  },
+];
+
+const room = (file: string) => asset(`rooms/${file}`);
+const range = (prefix: string, count: number) => Array.from({ length: count }, (_, index) => `${prefix}-${String(index + 1).padStart(2, '0')}`);
+const ROOM_SERVICE = '一般每周换床单1次、打扫1次';
+const ROOM_HIGHLIGHTS = ['房内有卫浴（马桶、洗手台、淋浴）', '一般配有空调、冰箱、书桌和衣柜', '含每天三餐（周一至周日）'];
+
+const dormRoom = (id: string, label: string, gallery: string[], suitable: string, note: string, bed?: string): PhRoomProfile => ({
+  id, label, location: '校内', service: ROOM_SERVICE, suitable, note, highlights: ROOM_HIGHLIGHTS, rateIds: [id],
+  ...(bed ? { bed } : {}),
+  image: gallery[0], gallery, imageAlt: `CWA${label}实景`,
+});
+
+/** Photos come only from CWA's own room folders and show the labelled room type. */
+export const CWA_ROOM_PROFILES: PhRoomProfile[] = [
+  dormRoom('single', '单人间', [...range('single', 3), 'bath-02'].map(room), '重视隐私的成人', '一人一间。'),
+  dormRoom('twin', '双人间', [...range('twin', 5), 'bath-01'].map(room), '朋友同行、一位家长带一个孩子', '两人一间，两张单人床。', '两张单人床'),
+  dormRoom('triple', '三人间', [...range('triple', 5), 'bath-01'].map(room), '想控制预算的学生或三人家庭', '三人一间，三张单人床。', '三张单人床'),
+  dormRoom('quad', '四人间', [...range('quad', 5), 'bath-01'].map(room), '预算优先的学生', '四人一间，学校设计的梯式上下铺，上铺有独立出入口。', '上下铺'),
+];
+
+export const CWA_DORM_RULES = [
+  { title: '门禁', text: '成人平日17:00后可外出：周日至周四22:00前回校，周五、周六24:00前；未成年人须由至少一位成人陪同外出，20:00前回校。' },
+  { title: '外出与外宿', text: '外出时告诉学校去向；外宿或旅行须提前申请，离校当天中午前获批；未成年人外宿还须监护人同意书。' },
+  { title: '出勤', text: '出勤率须达80%以上（病假除外），迟到15分钟以上算缺勤。' },
+  { title: '宿舍', text: '男女分楼层；只能在指定区域吸烟；平日早上08:00前把垃圾放到门外。' },
+];
+
+/** The school's reference timetable (brochure): eight 50-minute periods; each course fills 4–8 of them. */
+export const CWA_SCHEDULE: DailyScheduleRow[] = [
+  { time: '06:30–08:00', activity: '早餐', kind: 'meal' },
+  { time: '08:00–08:50', activity: '第1节', kind: 'class' },
+  { time: '09:00–09:50', activity: '第2节', kind: 'class' },
+  { time: '10:00–10:50', activity: '第3节', kind: 'class' },
+  { time: '11:00–11:50', activity: '第4节', kind: 'class' },
+  { time: '12:00–12:50', activity: '午餐', kind: 'meal' },
+  { time: '13:00–13:50', activity: '第5节', kind: 'class' },
+  { time: '14:00–14:50', activity: '第6节', kind: 'class' },
+  { time: '15:00–15:50', activity: '第7节', kind: 'class' },
+  { time: '16:00–16:50', activity: '第8节', kind: 'class' },
+  { time: '17:00–17:45', activity: '选修课（周二至周四，自愿登记）', kind: 'activity' },
+  { time: '18:00–19:00', activity: '晚餐', kind: 'meal' },
+  { time: '19:00–19:50', activity: '课后活动（周一瑜伽，周二、三、五尊巴舞，自愿参加）', kind: 'activity' },
+];
+
+const ESL_IDS = ['esl-standard', 'esl-intensive', 'esl-super-intensive'];
+const TEST_IDS = ['test-standard', 'test-intensive', 'test-super-intensive'];
+const BUSINESS_IDS = ['business-standard', 'business-intensive', 'business-super-intensive'];
+const WORKING_HOLIDAY_IDS = ['working-holiday-standard', 'working-holiday-intensive', 'working-holiday-super-intensive'];
+export const CWA_COURSE_GROUP_IDS = { esl: ESL_IDS, test: TEST_IDS, business: BUSINESS_IDS, workingHoliday: WORKING_HOLIDAY_IDS } as const;
+
+export const CWA_COURSE_DETAIL_GUIDES: CourseDetailGuide[] = [
+  {
+    icon: 'tune',
+    title: '标准、进阶和密集课程',
+    subtitle: '每天4–7节一对一',
+    courseIds: [...ESL_IDS, ...TEST_IDS, ...BUSINESS_IDS, ...WORKING_HOLIDAY_IDS],
+    facts: [
+      { label: '标准', value: '4节一对一 + 2节小组课' },
+      { label: '进阶', value: '6节一对一 + 1节小组课' },
+      { label: '密集', value: '7节一对一' },
+      { label: '每节课', value: '50分钟；小组课一般最多8人' },
+    ],
+    points: ['四类课程都可选这三种强度；入学分级测试后，由学校安排老师和课表。'],
+  },
+  {
+    icon: 'fact_check',
+    title: '考试与水平测试',
+    subtitle: '按学校安排参加',
+    courseIds: [...ESL_IDS, ...TEST_IDS, ...BUSINESS_IDS],
+    facts: [
+      { label: '考试英语', value: '雅思、托福、托业学生一般每周四19:00参加模拟考试（约2小时，口语在一对一课上考）' },
+      { label: '一般英语和商务', value: '一般在第4周的周四有水平测试' },
+      { label: '参加', value: '除生病等情况外须参加' },
+    ],
+    points: ['CWA没有保分课程。'],
+  },
+  {
+    icon: 'work_history',
+    title: '轻工作度假 Workcation Light',
+    subtitle: '每天3节一对一',
+    courseIds: [CWA_WORKCATION_COURSE_ID],
+    facts: [
+      { label: '课时', value: '每天3节一对一' },
+      { label: '开课时间', value: '仅淡季：4–6月、9月–次年1月' },
+      { label: '内容', value: '一般英语' },
+    ],
+    points: ['整段课程都须在淡季内，报价器会检查日期。'],
+  },
+  {
+    icon: 'family_restroom',
+    title: '孩子与陪读家长',
+    subtitle: '5岁起可入学',
+    courseIds: ESL_IDS,
+    facts: [
+      { label: '入学年龄', value: '5岁起；5–15岁须由监护人陪同，16–17岁可单独就读' },
+      { label: '分龄', value: '学校按儿童（5–11岁）和青少年（12–17岁）安排' },
+      { label: '家长只住宿', value: '2027年每4周：四人间700、三人间800、双人间900、单人间1,400美元' },
+    ],
+    points: ['家长只住宿是否含餐待学校确认，网页报价器暂不计算，请联系顾问报价。'],
+  },
+  {
+    icon: 'rule',
+    title: '上课规定',
+    subtitle: '所有课程',
+    facts: [
+      { label: '出勤', value: '出勤率须达80%以上（病假除外），迟到15分钟以上算缺勤' },
+      { label: '教材', value: '入学时学校免费提供一本教材，之后换书或加购须自费' },
+      { label: '选修课', value: '一般周二至周四17:00–17:45，当天16:00前登记' },
+      { label: '换课', value: '到校后换课收1,000比索' },
+    ],
+    points: ['菲律宾节假日停课，见2027年假期表。'],
+  },
+];
+
+const FIRST_DAY = [
+  { label: '08:00', value: '一楼大厅集合（带护照和黑色笔）' },
+  { label: '上午', value: '新生说明会、校园导览、介绍洗衣店' },
+  { label: '中午前后', value: '去SM City换钱、买日用品，回校缴费、交护照' },
+  { label: '下午', value: '午餐后英语分级测试' },
+];
+
+export const CWA_PRACTICAL_GUIDES: CampusPracticalGuide[] = [
+  { icon: 'event', eyebrow: 'FIRST DAY', title: '到校第一天（周一）', facts: FIRST_DAY, note: '第一天不上正式课程，到校学杂费当天缴清。入境和签证材料由思达启航顾问逐项帮你核对。' },
+  {
+    icon: 'restaurant',
+    eyebrow: 'MEALS & HOURS',
+    title: '用餐与开放时间',
+    facts: [
+      { label: '三餐', value: '每天自助餐，含周末和节假日；一般早餐06:30–08:00、午餐11:00–13:00、晚餐17:00–19:00' },
+      { label: '自习室', value: '平日05:00–24:00，周末08:00–24:00' },
+      { label: '泳池', value: '平日18:00–20:00，周末09:00–16:00' },
+      { label: '健身房', value: '每天06:00–22:00（须脱鞋）' },
+    ],
+    note: '以上是学校的一般安排，可能调整，以学校通知为准。',
+  },
+  {
+    icon: 'cleaning_services',
+    eyebrow: 'SCHOOL SERVICES',
+    title: '清洁、洗衣与看病',
+    facts: [
+      { label: '床单与打扫', value: '一般每周换床单1次、打扫1次' },
+      { label: '洗衣', value: '学校附近有合作洗衣店，步行约3–5分钟，自付' },
+      { label: '看病', value: '医务室护士一般平日07:00–16:00在校，医生平日10:00–11:00；校内问诊500比索' },
+      { label: '安全', value: '学校24小时有保安' },
+    ],
+    note: '吹风机可在一楼办公室租借：押金1,500比索（退房时退还），租金每周100比索或每月400比索。',
+  },
+  {
+    icon: 'payments',
+    eyebrow: 'OTHER FEES',
+    title: '其他收费',
+    facts: [
+      { label: '额外住宿', value: '每晚2,000比索（入学前一晚或课程结束后），视空房而定' },
+      { label: '换课', value: '到校后换课1,000比索' },
+      { label: '教材', value: '第一本免费，之后每本约1,000–1,800比索' },
+    ],
+    note: '到校学杂费在入学说明会时用比索缴纳，请保留收据。',
+  },
+];
+
+/** The school's 2027 holiday calendar: the weekdays without class, and one special working day. */
+export const CWA_HOLIDAY_CALENDARS: HolidayCalendar[] = [
+  {
+    year: 2027,
+    label: '规划2027年入学时优先查看',
+    months: [
+      { month: 1, holidays: [{ day: '1日', name: '元旦（停课）' }] },
+      { month: 2, holidays: [{ day: '25日', name: 'EDSA革命纪念日（学校照常上课）' }] },
+      {
+        month: 3,
+        holidays: [
+          { day: '25日', name: '濯足节（停课）' },
+          { day: '26日', name: '耶稣受难日（停课）' },
+        ],
+      },
+      { month: 4, holidays: [{ day: '9日', name: '勇士日（停课）' }] },
+      {
+        month: 8,
+        holidays: [
+          { day: '6日', name: '学校月历标注的假日（停课）', provisional: true },
+          { day: '30日', name: '国家英雄日（停课）' },
+        ],
+      },
+      { month: 9, holidays: [{ day: '9日', name: '学校月历标注的假日（停课）', provisional: true }] },
+      {
+        month: 11,
+        holidays: [
+          { day: '1日', name: '万圣节（停课）' },
+          { day: '2日', name: '万灵节（停课）' },
+          { day: '30日', name: '博尼法西奥日（停课）' },
+        ],
+      },
+      {
+        month: 12,
+        holidays: [
+          { day: '8日', name: '圣母无原罪瞻礼（停课）' },
+          { day: '24日', name: '平安夜（停课）' },
+          { day: '30日', name: '黎刹日（停课）' },
+          { day: '31日', name: '除夕（停课）' },
+        ],
+      },
+    ],
+  },
+];
+
+export const CWA_HOLIDAY_FOOTNOTE = '开斋节和宰牲节的日期待政府公布；8月6日和9月9日只在学校月历上标为假日、假日列表未列出，以学校通知为准。';
+
+export const CWA_FAQS: FaqItem[] = [
+  { question: '网页报价是哪一年的价格？', answer: '学校2026年和2027年价格表的课程和住宿价格相同，报价器按这个价格计算。到校学杂费按入学日期：2027年1月3日起入学按学校2027年标准，此前入学按2026年标准。' },
+  { question: 'CWA有旺季附加费吗？', answer: '有。2027/07/04–08/28期间的学习周每周加收60美元，课程和住宿重叠的周只收一次，不参与折扣。报价器会按你的日期自动计算。' },
+  { question: '长期报名有优惠吗？', answer: '学校2027年价格表：课程报满8周减20美元，12周减40美元，16周减60美元，20周减80美元，24周减100美元，报价器会自动扣除。' },
+  { question: 'CWA的管理严格吗？', answer: '有门禁：成人周日至周四22:00前回校，周五、周六24:00前；未成年人须由成人陪同外出，20:00前回校。出勤率须达80%以上。' },
+  { question: '家长可以只陪读不上课吗？', answer: '可以只住宿：2027年每4周四人间700、三人间800、双人间900、单人间1,400美元。是否含餐待学校确认，网页报价器暂不计算，请联系顾问报价。' },
+  { question: '页面上的报价包含全部费用吗？', answer: '学校费用包含注册费、课程费和住宿费，并自动扣除长期报名折扣、加上暑期旺季附加费；到校学杂费单独列出。两者分开显示，不相加。' },
+  { question: '思达启航会协助签证和入境吗？', answer: '会。通过思达启航报名，顾问会免费协助菲律宾入境和签证相关手续，你只需要按顾问指引准备个人资料。' },
+];
+
+export const CWA_FINAL_CTA_BADGES = ['免费选校建议', '确认空房和价格', '签证与入境协助'];

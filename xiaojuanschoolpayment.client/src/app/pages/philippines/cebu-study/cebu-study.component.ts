@@ -467,7 +467,7 @@ export class CebuStudyComponent {
     {
       name: 'Curious World', route: '/philippines-study/cebu/curious-world-academy', tag: '市区半斯巴达',
       location: 'Mabolo · Cebu City', summary: '日系运营的市区校区，兼顾一对一课量、生活便利和预算。',
-      image: 'https://philippines-study.tw/wp-content/uploads/2023/12/C19183B1-5E81-496F-BA23-800D336A0C1A-1.jpg', highlights: ['综合英语', '考试英语', '商务英语', '打工度假英语', '轻工作度假英语'],
+      image: '/assets/cwa/campus/building.jpg', highlights: ['一般英语', '考试英语', '商务英语', '打工度假英语', 'Workcation Light'],
     },
     {
       name: 'GLC', route: '/philippines-study/cebu/global-language-cebu', tag: '大型综合校',

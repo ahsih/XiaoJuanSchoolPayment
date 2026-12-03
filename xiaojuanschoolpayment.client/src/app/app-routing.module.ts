@@ -261,8 +261,8 @@ const routes: Routes = [
       {
         path: 'philippines-study/cebu/curious-world-academy',
         loadComponent: () =>
-          import('./pages/philippines/curious-world-school/curious-world-school.component').then(
-            (m) => m.CuriousWorldSchoolComponent,
+          import('./pages/philippines/curious-world-school/cwa-school-page.component').then(
+            (m) => m.CwaSchoolPageComponent,
           ),
       },
       {

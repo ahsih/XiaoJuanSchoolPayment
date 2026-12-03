@@ -10,15 +10,33 @@ sources on the page.
 | `CWA-2027年价格表.pdf` (6 pages, image) | 2027; registrations from 2027-01-01; local fees from 2027-01-03 | Every course+room+meals package price for 1–24 weeks (General English: ESL Standard / Intensive / Super Intensive and Workcation; Test course IELTS/TOEFL/TOEIC: Standard / Intensive / Super Intensive), VAT included, registration 150 dollars, short stays 45/65/85% of 4 weeks, 5+ weeks = 4 weeks ÷ 4 × weeks, long-term discount (8–11 weeks 20, 12–15 weeks 40, 16–19 weeks 60, 20–23 weeks 80, 24 weeks 100 dollars), course change after arrival 1,000 pesos, three meals every day (Monday–Sunday), extra night or night before 2,000 pesos, summer surcharge 60 dollars per week for study 2027/07/04–08/28. Local fee list: SSP 7,800, SSP E-CARD 4,500, ACR-I CARD 4,500 (from week 9), ID card 500, electricity 900 / water 400 / cleaning management 700 per week, airport transfer 1,600, deposit 1,500, visa extension for a 59-day visa (9–12 weeks 5,130, 13–16 weeks 11,530, 17–20 weeks 16,960, 21–24 weeks 21,390, cumulative), paid at the orientation. Summary pages: tuition per 4 weeks (General English 700; TOEIC, TOEFL, IELTS, Business, Working Holiday 800; Workcation Light 500, low season only), intensity add-on (Standard 0, Intensive +200, Super Intensive +300), daily lessons (Standard 4 one-to-one + 2 group + 1 optional group; Intensive 6 + 1 + 1 optional; Super Intensive 7 + 1 optional; Workcation 3 one-to-one, General English only, low season April–June and September–January), accommodation per 4 weeks (quad 700, triple 800, twin 900, single 1,400), parent-child: parents may book accommodation only. |
 | Partner notice text (WeChat) | 2026-11-30 | 2027 list in force for every student registering from 2027-01-01; local fees changed; summer surcharge 60 dollars a week. The Google Drive link in the notice was not opened. |
 
+## Files read 2026-12-03 (school Google Drive "CWA CN 中国", link from the partner notice)
+
+| File | Date / version | Used for |
+| --- | --- | --- |
+| `2026年 价格表.pdf` (6 pages) | 2026 (Drive 2025-11-05) | Same course, room and long-term-discount prices as 2027, so registrations up to 2026-12-31 quote the same package prices. 2026 local fees: electricity 800, water 300, cleaning 600 a week, pickup 1,500 (other rows as 2027); used for arrivals before 2027-01-03. Its 2026 summer surcharge (25 dollars, 2026/06/28–08/29) is past and not used. |
+| `2027 calendar curious world academy.pdf` | 2027 (Drive 2026-10-08) | Holiday table. Page 1 lists the holidays; the month grid on page 2 also marks Aug 6 and Sep 9 (shown as provisional). Eid dates are not fixed yet. |
+| `CWA语言学校 宣传册.pdf` | Drive 2025-11-23 | Daily timetable, class length, group size, campus facts, dorm rules (curfew, outings, attendance). |
+| `校园介绍`, `课程介绍` (Google Docs, Chinese) | Drive 2026-11-18 | Office and lobby hours, age rules (from 5; 5–15 with a guardian; 16–17 alone), course types. Their staff-nationality list (with a bare 台湾) is not used. |
+| `入学前说明指南.pdf`, `入学指南.pdf`, `学生入住指南.pdf` | Drive 2026-01 | First day (Monday 08:00 lobby, orientation and level test), check-in and check-out, meals and hours, laundry, cleaning, clinic. |
+| Textbook fee list (PDF) | — | First textbook free; later books about 1,000–1,800 pesos. Individual titles are not listed on the page. |
+| Refund policy (Google Doc) | — | Not on the page (no refund section unless the user asks). |
+| Off-season offer flyer (image) | undated | Not used: conditions, end date, stacking and 2027 validity are unknown, and it says the offer may end at any time. |
+| Photo folders 1–11 (campus, restaurant, accommodation, pool, lessons, lesson rooms, yoga, gym, nearby) | Drive 2024-10 to 2025-11 | Gallery and room photos in `public/assets/cwa/` (resized JPEG, metadata stripped). Left out: SM City, nearby shops, Zumba, panoramas, photos with brand logos, the welcome kit, the router shots with Wi-Fi labels, and single-room photos that show a second bed. |
+| Room walk-through videos (twin, triple, quad) | Drive | Cut to 0:16 / 0:27 / 0:30, re-encoded H.264 1280×720 at about 2.2 Mbps with BT.709 colour (the HDR source turned green without it). The single-room video shows two beds and is left out; the promo films are left out. |
+
 ## Calculation choices
 
-- `cwa-2027-pricing.ts` holds the four-week prices; `cwaPackageFee` reproduces every cell of the 2027 tables
-  (`cwa-2027-pricing.spec.ts` checks nine full rows, 1–24 weeks, and the 24 local-fee totals). The calculator offers
-  1–24 weeks only, because the long-term discount past 24 weeks is not given.
+- Prices live in the content document `cwa-content-config.ts`; the page is on the shared template (`cwa-page-quote.ts`).
+  `cwa-school-page.spec.ts` reproduces nine full rows of the school's table (1–24 weeks), the 24 local-fee totals of
+  the 2027 list, two totals of the 2026 list, a group quote and the peak, Workcation and visa rules.
+- The calculator offers 1–24 weeks, because the long-term discount past 24 weeks is not given.
 - Business and Working Holiday are priced like the TEST course (800 tuition), as the summary page lists them.
-- Local fees: the school's table assumes a 59-day entry visa. On a 30-day entry the quote charges ACR from week 5 (cross-school
-  rule) and shows the extension amount as 待学校确认, because the school gives no 30-day prices.
-- Workcation Light is blocked when any day of the stay falls outside April–June or September–January.
+- Local fees: the school's table assumes a 59-day entry visa. On a 30-day entry with a stay over 4 weeks the quote is
+  blocked (待学校确认), because the school gives no 30-day extension prices.
+- Local fees go by arrival date: from 2027-01-03 the 2027 amounts, before it the 2026 amounts (assumption, see the
+  open questions).
+- Workcation Light is blocked when any day of the course falls outside April–June or September–January.
 - School fees (dollars) and local fees (pesos) are shown separately and never added.
 
 ## Removed from the page (not in the 2027 list)
@@ -29,8 +47,8 @@ sources on the page.
 
 ## Open questions
 
-1. Prices for registrations before 2027-01-01: the page shows only the 2027 prices and says that registrations up to
-   2026-12-31 follow the school's 2026 list, which we do not have on file.
-2. Visa extension fees for a 30-day entry visa (the school's table covers a 59-day visa only).
-3. Whether the parents' accommodation-only price includes meals.
-4. Textbook fees are not in the price list.
+1. Visa extension fees for a 30-day entry visa (the school's table covers a 59-day visa only).
+2. Whether the parents' accommodation-only price includes meals.
+3. Whether Aug 6 and Sep 9 2027 are days without class (month grid only); the 2027 Eid dates.
+4. Whether a stay that crosses 2027-01-03 pays the 2027 local fees by arrival date (assumed) or per study week.
+5. The off-season offer: conditions, end date, stacking and whether it runs in 2027.

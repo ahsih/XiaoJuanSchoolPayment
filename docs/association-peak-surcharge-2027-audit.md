@@ -22,7 +22,7 @@
 | BESA | WALES | 06/27–08/22，60 美元／周 | `wales-school/wales-student-quote.ts` |
 | CALA | Cebu Blue Ocean | 06/27–08/21（学校2027价目表自己的日期），60 美元／周 | `cebu-blue-ocean-school/cboa-page-quote.ts` |
 | CALA | BTES | 07/04–08/28，60 美元／周 | `btes-school/btes-student-quote.ts` |
-| CALA | CWA | 07/04–08/28，60 美元／周 | `curious-world-school/curious-world-school.component.ts` quick quote |
+| CALA | CWA | 07/04–08/28，60 美元／周 | `curious-world-school/cwa-content-config.ts` + `cwa-page-quote.ts`（2026-12-03起在共享模板上，含报价图片） |
 | CALA | CELLA Uni / Premium | 07/04–08/28，60 美元／周 | `cella-quote/cella-student-quote.ts` |
 | CALA | CG Banilad / Sparta | 07/04–08/28，60 美元／周 | `cg-page-quote.ts`（两校区共用，`CgCampusRules` 区分） |
 | CALA | EV Academy | 07/04–08/28，60 美元／周 | `ev-school/ev-quote.ts` |
@@ -35,7 +35,7 @@
 - `association-peak-surcharge.ts` 强制协会成员 2027 学习周使用 60 美元，旧 Published JSON 中的标量 `40` 不能覆盖新费率。
 - A&J、BECI、MONOL、PINES、JIC、WALES、Blue Ocean、BTES、CELLA、CG、EV、Philinter 的配置克隆会一次性恢复／加入本次确认区间，并只更新旺季政策版本；员工编辑的其他课程、房型、优惠、图片及说明保持不变。
 - 页面、单人／多人报价、报价图片和后台预览共用同一个学生报价结果，不在图片端另算旺季费。
-- CWA、QQ English、Winning 尚无统一员工报价图片工作台；它们的现有 quick quote 已计入旺季费，但没有虚构新的完整报价图片链路。
+- CWA 自2026-12-03起在共享菲律宾模板上，报价、方案对比和报价图片都计入旺季费。QQ English、Winning 尚无统一员工报价图片工作台；它们的现有 quick quote 已计入旺季费，但没有虚构新的完整报价图片链路。
 
 ## 不在本次通知范围
 
