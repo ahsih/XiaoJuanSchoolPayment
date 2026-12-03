@@ -167,6 +167,55 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [MaxLength(100)]
     public string? Campus { get; set; }
 
+    /// <summary>
+    /// 定金已交，学校和日期待定 (user decision 2026-12-02): the order holds a tentative school and may leave course, room and dates
+    /// empty; it is saved as 保留 with HoldUntil, and the student sees only company-wide files until the school is settled.
+    /// </summary>
+    public bool SchoolPending { get; set; }
+
+    /// <summary>The total the system quote gave (from 用这份报价新建订单); a different 学生报价 needs QuoteDifferenceReason.</summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? SystemQuoteAmount { get; set; }
+    [MaxLength(300)]
+    public string? QuoteDifferenceReason { get; set; }
+
+    /// <summary>An agency (代理) that referred the student; ReferrerProfileId stays for students who refer friends.</summary>
+    public Guid? ReferralAgentId { get; set; }
+    public ReferralAgent? ReferralAgent { get; set; }
+
+    /// <summary>The student confirmed the booking (school, course, room, dates, fees) in the student link, or the consultant recorded a WeChat confirmation.</summary>
+    public DateTime? BookingConfirmedAt { get; set; }
+    [MaxLength(2000)]
+    public string? BookingConfirmedText { get; set; }
+    [MaxLength(100)]
+    public string? BookingConfirmedBy { get; set; }
+
+    /// <summary>Who checked the red flags (OrderChecks) and which flags they accepted as correct.</summary>
+    public DateTime? CheckedAt { get; set; }
+    [MaxLength(256)]
+    public string? CheckedByName { get; set; }
+    [MaxLength(1000)]
+    public string? CheckedFlags { get; set; }
+
+    /// <summary>Travel details employees fill in directly (no review); the student sees them at once.</summary>
+    [MaxLength(50)]
+    public string? SimCarrier { get; set; }
+    [MaxLength(60)]
+    public string? SimTrackingNumber { get; set; }
+    public DateTime? SimShippedAt { get; set; }
+    [MaxLength(30)]
+    public string? ArrivalFlight { get; set; }
+    public DateTime? ArrivalAt { get; set; }
+    public bool HasReturnTicket { get; set; }
+    [MaxLength(1000)]
+    public string? PickupNote { get; set; }
+    [MaxLength(500)]
+    public string? EntryQrPath { get; set; }
+    public DateTime? EntryQrUploadedAt { get; set; }
+    public DateTime? ArrivedAt { get; set; }
+    /// <summary>Follow-up calls done: {"day2":"2027-01-05 Lemon", ...}.</summary>
+    public string? FollowUpsJson { get; set; }
+
     public ICollection<StudentApplicationDocument> Documents { get; set; } = new List<StudentApplicationDocument>();
     public ICollection<StudentPayment> Payments { get; set; } = new List<StudentPayment>();
     public ICollection<StudentSubmission> Submissions { get; set; } = new List<StudentSubmission>();

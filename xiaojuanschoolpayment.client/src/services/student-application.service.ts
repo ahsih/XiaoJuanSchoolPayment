@@ -1,6 +1,7 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, from, switchMap } from 'rxjs';
+import { watermarkIdentityFile } from './id-watermark';
 import { OrderMonthSummaryDTO } from '../interfaces/student-order.dto';
 import {
   ChangeLogEntryDTO,
@@ -87,14 +88,17 @@ export class StudentApplicationService {
     displayName: string,
     isVisibleToStudent: boolean,
   ): Observable<StudentApplicationDocumentDTO> {
-    const body = new FormData();
-    body.append('file', file);
-    body.append('documentType', documentType);
-    body.append('displayName', displayName);
-    body.append('isVisibleToStudent', String(isVisibleToStudent));
-    return this.http.post<StudentApplicationDocumentDTO>(`${this.apiUrl}/${applicationId}/documents`, body, {
-      headers: this.authHeaders(),
-    });
+    // Identity files are watermarked in the browser first (user decision 2026-12-02).
+    return from(watermarkIdentityFile(file, documentType)).pipe(switchMap((upload) => {
+      const body = new FormData();
+      body.append('file', upload);
+      body.append('documentType', documentType);
+      body.append('displayName', displayName);
+      body.append('isVisibleToStudent', String(isVisibleToStudent));
+      return this.http.post<StudentApplicationDocumentDTO>(`${this.apiUrl}/${applicationId}/documents`, body, {
+        headers: this.authHeaders(),
+      });
+    }));
   }
 
   deleteDocument(applicationId: string, documentId: string): Observable<void> {
@@ -173,13 +177,15 @@ export class StudentApplicationService {
 
   /** Student: upload a file the consultant asked for (or any allowed type). */
   uploadSubmission(applicationId: string, file: File, documentType: string, note: string): Observable<StudentSubmissionDTO> {
-    const body = new FormData();
-    body.append('file', file);
-    body.append('documentType', documentType);
-    body.append('note', note);
-    return this.http.post<StudentSubmissionDTO>(`${this.apiUrl}/${applicationId}/submissions`, body, {
-      headers: this.authHeaders(),
-    });
+    return from(watermarkIdentityFile(file, documentType)).pipe(switchMap((upload) => {
+      const body = new FormData();
+      body.append('file', upload);
+      body.append('documentType', documentType);
+      body.append('note', note);
+      return this.http.post<StudentSubmissionDTO>(`${this.apiUrl}/${applicationId}/submissions`, body, {
+        headers: this.authHeaders(),
+      });
+    }));
   }
 
   /** Student: remove an own upload that the consultant has not accepted yet. */

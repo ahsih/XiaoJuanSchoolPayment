@@ -13,8 +13,8 @@ import { ReceivingAccountService } from '../../../services/receiving-account.ser
 
 /**
  * 工资单 (finance phase 2): each employee's unpaid items up to the chosen month (base pay, offline commission, assistant
- * commission, online commission, manual items), every item opening to its order. 管理 pays a month (which freezes it) and adds
- * reimbursements or deductions; only Admin unlocks a paid month. 顾问 and 助理顾问 see only their own.
+ * commission, online commission, manual items), every item opening to its order. The owner pays a month (which freezes it) and adds
+ * reimbursements or deductions; only Admin (the owner) pays, adjusts or unlocks, and 管理, 顾问 and 助理顾问 see only their own.
  */
 @Component({
   selector: 'app-admin-payroll',
@@ -27,7 +27,8 @@ export class AdminPayrollComponent implements OnInit {
   private readonly finance = inject(FinanceService);
   private readonly roles = inject(AuthService).getRoles().map((role) => role.toLowerCase());
   readonly isAdmin = this.roles.includes('admin');
-  readonly canManage = this.isAdmin || this.roles.includes('manager');
+  /** Salaries are private (user decision 2026-12-02): only the owner sees, pays and adjusts everyone's; 管理 sees only their own. */
+  readonly canManage = this.isAdmin;
   /** Payroll is all in yuan, so a compact ¥ keeps the table readable. */
   readonly money = (amount: number) => `${amount < 0 ? '−' : ''}¥${Math.abs(amount).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   readonly adjustmentKinds = ['报销', '补贴', '代扣', '借款扣回', '其他'];

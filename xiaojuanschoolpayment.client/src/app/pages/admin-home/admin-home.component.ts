@@ -27,6 +27,7 @@ import {
  * The employee backend's home page (user decision 2026-11-30): what this employee has to do today. 顾问 and 助理顾问 see their own
  * students only (the server filters them); 管理 and Admin also see everything waiting for their review or payment confirmation.
  */
+import { StudentServiceService, StudentServiceTodoDTO } from '../../../services/student-service.service';
 @Component({
   selector: 'app-admin-home',
   standalone: true,
@@ -41,6 +42,9 @@ export class AdminHomeComponent implements OnInit {
   private readonly finance = inject(FinanceService);
   private readonly schoolLibrary = inject(SchoolLibraryService);
   private readonly referrals = inject(ReferralService);
+  private readonly service = inject(StudentServiceService);
+  /** Registration-service to-dos (user decisions 2026-12-02): SIM card, flight, entry QR, arrival, follow-ups, feedback, pending schools. */
+  serviceTodo: StudentServiceTodoDTO[] = [];
 
   readonly isPublisher: boolean;
   readonly today = new Date();
@@ -75,12 +79,13 @@ export class AdminHomeComponent implements OnInit {
 
   get nothingToDo(): boolean {
     return !this.balance.length && !this.departures.length && !this.holds.length && !this.returned.length && !this.drafts.length && !this.reviewCount
-      && !this.libraryTodo.toReview && !this.libraryTodo.myReturned && !this.referralDue.dueUnpaid;
+      && !this.libraryTodo.toReview && !this.libraryTodo.myReturned && !this.referralDue.dueUnpaid && !this.serviceTodo.length;
   }
 
   ngOnInit(): void {
     this.schoolLibrary.todo().subscribe({ next: (todo) => (this.libraryTodo = todo) });
     this.referrals.todo().subscribe({ next: (due) => (this.referralDue = due) });
+    this.service.todo().subscribe({ next: (items) => (this.serviceTodo = items), error: () => (this.serviceTodo = []) });
     this.finance.anomalies().subscribe({ next: (items) => (this.anomalyCount = items.filter((item) => item.type !== '待确认收款').length) });
     const empty = <T>() => of([] as T[]);
     forkJoin({

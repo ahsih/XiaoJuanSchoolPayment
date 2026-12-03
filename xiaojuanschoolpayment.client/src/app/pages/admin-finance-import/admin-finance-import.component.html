@@ -10,7 +10,12 @@
   <section class="card">
     <h2><mat-icon>upload_file</mat-icon>第一步：选择文件并预览</h2>
     <div class="row">
-      <input type="file" accept=".xlsx" (change)="onFile($event)" aria-label="财务总表文件" />
+      <label class="drop-file" appFileDrop="page" fileDropAccept=".xlsx" (filesSelected)="onFiles($event)" (fileDropError)="error = $event">
+        <mat-icon>upload_file</mat-icon>
+        <span>{{ file ? file.name : '选择财务总表（.xlsx）' }}
+          <small class="file-drop-hint">也可以把文件拖到这里，或复制文件后按 Ctrl/⌘+V 粘贴</small></span>
+        <input type="file" accept=".xlsx" aria-label="财务总表文件" />
+      </label>
       <button type="button" class="primary" [disabled]="!file || busy" (click)="runPreview()">{{ busy && !preview ? '正在读取…' : '预览' }}</button>
     </div>
     <p class="save-error" *ngIf="error" role="alert">{{ error }}</p>

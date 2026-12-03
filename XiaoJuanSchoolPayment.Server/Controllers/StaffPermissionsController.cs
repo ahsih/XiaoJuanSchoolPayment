@@ -12,7 +12,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     private readonly IStaffPermissionService _permissions;
     public StaffPermissionsController(IStaffPermissionService permissions) { _permissions = permissions; }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,Manager")]
     [HttpGet]
     public async Task<ActionResult<IList<StaffPermissionUserDTO>>> GetAll(CancellationToken cancellationToken) =>
       Ok(await _permissions.GetStaffAsync(cancellationToken));
@@ -26,7 +26,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     }
 
     /// <summary>Deactivate (active: false) or restore an employee who has left; Admin only (user decision 2026-11-30).</summary>
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,Manager")]
     [HttpPut("{userId}/active")]
     public async Task<ActionResult<StaffPermissionUserDTO>> SetActive(string userId, UpdateEmployeeActiveDTO request, CancellationToken cancellationToken)
     {
@@ -46,7 +46,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     public async Task<ActionResult<IList<EmployeeDirectoryEntryDTO>>> GetDirectory(CancellationToken cancellationToken) =>
       Ok(await _permissions.GetDirectoryAsync(cancellationToken));
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,Manager")]
     [HttpPut("{userId}")]
     public async Task<ActionResult<StaffPermissionUserDTO>> Update(string userId, UpdateStaffPermissionsDTO request, CancellationToken cancellationToken)
     {
@@ -54,7 +54,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return result == null ? NotFound("没有找到该员工账号。") : Ok(result);
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,Manager")]
     [HttpPut("{userId}/employee-type")]
     public async Task<ActionResult<StaffPermissionUserDTO>> UpdateEmployeeType(
       string userId,

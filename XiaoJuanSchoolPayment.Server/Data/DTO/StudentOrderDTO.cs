@@ -38,6 +38,20 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public DateTime? ContractSignedAt { get; set; }
     public string? ContractSignedByName { get; set; }
     public string? Campus { get; set; }
+    /// <summary>定金已交，学校和日期待定 (user decision 2026-12-02).</summary>
+    public bool SchoolPending { get; set; }
+    /// <summary>The system quote's total (set once, from 用这份报价新建订单) and the reason a different 学生报价 was given.</summary>
+    public decimal? SystemQuoteAmount { get; set; }
+    public string? QuoteDifferenceReason { get; set; }
+    /// <summary>An agency referrer (代理); read-only name for the lists.</summary>
+    public Guid? ReferralAgentId { get; set; }
+    public string? ReferralAgentName { get; set; }
+    /// <summary>Read-only: when the booking was confirmed by the student (or recorded by the consultant).</summary>
+    public DateTime? BookingConfirmedAt { get; set; }
+    /// <summary>Red flags not yet fixed or accepted as checked; the order cannot be submitted for review while any is left.</summary>
+    public List<string> OpenChecks { get; set; } = [];
+    /// <summary>Warnings that do not block (passport valid for less than a year at entry).</summary>
+    public List<string> Warnings { get; set; } = [];
   }
 
   public class StudentProfileDTO
@@ -59,6 +73,10 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? ReferrerName { get; set; }
     /// <summary>Fixed referral fee (yuan) this student earns per referred friend who enrolls.</summary>
     public decimal? ReferralFeeAmount { get; set; }
+    public string? ReferralFeeMode { get; set; }
+    public decimal? ReferralFeePercent { get; set; }
+    public string? PassportNumber { get; set; }
+    public DateTime? PassportExpiry { get; set; }
     public string? Note { get; set; }
     public string? CreatedByName { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -103,6 +121,13 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public Guid? ReferrerProfileId { get; set; }
     [Range(0, 1000000)]
     public decimal? ReferralFeeAmount { get; set; }
+    [MaxLength(10)]
+    public string? ReferralFeeMode { get; set; }
+    [Range(0, 100)]
+    public decimal? ReferralFeePercent { get; set; }
+    [MaxLength(20)]
+    public string? PassportNumber { get; set; }
+    public DateTime? PassportExpiry { get; set; }
     [MaxLength(1000)]
     public string? Note { get; set; }
     /// <summary>Set after the employee confirmed that a same-name record is a different person.</summary>

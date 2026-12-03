@@ -43,6 +43,17 @@
     </ul>
   </section>
 
+  <section class="panel" *ngIf="serviceTodo.length">
+    <h2><mat-icon>support_agent</mat-icon>学生服务</h2>
+    <ul class="review-counts">
+      <li *ngFor="let item of serviceTodo">
+        <a routerLink="/admin/student-applications" [queryParams]="{ q: item.orderNumber || item.studentName }">
+          <span>{{ item.due ? (item.due | date: 'MM-dd') + ' ' : '' }}{{ item.kind }} · {{ item.studentName }} {{ item.orderNumber }}：{{ item.text }}</span>
+        </a>
+      </li>
+    </ul>
+  </section>
+
   <section class="panel" *ngIf="referralDue.dueUnpaid">
     <h2><mat-icon>volunteer_activism</mat-icon>推荐费</h2>
     <ul class="review-counts">

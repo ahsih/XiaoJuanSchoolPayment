@@ -11,8 +11,8 @@ import {
 
 /**
  * 学校资料 of one order (user decisions 2026-12-01, docs/agents/school-library.md). The consultant confirms 合同已签 once the deposit
- * is in and the contract is signed; from then on the student's account shows the approved 学生可见 library files of the order's school
- * and campus. Any employee may also add an approved file by hand, without review.
+ * is in and the contract is signed. Since 2026-12-02 the student sees the approved 学生可见 library files of the order's school and
+ * campus once the order is published (报名后), not only after 合同已签. Any employee may also add an approved file by hand, without review.
  */
 @Component({
   selector: 'app-student-library-panel',
@@ -36,7 +36,7 @@ import {
           </ng-container>
           <ng-template #notSigned>
             <div class="sl-confirm">
-              <p>收到定金、合同签好以后确认“合同已签”：订单状态改为“已签合同”，学生账号自动显示这所学校审核通过的学生可见资料。在订单里把状态改成“已签合同”也一样。</p>
+              <p>订单经管理审核发布后（报名后），学生就能看到这所学校审核通过的学生可见资料；学校待定的订单不显示。收到定金、合同签好以后再确认“合同已签”，订单状态改为“已签合同”。</p>
               <p class="sl-warn" *ngIf="v.cancelled">订单已取消，不能确认。</p>
               <p class="sl-warn" *ngIf="!v.cancelled && !v.hasConfirmedPayment">这个订单还没有管理确认过的收款，请先确认定金已经收到。</p>
               <div class="sl-row" *ngIf="!v.cancelled">
@@ -57,7 +57,7 @@ import {
         <ul class="sl-list" *ngIf="v.files.length; else none">
           <li *ngFor="let file of v.files">
             <span class="sl-cat">{{ file.category }}</span>
-            <span class="sl-title">{{ file.title }}<small>{{ file.schoolName }}{{ file.campus ? ' · ' + file.campus : '' }} · 适用 {{ file.appliesTo }} · {{ file.source === 'auto' ? '合同已签自动显示' : '手动添加' }}</small></span>
+            <span class="sl-title">{{ file.title }}<small>{{ file.schoolName }}{{ file.campus ? ' · ' + file.campus : '' }} · 适用 {{ file.appliesTo }} · {{ file.source === 'auto' ? '报名后自动显示' : '手动添加' }}</small></span>
             <a [href]="file.viewUrl" target="_blank" rel="noopener">打开</a>
             <button type="button" *ngIf="file.source === 'manual'" (click)="remove(file.documentId)" [disabled]="busy" aria-label="移除这份资料">移除</button>
           </li>

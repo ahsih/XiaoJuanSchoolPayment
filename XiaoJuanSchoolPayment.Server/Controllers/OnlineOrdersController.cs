@@ -95,8 +95,17 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         CreatedAt = now,
         LastUpdated = now,
       };
-      // A 顾问 who leaves the person in charge empty takes the order (as for offline orders).
-      if (string.IsNullOrWhiteSpace(request.ConsultantUserId) && !SeesAll()) request.ConsultantUserId = userId;
+      // A 顾问 who leaves the person in charge empty takes the order (as for offline orders); a 助理顾问 is linked as the assistant
+      // and must choose the 主顾问 (user decision 2026-12-02).
+      if (!SeesAll())
+      {
+        var self = userId == null ? null : await _userManager.FindByIdAsync(userId);
+        if (self?.IsAssistantConsultant == true)
+        {
+          if (string.IsNullOrWhiteSpace(request.AssistantUserId)) request.AssistantUserId = userId;
+        }
+        else if (string.IsNullOrWhiteSpace(request.ConsultantUserId)) request.ConsultantUserId = userId;
+      }
       var error = await ApplyAsync(order, request, cancellationToken);
       if (error != null) return BadRequest(error);
 
@@ -343,10 +352,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (!Statuses.Contains(status)) return "订单状态无效。";
 
       var consultantId = Clean(request.ConsultantUserId);
-      if (consultantId != null && consultantId != order.ConsultantUserId && !await IsActiveEmployeeAsync(consultantId)) return "负责顾问必须是在职员工账号。";
+      if (consultantId != null && consultantId != order.ConsultantUserId && !await IsActiveEmployeeAsync(consultantId, assistant: false)) return "负责顾问（主顾问）必须是在职的顾问、管理或老板账号。";
       var assistantId = Clean(request.AssistantUserId);
-      if (assistantId != null && assistantId != order.AssistantUserId && !await IsActiveEmployeeAsync(assistantId)) return "助理顾问必须是在职员工账号。";
+      if (assistantId != null && assistantId != order.AssistantUserId && !await IsActiveEmployeeAsync(assistantId, assistant: true)) return "助理顾问必须是在职的助理顾问账号。";
       if (assistantId != null && assistantId == consultantId) return "助理顾问不能和负责顾问是同一个人。";
+      if (assistantId != null && consultantId == null) return StudentOwnership.AssistantNeedsLead;
       var splits = request.CommissionSplits.Where(x => !string.IsNullOrWhiteSpace(x.UserId)).ToList();
       if (splits.Count > 0)
       {
@@ -519,10 +529,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         .ToDictionaryAsync(x => x.Id, x => string.IsNullOrWhiteSpace((x.FirstName + " " + x.LastName).Trim()) ? (x.Email ?? "员工") : (x.FirstName + " " + x.LastName).Trim());
     }
 
-    private async Task<bool> IsActiveEmployeeAsync(string userId)
+    /// <param name="assistant">null: any employee (commission splits); true: a 助理顾问 account; false: a 主顾问 (顾问, 管理 or the owner).</param>
+    private async Task<bool> IsActiveEmployeeAsync(string userId, bool? assistant = null)
     {
       var user = await _userManager.FindByIdAsync(userId);
       if (user == null || user.DeactivatedAt != null) return false;
+      if (assistant.HasValue && user.IsAssistantConsultant != assistant.Value) return false;
       var roles = await _userManager.GetRolesAsync(user);
       return roles.Any(role => role is "Admin" or "Manager" or "Staff");
     }

@@ -22,6 +22,7 @@ import { StudentApplicationService } from '../../../services/student-application
 import { SchoolLibraryService, StudentLibraryGroupDTO, libraryFileSize } from '../../../services/school-library.service';
 import { SIDA_PHILIPPINES_CONSULTANTS, SidaConsultant } from '../../components/sida-consultants';
 import { ReferralShareComponent } from '../../components/referral-share.component';
+import { FileDropDirective } from '../../components/file-drop.directive';
 
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 const UPLOAD_EXTENSIONS = ['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.docx'];
@@ -46,6 +47,7 @@ interface UploadDraft {
     MatSnackBarModule,
     RouterLink,
     ReferralShareComponent,
+    FileDropDirective,
   ],
   templateUrl: './student-portal.component.html',
   styleUrl: './student-portal.component.css',
@@ -55,6 +57,7 @@ export class StudentPortalComponent implements OnInit {
   readonly statuses = STUDENT_APPLICATION_STATUSES.filter((status) => !['已取消', '保留'].includes(status));
   readonly submissionTypes = STUDENT_SUBMISSION_TYPES;
   readonly uploadAccept = UPLOAD_EXTENSIONS.join(',');
+  readonly maxUploadBytes = MAX_UPLOAD_BYTES;
   readonly currencyName = studentCurrencyName;
   readonly money = studentMoney;
   applications: StudentApplicationDTO[] = [];
@@ -126,28 +129,14 @@ export class StudentPortalComponent implements OnInit {
     this.upload(application).documentType = documentType;
   }
 
-  onUploadFile(application: StudentApplicationDTO, event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0] ?? null;
-    const draft = this.upload(application);
-    if (!file) {
-      draft.file = null;
-      return;
-    }
-    const lowerName = file.name.toLowerCase();
-    if (!UPLOAD_EXTENSIONS.some((extension) => lowerName.endsWith(extension))) {
-      this.snackBar.open('只能上传 PDF、图片（JPG／PNG／WebP）或 Word（DOCX）文件', '关闭', { duration: 4000 });
-      input.value = '';
-      draft.file = null;
-      return;
-    }
-    if (file.size > MAX_UPLOAD_BYTES) {
-      this.snackBar.open('文件不能超过 15MB，请压缩后再上传', '关闭', { duration: 4000 });
-      input.value = '';
-      draft.file = null;
-      return;
-    }
-    draft.file = file;
+  /** The file button, drag-and-drop and paste all arrive here after the type (UPLOAD_EXTENSIONS) and 15MB checks. */
+  onUploadFiles(application: StudentApplicationDTO, files: File[]): void {
+    if (files[0]) this.upload(application).file = files[0];
+  }
+
+  onUploadRejected(application: StudentApplicationDTO, message: string): void {
+    this.upload(application).file = null;
+    this.snackBar.open(message, '关闭', { duration: 4000 });
   }
 
   submitUpload(application: StudentApplicationDTO, input: HTMLInputElement): void {

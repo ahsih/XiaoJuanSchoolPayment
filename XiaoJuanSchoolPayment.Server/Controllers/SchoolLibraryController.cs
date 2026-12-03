@@ -573,7 +573,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var applications = await _context.StudentApplications.AsNoTracking()
         .Include(a => a.School).Include(a => a.StudentUser).Include(a => a.Payments)
         .Where(a => a.StudentUserId != null && (granted.Contains(a.Id) ||
-          (a.ContractSignedAt != null && a.Status != SchoolLibraryService.CancelledStatus && a.SchoolId == document.SchoolId)))
+          ((a.ContractSignedAt != null || a.PublishedAt != null) && !a.SchoolPending && a.Status != SchoolLibraryService.CancelledStatus && a.SchoolId == document.SchoolId)))
         .AsSplitQuery()
         .ToListAsync(cancellationToken);
       var line = $"{document.Title}（{document.Category}，适用 {document.AppliesTo}）";
@@ -658,7 +658,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var schoolIds = givable.Select(d => d.SchoolId).Distinct().ToList();
       var documentIds = givable.Select(d => d.Id).ToList();
       var signed = await _context.StudentApplications.AsNoTracking()
-        .Where(a => a.ContractSignedAt != null && a.Status != SchoolLibraryService.CancelledStatus && schoolIds.Contains(a.SchoolId))
+        .Where(a => (a.ContractSignedAt != null || a.PublishedAt != null) && !a.SchoolPending && a.Status != SchoolLibraryService.CancelledStatus && schoolIds.Contains(a.SchoolId))
         .Select(a => new { a.Id, a.SchoolId, a.Campus })
         .ToListAsync(cancellationToken);
       var grants = await _context.StudentLibraryGrants.AsNoTracking()
@@ -741,7 +741,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var now = await _library.FilesForApplicationsAsync([application], false, view, cancellationToken);
       var files = now[application.Id];
       var after = new List<StudentLibraryFileDTO>();
-      if (application.ContractSignedAt == null && application.Status != SchoolLibraryService.CancelledStatus)
+      if (!SchoolLibraryService.OpensSchoolFiles(application) && application.Status != SchoolLibraryService.CancelledStatus)
       {
         var preview = await _library.FilesForApplicationsAsync([application], true, view, cancellationToken);
         after = preview[application.Id].Where(f => files.All(x => x.DocumentId != f.DocumentId)).ToList();

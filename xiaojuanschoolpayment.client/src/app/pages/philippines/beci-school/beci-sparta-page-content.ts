@@ -122,9 +122,15 @@ export const BECI_SPARTA_PAGE: BeciCampusPageContent = {
       image: img('room-1'), gallery: [img('room-1'), img('room-2'), img('room-3'), img('room-4'), img('room-5'), img('room-6')],
       imageAlt: 'BECI斯巴达校区3+1房实景',
     },
+    {
+      id: 'sparta-quad', rateIds: ['sparta-quad'], label: 'Quad 四人间', location: '校内', service: SERVICE,
+      suitable: '预算优先、想住校内宿舍的学生', note: '与3+1房是同一房型，照片为3+1房：上铺床、下方书桌和柜子。',
+      image: img('room-1'), gallery: [img('room-1'), img('room-2'), img('room-3'), img('room-4'), img('room-5'), img('room-6')],
+      imageAlt: 'BECI斯巴达校区四人间（同房型的3+1房实景）',
+    },
   ],
   roomGroupNotes: {
-    'Sparta 宿舍': '四人间无老师同住，同一房间一般最多2名同一国家或地区的学生；四人间的房间照片学校暂未提供，可向顾问索取。',
+    'Sparta 宿舍': '四人间无老师同住，同一房间一般最多2名同一国家或地区的学生。',
   },
   dormRules: [
     { title: '外出与门禁', text: '周一至周五不能外出（紧急情况须申请通行证）；周六06:00–02:00、周日06:00–22:00可以外出；公众假日前一天17:00–02:00，假日当天06:00–22:00。02:00–06:00大门关闭。' },

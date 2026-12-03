@@ -6,6 +6,7 @@ import { FINANCE_RULE_KINDS, FinanceRuleDTO, FinanceRuleKindInfo } from '../../.
 import { EmployeeDirectoryEntryDTO } from '../../../interfaces/staff-permission.dto';
 import { FinanceService } from '../../../services/finance.service';
 import { StaffPermissionService } from '../../../services/staff-permission.service';
+import { AuthService } from '../../../services/auth.service';
 
 /**
  * 规则表 (finance phase 2): every rate and amount with the date it takes effect. A change is a new row with a later date, so earlier
@@ -22,13 +23,16 @@ export class AdminFinanceRulesComponent implements OnInit {
   private readonly finance = inject(FinanceService);
   private readonly staff = inject(StaffPermissionService);
   readonly kinds = FINANCE_RULE_KINDS;
+  /** Per-person rules are pay, so only the owner sets them (user decision 2026-12-02); 管理 sees only their own. */
+  readonly isAdmin = inject(AuthService).getRoles().some((role) => role.toLowerCase() === 'admin');
+  readonly formKinds = this.isAdmin ? FINANCE_RULE_KINDS : FINANCE_RULE_KINDS.filter((kind) => kind.scope !== 'employee');
   rules: FinanceRuleDTO[] = [];
   employees: EmployeeDirectoryEntryDTO[] = [];
   loading = true;
   error = '';
   saving = false;
   saveError = '';
-  draft = { kind: 'OfflineRate', employeeUserId: '', key: '', value: null as number | null, on: true, effectiveFrom: '', note: '' };
+  draft = { kind: this.formKinds[0]?.kind ?? 'OfflineRate', employeeUserId: '', key: '', value: null as number | null, on: true, effectiveFrom: '', note: '' };
 
   get info(): FinanceRuleKindInfo {
     return this.kinds.find((kind) => kind.kind === this.draft.kind)!;

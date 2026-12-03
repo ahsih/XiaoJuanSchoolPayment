@@ -2,6 +2,8 @@
 
 Moved verbatim from AGENTS.md on 2026-11-26 to keep that file small. Record new decisions about this topic here; AGENTS.md holds only rules that apply to every task.
 
+The order form's 系统报价 (`admin-student-applications/order-quote.ts`, 2026-12-02) uses this registry too, matched to the order's database school by `matchQuoteSources` (by `pricingSchoolName`, a normalized name, or a 报价器校区 the consultant picks); a source change also changes the order form's system quote and its course and room lists. Order-only sources for template schools the comparison leaves out (CIEC, MK, MINT, WE Iloilo, WALES, GITC Iloilo) live in `admin-student-applications/order-quote-schools.ts` and never appear on `/price-compare`.
+
 ## Readable for students (user decision 2026-12-01)
 
 Consultants send the image to students, who read it in WeChat on a phone, so:

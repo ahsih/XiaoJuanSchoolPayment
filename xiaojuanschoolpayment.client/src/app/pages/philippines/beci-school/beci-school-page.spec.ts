@@ -177,6 +177,36 @@ describe('BECI 2027 quote rules', () => {
     expect(cloneBeciContentConfig(upgraded).courses.find(item => item.id === 'city-junior-esl')!.schedule).toBe('employee text');
   });
 
+  it('2026-12-01 list: Studio Single shared by two 750 each, Native ESL textbooks 1,500 pesos; a version-2 document takes them once', () => {
+    const pricing = pricingFor('city');
+    const pair: BeciPageStudent[] = [];
+    for (let index = 0; index < 2; index++) {
+      const member = new BeciPageStudent(pricing, 'city', () => pair);
+      member.quotePlan.courses[0].optionId = 'city-native-esl';
+      member.quotePlan.rooms[0].optionId = 'city-studio-single-pair';
+      member.quotePlan.setStayStart('2027-03-07');
+      member.quotePlan.setStayWeeks(4);
+      member.selectedRegistrationDate = '2027-01-15';
+      pair.push(member);
+    }
+    expect(pair[0].quoteError).toBe('');
+    expect(pair[0].accommodation).toBe(750);
+    // (950 + 750) less the 10% off-season discount
+    expect(pair[0].quoteUsd).toBe(1530);
+    expect(fee(pair[0], '教材费')?.total).toBe(1500);
+    expect(feeTotal(pair[0])).toBe(22500);
+
+    const saved = createDefaultBeciContentConfig();
+    (saved.quoteSettings as { beciPolicyVersion?: number }).beciPolicyVersion = 2;
+    saved.rooms.find(item => item.id === 'city-studio-single-pair')!.fee = 800;
+    (saved.courses.find(item => item.id === 'city-native-esl') as BeciCourseContent).textbookPer4w = 2000;
+    saved.rooms.find(item => item.id === 'city-studio-quad')!.fee = 610;
+    const upgraded = cloneBeciContentConfig(saved);
+    expect(upgraded.rooms.find(item => item.id === 'city-studio-single-pair')!.fee).toBe(750);
+    expect((upgraded.courses.find(item => item.id === 'city-native-esl') as BeciCourseContent).textbookPer4w).toBe(1500);
+    expect(upgraded.rooms.find(item => item.id === 'city-studio-quad')!.fee).toBe(610);
+  });
+
   it('shows the 2027 off-season card only on EOP and City', () => {
     expect(beciOffers('sparta').some(card => card.title === '2027淡季九折')).toBeFalse();
     expect(beciOffers('eop').some(card => card.title === '2027淡季九折')).toBeTrue();
@@ -214,4 +244,13 @@ describe('BECI campus pages on the shared template', () => {
       expect(page.quote.quoteImageData.localFeeItems?.length).toBeGreaterThan(5);
     });
   }
+
+  it('sparta: the Quad shows the 3+1 photos, the same room type', () => {
+    const page = TestBed.runInInjectionContext(() => new BeciSpartaSchoolComponent());
+    const rooms = page.roomRateGroups.flatMap(group => group.rooms);
+    const quad = rooms.find(room => room.id === 'sparta-quad')!;
+    const threePlusOne = rooms.find(room => room.id === 'sparta-3-plus-1')!;
+    expect(page.everyRateRoomHasPhotos).toBeTrue();
+    expect(page.roomProfileForRate(quad)?.gallery).toEqual(page.roomProfileForRate(threePlusOne)?.gallery);
+  });
 });

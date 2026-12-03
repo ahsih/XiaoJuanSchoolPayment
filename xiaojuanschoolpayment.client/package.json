@@ -27,6 +27,7 @@
     "@angular/ssr": "^19.2.15",
     "@auth0/angular-jwt": "^5.2.0",
     "jest-editor-support": "*",
+    "pinyin-pro": "^3.29.5",
     "run-script-os": "*",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",

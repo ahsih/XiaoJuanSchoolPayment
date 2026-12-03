@@ -56,6 +56,35 @@ describe('CPI school page on the shared template', () => {
     expect(student().quoteError).toBe('');
   });
 
+  it('gives the off-season offer only to courses that start inside its window', () => {
+    // A 2027/01/31 start reaches 02/21–27 in its fourth week but started before the window.
+    page.selectedStartDate = '2027-01-31';
+    expect(page.quote.quoteUsd).toBe(1603);
+    expect(payment('2027上半年淡季优惠')).toBeUndefined();
+    page.selectedStartDate = '2027-02-21';
+    expect(page.quote.quoteUsd).toBe(1503);
+    expect(payment('2027上半年淡季优惠')?.amount).toBe('− 100 美元');
+    // A start in the last week counts only the weeks inside the window.
+    page.selectedStartDate = '2027-05-30';
+    expect(page.quote.quoteUsd).toBe(1578);
+  });
+
+  it('adds the off-season start window to a document saved at version 2', () => {
+    const old = createDefaultCpiContentConfig();
+    for (const rule of old.quoteSettings.promotions) {
+      if (rule.id.startsWith('cpi-off-season')) {
+        delete rule.arrivalStart;
+        delete rule.arrivalEnd;
+        rule.description = rule.description.replace('开课，此期间', '期间');
+      }
+    }
+    (old.quoteSettings as { cpiPolicyVersion?: number }).cpiPolicyVersion = 2;
+    const rule = cloneCpiContentConfig(old).quoteSettings.promotions.find(item => item.id === 'cpi-off-season-2027-h1')!;
+    expect(rule.arrivalStart).toBe('2027-02-21');
+    expect(rule.arrivalEnd).toBe('2027-06-03');
+    expect(rule.description).toBe('2027/02/22–06/04开课，此期间每个学习周减25美元，不限报名周数');
+  });
+
   it('accepts Premium Residence stays only inside the opening periods', () => {
     page.selectedRoomId = 'premium-double';
     page.selectedStartDate = '2027-01-10';

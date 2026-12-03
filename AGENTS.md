@@ -137,7 +137,7 @@ MySQL/MariaDB database
 - `SchoolPhoto`: school photo/video metadata. For COS-backed records `FilePath` is the object key and `Url` is the stable same-origin `/school/media-file/<id>` route; legacy/local records still point under `wwwroot/uploads/schools/<school-id>/`.
 - `Currency`: code and symbol.
 - `SchoolUser`: ASP.NET Identity user with first and last name. Admin accounts use the employee backend; Student accounts use the student portal.
-- `InvitationCode`: single-use, expiring role invitation. Admin users create Staff/Consultant or Manager invitations; Manager and Staff users create Student invitations.
+- `InvitationCode`: single-use, expiring role invitation. Admin and Manager users create Staff/Consultant, Manager or Student invitations (user decision 2026-12-02); Staff users create Student invitations.
 - `AccountVerificationCode`: legacy verification-code records retained for migration compatibility; the current authentication flow does not create or accept verification codes.
 - `SchoolContentRevision`: per-school JSON snapshots for employee drafts and administrator-published website content, including version, author, change summary, and publish timestamps.
 - `SchoolCommissionPolicy` and `SchoolCommissionRoomBasis`: private, structured partner-commission notices and room calculation bases. They are separate from public school content and readable only by Admin/Manager.
@@ -213,7 +213,7 @@ Write every new or reworked school page so the WeChat mini program can reuse it 
 1. Change server model/DTO/filter/service/controller layers as appropriate.
 2. Create an EF Core migration; do not rewrite an already-deployed migration.
 3. Update the matching TypeScript interface and service call.
-4. Check authorization explicitly: reads are generally public; employee drafts allow Admin/Manager/Staff, publishing allows only Admin/Manager (school pages also 主顾问, never 助理顾问), and owner account/role management allows only Admin.
+4. Check authorization explicitly: reads are generally public; employee drafts allow Admin/Manager/Staff, publishing allows only Admin/Manager (school pages also 主顾问, never 助理顾问), and employee account/role management allows Admin and Manager (user decision 2026-12-02: 老板 and 管理 have every function).
 5. Build both projects and exercise the endpoint through the Angular proxy.
 
 ### Add an admin feature
@@ -222,6 +222,7 @@ Keep `/admin` under `RoleGuard`, use the narrowest server role set required by t
 
 ## Conventions and safe-edit rules
 
+- File uploads (user request 2026-12-03): every file or image field takes a file three ways, the 选择文件 button, drag-and-drop and paste (Ctrl/⌘+V), through the shared `appFileDrop` directive (`components/file-drop.directive.ts`). Put it on the visible upload box around the `<input type="file">`, give it the same `accept` and size limit, and take files from `(filesSelected)` and errors from `(fileDropError)` instead of the input's own `(change)`. Paste mode `page` suits the one upload box of a form or dialog; boxes that upload at once (发票, 上传新版本) use `self`.
 - A `<select>` whose options come from a method or getter that builds new objects (for example `optionGroups()` in `school-quote-plan.component`) needs `trackBy`, or Angular rebuilds every `<option>` on the next check and desktop browsers, including PC WeChat, close the open list at once (colleague report 2026-11-25; phones were unaffected).
 - Quote-image export and layout conventions: `docs/agents/quote-images.md`.
 - SEO tags, JSON-LD, `llms.txt` and build-time prerendering: `docs/agents/seo-and-brand.md`. Pages listed in `prerender-routes.txt` / `prerender-school-routes.txt` must not touch `window`, `localStorage`, `navigator` or `document` during their first render. Never remove the `baidu-site-verification` meta tag.

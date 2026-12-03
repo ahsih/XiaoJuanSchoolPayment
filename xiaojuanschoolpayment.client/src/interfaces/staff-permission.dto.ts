@@ -19,7 +19,7 @@ export interface StaffSchoolPermissionDTO {
 export type EmployeeType = 'Consultant' | 'Assistant' | 'Manager';
 
 export const EMPLOYEE_TYPE_LABELS: Record<EmployeeType | 'Admin', string> = {
-  Admin: 'Admin',
+  Admin: '老板',
   Manager: '管理',
   Consultant: '顾问',
   Assistant: '助理顾问',

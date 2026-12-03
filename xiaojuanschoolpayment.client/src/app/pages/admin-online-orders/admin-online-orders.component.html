@@ -94,16 +94,16 @@
 
     <section class="block grid" (keydown.enter)="$event.preventDefault()">
       <h3 class="wide">顾问与提成归属</h3>
-      <label>负责顾问
+      <label>主顾问（负责顾问）
         <select [(ngModel)]="draft.consultantUserId" (ngModelChange)="changed()">
-          <option value="">{{ canPublish ? '暂不指定' : '我自己' }}</option>
-          <option *ngFor="let employee of activeEmployees" [value]="employee.userId">{{ employee.name || '未填姓名' }}</option>
+          <option value="">{{ canPublish ? '暂不指定' : editingId ? '保持不变' : isAssistant ? '请选择主顾问' : '我自己' }}</option>
+          <option *ngFor="let employee of leadEmployees" [value]="employee.userId">{{ employee.name || '未填姓名' }}</option>
         </select>
       </label>
       <label>助理顾问（合作课）
         <select [(ngModel)]="draft.assistantUserId" (ngModelChange)="changed()">
-          <option value="">无</option>
-          <option *ngFor="let employee of activeEmployees" [value]="employee.userId">{{ employee.name || '未填姓名' }}</option>
+          <option value="">{{ isAssistant && !editingId ? '我自己' : '无' }}</option>
+          <option *ngFor="let employee of assistantEmployees" [value]="employee.userId">{{ employee.name || '未填姓名' }}</option>
         </select>
       </label>
       <label class="check"><input type="checkbox" [(ngModel)]="draft.isAgency" (ngModelChange)="changed()" />代理订单（如优启思达，无内部提成）</label>
@@ -173,7 +173,14 @@
             </select>
             <ng-template #freeAccount><input [(ngModel)]="paymentDraft.receivingAccount" maxlength="150" /></ng-template>
           </label>
-          <label class="span2">付款截图<input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" (change)="onFile($event)" /></label>
+          <label class="span2">付款截图
+            <span class="drop-file" appFileDrop="page" fileDropAccept=".png,.jpg,.jpeg,.webp,.pdf" [fileDropMaxBytes]="maxPaymentBytes" (filesSelected)="onFiles($event)" (fileDropError)="paymentError = $event">
+              <mat-icon>add_photo_alternate</mat-icon>
+              <span>{{ paymentFile ? paymentFile.name : '选择付款截图或回单（图片或 PDF，最多 15MB）' }}
+                <small class="file-drop-hint">也可以拖到这里，或复制截图后按 Ctrl/⌘+V 粘贴</small></span>
+              <input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" />
+            </span>
+          </label>
           <label class="wide">备注<input [(ngModel)]="paymentDraft.note" maxlength="500" /></label>
           <p class="save-error wide" *ngIf="paymentError" role="alert">{{ paymentError }}</p>
           <div class="wide"><button type="button" class="primary" [disabled]="paymentBusy" (click)="submitPayment()">{{ paymentBusy ? '正在提交…' : '提交给管理确认' }}</button></div>

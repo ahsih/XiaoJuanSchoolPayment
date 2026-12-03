@@ -18,21 +18,21 @@ export class InvitationManagementComponent implements OnInit {
   invitations: InvitationCodeDTO[] = [];
   newInvitation?: InvitationCodeDTO;
   expiresInDays = 30;
-  employeeType: 'Consultant' | 'Manager' = 'Consultant';
+  employeeType: 'Consultant' | 'Manager' | 'Student' = 'Consultant';
   loading = false;
-  isAdmin = false;
+  canInviteEmployees = false;
 
   constructor(private authService: AuthService, private snackBar: MatSnackBar) {}
 
   ngOnInit(): void {
-    this.isAdmin = this.authService.getRoles().some((role) => role.toLowerCase() === 'admin');
+    this.canInviteEmployees = this.authService.getRoles().some((role) => ['admin', 'manager'].includes(role.toLowerCase()));
     this.load();
   }
 
   create(): void {
     if (this.loading) return;
     this.loading = true;
-    this.authService.createInvitation(this.expiresInDays, this.isAdmin ? this.employeeType : undefined).subscribe({
+    this.authService.createInvitation(this.expiresInDays, this.canInviteEmployees ? this.employeeType : undefined).subscribe({
       next: (invitation) => {
         this.loading = false;
         this.newInvitation = invitation;

@@ -1,7 +1,7 @@
 import { currentReferralCode } from '../../../services/referral-code';
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AuthService } from '../../../services/auth.service';
 import { SchoolUserDTO } from '../../../interfaces/SchoolUser.dto';
@@ -31,7 +31,15 @@ export class RegisterComponent {
       phoneNumber: ['', [this.optionalPhoneValidator]],
       password: ['', [Validators.required, Validators.minLength(8), Validators.pattern(/^(?=.*\d).+$/)]],
     });
+    // From the student's own link: the consultant's invitation code and the order's email come prefilled.
+    const query = inject(ActivatedRoute).snapshot.queryParamMap;
+    this.registerForm.patchValue({ invitationCode: query.get('code') ?? '', email: query.get('email') ?? '' });
+    const next = query.get('next');
+    this.nextUrl = next && /^\/my-study\/[A-Za-z0-9_-]+$/.test(next) ? next : null;
   }
+
+  /** The student's link to return to after registering (only /my-study/..., no open redirect). */
+  private nextUrl: string | null = null;
 
   onSubmit(): void {
     if (this.registerForm.invalid || this.loading) {
@@ -56,7 +64,7 @@ export class RegisterComponent {
       next: () => {
         this.loading = false;
         this.snackBar.open('注册成功，现在可以登录了', '关闭', { duration: 3500 });
-        this.router.navigate(['/login']);
+        this.router.navigate(['/login'], this.nextUrl ? { queryParams: { next: this.nextUrl, email: user.email } } : {});
       },
       error: (error) => {
         this.loading = false;

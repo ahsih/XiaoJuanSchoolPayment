@@ -32,8 +32,15 @@
       <h2><mat-icon>badge</mat-icon>{{ name(selected) }}<button type="button" class="secondary referral-link" (click)="copyReferralLink(selected)" [disabled]="copyingLink"><mat-icon>share</mat-icon>复制推荐链接</button></h2>
       <p class="referral-note" *ngIf="referralMessage">{{ referralMessage }}</p>
       <form class="profile-form" (submit)="$event.preventDefault(); save()">
-        <label>护照姓名（拼音）*<input name="passportName" [(ngModel)]="draft.passportName" required maxlength="100" /></label>
-        <label>中文姓名<input name="chineseName" [(ngModel)]="draft.chineseName" maxlength="100" /></label>
+        <div class="wide paste-box">
+          <textarea name="paste" rows="2" [(ngModel)]="pasteText" placeholder="把学生按信息模板回复的整段文字粘贴到这里，点“识别”自动填到下面"></textarea>
+          <button type="button" class="secondary" (click)="applyPaste()">识别</button>
+        </div>
+        <label>中文姓名<input name="chineseName" [(ngModel)]="draft.chineseName" (blur)="fillPinyin()" maxlength="100" /></label>
+        <label>护照姓名（拼音）*<input name="passportName" [(ngModel)]="draft.passportName" (blur)="fillPinyin()" required maxlength="100" />
+          <small class="pinyin-warn" *ngIf="pinyinWarning">{{ pinyinWarning }}</small></label>
+        <label>护照号<input name="passportNumber" [(ngModel)]="draft.passportNumber" maxlength="20" /></label>
+        <label>护照有效期至<input name="passportExpiry" type="date" [(ngModel)]="draft.passportExpiry" /></label>
         <label>手机号 *<input name="phone" [(ngModel)]="draft.phone" required maxlength="32" /></label>
         <label>性别
           <select name="gender" [(ngModel)]="draft.gender"><option [ngValue]="undefined">未填</option><option value="男">男</option><option value="女">女</option></select>
@@ -50,8 +57,12 @@
           <app-student-profile-picker [allowCreate]="false" placeholder="搜索推荐人" [selectedId]="draft.referrerProfileId" [selectedLabel]="referrerLabel"
             (picked)="onReferrerPicked($event)"></app-student-profile-picker>
         </div>
-        <label>固定推荐费（元）<input name="referralFeeAmount" type="number" min="0" step="1" [(ngModel)]="draft.referralFeeAmount"
+        <label>推荐朋友的推荐费方式
+          <select name="referralFeeMode" [(ngModel)]="draft.referralFeeMode"><option [ngValue]="null">固定金额（人民币）</option><option value="百分比">学校费用的百分比</option></select>
+        </label>
+        <label *ngIf="draft.referralFeeMode !== '百分比'">固定推荐费（元）<input name="referralFeeAmount" type="number" min="0" step="1" [(ngModel)]="draft.referralFeeAmount"
           placeholder="这位学员每推荐一位朋友报名的推荐费" /></label>
+        <label *ngIf="draft.referralFeeMode === '百分比'">推荐费百分比（%）<input name="referralFeePercent" type="number" min="0" max="100" step="0.1" [(ngModel)]="draft.referralFeePercent" /></label>
         <label class="wide">备注<textarea name="note" rows="2" [(ngModel)]="draft.note" maxlength="1000"></textarea></label>
         <div class="conflict wide" *ngIf="conflict" role="alert">
           <p>{{ conflict.message }}</p>

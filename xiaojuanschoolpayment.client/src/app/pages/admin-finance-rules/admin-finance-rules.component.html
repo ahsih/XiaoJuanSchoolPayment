@@ -11,7 +11,7 @@
     <h2><mat-icon>add</mat-icon>新增规则</h2>
     <div class="rule-form">
       <label>规则
-        <select [(ngModel)]="draft.kind"><option *ngFor="let kind of kinds" [value]="kind.kind">{{ kind.label }}</option></select>
+        <select [(ngModel)]="draft.kind"><option *ngFor="let kind of formKinds" [value]="kind.kind">{{ kind.label }}</option></select>
       </label>
       <label *ngIf="info.scope === 'employee'">员工
         <select [(ngModel)]="draft.employeeUserId"><option value="">请选择</option><option *ngFor="let employee of employees" [value]="employee.userId">{{ employee.name || '未填姓名' }}</option></select>
@@ -48,7 +48,7 @@
             <td class="nowrap">{{ rule.effectiveFrom | date: 'yyyy-MM-dd' }} 起</td>
             <td>{{ rule.note }}</td>
             <td><small>{{ rule.createdByName }} · {{ rule.createdAt | date: 'MM-dd HH:mm' }}</small></td>
-            <td><button type="button" class="secondary small" (click)="remove(rule)">删除</button></td>
+            <td><button *ngIf="isAdmin || kind.scope !== 'employee'" type="button" class="secondary small" (click)="remove(rule)">删除</button></td>
           </tr>
         </tbody>
       </table>

@@ -142,9 +142,10 @@
           <mat-label>给顾问留言（可选）</mat-label>
           <input matInput maxlength="300" [value]="upload(application).note" (input)="upload(application).note = $any($event.target).value" />
         </mat-form-field>
-        <label class="file-choose">
-          <input #fileInput type="file" [accept]="uploadAccept" (change)="onUploadFile(application, $event)" />
+        <label class="file-choose" appFileDrop="page" [fileDropAccept]="uploadAccept" [fileDropMaxBytes]="maxUploadBytes" (filesSelected)="onUploadFiles(application, $event)" (fileDropError)="onUploadRejected(application, $event)">
+          <input #fileInput type="file" [accept]="uploadAccept" />
           <span>{{ upload(application).file?.name || '选择文件（PDF、图片或 Word，最多15MB）' }}</span>
+          <small class="file-drop-hint">也可以把文件拖到这里，或复制截图后按 Ctrl/⌘+V 粘贴</small>
         </label>
         <button mat-flat-button color="primary" type="submit" [disabled]="upload(application).busy">{{ upload(application).busy ? '上传中…' : '上传' }}</button>
       </form>

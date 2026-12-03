@@ -6,7 +6,7 @@ import { SCHOOL_VISA_OPTIONS, SchoolLocalFee, SchoolPaymentLine } from '../../..
 import { nextQuoteSunday, SchoolQuotePlan } from '../../../components/school-quote-plan';
 import type { CiaLocalFeeRule, CiaPromotionRule } from '../cia-school/cia-content-config';
 import type { CiaQuoteCourse, CiaQuoteRoom } from '../cia-school/cia-quote-engine';
-import { PhComparePricing, PhPlanComparison } from '../school-page/ph-plan-compare';
+import { PhComparePricing, PhPlanComparison, type PhCompareFocus } from '../school-page/ph-plan-compare';
 import { PhSchoolQuote } from '../school-page/ph-school-quote';
 import type { PhExtraChoice, PhPageStudent } from '../school-page/ph-school-profile';
 import {
@@ -279,4 +279,15 @@ export class WalesNewClarkPlanComparison extends PhPlanComparison<WalesNewClarkS
   /** Sports and the family package child course are not priced; the family room comes only with a package. */
   override get courseOptions(): PhComparePricing['courseFees'] { return quoted(this.pricing.courseFees, WALES_NCA_UNQUOTED_COURSE_IDS); }
   override get roomOptions(): PhComparePricing['roomFees'] { return quoted(this.pricing.roomFees, [WALES_NCA_FAMILY_ROOM_ID]); }
+
+  /**
+   * The template's 对比住宿 shortcut picks from every room in the price list, so 方案B defaulted to the family triple,
+   * which the quote refuses outside a family package. Leave those plans out; twin and single still make two plans.
+   */
+  override applyFocus(focus: PhCompareFocus): void {
+    super.applyFocus(focus);
+    for (let index = this.plans.length - 1; index > 0; index--) {
+      if (this.roomId(this.plans[index]) === WALES_NCA_FAMILY_ROOM_ID) this.plans.splice(index, 1);
+    }
+  }
 }

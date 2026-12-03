@@ -40,10 +40,11 @@
         <label *ngIf="canSeeInternal"><input type="radio" name="visibility" value="Internal" [(ngModel)]="upload.visibility" />仅内部（只有老板账号能看）</label>
       </fieldset>
       <label class="wide">说明（可选）<input name="note" [(ngModel)]="upload.note" maxlength="300" placeholder="例如：学校 11 月发来的新版" /></label>
-      <label class="file-picker wide">
+      <label class="file-picker wide" appFileDrop="page" [fileDropAccept]="accept" [fileDropMaxBytes]="maxBytes" (filesSelected)="onUploadFiles($event)" (fileDropError)="onFileError($event)">
         <mat-icon>attach_file</mat-icon>
-        <span>{{ uploadFile ? uploadFile.name + ' · ' + fileSize(uploadFile.size) : '选择文件（PDF、图片、Word 或 Excel，最多 30MB）' }}</span>
-        <input type="file" [accept]="accept" (change)="onUploadFile($event)" />
+        <span>{{ uploadFile ? uploadFile.name + ' · ' + fileSize(uploadFile.size) : '选择文件（PDF、图片、Word 或 Excel，最多 30MB）' }}
+          <small class="file-drop-hint">也可以把文件拖到这里，或复制截图后按 Ctrl/⌘+V 粘贴</small></span>
+        <input type="file" [accept]="accept" />
       </label>
       <div class="form-actions wide">
         <button type="button" (click)="toggleUpload()">取消</button>
@@ -160,9 +161,9 @@
       </div>
 
       <div class="doc-tools">
-        <label class="new-version" *ngIf="!doc.pending">
+        <label class="new-version" *ngIf="!doc.pending" appFileDrop="self" [fileDropAccept]="accept" [fileDropMaxBytes]="maxBytes" [fileDropDisabled]="busy" (filesSelected)="uploadVersion(doc, $event)" (fileDropError)="onFileError($event)">
           <input class="version-note" [(ngModel)]="versionNotes[doc.id]" maxlength="300" placeholder="新版本说明（可选）" aria-label="新版本说明" />
-          <span class="file-button"><mat-icon>upload</mat-icon>上传新版本<input type="file" [accept]="accept" (change)="uploadVersion(doc, $event)" [disabled]="busy" /></span>
+          <span class="file-button" title="点选文件、把文件拖到这里，或点说明框后按 Ctrl/⌘+V 粘贴"><mat-icon>upload</mat-icon>上传新版本<input type="file" [accept]="accept" [disabled]="busy" /></span>
         </label>
         <button type="button" (click)="toggleHistory(doc)"><mat-icon>history</mat-icon>历史版本（{{ doc.versionCount }}）</button>
         <button type="button" (click)="startEdit(doc)"><mat-icon>edit</mat-icon>编辑</button>

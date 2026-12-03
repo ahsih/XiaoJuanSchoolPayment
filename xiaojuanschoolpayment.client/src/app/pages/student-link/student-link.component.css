@@ -1,0 +1,30 @@
+.sl-page { max-width: 720px; margin: 0 auto; padding: 16px 14px 40px; color: #1d2939; font-size: 15px; line-height: 1.6; }
+.sl-head { padding: 8px 0 4px; }
+.sl-brand { margin: 0; color: #667085; font-size: 13px; }
+.sl-head h1 { margin: 2px 0; font-size: 24px; }
+.sl-head p { margin: 0; color: #475467; }
+.sl-next { display: grid; gap: 2px; background: #eef6ff; border-left: 4px solid #1570ef; border-radius: 8px; padding: 10px 12px; margin: 12px 0; }
+.sl-card { background: #fff; border: 1px solid #e4e7ec; border-radius: 10px; padding: 12px 14px; margin: 10px 0; }
+.sl-card h2 { margin: 0 0 8px; font-size: 17px; }
+.sl-card h3 { margin: 10px 0 4px; font-size: 15px; }
+.sl-booking, .sl-pre { white-space: pre-wrap; font-family: inherit; margin: 0 0 8px; background: #f9fafb; border-radius: 6px; padding: 8px 10px; }
+.sl-rules p { margin: 4px 0; font-size: 13px; color: #475467; }
+.sl-rules b { margin-right: 6px; color: #1d2939; }
+.sl-rows { list-style: none; margin: 0; padding: 0; }
+.sl-rows li { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid #f2f4f7; }
+.sl-rows small { display: block; color: #667085; font-size: 12px; }
+.sl-sum { margin: 6px 0 0; font-size: 14px; }
+.sl-hint { color: #667085; font-size: 13px; margin: 6px 0; }
+.sl-done { color: #067647; font-size: 14px; }
+.sl-msg { background: #f2f4f7; border-radius: 8px; padding: 8px 12px; }
+.sl-error { background: #fef3f2; color: #b42318; border-radius: 8px; padding: 10px 12px; }
+.sl-primary { display: inline-block; background: #1570ef; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font-size: 15px; cursor: pointer; }
+.sl-primary:disabled { opacity: .5; }
+.sl-link { background: none; border: 0; color: #1570ef; padding: 0 0 0 8px; font-size: 14px; cursor: pointer; }
+.sl-upload { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+.sl-upload select, .sl-card textarea { border: 1px solid #d0d5dd; border-radius: 8px; padding: 8px; font: inherit; }
+.sl-card textarea { width: 100%; box-sizing: border-box; margin: 6px 0; }
+.sl-file input { display: none; }
+.sl-qr img { display: block; width: 100%; max-width: 360px; margin: 6px 0; border: 1px solid #e4e7ec; border-radius: 8px; }
+.sl-foot { text-align: center; }
+.sl-login a { text-decoration: none; text-align: center; }

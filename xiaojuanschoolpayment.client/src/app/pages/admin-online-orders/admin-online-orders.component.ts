@@ -23,6 +23,7 @@ import { ReceivingAccountService } from '../../../services/receiving-account.ser
 import { StaffPermissionService } from '../../../services/staff-permission.service';
 import { StudentProfilePickerComponent } from '../../components/student-profile-picker.component';
 import { HasUnsavedChanges } from '../../../guard/unsaved-changes.guard';
+import { FileDropDirective } from '../../components/file-drop.directive';
 
 type OnlineFilter = 'all' | 'active' | 'pending' | 'unpaid' | 'closed-account' | 'cancelled';
 
@@ -33,7 +34,7 @@ type OnlineFilter = 'all' | 'active' | 'pending' | 'unpaid' | 'closed-account' |
 @Component({
   selector: 'app-admin-online-orders',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, StudentProfilePickerComponent],
+  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, StudentProfilePickerComponent, FileDropDirective],
   templateUrl: './admin-online-orders.component.html',
   styleUrls: ['../admin-finance.css', './admin-online-orders.component.css'],
 })
@@ -82,12 +83,26 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
 
   paymentDraft = this.emptyPayment();
   paymentFile: File | null = null;
+  /** Same limit as OnlineOrdersController.MaxFileBytes. */
+  readonly maxPaymentBytes = 15 * 1024 * 1024;
   paymentBusy = false;
   paymentError = '';
   changeLog: ChangeLogEntryDTO[] | null = null;
 
+  /** Whether the signed-in employee is a 助理顾问: a new order then links them as the assistant and needs a 主顾问. */
+  isAssistant = false;
+
   get activeEmployees(): EmployeeDirectoryEntryDTO[] {
     return this.employees.filter((employee) => employee.active);
+  }
+
+  /** 主顾问: a 顾问, 管理 or the owner (user decision 2026-12-02). */
+  get leadEmployees(): EmployeeDirectoryEntryDTO[] {
+    return this.employees.filter((employee) => employee.active && employee.employeeType !== 'Assistant');
+  }
+
+  get assistantEmployees(): EmployeeDirectoryEntryDTO[] {
+    return this.employees.filter((employee) => employee.active && employee.employeeType === 'Assistant');
   }
 
   get filtered(): OnlineOrderDTO[] {
@@ -118,6 +133,7 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
   ngOnInit(): void {
     this.search$.pipe(debounceTime(250)).subscribe(() => this.load());
     this.staff.getDirectory().subscribe({ next: (employees) => (this.employees = employees), error: () => (this.employees = []) });
+    this.staff.loadMine().subscribe({ next: (me) => (this.isAssistant = me.employeeType === 'Assistant'), error: () => (this.isAssistant = false) });
     this.accountsService.list().subscribe({
       next: (accounts) => (this.accountNames = accounts.filter((account) => account.active).map((account) => account.name)),
       error: () => (this.accountNames = []),
@@ -308,8 +324,12 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
 
   // ----- payments -----
 
-  onFile(event: Event): void {
-    this.paymentFile = (event.target as HTMLInputElement).files?.[0] ?? null;
+  /** The file button, drag-and-drop and paste arrive here after the type and 15MB checks (FileDropDirective). */
+  onFiles(files: File[]): void {
+    if (files[0]) {
+      this.paymentFile = files[0];
+      this.paymentError = '';
+    }
   }
 
   submitPayment(): void {

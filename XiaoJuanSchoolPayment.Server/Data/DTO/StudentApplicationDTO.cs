@@ -135,6 +135,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? Email { get; set; }
     [MaxLength(32)]
     public string? PhoneNumber { get; set; }
+    /** Optional (2026-12-02): the order's 系统报价 reads 未成年 and a CIEC child's age from it. */
+    public DateOnly? BirthDate { get; set; }
   }
 
   public class StudentApplicationPlanDTO

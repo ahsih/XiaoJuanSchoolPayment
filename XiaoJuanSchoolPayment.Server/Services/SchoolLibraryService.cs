@@ -21,6 +21,13 @@ namespace XiaoJuanSchoolPayment.Server.Services
     public const string StudentVisible = "Student";
     public const string Internal = "Internal";
     public const string CancelledStatus = "已取消";
+
+    /// <summary>
+    /// User decision 2026-12-02: a student sees the school's 学生可见 files as soon as the order is registered (published once, 报名后),
+    /// not only after 合同已签; an order whose school is still 待定 sees none. Keep in step with the query in SchoolLibraryController.
+    /// </summary>
+    public static bool OpensSchoolFiles(StudentApplication a) =>
+      a.Status != CancelledStatus && !a.SchoolPending && (a.ContractSignedAt != null || a.PublishedAt != null);
     public const long MaxFileBytes = 30 * 1024 * 1024;
 
     public static readonly string[] Categories = ["规章制度", "新生手册", "假期表", "优惠信息", "其他"];
@@ -199,7 +206,7 @@ namespace XiaoJuanSchoolPayment.Server.Services
       if (applications.Count == 0) return result;
 
       bool AutoApplies(StudentApplication application) =>
-        (application.ContractSignedAt != null || assumeContractSigned) && application.Status != CancelledStatus;
+        (OpensSchoolFiles(application) || (assumeContractSigned && !application.SchoolPending)) && application.Status != CancelledStatus;
 
       var applicationIds = applications.Select(a => a.Id).ToList();
       var schoolIds = applications.Where(AutoApplies).Select(a => a.SchoolId).Distinct().ToList();

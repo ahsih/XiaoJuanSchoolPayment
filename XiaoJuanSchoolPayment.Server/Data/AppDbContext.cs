@@ -46,6 +46,9 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<StudentLibraryGrant> StudentLibraryGrants { get; set; }
     public DbSet<SchoolInvoiceFile> SchoolInvoiceFiles { get; set; }
     public DbSet<ReferralLead> ReferralLeads { get; set; }
+    public DbSet<ReferralAgent> ReferralAgents { get; set; }
+    public DbSet<StudentAccessLink> StudentAccessLinks { get; set; }
+    public DbSet<StudentFeedback> StudentFeedbacks { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -86,6 +89,10 @@ namespace XiaoJuanSchoolPayment.Server.Data
       builder.Entity<StudentProfile>().HasIndex(x => x.ReferralCode).IsUnique();
       builder.Entity<StudentProfile>().Property(x => x.ReferralFeeAmount).HasPrecision(18, 2);
       builder.Entity<ReferralLead>().HasIndex(x => x.OpenId).IsUnique();
+      builder.Entity<StudentAccessLink>().HasIndex(x => x.TokenHash).IsUnique();
+      builder.Entity<StudentAccessLink>().HasOne(x => x.StudentApplication).WithMany().HasForeignKey(x => x.StudentApplicationId).OnDelete(DeleteBehavior.Cascade);
+      builder.Entity<StudentFeedback>().HasOne(x => x.StudentApplication).WithMany().HasForeignKey(x => x.StudentApplicationId).OnDelete(DeleteBehavior.Cascade);
+      builder.Entity<StudentApplication>().HasOne(x => x.ReferralAgent).WithMany().HasForeignKey(x => x.ReferralAgentId).OnDelete(DeleteBehavior.SetNull);
       builder.Entity<ReferralLead>().HasIndex(x => x.ReferrerProfileId);
       builder.Entity<ReferralLead>().HasIndex(x => x.StudentProfileId);
       builder.Entity<StudentApplication>().HasIndex(x => x.OrderNumber).IsUnique();

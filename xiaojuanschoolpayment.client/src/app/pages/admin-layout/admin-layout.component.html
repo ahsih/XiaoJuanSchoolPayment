@@ -47,6 +47,10 @@
           <mat-icon>laptop_chromebook</mat-icon>
           <span>线上订单</span>
         </a>
+        <a *ngIf="canUse('students')" routerLink="/admin/arrivals" routerLinkActive="active">
+          <mat-icon>flight_land</mat-icon>
+          <span>到校名单</span>
+        </a>
         <a *ngIf="canUse('students')" routerLink="/admin/students" routerLinkActive="active">
           <mat-icon>badge</mat-icon>
           <span>学生档案</span>
@@ -71,13 +75,17 @@
           <mat-icon>volunteer_activism</mat-icon>
           <span>推荐费</span>
         </a>
+        <a routerLink="/admin/referral-agents" routerLinkActive="active">
+          <mat-icon>handshake</mat-icon>
+          <span>代理</span>
+        </a>
         <a routerLink="/admin/performance" routerLinkActive="active">
           <mat-icon>leaderboard</mat-icon>
           <span>本月业绩榜</span>
         </a>
         <a routerLink="/admin/payroll" routerLinkActive="active">
           <mat-icon>request_quote</mat-icon>
-          <span>{{ isPublisher ? '工资单' : '我的工资' }}</span>
+          <span>{{ isAdmin ? '工资单' : '我的工资' }}</span>
         </a>
         <a *ngIf="isPublisher" routerLink="/admin/balances" routerLinkActive="active">
           <mat-icon>savings</mat-icon>
@@ -99,7 +107,7 @@
 
       <section class="nav-section">
         <p class="nav-label">员工管理</p>
-        <a *ngIf="isAdmin" routerLink="/admin/staff-permissions" routerLinkActive="active">
+        <a *ngIf="isPublisher" routerLink="/admin/staff-permissions" routerLinkActive="active">
           <mat-icon>admin_panel_settings</mat-icon>
           <span>员工与权限</span>
         </a>

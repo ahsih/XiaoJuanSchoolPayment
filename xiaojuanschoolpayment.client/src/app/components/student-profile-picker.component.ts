@@ -15,6 +15,7 @@ import { FinanceService } from '../../services/finance.service';
  * Picks a student record (one per person, finance phase 1) or creates one. Creating checks duplicates on the server: the same
  * passport name and phone is refused (the existing record is offered instead), the same passport name asks for confirmation.
  */
+import { passportPinyin } from '../../services/student-intake';
 @Component({
   selector: 'app-student-profile-picker',
   standalone: true,
@@ -47,7 +48,7 @@ import { FinanceService } from '../../services/finance.service';
         <div *ngIf="creating" class="spp-form" role="group" aria-label="新建学生档案">
           <div class="spp-grid">
             <label>护照姓名（拼音）*<input name="passportName" [(ngModel)]="draft.passportName" required maxlength="100" placeholder="ZHANG SAN" /></label>
-            <label>中文姓名<input name="chineseName" [(ngModel)]="draft.chineseName" maxlength="100" /></label>
+            <label>中文姓名<input name="chineseName" [(ngModel)]="draft.chineseName" (blur)="fillPinyin()" maxlength="100" /></label>
             <label>手机号 *<input name="phone" [(ngModel)]="draft.phone" required maxlength="32" inputmode="tel" /></label>
             <label>性别
               <select name="gender" [(ngModel)]="draft.gender"><option [ngValue]="undefined">未填</option><option value="男">男</option><option value="女">女</option></select>
@@ -121,6 +122,14 @@ export class StudentProfilePickerComponent implements OnDestroy {
   error = '';
   conflict: StudentProfileConflict | null = null;
   draft: SaveStudentProfileDTO = { passportName: '' };
+
+  /** Pre-fills the passport pinyin from the Chinese name when it is still empty (user decision 2026-12-02). */
+  fillPinyin(): void {
+    if (this.draft.passportName.trim()) return;
+    passportPinyin(this.draft.chineseName?.trim() ?? '').then((suggested) => {
+      if (suggested && !this.draft.passportName.trim()) this.draft.passportName = suggested;
+    });
+  }
 
   private readonly search$ = new Subject<string>();
   private readonly subscription: Subscription = this.search$

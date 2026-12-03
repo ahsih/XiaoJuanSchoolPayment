@@ -164,7 +164,24 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       profile.GuardianName = Clean(request.GuardianName);
       profile.GuardianPhone = Clean(request.GuardianPhone);
       profile.ReferrerProfileId = request.ReferrerProfileId;
-      profile.ReferralFeeAmount = request.ReferralFeeAmount is decimal fee ? decimal.Round(fee, 2) : null;
+      var feeMode = Clean(request.ReferralFeeMode);
+      var feePercent = request.ReferralFeePercent is decimal percent ? decimal.Round(percent, 2) : (decimal?)null;
+      var feeError = ReferralFees.Validate(feeMode, request.ReferralFeeAmount, feePercent);
+      if (feeError != null) return BadRequest(feeError);
+      var newFee = request.ReferralFeeAmount is decimal fee ? decimal.Round(fee, 2) : (decimal?)null;
+      // 推荐费 rules are set by 主顾问, 管理 and the owner (user decision 2026-12-02); a 助理顾问 keeps what is there.
+      if ((newFee != profile.ReferralFeeAmount || feeMode != profile.ReferralFeeMode || feePercent != profile.ReferralFeePercent) &&
+          !User.IsInRole("Admin") && !User.IsInRole("Manager"))
+      {
+        var me = await CurrentUserIdAsync();
+        var user = me == null ? null : await _userManager.FindByIdAsync(me);
+        if (user == null || user.IsAssistantConsultant) return BadRequest("推荐费只能由主顾问、管理或老板设置。");
+      }
+      profile.ReferralFeeAmount = newFee;
+      profile.ReferralFeeMode = feeMode;
+      profile.ReferralFeePercent = feePercent;
+      profile.PassportNumber = Clean(request.PassportNumber)?.ToUpperInvariant();
+      profile.PassportExpiry = request.PassportExpiry?.Date;
       profile.Note = Clean(request.Note);
       return null;
     }
@@ -218,6 +235,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         ReferrerProfileId = profile.ReferrerProfileId,
         ReferrerName = profile.ReferrerProfileId is Guid referrerId && referrers.TryGetValue(referrerId, out var referrer) ? DisplayName(referrer) : null,
         ReferralFeeAmount = profile.ReferralFeeAmount,
+        ReferralFeeMode = profile.ReferralFeeMode,
+        ReferralFeePercent = profile.ReferralFeePercent,
+        PassportNumber = profile.PassportNumber,
+        PassportExpiry = profile.PassportExpiry,
         Note = profile.Note,
         CreatedByName = profile.CreatedByName,
         CreatedAt = DateTime.SpecifyKind(profile.CreatedAt, DateTimeKind.Utc),
