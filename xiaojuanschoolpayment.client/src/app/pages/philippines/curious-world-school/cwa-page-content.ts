@@ -319,51 +319,67 @@ export const CWA_PRACTICAL_GUIDES: CampusPracticalGuide[] = [
 ];
 
 /**
- * The school's 2027 holiday calendar: the weekdays without class (user decision 2026-12-03: a day the school marks
- * as a holiday has no class; days the school has not dated, such as the two Eid holidays, are left out).
+ * The school's 2027 holiday calendar, listed as the school wrote it (user decision 2026-12-03: copy the school's
+ * table as it is). The list page gives every named day, weekend days included; Feb 25 is the school's special working
+ * day; Aug 6 and Sep 9 are circled only on the month grid, without a name; the two Eid days are TBA (footnote).
  */
 export const CWA_HOLIDAY_CALENDARS: HolidayCalendar[] = [
   {
     year: 2027,
     label: '规划2027年入学时优先查看',
     months: [
-      { month: 1, holidays: [{ day: '1日', name: '元旦（停课）' }] },
+      { month: 1, holidays: [{ day: '1日', name: '元旦' }] },
+      {
+        month: 2,
+        holidays: [
+          { day: '6日', name: '春节' },
+          { day: '25日', name: 'EDSA人民力量革命纪念日（学校标为特别上课日）' },
+        ],
+      },
       {
         month: 3,
         holidays: [
-          { day: '25日', name: '濯足节（停课）' },
-          { day: '26日', name: '耶稣受难日（停课）' },
+          { day: '25日', name: '濯足节' },
+          { day: '26日', name: '耶稣受难日' },
+          { day: '27日', name: '黑色星期六' },
         ],
       },
-      { month: 4, holidays: [{ day: '9日', name: '勇士日（停课）' }] },
+      { month: 4, holidays: [{ day: '9日', name: '勇士日' }] },
+      { month: 5, holidays: [{ day: '1日', name: '劳动节' }] },
+      { month: 6, holidays: [{ day: '12日', name: '独立日' }] },
       {
         month: 8,
         holidays: [
-          { day: '6日', name: '学校假日（停课）' },
-          { day: '30日', name: '国家英雄日（停课）' },
+          { day: '6日', name: '学校假日' },
+          { day: '21日', name: '尼诺伊·阿基诺纪念日' },
+          { day: '30日', name: '国家英雄日' },
         ],
       },
-      { month: 9, holidays: [{ day: '9日', name: '学校假日（停课）' }] },
+      { month: 9, holidays: [{ day: '9日', name: '学校假日' }] },
       {
         month: 11,
         holidays: [
-          { day: '1日', name: '万圣节（停课）' },
-          { day: '2日', name: '万灵节（停课）' },
-          { day: '30日', name: '博尼法西奥日（停课）' },
+          { day: '1日', name: '万圣节' },
+          { day: '2日', name: '万灵节' },
+          { day: '30日', name: '博尼法西奥日' },
         ],
       },
       {
         month: 12,
         holidays: [
-          { day: '8日', name: '圣母无原罪瞻礼（停课）' },
-          { day: '24日', name: '平安夜（停课）' },
-          { day: '30日', name: '黎刹日（停课）' },
-          { day: '31日', name: '除夕（停课）' },
+          { day: '8日', name: '圣母无原罪瞻礼' },
+          { day: '24日', name: '平安夜' },
+          { day: '25日', name: '圣诞节' },
+          { day: '30日', name: '黎刹日' },
+          { day: '31日', name: '年末最后一天' },
         ],
       },
     ],
   },
 ];
+
+export const CWA_HOLIDAY_FOOTNOTE =
+  '开斋节和宰牲节学校写为待定，日期以官方公布为准；8月6日和9月9日在学校月历上标为假日，学校未写名称。';
 
 export const CWA_FAQS: FaqItem[] = [
   { question: '网页报价是哪一年的价格？', answer: '学校2026年和2027年价格表的课程和住宿价格相同，报价器按这个价格计算。到校学杂费按入学日期：2027年1月3日起入学按学校2027年标准，此前入学按2026年标准。' },

@@ -24,6 +24,7 @@ import {
   CWA_FINAL_CTA_BADGES,
   CWA_GALLERY_IMAGES,
   CWA_HOLIDAY_CALENDARS,
+  CWA_HOLIDAY_FOOTNOTE,
   CWA_NOT_SUITABLE_FOR,
   CWA_OFFERS,
   CWA_OVERVIEW_FACTS,
@@ -101,7 +102,8 @@ const CWA_COPY: PhPageCopy = {
   calendar: {
     eyebrow: 'ACADEMIC CALENDAR',
     title: 'CWA 2027年假期',
-    intro: '以下是学校2027年日历上平日停课的日子；表里没有的平日照常上课。',
+    intro: '以下按学校2027年假期日历列出。',
+    footnote: CWA_HOLIDAY_FOOTNOTE,
     peakEyebrow: 'PEAK SEASON',
     peakTitle: '暑期旺季',
     peakIntro: '2027/07/04–08/28的学习周每周加收60美元。',

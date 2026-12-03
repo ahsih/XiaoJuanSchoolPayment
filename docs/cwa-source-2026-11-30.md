@@ -50,9 +50,9 @@ sources on the page.
 1. 30-day visa: use the cross-school rule. The first extension (30 to 59 days) is the usual Cebu fee of about 5,130
    pesos (B'Cebu, SMEAG Encanto, CPILS's 2027 note), then the school's 59-day steps; ACR with the first extension.
 2. Parents' accommodation-only prices include meals.
-3. Holidays: a day the school marks as a holiday has no class; days the school has not dated are left out of the
-   table. Aug 6 and Sep 9 (red on the month grid) are holidays; EDSA (yellow, special working day) has class; the Eid
-   holidays (TBA) are left out.
+3. Holidays (revised the same day): list the school's calendar as the school wrote it, without changes. Every named
+   day on the list page, weekend days included; EDSA (Feb 25) as the school's special working day; Aug 6 and Sep 9
+   (circled on the month grid, no name) as 学校假日; the two Eid days (TBA) in the footnote.
 4. Local fees go by arrival date.
 5. Off-season offer: the peak follows CPILS's 2027 offer blackout (class start 2027-05-31 to 08-29); it stacks with the
    long-term discount; it continues in 2027. Weeks between tiers take the highest tier reached (our reading of the

@@ -59,13 +59,14 @@ a second bed, the promo films, photos with brand logos, panoramas, the welcome k
 router shots with Wi-Fi labels. The Cebu list card uses `assets/cwa/campus/building.jpg`. No peer-agency or
 hotlinked images remain.
 
-More video sources found 2026-12-03 (not used yet; downloading needs the user's OK):
+More video sources found 2026-12-03 (not used yet). User rule 2026-12-03: videos only from the school's own
+official account (or the school's own files), never from agencies or other channels.
 
 - The school's official YouTube channel `@cwaschool`. "Curious World Academy Campus Tour" (2:38, about 2026-07) shows
   the lobby, arrival, all four room types, cafeteria, rooftop graduation, pool, classrooms and clinic, and ends on the
   logo. A router label with the Wi-Fi name and password must be mosaicked, and the "200 school capacity" graphic
-  should be cut (rule 6). It has English subtitles only, and YouTube cannot be downloaded on this Mac (no
-  downloader), so ask the school or the user for the file. Not usable: "Korean Partners Visit", "x Superkid" (a
+  should be cut (rule 6). It has English subtitles only. yt-dlp is installed on the Mac (`~/.local/yt-dlp`), but
+  running it needs the user's permission (see the mac-video-tools memory). Not usable: "Korean Partners Visit", "x Superkid" (a
   Taiwanese agency), the school-corporation interviews, the 2024 promo films (mostly sightseeing) and every
   peer-agency review on YouTube.
 - The school's Drive folder 视频指南 holds the same short vertical series as its YouTube Shorts in Chinese
@@ -75,10 +76,10 @@ More video sources found 2026-12-03 (not used yet; downloading needs the user's 
 
 ## Holiday table
 
-2027 weekday holidays from the school's 2027 calendar (list page plus month grid). User decision 2026-12-03: a day the
-school marks as a holiday has no class, and days the school has not dated are left out. Aug 6 and Sep 9 are red on
-the school's month grid and listed as 学校假日 (no name given); EDSA (Feb 25) is a special working day and is not
-listed; the two Eid holidays (TBA on the calendar) are left out until the school dates them.
+The school's 2027 calendar (list page plus month grid), listed as the school wrote it (user decision 2026-12-03:
+"按照学校的表格如实列出来，不需要更改内容"): every named day on the list page in Chinese, weekend days included;
+EDSA (Feb 25) shown as the school's special working day (yellow); Aug 6 and Sep 9, circled on the month grid without a
+name, as 学校假日; the two Eid days (TBA) only in the footnote. Do not drop, rename or reinterpret the school's days.
 
 ## Open questions
 
