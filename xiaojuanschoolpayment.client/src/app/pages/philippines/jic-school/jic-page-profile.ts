@@ -95,7 +95,7 @@ function jicCopy(campus: JicCampus): PhPageCopy {
       peakTitle: '2027年暑期旺季',
       peakIntro: '课程或住宿计划覆盖以下学习周时，每名学生按实际重叠周数计收旺季附加费。',
       peakNote: 'JIC是BESA会员学校；课程与住宿在同一周重叠只计一次，旺季附加费不参与任何优惠，旺季周也不计入淡季优惠。',
-      footnote: `月考（当天不上课）：${JIC_MONTHLY_TESTS_2027}。政府可能临时增加或调整假期，以JIC当期通知为准。`,
+      footnote: `月考（当天不上课）：${JIC_MONTHLY_TESTS_2027}。`,
     },
     videos: {
       eyebrow: 'SCHOOL VIDEOS',

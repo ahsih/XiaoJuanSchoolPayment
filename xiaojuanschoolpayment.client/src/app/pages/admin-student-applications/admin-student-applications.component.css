@@ -1525,3 +1525,53 @@ dd {
 .system-price .price-problem { flex-basis: 100%; color: #b54708; }
 .system-price .price-note { flex-basis: 100%; color: #667085; font-size: 12px; }
 .system-price .link-button { border: 0; background: none; padding: 0; color: #1570ef; font: inherit; cursor: pointer; text-decoration: underline; }
+
+/* 明细表 (2026-12-02): one row per order, grouped by 主顾问, for going through students together. */
+.view-switch { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
+.view-switch button { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border: 1px solid #d5dde3; border-radius: 999px; background: #fff; color: #33424d; font: inherit; font-weight: 600; cursor: pointer; }
+.view-switch button mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.view-switch button.active { border-color: #14532d; background: #14532d; color: #fff; }
+.view-switch small { color: #697782; }
+.ledger-groups { display: grid; gap: 14px; }
+.ledger-group { border: 1px solid #e3e8ec; border-radius: 12px; background: #fff; overflow: hidden; }
+.ledger-group header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: #f6f8f9; border-bottom: 1px solid #e3e8ec; }
+.ledger-group header h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 16px; }
+.ledger-group header h3 mat-icon { color: #14532d; }
+.ledger-group header span { color: #5b6a74; font-weight: 700; }
+.ledger-scroll { overflow-x: auto; }
+.ledger-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ledger-table th { position: sticky; top: 0; padding: 7px 10px; background: #fff; border-bottom: 1px solid #e3e8ec; color: #5b6a74; font-weight: 700; text-align: left; white-space: nowrap; }
+.ledger-table td { padding: 7px 10px; border-bottom: 1px solid #eef1f3; vertical-align: top; }
+.ledger-table tbody tr:hover { background: #f8fbf9; }
+.ledger-table tr.muted td { color: #9aa5ad; }
+.ledger-table tr.review-target { outline: 2px solid #f0b429; outline-offset: -2px; }
+.ledger-table td small { display: block; margin-top: 2px; color: #7b8992; }
+.ledger-table td small.missing, .ledger-table .visa.missing { color: #b54708; }
+.ledger-table .mono { font-variant-numeric: tabular-nums; white-space: nowrap; color: #33424d; }
+.ledger-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ledger-table td.owing { color: #b42318; font-weight: 700; }
+.ledger-table .dates { white-space: nowrap; }
+.ledger-table .school { display: block; max-width: 200px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ledger-table small.course { max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ledger-table .name-link, .ledger-table .visa, .ledger-table td small { white-space: nowrap; }
+.ledger-table .name-link { padding: 0; border: 0; background: none; color: #14532d; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.ledger-table .name-link:hover { text-decoration: underline; }
+.ledger-table .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #eef4ff; color: #1d3f8f; font-weight: 600; white-space: nowrap; }
+.ledger-table .pill[data-status='已入学'] { background: #e7f6ec; color: #14532d; }
+.ledger-table .pill[data-status='已完成'] { background: #f0f2f4; color: #4b5964; }
+.ledger-table .pill[data-status='已取消'] { background: #fdecec; color: #9b1c1c; }
+.ledger-table .pill[data-status='保留'] { background: #fff4e0; color: #8a4b00; }
+.ledger-table .badges { white-space: nowrap; }
+.ledger-table .badges span { display: inline-block; margin-right: 3px; padding: 0 6px; border-radius: 6px; background: #f0f2f4; color: #a3adb5; font-size: 12px; }
+.ledger-table .badges span.on { background: #e7f6ec; color: #14532d; font-weight: 700; }
+.ledger-table .row-action { display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border: 1px solid #d5dde3; border-radius: 8px; background: #fff; color: #33424d; font: inherit; cursor: pointer; white-space: nowrap; }
+.ledger-table .row-action mat-icon { font-size: 16px; width: 16px; height: 16px; }
+.ledger-table small.order-inline { display: none; }
+/* Phones: the order number moves under the name and the student column stays in view while the row scrolls sideways. */
+@media (max-width: 720px) {
+  .ledger-table th:first-child, .ledger-table td:first-child { display: none; }
+  .ledger-table small.order-inline { display: block; color: #5b6a74; }
+  .ledger-table th:nth-child(2), .ledger-table td:nth-child(2) { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 #e3e8ec; }
+  .ledger-table th:nth-child(2) { z-index: 2; }
+  .view-switch small { flex-basis: 100%; }
+}

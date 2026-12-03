@@ -259,6 +259,7 @@
         <div class="bt-calendar">
           <article *ngFor="let item of calendar"><time>{{ item.date }}</time><strong>{{ item.title }}</strong><span>{{ item.note }}</span></article>
         </div>
+        <p class="bt-note">{{ holidayNote }}</p>
         <p class="bt-note bt-reference">{{ referenceNote }}</p>
       </section>
 

@@ -181,3 +181,28 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public IList<PerformanceRowDTO> EntryAssistants { get; set; } = new List<PerformanceRowDTO>();
   }
 }
+
+namespace XiaoJuanSchoolPayment.Server.Data.DTO
+{
+  /// <summary>One record's details from the consultants' registration table (registration-sync); every field is optional.</summary>
+  public class RegistrationSyncItemDTO
+  {
+    public Guid ApplicationId { get; set; }
+    public string? Phone { get; set; }
+    public string? Email { get; set; }
+    public string? VisaStatus { get; set; }
+    public string? Gender { get; set; }
+    public DateTime? BirthDate { get; set; }
+    public string? EmergencyContactName { get; set; }
+    public string? EmergencyContactPhone { get; set; }
+  }
+
+  public class RegistrationSyncResultDTO
+  {
+    /// <summary>Records that got at least one field.</summary>
+    public int Updated { get; set; }
+    /// <summary>Fields filled, counted by label (联系电话, 签证状态, ...).</summary>
+    public Dictionary<string, int> Filled { get; set; } = new();
+    public List<Guid> Missing { get; set; } = new();
+  }
+}

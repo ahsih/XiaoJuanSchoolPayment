@@ -64,6 +64,28 @@ describe('PINES school page on the shared template', () => {
     expect(page.quote.quoteUsd).toBe(4095.5);
   });
 
+  it('counts every off-season week from the fourth at the 150-per-4-weeks average', () => {
+    page.selectedWeeks = 5;
+    // 1,162.5 + 875 − 5% of 2,037.5 − 5 × 37.5 off-season
+    expect(payment('常规优惠')?.amount).toBe('− 187.5 美元');
+    expect(page.quote.quoteUsd).toBe(1748.12);
+    page.selectedWeeks = 6;
+    // 1,395 + 1,050 − 5% of 2,445 − 6 × 37.5 off-season
+    expect(payment('常规优惠')?.amount).toBe('− 225 美元');
+    expect(page.quote.quoteUsd).toBe(2097.75);
+  });
+
+  it('counts only the off-season weeks of a stay that runs into the summer peak', () => {
+    page.selectedStartDate = '2027-05-23';
+    page.selectedWeeks = 7;
+    // five weeks before the 2027-06-27 peak, two peak weeks
+    expect(payment('常规优惠')?.amount).toBe('− 187.5 美元');
+    page.selectedStartDate = '2027-06-06';
+    page.selectedWeeks = 6;
+    // three off-season weeks are fewer than the offer's four
+    expect(payment('常规优惠')).toBeUndefined();
+  });
+
   it('uses the 2027 list and offers for registrations from 2027-02-01', () => {
     student().selectedRegistrationDate = '2027-02-15';
     page.selectedStartDate = '2027-03-07';
@@ -246,6 +268,16 @@ describe('PINES school page on the shared template', () => {
     expect(upgradedRegular.description).not.toContain('4周起');
     expect(upgraded.quoteSettings.stayPolicies.some(policy => policy.label === '最短学习')).toBeTrue();
     expect(upgraded.quoteSettings.roomTableNote).toBe('员工改过的住宿说明');
+  });
+
+  it('moves an untouched 2026 off-season offer description to the per-week average wording', () => {
+    const saved = createDefaultPinesContentConfig();
+    saved.quoteSettings.promotions.find(rule => rule.id === 'pines-off-season')!.description =
+      '2027年1月31日前报名：暑期旺季以外的课程每满4周减150美元';
+    (saved.quoteSettings as { pinesFeeNoteVersion?: number }).pinesFeeNoteVersion = 20271125;
+    const upgraded = clonePinesContentConfig(saved);
+    expect(upgraded.quoteSettings.promotions.find(rule => rule.id === 'pines-off-season')!.description)
+      .toContain('之后每多1周再减37.5美元');
   });
 
   it('links every price card to a room album and shows the school video', () => {

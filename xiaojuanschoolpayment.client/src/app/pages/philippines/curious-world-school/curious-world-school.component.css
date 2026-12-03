@@ -66,6 +66,14 @@
     minmax(0, 1.2fr);
 }
 
+:host .curious-world-page .cwa-local-breakdown {
+  margin-top: 18px;
+}
+
+:host .curious-world-page .cwa-local-result {
+  background: #163f38;
+}
+
 :host .curious-world-page .source-panel {
   margin-top: 24px;
   padding: 22px;

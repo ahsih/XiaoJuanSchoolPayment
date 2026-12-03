@@ -406,7 +406,7 @@ export const BTES_HOLIDAY_CALENDARS: HolidayCalendar[] = [
   },
 ];
 
-export const BTES_HOLIDAY_FOOTNOTE = '2027年春节（2/6）、复活节前的周六（3/27）、劳动节（5/1）、独立日（6/12）、尼诺·阿基诺日（8/21）和圣诞节（12/25）是周六，不影响上课。标“暂定”的日期以政府公布为准；政府也可能把周末的节日调到平日或临时宣布停课，以学校通知为准。假日停课不补课。';
+export const BTES_HOLIDAY_FOOTNOTE = '2027年春节（2/6）、复活节前的周六（3/27）、劳动节（5/1）、独立日（6/12）、尼诺·阿基诺日（8/21）和圣诞节（12/25）是周六，不影响上课。标“暂定”的日期以政府公布为准。';
 
 /** Offers above the quote; each card leaves the page when its last arrival has passed or its rule is turned off. */
 export const BTES_OFFERS: PhOfferCard[] = [

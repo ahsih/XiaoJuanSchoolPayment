@@ -318,7 +318,7 @@ export class CiecPageStudent implements PhPageStudent {
     if (this.isGuardian) {
       if (ids.some(id => id !== CIEC_NO_CLASS_ID && !CIEC_GUARDIAN_COURSE_IDS.includes(id))) return '家长请选家长课程，或选“不上课”。';
       if (noClass && !this.guardianMaySkipClass) {
-        return '家长不上课只适用于：停留超过12周、带4岁以下的孩子，或淡季两人／三人家庭优惠的学习周。其他情况请选家长课程。';
+        return '家长不上课只适用于：停留超过12周、带4岁以下的孩子，或报名至少4周时的淡季学习周（2026年淡季只限两人／三人家庭优惠）。其他周请选家长课程。';
       }
       return '';
     }
@@ -331,14 +331,22 @@ export class CiecPageStudent implements PhPageStudent {
     return '';
   }
 
-  /** The school allows a parent not to study after 12 weeks, with a child under 4, or in the family offer. */
+  /**
+   * The school lets a parent not study after 12 weeks or with a child under 4. Otherwise every 不上课 week must be a
+   * low-season study week of a stay of at least 4 weeks: any such week in 2027 (poster: 淡季家长可以不上课), and in the
+   * 2026 window only a week of the 2- or 3-person family room offer.
+   */
   get guardianMaySkipClass(): boolean {
     if (this.quotePlan.stayWeeks > 12) return true;
     if (this.household.some(member => member.isInfant)) return true;
+    if (!this.longEnough) return false;
     const size = this.familySize;
-    if (!size || !this.longEnough) return false;
-    return this.quotePlan.weekStarts(this.quotePlan.rooms)
-      .some(start => !!ciecLowSeasonWindow(start) && familyRoomIds(size).includes(this.roomAt(start) ?? ''));
+    const noClassWeeks = this.quotePlan.weekStarts(this.quotePlan.courses.filter(row => row.optionId === CIEC_NO_CLASS_ID));
+    return noClassWeeks.length > 0 && noClassWeeks.every(start => {
+      const window = ciecLowSeasonWindow(start);
+      if (!window) return false;
+      return window.guardianMaySkipClass || (!!size && familyRoomIds(size).includes(this.roomAt(start) ?? ''));
+    });
   }
 
   private get roomError(): string {

@@ -1,87 +1,277 @@
 <div class="why-page">
-  <section class="why-hero">
-    <div class="why-hero__copy">
-      <span class="section-kicker">Philippines English Study</span>
-      <h1>为什么选择菲律宾游学？</h1>
-      <p>
-        菲律宾游学的核心优势，是把高频英语练习、住宿生活、学习管理和费用预算整合在同一个校园环境里。
-        对想短期突破口语、备考雅思多益、或先为长期留学打基础的学生来说，它是一条性价比高、节奏清晰的英语提升路径。
+  <!-- 1. Hero: the promise, two actions and the company guarantees -->
+  <section class="hero">
+    <div class="shell hero__inner">
+      <div class="hero__copy">
+        <nav class="crumbs" aria-label="面包屑">
+          <a routerLink="/">首页</a>
+          <span aria-hidden="true">/</span>
+          <span>菲律宾游学</span>
+        </nav>
+        <span class="pill">{{ hero.kicker }}</span>
+        <h1>{{ hero.title }}<span>{{ hero.titleLine }}</span></h1>
+        <p class="lead">{{ heroLead }}</p>
+        <div class="hero__actions">
+          <a class="btn btn--primary" href="#consult" appScrollTo="consult">
+            免费获取选校方案
+            <mat-icon>chevron_right</mat-icon>
+          </a>
+          <a class="btn btn--outline" href="#schools" appScrollTo="schools">
+            按城市找学校
+            <mat-icon>south</mat-icon>
+          </a>
+        </div>
+        <ul class="hero__trust" aria-label="思达启航报名保障">
+          <li *ngFor="let item of hero.trust"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ item }}</li>
+        </ul>
+      </div>
+
+      <div class="wall" aria-label="部分学校校园照片">
+        <a
+          *ngFor="let school of heroWall"
+          class="wall__item"
+          [routerLink]="school.route"
+          [attr.aria-label]="school.cityName + ' ' + school.name"
+        >
+          <!-- User decision 2026-12-02: the tiles show only the city, never the school name. -->
+          <img [src]="school.photo" [alt]="school.name + '校园'" decoding="async" />
+          <span class="wall__tag">{{ school.cityName }}</span>
+        </a>
+        <a class="wall__more" href="#schools" appScrollTo="schools">
+          <strong>{{ schoolCount }}</strong>
+          <span>所学校和校区</span>
+          <small>按城市查看<mat-icon aria-hidden="true">south</mat-icon></small>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Why the Philippines -->
+  <section class="reasons" id="why">
+    <div class="shell">
+      <div class="section-head">
+        <span class="kicker">Why Philippines</span>
+        <h2>为什么选择菲律宾游学</h2>
+        <p>{{ whyIntro }}</p>
+      </div>
+      <div class="reason-grid">
+        <article class="reason" *ngFor="let reason of reasons">
+          <span class="reason__icon"><mat-icon aria-hidden="true">{{ reason.icon }}</mat-icon></span>
+          <h3>{{ reason.title }}</h3>
+          <p>{{ reason.text }}</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Cities and schools -->
+  <section class="directory" id="schools">
+    <div class="shell">
+      <div #directoryTop class="directory__anchor"></div>
+      <div class="directory__head">
+        <div>
+          <span class="kicker">Cities &amp; Schools</span>
+          <h2>按城市找学校</h2>
+          <p>{{ cities.length }} 座城市、{{ schoolCount }} 所学校和校区。点学校进入页面，看课程、房型和费用。</p>
+        </div>
+        <label class="search">
+          <mat-icon aria-hidden="true">search</mat-icon>
+          <input
+            #schoolQuery
+            type="search"
+            placeholder="搜学校，例如 CIA、PINES、EV"
+            aria-label="搜索学校名称"
+            (input)="setQuery(schoolQuery.value)"
+          />
+          <button
+            *ngIf="query()"
+            type="button"
+            class="search__clear"
+            aria-label="清除搜索"
+            (click)="schoolQuery.value = ''; setQuery('')"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        </label>
+      </div>
+
+      <ng-container *ngIf="!query(); else searchResults">
+        <div class="city-tabs" role="tablist" aria-label="城市">
+          <button
+            *ngFor="let city of cities"
+            type="button"
+            role="tab"
+            class="city-tab"
+            [class.is-active]="city.key === activeCity()"
+            [attr.aria-selected]="city.key === activeCity()"
+            [attr.aria-controls]="'city-' + city.key"
+            (click)="selectCity(city.key)"
+          >
+            {{ city.name }}
+            <span class="city-tab__count">{{ city.schools.length }}</span>
+          </button>
+        </div>
+
+        <article
+          *ngFor="let city of cities"
+          class="city-panel"
+          [class.city-panel--compact]="city.schools.length < 4"
+          role="tabpanel"
+          [id]="'city-' + city.key"
+          [hidden]="city.key !== activeCity()"
+        >
+          <header class="city-head">
+            <div class="city-head__copy">
+              <div class="city-head__title">
+                <h3>{{ city.name }}<small>{{ city.en }}</small></h3>
+                <span class="city-head__tag">{{ city.tag }}</span>
+              </div>
+              <p>{{ city.text }}</p>
+              <ul class="fit-list" aria-label="适合">
+                <li *ngFor="let fit of city.fits">{{ fit }}</li>
+              </ul>
+            </div>
+            <a *ngIf="city.guide" class="city-head__guide" [routerLink]="city.guide">
+              {{ city.name }}游学指南
+              <mat-icon>arrow_forward</mat-icon>
+            </a>
+          </header>
+
+          <!-- Every school is in the page source; the ones after the first cards wait behind 展开全部. -->
+          <ul class="school-grid" [attr.data-cards]="city.schools.length">
+            <li
+              *ngFor="let school of city.schools; let i = index"
+              [hidden]="i >= city.cardCount && !isExpanded(city.key)"
+            >
+              <ng-container *ngTemplateOutlet="schoolCard; context: { $implicit: school }"></ng-container>
+            </li>
+            <li *ngIf="city.restCount && !isExpanded(city.key)">
+              <button type="button" class="school-all" (click)="setExpanded(city.key, true)">
+                <strong>{{ city.schools.length }}</strong>
+                <span>所{{ city.name }}学校和校区</span>
+                <small>展开全部<mat-icon aria-hidden="true">expand_more</mat-icon></small>
+              </button>
+            </li>
+          </ul>
+          <button
+            *ngIf="city.restCount && isExpanded(city.key)"
+            type="button"
+            class="school-collapse"
+            (click)="setExpanded(city.key, false)"
+          >
+            收起<mat-icon aria-hidden="true">expand_less</mat-icon>
+          </button>
+        </article>
+      </ng-container>
+
+      <ng-template #searchResults>
+        <p class="search-note" *ngIf="shownCount()">找到 {{ shownCount() }} 所学校和校区</p>
+        <p class="search-note search-note--empty" *ngIf="!shownCount()">
+          没有找到“{{ query() }}”。这所学校可能还没有页面，可以<a href="#consult" appScrollTo="consult">直接问顾问</a>。
+        </p>
+        <section class="result-group" *ngFor="let city of shownCities()">
+          <h3>{{ city.name }}<small>{{ city.en }}</small></h3>
+          <ul class="school-grid">
+            <li *ngFor="let school of city.schools">
+              <ng-container *ngTemplateOutlet="schoolCard; context: { $implicit: school }"></ng-container>
+            </li>
+          </ul>
+        </section>
+      </ng-template>
+    </div>
+  </section>
+
+  <ng-template #schoolCard let-school>
+    <a class="school-card" [class.school-card--text]="!school.photo" [routerLink]="school.route" [attr.title]="school.name">
+      <span class="school-card__media">
+        <img *ngIf="school.photo" [src]="school.photo" [alt]="school.name + '校园'" loading="lazy" decoding="async" />
+        <!-- No checked campus photo yet: the name itself fills the tile. -->
+        <span *ngIf="!school.photo" class="school-card__name-tile">{{ school.name }}</span>
+      </span>
+      <span class="school-card__body">
+        <strong>{{ school.photo ? school.name : '看课程和费用' }}</strong>
+        <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+      </span>
+    </a>
+  </ng-template>
+
+  <!-- 4. By need: eight school types -->
+  <section class="goals">
+    <div class="shell">
+      <div class="section-head">
+        <span class="kicker">By Need</span>
+        <h2>按需求选学校</h2>
+        <p>不确定去哪座城市，先从自己的需求开始。</p>
+      </div>
+      <div class="goal-grid">
+        <a class="goal-card" *ngFor="let goal of goals" [routerLink]="goal.route">
+          <span class="goal-card__icon"><mat-icon aria-hidden="true">{{ goal.icon }}</mat-icon></span>
+          <span class="goal-card__text">
+            <strong>{{ goal.title }}</strong>
+            <span>{{ goal.text }}</span>
+          </span>
+          <mat-icon class="goal-card__more" aria-hidden="true">arrow_forward</mat-icon>
+        </a>
+      </div>
+      <p class="goal-links">
+        <span>也可以</span>
+        <a *ngFor="let link of goalLinks" [routerLink]="link.route">
+          <mat-icon aria-hidden="true">{{ link.icon }}</mat-icon>{{ link.title }}
+        </a>
       </p>
-      <div class="hero-actions">
-        <a class="primary-action" routerLink="/about-sida/contact">
-          免费评估适合城市
+    </div>
+  </section>
+
+  <!-- 5. Why 思达启航: the shared company section, same layout and text as the CIA page -->
+  <section class="sida">
+    <div class="shell">
+      <app-sida-why-section
+        [schoolName]="'游学'"
+        [detailed]="true"
+        [supportTitle]="'深圳总部 + 菲律宾·欧洲驻点支持'"
+        [supportBadge]="'深圳总部 + 菲律宾·欧洲驻点'"
+      ></app-sida-why-section>
+    </div>
+  </section>
+
+  <!-- 6. Consultation -->
+  <section class="consult" id="consult">
+    <div class="shell">
+      <div class="section-head section-head--light">
+        <span class="kicker">Free Consultation</span>
+        <h2>免费咨询，顾问帮你选校、算费用</h2>
+        <p>告诉顾问学习目标、预算和出发时间，思达启航帮你筛选城市和学校，提前算清费用。</p>
+      </div>
+
+      <div class="consultant-grid">
+        <article class="consultant" *ngFor="let consultant of consultants">
+          <img class="consultant__avatar" [src]="consultant.avatarSrc" [alt]="consultant.name + '顾问头像'" loading="lazy" />
+          <div class="consultant__who">
+            <strong>{{ consultant.name }}</strong>
+            <span>{{ consultant.title }}</span>
+          </div>
+          <p class="consultant__text">{{ consultant.description }}</p>
+          <figure class="consultant__qr">
+            <img [src]="consultant.qrSrc" [alt]="consultant.name + '顾问微信二维码'" loading="lazy" />
+            <figcaption>扫码加微信</figcaption>
+          </figure>
+          <a *ngIf="consultant.phone" class="consultant__contact" [href]="consultant.phoneHref">
+            <mat-icon aria-hidden="true">call</mat-icon>{{ consultant.phone }}
+          </a>
+          <span *ngIf="!consultant.phone" class="consultant__contact">
+            <mat-icon aria-hidden="true">chat</mat-icon>微信咨询
+          </span>
+        </article>
+      </div>
+
+      <div class="consult__foot">
+        <a class="btn btn--primary" routerLink="/about-sida/contact">
+          在线留言咨询
           <mat-icon>chevron_right</mat-icon>
         </a>
-      <a class="secondary-action" href="#city-fit" appScrollTo="city-fit">
-          查看城市怎么选
-          <mat-icon>south</mat-icon>
-        </a>
-      </div>
-    </div>
-
-    <aside class="why-hero__panel">
-      <div class="metric">
-        <strong>1:1</strong>
-        <span>一对一课程是菲律宾游学的核心卖点</span>
-      </div>
-      <div class="metric">
-        <strong>3类</strong>
-        <span>斯巴达 / 半斯巴达 / 自律型学习管理</span>
-      </div>
-      <div class="metric">
-        <strong>多城市</strong>
-        <span>宿务、碧瑶、克拉克等城市各有定位</span>
-      </div>
-    </aside>
-  </section>
-
-  <section class="reason-section">
-    <div class="section-heading">
-      <span class="section-kicker">Key Reasons</span>
-      <h2>菲律宾游学适合什么样的学生？</h2>
-      <p>菲律宾游学最常见的优势可以归纳为六个方向。</p>
-    </div>
-
-    <div class="reason-grid">
-      <article class="reason-card" *ngFor="let reason of reasons">
-        <span class="reason-icon">
-          <mat-icon>{{ reason.icon }}</mat-icon>
-        </span>
-        <h3>{{ reason.title }}</h3>
-        <p>{{ reason.text }}</p>
-      </article>
-    </div>
-  </section>
-
-  <section class="city-section" id="city-fit">
-    <div class="section-heading">
-      <span class="section-kicker">City Fit</span>
-      <h2>城市不是随便选，学习目标不同，适合的地点也不同</h2>
-    </div>
-
-    <div class="city-grid">
-      <article class="city-card" *ngFor="let city of cities">
-        <span>{{ city.tag }}</span>
-        <h3>{{ city.name }}</h3>
-        <p>{{ city.text }}</p>
-      </article>
-    </div>
-  </section>
-
-  <section class="decision-section">
-    <div class="decision-copy">
-      <span class="section-kicker">How To Choose</span>
-      <h2>选择学校时，别只看“排名”或“价格”</h2>
-      <p>
-        菲律宾语言学校数量多，真正适合学生的学校要结合目标、预算、学习强度和生活偏好判断。
-        思达启航会先帮学生厘清目标，再筛选城市、学校、课程和住宿方案。
-      </p>
-    </div>
-
-    <div class="checklist">
-      <div class="check-item" *ngFor="let item of checklist">
-        <mat-icon>check_circle</mat-icon>
-        <span>{{ item }}</span>
+        <nav class="tool-links" aria-label="选校工具">
+          <a *ngFor="let tool of tools" [routerLink]="tool.route">{{ tool.title }}</a>
+        </nav>
       </div>
     </div>
   </section>

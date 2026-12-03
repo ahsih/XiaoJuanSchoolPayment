@@ -427,7 +427,7 @@ export const TARGET_HOLIDAY_CALENDARS: HolidayCalendar[] = [
   },
 ];
 
-export const TARGET_HOLIDAY_FOOTNOTE = '只列出周一至周五的学校假日；开斋节日期待政府公布，政府也可能增加或调整假日。标“待定”的是传统上放假的日子。国定假日只供早午餐。';
+export const TARGET_HOLIDAY_FOOTNOTE = '只列出周一至周五的学校假日；开斋节日期待政府公布。标“待定”的是传统上放假的日子。国定假日只供早午餐。';
 
 export const TARGET_FAQS: FaqItem[] = [
   { question: 'TARGET 的价格包含什么？', answer: '课程价已含课程和校内住宿，按六人房计算；住其他房型每4周加80到500美元。另交一次性注册费150美元（复课生免收）。到校后的签证、SSP、水电和管理费、教材费用比索现金另付。' },

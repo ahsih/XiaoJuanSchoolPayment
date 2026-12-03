@@ -110,7 +110,7 @@ const PINES_COPY: PhPageCopy = {
     peakIntro: '课程或住宿覆盖以下学习周时，每名学生按实际重叠的周数收旺季附加费。',
     peakNote: '入学按周日、离校按周六；课程与住宿在同一周只算一次，旺季附加费不打折。',
     provisionalLabel: '日期待官方确认',
-    footnote: `${PINES_MAKEUP_NOTE}开斋节日期待官方确认，假期以学校当期通知为准。`,
+    footnote: `${PINES_MAKEUP_NOTE}开斋节日期待官方确认。`,
   },
   videos: {
     eyebrow: 'SCHOOL VIDEO',

@@ -24,8 +24,10 @@ const copyJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
  * Raised when saved documents must take a school notice once (cloneBeciContentConfig):
  * 1 = the 2027 info update (2026-11-25): 2027 courses, rooms and prices, the 2026 prices kept for registrations
  *     until 2026-12-31, the 2027 off-season, long-stay and early-bird offers and the 2027 local fees.
+ * 2 = the 2027 price table (sent 2026-12-03): daily class lines of TOEIC, IELTS, IELTS Guarantee, the Junior courses
+ *     and Unlimited ESL (BECI_CLASS_LINE_IDS); prices unchanged.
  */
-export const BECI_POLICY_VERSION = 1;
+export const BECI_POLICY_VERSION = 2;
 type BeciQuoteSettings = CiaQuoteSettings & { beciPolicyVersion?: number };
 
 /** Registrations from this date pay the 2027 price list; earlier ones keep the 2026 list (the school's transition rule). */
@@ -72,6 +74,8 @@ const course = (
   id, name, courseType, tuition, tuition2027: tuition, schedule, suitable, note, campus, enabled: true, sortOrder, textbookPer4w: 2000, ...extra,
 });
 
+/** TOEIC, IELTS and IELTS Guarantee (EOP and Sparta), from the 2027 price table the user sent on 2026-12-03. */
+const TEST_SCHEDULE = '每天4节一对一 + 2节团体课 + 1节晚间词汇课 + 2节模拟考试';
 const JUNIOR_NOTE = '如有相同程度的学生，其中1节一对一课程会改为2节团体课程。';
 const JUNIOR_AGE = '14岁及以下的学生须由监护人陪同入学。';
 
@@ -80,20 +84,20 @@ const createCourses = (): BeciCourseContent[] => [
   course('eop', 'eop-lite-esl', 'Lite ESL 轻松课程', 'EOP课程', 670, '每天2节一对一 + 2节团体课 + 2节夜间选修课', '想兼顾学习、放松或工作的学生', '学习之余留有较多自己的时间。', 0, { textbookPer4w: 1000 }),
   course('eop', 'eop-speed-esl', 'Speed ESL 综合课程', 'EOP课程', 870, '每天4节一对一 + 2节团体课 + 2节夜间选修课', '想均衡提升听说读写的学生', '一对一为主的综合ESL课程。', 1, { textbookPer4w: 1500 }),
   course('eop', 'eop-sparta-esl', 'Sparta ESL 斯巴达课程', 'EOP课程', 900, '每天4节一对一 + 1节SP口语诊断课 + 2节团体课 + 2节夜间必修课', '想在规律、自律的环境里集中学习的学生', '夜间课为必修；SP口语诊断课为必修，不可取消或替换。', 2),
-  course('eop', 'eop-toeic', 'TOEIC 托业课程', 'EOP课程', 850, '每天4节一对一 + 3节团体课 + 2小时模拟考', '准备托业考试的学生', '以托业考试能力提升为主要方向。', 3),
-  course('eop', 'eop-ielts', 'IELTS 雅思课程', 'EOP课程', 900, '每天4节一对一 + 3节团体课 + 2小时模拟考', '准备雅思考试的学生', '以雅思考试能力提升为主要方向。', 4),
-  course('eop', 'eop-junior-esl', 'Junior ESL 青少年英语', 'EOP课程', 1300, '每天5节一对一 + 1节SP口语诊断课 + 2节必修课', '青少年学生', `${JUNIOR_NOTE}${JUNIOR_AGE}`, 5),
-  course('eop', 'eop-junior-ielts', 'Junior IELTS 青少年雅思', 'EOP课程', 1400, '每天5节一对一 + 3节必修课及考试', '准备雅思的青少年学生', `${JUNIOR_NOTE}${JUNIOR_AGE}`, 6),
+  course('eop', 'eop-toeic', 'TOEIC 托业课程', 'EOP课程', 850, TEST_SCHEDULE, '准备托业考试的学生', '以托业考试能力提升为主要方向。', 3),
+  course('eop', 'eop-ielts', 'IELTS 雅思课程', 'EOP课程', 900, TEST_SCHEDULE, '准备雅思考试的学生', '以雅思考试能力提升为主要方向。', 4),
+  course('eop', 'eop-junior-esl', 'Junior ESL 青少年英语', 'EOP课程', 1300, '每天5节一对一 + 1节SP口语诊断课 + 2节夜间选修课', '青少年学生', `${JUNIOR_NOTE}${JUNIOR_AGE}`, 5),
+  course('eop', 'eop-junior-ielts', 'Junior IELTS 青少年雅思', 'EOP课程', 1400, '每天5节一对一 + 3节夜间必修课及考试', '准备雅思的青少年学生', `${JUNIOR_NOTE}${JUNIOR_AGE}`, 6),
   // City campus (2027 price list; Native and Unlimited ESL rose for registrations from 2027-01-01).
   course('city', 'city-lite-esl', 'Lite ESL 轻松课程', 'City课程', 670, '每天2节一对一 + 2节团体课 + 2节选修课', '想兼顾学习、放松或工作的学生', '学习之余留有较多自己的时间。', 100, { textbookPer4w: 1000 }),
   course('city', 'city-native-esl', 'Native ESL 外教课程', 'City课程', 950, '每天4节一对一 + 2节团体课 + 2节选修课', '想上外教课的学生', '包含外教课程的英语学习组合。', 101, { price2026: 900 }),
-  course('city', 'city-unlimited-esl', 'Unlimited ESL 自选一对一', 'City课程', 1000, '每天最多8节一对一 + 2节选修课', '有明确学习需求、想自己组合一对一科目的学生', '一对一可选 ESL、IELTS、TOEIC、Business 等方向。', 102, { price2026: 900 }),
-  course('city', 'city-junior-esl', 'Junior ESL 青少年英语', 'City课程', 1300, '每天5节一对一 + 1节SP口语诊断课 + 2节选修课', '青少年学生', `${JUNIOR_AGE}每日课时按2026年价目表；2027年资料未列，以学校确认为准。`, 103),
+  course('city', 'city-unlimited-esl', 'Unlimited ESL 自选一对一', 'City课程', 1000, '每天最多8节一对一 + 2节选修课', '有明确学习需求、想自己组合一对一科目的学生', '一对一可选科目包括 ESL、IELTS、TOEIC、Business，不含外教课（Native class）。', 102, { price2026: 900 }),
+  course('city', 'city-junior-esl', 'Junior ESL 青少年英语', 'City课程', 1300, '每天6节一对一 + 2节选修课', '青少年学生', JUNIOR_AGE, 103),
   // Sparta campus (2027 price list).
   course('sparta', 'sparta-24-esl', '24 ESL 斯巴达课程', '斯巴达课程', 900, '每天4节一对一 + 1节SP口语诊断课 + 2节团体课 + 3节必修课及考试', '想在高强度、统一日程里集中学习的学生', 'SP口语诊断课为必修，不可取消或替换。', 200),
-  course('sparta', 'sparta-toeic', 'TOEIC 托业课程', '斯巴达课程', 850, '每天4节一对一 + 3节团体课 + 2小时模拟考', '准备托业考试的学生', '以托业考试能力提升为主要方向。', 201),
-  course('sparta', 'sparta-ielts', 'IELTS 雅思课程', '斯巴达课程', 900, '每天4节一对一 + 3节团体课 + 2小时模拟考', '准备雅思考试的学生', '以雅思考试能力提升为主要方向。', 202),
-  course('sparta', 'sparta-ielts-guarantee', 'IELTS Guarantee 雅思保分班', '斯巴达课程', 1100, '每天课时待学校确认（2026年价目表为4节一对一 + 2节团体课 + 3节必修课及考试）', '需要雅思成绩、能按学校要求完成全部课程和考试的学生',
+  course('sparta', 'sparta-toeic', 'TOEIC 托业课程', '斯巴达课程', 850, TEST_SCHEDULE, '准备托业考试的学生', '以托业考试能力提升为主要方向。', 201),
+  course('sparta', 'sparta-ielts', 'IELTS 雅思课程', '斯巴达课程', 900, TEST_SCHEDULE, '准备雅思考试的学生', '以雅思考试能力提升为主要方向。', 202),
+  course('sparta', 'sparta-ielts-guarantee', 'IELTS Guarantee 雅思保分班', '斯巴达课程', 1100, TEST_SCHEDULE, '需要雅思成绩、能按学校要求完成全部课程和考试的学生',
     '最低报名12周，不适用1–3周短期价格；保分条件以学校书面规定为准。', 203, { minimumWeeks: 12 }),
 ];
 
@@ -260,14 +264,34 @@ const REPLACED_PROMOTION = (rule: CiaPromotionRule): boolean => rule.id.startsWi
 /** Local-fee ids of the older document; the 2027 list replaces them. */
 const OLD_LOCAL_FEE_IDS = new Set(['ssp', 'ssp-e-card', 'acr-i-card', 'maintenance', 'utilities', 'manila-pickup', 'clark-pickup', 'visa-extension', 'books', 'student-card', 'laundry', 'room-deposit']);
 
+/** Courses whose daily class lines or notes the 2027 price table (2026-12-03) changed. */
+const BECI_CLASS_LINE_IDS = [
+  'eop-toeic', 'eop-ielts', 'eop-junior-esl', 'eop-junior-ielts', 'city-unlimited-esl', 'city-junior-esl', 'sparta-toeic', 'sparta-ielts', 'sparta-ielts-guarantee',
+];
+
+/** Moves a saved document through each BECI policy version it has not taken yet (BECI_POLICY_VERSION). */
+function upgradeBeciPolicy(clone: CiaContentConfig, defaults: CiaContentConfig): void {
+  const settings = clone.quoteSettings as BeciQuoteSettings;
+  const version = settings.beciPolicyVersion ?? 0;
+  if (version >= BECI_POLICY_VERSION) return;
+  if (version < 1) upgradeToBeci2027List(clone, defaults);
+  if (version < 2) {
+    // Version 2: the daily class lines and notes of these courses take the 2027 table; prices and other fields stay.
+    for (const row of clone.courses) {
+      const fresh = BECI_CLASS_LINE_IDS.includes(row.id) ? defaults.courses.find(item => item.id === row.id) : undefined;
+      if (fresh) Object.assign(row, { schedule: fresh.schedule, note: fresh.note });
+    }
+  }
+  settings.beciPolicyVersion = BECI_POLICY_VERSION;
+}
+
 /**
  * Version 1: brings a document saved before the 2027 update onto it. Courses, rooms, local fees and the BECI offers
  * take the school's 2027 list (prices included: the 2027 list is authoritative over the older 2026 copy); rows an
  * employee added stay. Table texts and stay policies take the new defaults.
  */
-function upgradeBeciPolicy(clone: CiaContentConfig, defaults: CiaContentConfig): void {
+function upgradeToBeci2027List(clone: CiaContentConfig, defaults: CiaContentConfig): void {
   const settings = clone.quoteSettings as BeciQuoteSettings;
-  if ((settings.beciPolicyVersion ?? 0) >= BECI_POLICY_VERSION) return;
   const keepExtra = <T extends { id: string; sortOrder: number }>(saved: T[] | undefined, fresh: T[]): T[] => [
     ...copyJson(fresh),
     ...(saved ?? []).filter(row => !fresh.some(item => item.id === row.id)).map((row, index) => ({ ...row, sortOrder: 1000 + index })),
@@ -290,7 +314,6 @@ function upgradeBeciPolicy(clone: CiaContentConfig, defaults: CiaContentConfig):
     settings[key] = defaults.quoteSettings[key];
   }
   settings.stayPolicies = copyJson(defaults.quoteSettings.stayPolicies);
-  settings.beciPolicyVersion = BECI_POLICY_VERSION;
   // The older document's image lines named the 2026 offers; take the current company lines once.
   clone.quoteImageSettings = copyJson(defaults.quoteImageSettings);
 }

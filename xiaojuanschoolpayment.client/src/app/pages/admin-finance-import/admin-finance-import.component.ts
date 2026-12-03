@@ -68,6 +68,7 @@ export class AdminFinanceImportComponent implements OnInit {
 
   onFile(event: Event): void {
     this.file = (event.target as HTMLInputElement).files?.[0] ?? null;
+    this.confirming = false;
     this.preview = null;
     this.result = null;
     this.error = '';
@@ -94,9 +95,16 @@ export class AdminFinanceImportComponent implements OnInit {
     });
   }
 
-  commit(): void {
+  /** The second step of 确认导入, shown on the page instead of window.confirm (browsers that block dialogs answered it with Cancel). */
+  confirming = false;
+
+  commit(confirmed = false): void {
     if (!this.file || !this.preview || this.busy) return;
-    if (!window.confirm('确认导入？会一次写入全部订单、流水、余额和问题明细，导入后不能整批撤销（要恢复只能用导入前的数据库备份）。')) return;
+    if (!confirmed) {
+      this.confirming = true;
+      return;
+    }
+    this.confirming = false;
     const mapping = {
       schools: Object.fromEntries(this.preview.schools.map((s) => [s.text, s.choice])),
       employees: Object.fromEntries(this.preview.employees.map((e) => [e.text.trim().toUpperCase(), e.choice || null])),

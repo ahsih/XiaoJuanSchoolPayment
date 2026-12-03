@@ -3,6 +3,7 @@ import { ASSOCIATION_PEAK_POLICY_VERSION } from '../association-peak-surcharge';
 import {
   JIC_COURSE_FEES,
   JIC_LOCAL_FEE_COPY,
+  JIC_OFF_SEASON_COPY_VERSION,
   JIC_PEAK_FEE_PER_WEEK,
   JIC_POLICY_VERSION,
   JIC_PROMOTION_COPY,
@@ -115,7 +116,7 @@ export const JIC_DEFAULT_MEDIA: CiaMediaContent[] = [
   staticMedia(51, 'premium', 'Facility', 'Premium Student Center', '学生中心与休息空间。', '/assets/philippines/jic-premium-student-center.webp'),
 ];
 
-type JicQuoteSettings = CiaContentConfig['quoteSettings'] & { jicPolicyVersion?: number; jicSchoolPackVersion?: number };
+type JicQuoteSettings = CiaContentConfig['quoteSettings'] & { jicPolicyVersion?: number; jicSchoolPackVersion?: number; jicOffSeasonCopyVersion?: number };
 
 export const createDefaultJicContentConfig = (): CiaContentConfig => {
   const content: CiaContentConfig = {
@@ -294,6 +295,7 @@ export const createDefaultJicContentConfig = (): CiaContentConfig => {
   };
   (content.quoteSettings as JicQuoteSettings).jicPolicyVersion = JIC_POLICY_VERSION;
   (content.quoteSettings as JicQuoteSettings).jicSchoolPackVersion = JIC_SCHOOL_PACK_VERSION;
+  (content.quoteSettings as JicQuoteSettings).jicOffSeasonCopyVersion = JIC_OFF_SEASON_COPY_VERSION;
   content.campusQuoteImageSettings = {
     challenger: structuredClone(content.quoteImageSettings),
     premium: structuredClone(content.quoteImageSettings),
@@ -367,6 +369,11 @@ export const cloneJicContentConfig = (value: CiaContentConfig): CiaContentConfig
     cloned.quoteSettings.peakSeasonPolicyVersion = ASSOCIATION_PEAK_POLICY_VERSION;
   }
   if ((settings.jicPolicyVersion ?? 0) < JIC_POLICY_VERSION) upgradeJicPolicy(cloned, latest);
+  // The off-season offer is now counted per week (2026-12-03); saved offer text that says 每满4周 is replaced once.
+  if ((settings.jicOffSeasonCopyVersion ?? 0) < JIC_OFF_SEASON_COPY_VERSION) {
+    for (const rule of settings.promotions) if ((rule.ruleKind ?? '').startsWith('jic-off-season')) rule.description = JIC_PROMOTION_COPY.offSeason;
+    settings.jicOffSeasonCopyVersion = JIC_OFF_SEASON_COPY_VERSION;
+  }
   const latestRegistration = latest.quoteSettings.promotions.find(rule => rule.ruleKind === 'jic-registration')!;
   const registrationIndex = cloned.quoteSettings.promotions.findIndex(rule => rule.ruleKind === 'jic-registration');
   if (registrationIndex >= 0) {

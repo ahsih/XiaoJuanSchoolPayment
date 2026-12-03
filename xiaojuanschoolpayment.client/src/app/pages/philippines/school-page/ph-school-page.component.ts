@@ -38,6 +38,7 @@ import { PlanCompareTableComponent } from '../../../components/plan-compare/plan
 import type { PlanCompareSheet } from '../../../components/plan-compare/plan-compare-sheet';
 import type { QuoteImageCardData } from '../../../components/quote-image-types';
 import type { CtaConsultant } from '../cia-school/cia-page-content';
+import { HOLIDAY_CALENDAR_NOTE, holidayWeekday } from './holiday-calendar-note';
 import { consultantsInTodaysOrder, quoteContactCard } from '../../../components/sida-consultants';
 import { canShareVideo, videoShareLabel, videoSharePath, videoShareTitle, VideoShareShape } from '../../../components/video-share';
 import { inMiniProgramWebView, markVideoShareHint, openMiniProgramVideoPage } from '../../../components/video-share-hint';
@@ -135,7 +136,7 @@ interface HeroAlbumItem {
 /** Compact layout: one month of the calendar table. */
 interface CalendarMonthRow {
   month: number;
-  holidays: ReadonlyArray<{ day: string; name: string; provisional?: boolean }>;
+  holidays: ReadonlyArray<{ day: string; name: string; provisional?: boolean; weekday: string }>;
   exams: readonly number[];
   peak: boolean;
 }
@@ -320,7 +321,16 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   /** Compact layout on phones: the timetable shows one day column at a time. */
   scheduleDayIndex = 0;
   readonly studyModes = this.profile.studyModes;
-  readonly holidayCalendars = this.profile.holidayCalendars;
+  /** Each holiday with its weekday (周X), shown beside the date in both calendar layouts. */
+  readonly holidayCalendars = this.profile.holidayCalendars.map(calendar => ({
+    ...calendar,
+    months: calendar.months.map(month => ({
+      ...month,
+      holidays: month.holidays.map(holiday => ({ ...holiday, weekday: holidayWeekday(calendar.year, month.month, holiday.day) })),
+    })),
+  }));
+  /** The same note under every school's holiday table (user decision 2026-12-02). */
+  readonly holidayCalendarNote = HOLIDAY_CALENDAR_NOTE;
   private readonly offerCards = this.profile.offers ?? [];
   /** Offers above the quote that have not ended and whose promotion rules the applied content still enables. */
   get visibleOffers(): readonly PhOfferCard[] {

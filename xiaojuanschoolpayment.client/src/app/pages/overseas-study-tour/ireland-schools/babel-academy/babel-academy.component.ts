@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { CUSTOM_ELEMENTS_SCHEMA, Component } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
+import { HOLIDAY_CALENDAR_NOTE } from '../../../philippines/school-page/holiday-calendar-note';
 import { SIDA_CALLABLE_CONSULTANTS } from '../../../../components/sida-consultants';
 import { BabelQuoteCalculatorComponent } from './babel-quote-calculator.component';
 import { babelIsBlackFriday } from './babel-pricing';
@@ -86,6 +87,7 @@ export class BabelAcademyComponent {
   readonly sideNav = BABEL_SIDE_NAV;
   readonly mobileAnchors = BABEL_MOBILE_ANCHORS;
   readonly referenceNote = BABEL_REFERENCE_NOTE;
+  readonly holidayNote = HOLIDAY_CALENDAR_NOTE;
   readonly consultant = SIDA_CALLABLE_CONSULTANTS.find(item => item.name === this.advisor.name) ?? SIDA_CALLABLE_CONSULTANTS[0];
   readonly heroImage = this.photo('school-entrance');
   readonly heroStrip = [this.photo('adult-class-teacher'), this.photo('capel-street-class'), this.photo('halloween-party')];

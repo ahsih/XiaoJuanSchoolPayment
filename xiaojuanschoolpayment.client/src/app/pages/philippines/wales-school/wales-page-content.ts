@@ -425,7 +425,7 @@ export const WALES_HOLIDAY_CALENDARS: HolidayCalendar[] = [
 ];
 
 export const WALES_HOLIDAY_FOOTNOTE =
-  '表里只列平日的节日；周末的节日本来就不上课。开斋节、宰牲节的日期由菲律宾政府每年另行公布，政府也可能临时宣布假期（包括台风停课），以学校通知为准。';
+  '表里只列平日的节日；周末的节日本来就不上课。开斋节、宰牲节的日期由菲律宾政府每年另行公布；台风停课以学校通知为准。';
 
 export const WALES_FAQS: FaqItem[] = [
   { question: 'WALES是斯巴达学校吗？', answer: '不是。WALES是非斯巴达的小校，平日22:00门禁，周五、周六晚和假日前一晚到凌晨2:00；晚上没有强制自习（雅思保分班的晚间督导除外）。想要严格管理的学生，可以让顾问一起比较碧瑶的斯巴达学校。' },

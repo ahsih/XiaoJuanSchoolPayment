@@ -142,7 +142,7 @@ const IBREEZE_COPY: PhPageCopy = {
     peakIntro: '课程或住宿计划覆盖暑期学习周时，按重叠周数计收旺季附加费。',
     peakNote: '同一周课程与住宿只计一次，旺季附加费不参与优惠；暑期校外公寓只接受家庭学生。',
     provisionalLabel: '日期待政府公告',
-    footnote: '假期当天是否停课、如何补课以学校当期通知为准；开斋节、宰牲节日期以菲律宾政府公告为准，政府也可能临时增减假期。',
+    footnote: '开斋节、宰牲节日期以菲律宾政府公告为准。',
   },
   practicalGuide: {
     summaryTitle: '到校须知与学校服务',
@@ -178,7 +178,7 @@ const albumVideo = (item: IbreezeVideo): PhVideoItem => ({
   src: ibreezeVideoSrc(item),
   poster: ibreezeVideoPoster(item),
   duration: item.duration,
-  shape: 'wide',
+  shape: item.shape ?? 'wide',
 });
 const videoCard = (item: IbreezeVideo): CiaVideoCard => ({
   code: 'I.BREEZE',

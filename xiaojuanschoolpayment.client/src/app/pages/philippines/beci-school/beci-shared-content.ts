@@ -123,7 +123,7 @@ export const BECI_HOLIDAY_CALENDARS: HolidayCalendar[] = [
   },
 ];
 
-export const BECI_HOLIDAY_FOOTNOTE = '只列平日的假期；周末的假期（春节2/6、复活节前的周六3/27、劳动节5/1、独立日6/12、尼诺伊·阿基诺日8/21、圣诞节12/25）不占上课日。特别假日可能按菲律宾政府公告调整。学校每月一般提供至少18个上课日，不足时在周六或假日补课；天灾停课和个人原因缺课不补课。';
+export const BECI_HOLIDAY_FOOTNOTE = '只列平日的假期；周末的假期（春节2/6、复活节前的周六3/27、劳动节5/1、独立日6/12、尼诺伊·阿基诺日8/21、圣诞节12/25）不占上课日。学校每月一般提供至少18个上课日，不足时在周六或假日补课；天灾停课和个人原因缺课不补课。';
 
 /**
  * The school's refund rules after arrival plus 思达启航's own deposit rule (user rule 2026-11-24). The school's

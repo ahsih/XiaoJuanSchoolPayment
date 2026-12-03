@@ -9,8 +9,6 @@
 /philippines-study/boracay
 /philippines-study/bacolod
 /philippines-study/iloilo
-/philippines-study/davao
-/philippines-study/subic
 /philippines-study/cost
 /philippines-study/faq
 /philippines-study/service-process
@@ -20,6 +18,9 @@
 /philippines-study/recommendations/family-schools
 /philippines-study/recommendations/junior-camp
 /philippines-study/recommendations/sparta-schools
+/philippines-study/recommendations/semi-sparta-schools
+/philippines-study/recommendations/facility-schools
+/philippines-study/recommendations/beach-schools
 /philippines-study/schools/by-course
 /philippines-study/schools/by-style
 /philippines-study/schools/popular

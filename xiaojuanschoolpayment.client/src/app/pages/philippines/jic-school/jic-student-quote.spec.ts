@@ -171,13 +171,25 @@ describe('JicStudentQuote', () => {
 
   it('counts only off-season study weeks inside a window and never peak weeks', () => {
     const student = quote();
-    // 2027/01/10–03/06: only 02/21 and 02/28 fall in the 2027 window, so no complete four weeks.
+    // 2027/01/10–03/06: only 02/21 and 02/28 fall in the 2027 window: two quad weeks at 100/4 each.
     setPlan(student, 8, '2027-01-10');
-    expect(student.offSeasonDiscount).toBe(0);
-    // 2027/08/08–10/02: 08/08–08/28 are peak weeks; 08/29–10/02 give one complete block for the quad room.
+    expect(student.offSeasonDiscount).toBe(50);
+    // 2027/08/08–10/02: 08/08–08/28 are peak weeks; 08/29–10/02 are five off-season quad weeks.
     setPlan(student, 8, '2027-08-08');
-    expect(student.offSeasonDiscount).toBe(100);
+    expect(student.offSeasonDiscount).toBe(125);
     expect(student.peakWeeks).toBe(3);
+  });
+
+  it('counts the off-season offer per week (user decision 2026-12-03)', () => {
+    const premium = quote();
+    premium.setCampus('premium');
+    // 2027/01/10–04/03: the six weeks from 02/21 are in the 2027 window, so a twin room earns 6 × 50/4.
+    setPlan(premium, 12, '2027-01-10', 'premium-twin-no-balcony');
+    expect(premium.offSeasonDiscount).toBe(75);
+    expect(premium.offSeasonNote).toContain('本次6周符合，共减75美元');
+    // A stay shorter than four weeks gets no off-season offer.
+    setPlan(premium, 3, '2027-02-21', 'premium-twin-no-balcony');
+    expect(premium.offSeasonDiscount).toBe(0);
   });
 
   it('counts arrivals and departures off JIC term dates', () => {
@@ -246,8 +258,8 @@ describe('JicStudentQuote', () => {
     student.selectedRegistrationDate = '2026-05-01';
     setPlan(student, 12, '2026-11-29', 'challenger-twin');
     expect(student.holidayDiscount).toBe(200);
-    // Six study weeks (11/29–01/09) fall in the 2026 window: one block at the twin-room rate.
-    expect(student.offSeasonDiscount).toBe(50);
+    // Six study weeks (11/29–01/09) fall in the 2026 window: 6 × 50/4 at the twin-room rate.
+    expect(student.offSeasonDiscount).toBe(75);
     expect(student.longTermDiscount).toBe(300);
     expect(student.besaDiscount).toBe(300);
     // Only term-start Sundays qualify.

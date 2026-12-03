@@ -14,6 +14,8 @@ import {
   stGilesCourseRate,
 } from './st-giles-pricing';
 
+import { HOLIDAY_CALENDAR_NOTE } from '../../../philippines/school-page/holiday-calendar-note';
+
 export interface StGilesPhoto {
   src: string;
   category: string;
@@ -572,7 +574,7 @@ export const ST_GILES_HOLIDAYS = {
     { date: '8月30日（周一）', name: '夏季公共假日' },
     { date: '12月27日–31日（周一至周五）', name: '圣诞停课' },
   ],
-  note: '只报1周通用英语课程的，假日不收学费；其他课程缺的课不补也不退费。',
+  note: `${HOLIDAY_CALENDAR_NOTE}只报1周通用英语课程的，假日不收学费。`,
 };
 
 export const ST_GILES_COMMON_FAQ = [

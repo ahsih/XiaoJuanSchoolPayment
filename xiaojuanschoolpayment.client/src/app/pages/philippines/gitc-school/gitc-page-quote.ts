@@ -12,6 +12,7 @@ import { PhSchoolQuote, type PhOptionalFeeItem } from '../school-page/ph-school-
 import type { PhExtraChoice, PhPageStudent } from '../school-page/ph-school-profile';
 import {
   GITC_2027_ARRIVAL_START,
+  GITC_EXTRA_ONE_TO_ONE_FEE,
   GITC_FACILITY_PARTIAL,
   GITC_MAX_WEEKS,
   GITC_UTILITY_PARTIAL,
@@ -54,6 +55,45 @@ export interface GitcQuotePricing extends PhComparePricing {
 
 const money = (value: number): number => Math.round(value * 100) / 100;
 const formatPhp = (value: number): string => `${Math.round(value).toLocaleString('en-US')} 比索`;
+const DAY = 86400000;
+const isoDay = (time: number): string => new Date(time).toISOString().slice(0, 10);
+const slashDay = (iso: string): string => iso.replace(/-/g, '/');
+
+/** Iloilo's score-guarantee courses (the school's 2026-11-26 program sheet: classes start on the third Monday). */
+const ILOILO_GUARANTEE_COURSE_IDS: readonly string[] = ['il-ielts-guarantee', 'il-toeic-guarantee'];
+
+/** The third Monday of a month, as a UTC midnight time. */
+const thirdMonday = (year: number, month: number): number => {
+  const first = Date.UTC(year, month, 1);
+  return first + (((8 - new Date(first).getUTCDay()) % 7) + 14) * DAY;
+};
+
+/** Sunday arrivals for Iloilo's guarantee intakes (the eve of each third Monday): the first `count` on or after `from`. */
+export function gitcGuaranteeArrivals(from: string, count: number): string[] {
+  const start = Date.parse(`${from}T00:00:00Z`);
+  if (!Number.isFinite(start)) return [];
+  const result: string[] = [];
+  const date = new Date(start);
+  for (let month = date.getUTCMonth(); result.length < count; month++) {
+    const sunday = thirdMonday(date.getUTCFullYear() + Math.floor(month / 12), month % 12) - DAY;
+    if (sunday >= start) result.push(isoDay(sunday));
+  }
+  return result;
+}
+
+/** Whether a Sunday is the eve of a third Monday. */
+export const gitcIsGuaranteeArrival = (sunday: string): boolean => {
+  const time = Date.parse(`${sunday}T00:00:00Z`);
+  if (!Number.isFinite(time)) return false;
+  const monday = new Date(time + DAY);
+  return thirdMonday(monday.getUTCFullYear(), monday.getUTCMonth()) === time + DAY;
+};
+
+const EXTRA_ONE_TO_ONE_OPTIONS = [
+  { value: 0, label: '不加购' },
+  { value: 1, label: `每天加1节（每4周${GITC_EXTRA_ONE_TO_ONE_FEE}美元）` },
+  { value: 2, label: `每天加2节（每4周${GITC_EXTRA_ONE_TO_ONE_FEE * 2}美元）` },
+] as const;
 
 /** A 4-week amount for any number of weeks with the school's own 1–3 week table (facility fee, on-campus utilities). */
 export const gitcPeriodFee = (weeks: number, fourWeeks: number, partial: readonly number[]): number =>
@@ -75,6 +115,8 @@ export class GitcPageStudent implements PhPageStudent {
   selectedAgeGroup: 'adult' | 'minor' = 'adult';
   returningStudent = false;
   pickup: Pickup;
+  /** Extra one-to-one classes a day, 150 dollars each per 4 course weeks. */
+  extraOneToOne = 0;
 
   constructor(
     private readonly pricing: GitcQuotePricing,
@@ -107,7 +149,16 @@ export class GitcPageStudent implements PhPageStudent {
       get value() { return student.pickup; },
       set value(value: Pickup) { student.pickup = value; },
     };
-    this.extraChoices = [pickup];
+    const extra: GitcChoice<number> = {
+      label: '加购一对一课',
+      options: EXTRA_ONE_TO_ONE_OPTIONS,
+      visible: true,
+      inComparison: false,
+      get note() { return student.extraOneToOne ? '每节45分钟，按课程周数计费；老师和时段由学校安排。' : ''; },
+      get value() { return student.extraOneToOne; },
+      set value(value: number) { student.extraOneToOne = value; },
+    };
+    this.extraChoices = [pickup, extra];
   }
 
   // ---- catalogue ---------------------------------------------------------------------------------
@@ -199,9 +250,21 @@ export class GitcPageStudent implements PhPageStudent {
     return '';
   }
 
+  /** Iloilo's guarantee courses from the 2027-02-15 intake start on the third Monday of each month. */
+  private get intakeError(): string {
+    if (this.campus !== 'iloilo') return '';
+    const first = this.quotePlan.courses
+      .filter(row => ILOILO_GUARANTEE_COURSE_IDS.includes(row.optionId))
+      .map(row => row.startDate)
+      .sort()[0];
+    if (!first || first < GITC_2027_ARRIVAL_START || gitcIsGuaranteeArrival(first)) return '';
+    const options = gitcGuaranteeArrivals(first, 3).map(slashDay).join('、');
+    return `伊洛伊洛保分课程2027/02/15起每月第三个周一开课，请把保分课程的开始日期改为开课前的周日（如${options}）。`;
+  }
+
   get quoteError(): string {
     if (!this.visaOptions.some(option => option.value === this.visaType)) return '请选择有效的签证类型。';
-    return this.quotePlan.error || this.availabilityError || this.courseLengthError || this.sharedRoomError;
+    return this.quotePlan.error || this.availabilityError || this.courseLengthError || this.intakeError || this.sharedRoomError;
   }
 
   // ---- school payment ----------------------------------------------------------------------------
@@ -215,8 +278,19 @@ export class GitcPageStudent implements PhPageStudent {
   readonly seasonalSurcharge = 0;
   readonly promotionDiscountTotal = 0;
   readonly discountNames = '';
-  get quoteUsd(): number { return money(this.registration + this.tuition + this.accommodation); }
-  get paymentLines(): SchoolPaymentLine[] { return []; }
+  /** Extra one-to-one classes: 150 dollars per class a day for every 4 course weeks, pro rata by course weeks. */
+  get extraOneToOneFee(): number {
+    return money(this.extraOneToOne * GITC_EXTRA_ONE_TO_ONE_FEE * this.quotePlan.courseWeeks / 4);
+  }
+  get quoteUsd(): number { return money(this.registration + this.tuition + this.accommodation + this.extraOneToOneFee); }
+  get paymentLines(): SchoolPaymentLine[] {
+    return this.extraOneToOne ? [{
+      icon: '加',
+      label: '加购一对一课',
+      value: this.extraOneToOneFee,
+      note: `每天加${this.extraOneToOne}节，共${this.quotePlan.courseWeeks}周，每节每4周${GITC_EXTRA_ONE_TO_ONE_FEE}美元`,
+    }] : [];
+  }
 
   // ---- conditions --------------------------------------------------------------------------------
 

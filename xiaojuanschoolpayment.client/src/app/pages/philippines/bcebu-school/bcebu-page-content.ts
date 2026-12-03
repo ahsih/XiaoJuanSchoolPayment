@@ -312,7 +312,7 @@ export const BCEBU_HOLIDAY_CALENDARS: HolidayCalendar[] = [
     ],
   },
 ];
-export const BCEBU_HOLIDAY_FOOTNOTE = "只列平日的假期，周末的节日不影响上课；濯足节、耶稣受难日日期待官方确认，政府可能临时增加或调整假期，以B'Cebu当期通知为准。";
+export const BCEBU_HOLIDAY_FOOTNOTE = "只列平日的假期，周末的节日不影响上课；濯足节、耶稣受难日日期待官方确认。";
 
 export const BCEBU_LICENSE = {
   title: '办学资质已核验',

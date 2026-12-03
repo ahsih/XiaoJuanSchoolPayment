@@ -19,6 +19,7 @@ import type { PhOfferCard, PhRoomProfile, PhVideoItem } from '../school-page/ph-
 import { SCHOOL_REFERENCE_NOTE } from '../school-page/school-reference-note';
 import {
   IMS_CLASS_EXCHANGE_RULE_ID,
+  IMS_FAMILY_RULE_ID,
   IMS_LONG_STAY_RULE_ID,
   IMS_LOW_SEASON_RULE_ID,
   IMS_SIDA_RULE_ID,
@@ -31,7 +32,7 @@ export const IMS_REFERENCE_NOTE = SCHOOL_REFERENCE_NOTE;
 
 export const IMS_PAGE_TEXT = {
   heroLead: 'IMS 2013年开办，在宿务市Banilad的Maria Luisa别墅区，步行几分钟就到商场和度假村。课程以一对一为主，ESL每天4–9节一对一可选，另有口语、商务、雅思、托业、托福、SAT、TESOL和亲子课程；校内有游泳池和24小时自习室。',
-  advisorText: 'IMS 在宿务市区的别墅区里，环境安静，步行4分钟到Streetscape购物中心，周边餐厅、超市和健身房都很方便。课程以一对一为主，同一类课可以按每天想上几节一对一来选，适合想按自己节奏学的成人。管理不算斯巴达：平日下课后可以外出，23:00关楼门；5楼教学区只说英语。雅思和托业有保分班，读满12周送1次官方考试。带7–14岁孩子来的家长读家长课程，孩子读少儿课程。',
+  advisorText: 'IMS 在宿务市区的别墅区里，环境安静，步行4分钟到Streetscape购物中心，周边餐厅、超市和健身房都很方便。课程以一对一为主，同一类课可以按每天想上几节一对一来选，适合想按自己节奏学的成人。管理不算斯巴达：平日下课后可以外出，23:00关楼门；5楼教学区只说英语。雅思和托业有保分班，读满12周送1次官方考试。4–14岁的孩子读少儿课程，同行的家长可以一起上家长课程，淡季也可以只陪读。',
   campusIntro: '一栋教学和宿舍合在一起的大楼：1楼是大堂和行政办公室，5楼是教学区和教学办公室，6楼是学生餐厅、厨房和洗衣房；楼外有游泳池。',
   galleryIntro: '按区域查看校园、教室、住宿、餐厅和设施；相册内用左右箭头或缩略图切换，点击主图可放大。',
   coursesIntro: '按学习目标分组，每门课下面是每天的课时；点开可看适合人群和说明。每节课45分钟，课间休息10分钟。',
@@ -44,7 +45,7 @@ export const IMS_QUICK_INFO = [
   { icon: 'location_on', title: '宿务市Banilad', text: 'Maria Luisa别墅区，步行4分钟到购物中心' },
   { icon: 'record_voice_over', title: '一对一为主', text: 'ESL每天4–9节一对一，按需要选' },
   { icon: 'workspace_premium', title: '雅思和托业保分', text: '读满12周送1次官方考试' },
-  { icon: 'family_restroom', title: '亲子课程', text: '家长和7–14岁孩子一起读' },
+  { icon: 'family_restroom', title: '亲子课程', text: '4–14岁孩子，家长同读或淡季陪读' },
   { icon: 'pool', title: '校内泳池', text: '另有24小时自习室和自助厨房' },
   { icon: 'schedule', title: '下课后可外出', text: '平日17:30–23:00，周末05:00–23:00' },
 ];
@@ -72,7 +73,7 @@ export const IMS_BASIC_INFO: BasicInfoRow[] = [
 export const IMS_SUITABLE_FOR = [
   '想多上一对一、按自己节奏学的成人',
   '准备雅思、托业、托福或SAT考试的学生',
-  '带7–14岁孩子来读书的家长',
+  '带4–14岁孩子来读书的家长',
   '50岁以上、想学日常英语的学员',
 ];
 
@@ -296,11 +297,12 @@ export const IMS_COURSE_DETAIL_GUIDES: CourseDetailGuide[] = [
   {
     icon: 'family_restroom',
     title: '亲子课程怎么报',
-    subtitle: '家长和7–14岁孩子一起读',
+    subtitle: '家长和4–14岁孩子一起来',
     courseIds: ['parents-esl', 'junior-esl-6', 'junior-esl-8', 'junior-esl-9'],
     facts: [
-      { label: '家长', value: '陪孩子来的家长须报Parents ESL（每天3节一对一 + 1节小组课），20岁以上' },
-      { label: '孩子', value: '7–14岁读Junior ESL，每天6、8或9节一对一' },
+      { label: '孩子', value: '4–14岁（证件年龄未满15周岁）读Junior ESL，每天6、8或9节一对一' },
+      { label: '家长同行', value: '孩子4–14岁；家长可以报Parents ESL（每天3节一对一 + 1节小组课，20岁以上）一起上课；淡季（1、6、7、8月以外）也可以只陪读不上课，只陪读时家长的住宿等费用待学校确认，请问顾问' },
+      { label: '家长不同行', value: '孩子须7–14岁，另付监护费，由学校安排监护' },
       { label: '转课', value: '家长的3节一对一可转给读Junior ESL 6的孩子，孩子每天最多9节；小组课不能转，学费不变' },
       { label: '团体游戏', value: '演讲、讲故事、绘本阅读、游戏和手工' },
       { label: '晚间看护', value: '17:30–20:30家长外出时，菲律宾老师免费照看孩子；课程表写晚间看护只在旺季提供，报名时请顾问向学校确认' },
@@ -460,7 +462,7 @@ export const IMS_HOLIDAY_CALENDARS: HolidayCalendar[] = [
   },
 ];
 
-export const IMS_HOLIDAY_FOOTNOTE = '只列周一至周五的假日；政府临时加的假日也停课，不补课也不退费。';
+export const IMS_HOLIDAY_FOOTNOTE = '只列周一至周五的假日。';
 
 /**
  * Study weeks of 2027 that never count as off-season for the 2+2 and 300-dollar offers (January and June–August), as
@@ -479,14 +481,20 @@ export const IMS_OFFERS: PhOfferCard[] = [
   },
   {
     icon: 'campaign', title: '2+2达人活动', amount: '前4周只付2周',
-    text: '淡季（1、6、7、8月以外）读4周以上可以报：前4周只付2周的课程费和住宿费，每人只能用一次。不想参加的学生按淡季优惠减免。',
+    text: '淡季（1、6、7、8月以外）读4周以上可以报：前4周只付2周的课程费和住宿费，每人只能用一次。少儿课程的孩子不能参加，一起上课的家长可以。不想参加的学生按淡季优惠减免。',
     detail: IMS_TWO_PLUS_TWO_TASKS.join(' · '),
     promotionIds: [IMS_TWO_PLUS_TWO_RULE_ID],
   },
   {
     icon: 'eco', title: '淡季优惠', amount: '每4周减300美元',
-    text: '读4周以上，淡季的课程周每满4周减300美元，不满4周的淡季周每周减75美元；1、6、7、8月不减，参加2+2的那4周也不减。',
+    text: '读4周以上，淡季的课程周每满4周减300美元，不满4周的淡季周每周减75美元；1、6、7、8月不减，参加2+2的那4周也不减。亲子课程的家长不享受，孩子按亲子淡季优惠计算。',
     promotionIds: [IMS_LOW_SEASON_RULE_ID],
+  },
+  {
+    icon: 'family_restroom', title: '亲子淡季优惠', amount: '孩子每4周减300美元',
+    text: '2026/11/01–12/31和2027/02/01–06/04上课，读Junior少儿课程的孩子每4周减300美元，不满4周的课程周每周减75美元（读1–3周也减），按孩子人数计算。',
+    detail: '家长不享受 · 孩子不能参加2+2 · 一起上课的家长可以参加2+2',
+    until: '2027-06-04', promotionIds: [IMS_FAMILY_RULE_ID],
   },
   {
     icon: 'calendar_month', title: '长期优惠', amount: '最高减400美元',
@@ -504,9 +512,10 @@ export const IMS_OFFERS: PhOfferCard[] = [
 export const IMS_FAQS: FaqItem[] = [
   { question: 'IMS 管得严吗？', answer: '不算斯巴达。平日05:00–07:30和下课后17:30–23:00可以外出，周末和假日05:00–23:00；23:00关楼门。5楼教学区只说英语。未满19岁的学生外出要有家长同意书，最晚22:00回校。' },
   { question: '每天上几节课？', answer: '看课程：Essential ESL 4、5、6每天4–6节一对一；Premium ESL每天4节一对一加4节小组课；Intensive ESL每天6节一对一加3节小组课。每节45分钟。雅思和托业课程的晚课和自习必须参加。' },
-  { question: '2+2达人活动怎么参加？', answer: `淡季（1、6、7、8月以外）读4周以上可以报，前4周只付2周的课程费和住宿费，每人只能用一次。要求：${IMS_TWO_PLUS_TWO_TASKS.join('；')}。图文和视频里可以不露脸；不想参加的学生按淡季优惠每4周减300美元。参加2+2的4周不打思达启航95折。` },
-  { question: '现在报名有什么优惠？', answer: '课程费和住宿费95折；淡季（1、6、7、8月以外）课程每满4周减300美元，或前4周参加2+2只付2周；读8周以上再按付费周数减50–400美元。报价器会按你的日期自动计算。注册费100美元每位学生都交，老学员也一样。' },
-  { question: '可以带孩子一起来吗？', answer: '可以。7–14岁的孩子读Junior ESL，陪同的家长须报Parents ESL；家长的3节一对一可以转给读Junior ESL 6的孩子。17:30–20:30家长外出时，学校老师可以免费照看孩子。' },
+  { question: '2+2达人活动怎么参加？', answer: `淡季（1、6、7、8月以外）读4周以上可以报，前4周只付2周的课程费和住宿费，每人只能用一次。要求：${IMS_TWO_PLUS_TWO_TASKS.join('；')}。图文和视频里可以不露脸；不想参加的学生按淡季优惠每4周减300美元。参加2+2的4周不打思达启航95折。少儿课程的孩子不能参加，一起上课的家长可以参加。` },
+  { question: '现在报名有什么优惠？', answer: '课程费和住宿费95折；淡季（1、6、7、8月以外）课程每满4周减300美元（亲子课程的家长不减），或前4周参加2+2只付2周；读8周以上再按付费周数减50–400美元。报价器会按你的日期自动计算。注册费100美元每位学生都交，老学员也一样。' },
+  { question: '可以带孩子一起来吗？', answer: '可以。家长同行时，4–14岁（证件年龄未满15周岁）的孩子读Junior ESL，家长可以报Parents ESL一起上课，淡季（1、6、7、8月以外）也可以只陪读不上课（只陪读的住宿等费用请顾问向学校确认）；家长不同行时只收7–14岁的孩子，另付监护费，由学校安排监护。家长的3节一对一可以转给读Junior ESL 6的孩子。17:30–20:30家长外出时，学校老师可以免费照看孩子。' },
+  { question: '亲子课程有优惠吗？', answer: '有。2026/11/01–12/31和2027/02/01–06/04上课，读Junior少儿课程的孩子每4周减300美元，不满4周的每周减75美元，读1–3周也减，按孩子人数计算；家长不减。孩子不能参加2+2；一起上课的家长在淡季可以参加2+2，前4周只付2周。报价器会按日期自动计算。', until: '2027-06-04' },
   { question: '雅思保分班怎么报？', answer: '入学须达到雅思4.0，可读12、16、20或24周，读12周送1次官方雅思考试、24周送2次。出勤率95%以上、模考全部参加，没到目标分可以免学费继续上课，住宿费自付。托业保分班规则相同。' },
   { question: '到校学杂费大概多少？', answer: '按30天签证读4周、住校，约20,300比索（SSP、E-CARD、教材、学生证、水电和空调费）；另交宿舍押金3,000比索，接机每人1,000比索。读得越久，签证续签和每周费用越多，报价器会按你的周数和签证算出明细。' },
   { question: '2026年底圣诞节怎么上课？', answer: '12月24、30、31日上午上4节特别课（写作、阅读、听力、口语各1节，08:30–12:00），下午不上课；想参加的学生12月18日前到教学办公室报名。12月25日和1月1日停课。', until: '2027-01-01' },

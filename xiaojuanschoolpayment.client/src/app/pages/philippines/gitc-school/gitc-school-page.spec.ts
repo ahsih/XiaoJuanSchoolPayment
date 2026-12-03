@@ -6,7 +6,7 @@ import {
   type GitcCourseContent,
   type GitcRoomContent,
 } from './gitc-content-config';
-import { gitcDepositItems, GitcPageStudent, gitcPeriodFee, type GitcQuotePricing } from './gitc-page-quote';
+import { gitcDepositItems, gitcGuaranteeArrivals, GitcPageStudent, gitcPeriodFee, type GitcQuotePricing } from './gitc-page-quote';
 
 // GITC's two campus pages on the shared Philippine template. The amounts below were worked out by hand from the
 // school's 2026 and 2027 brochures and its 2026 local-fee sheet (docs/gitc-source-2026-11-26.md). The sheet's own
@@ -136,5 +136,27 @@ describe('GITC quote rules', () => {
   it('facility fee follows the sheet for every week count', () => {
     expect([1, 2, 3, 4, 5, 8, 9, 24].map(weeks => gitcPeriodFee(weeks, 5000, [0, 2000, 3750, 4500])))
       .toEqual([2000, 3750, 4500, 5000, 7000, 10000, 12000, 30000]);
+  });
+
+  it('Iloilo guarantee courses from the 2027-02-15 intake start on the Sunday before a third Monday', () => {
+    expect(gitcGuaranteeArrivals('2027-02-01', 4)).toEqual(['2027-02-14', '2027-03-14', '2027-04-18', '2027-05-16']);
+    const off = studentFor('iloilo', { course: 'il-ielts-guarantee', room: 'il-one-spatial-single', start: '2027-03-07', weeks: 12 });
+    expect(off.quoteError).toBe('伊洛伊洛保分课程2027/02/15起每月第三个周一开课，请把保分课程的开始日期改为开课前的周日（如2027/03/14、2027/04/18、2027/05/16）。');
+    expect(studentFor('iloilo', { course: 'il-ielts-guarantee', room: 'il-one-spatial-single', start: '2027-03-14', weeks: 12 }).quoteError).toBe('');
+    // Before the 2027 intake, and at Cebu, any Sunday is fine.
+    expect(studentFor('iloilo', { course: 'il-toeic-guarantee', room: 'il-one-spatial-single', start: '2026-12-06', weeks: 12 }).quoteError).toBe('');
+    expect(studentFor('cebu', { course: 'cb-ielts-guarantee', room: 'cb-condo-single', start: '2027-03-07', weeks: 12 }).quoteError).toBe('');
+  });
+
+  it('extra one-to-one classes cost 150 dollars per class a day for every 4 course weeks', () => {
+    const student = studentFor('iloilo', { course: 'il-regular', room: 'il-one-spatial-single', start: '2027-03-07', weeks: 4 });
+    expect(student.paymentLines).toEqual([]);
+    student.extraOneToOne = 1;
+    expect(student.extraOneToOneFee).toBe(150);
+    expect(student.quoteUsd).toBe(1850);
+    expect(student.paymentLines[0]).toEqual(jasmine.objectContaining({ label: '加购一对一课', value: 150 }));
+    plan(student, { course: 'il-regular', room: 'il-one-spatial-single', start: '2027-03-07', weeks: 8 });
+    student.extraOneToOne = 2;
+    expect(student.extraOneToOneFee).toBe(600);
   });
 });

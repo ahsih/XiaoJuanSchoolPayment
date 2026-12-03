@@ -132,6 +132,28 @@ describe('CIEC school page on the shared template', () => {
     expect(parent.quoteError).toBe('');
   });
 
+  it('lets any parent skip classes in 2027 low-season weeks (2027 poster), but only in those weeks', () => {
+    const members = family(4);
+    const parent = members[1];
+    members[2].childAge = 12;
+    members[3].childAge = 6;
+    for (const person of members) {
+      person.quotePlan.rooms[0].optionId = 'triple-family4';
+      startOn(person, '2027-03-07');
+    }
+    parent.quotePlan.courses[0].optionId = 'none';
+    expect(page.quoteError).toBe('');
+    // No family room offer for four people: 100 + 770 − 5% of 770
+    expect(parent.familyRoomOffer).toBeUndefined();
+    expect(parent.quoteUsd).toBe(831.5);
+    // 2027-05-09: two low-season weeks, then two outside the window.
+    for (const person of members) startOn(person, '2027-05-09');
+    expect(parent.quoteError).toContain('家长不上课');
+    // The 2026 window keeps its rule: without the 2- or 3-person family offer the parent studies.
+    for (const person of members) startOn(person, '2026-11-01');
+    expect(parent.quoteError).toContain('家长不上课');
+  });
+
   it('gives a three-person family a free parent room in the low season', () => {
     const [child, parent, sibling] = family(3);
     sibling.childAge = 12;

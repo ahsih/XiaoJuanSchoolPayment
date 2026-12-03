@@ -373,7 +373,7 @@ export const MK_HOLIDAY_CALENDARS: HolidayCalendar[] = [
     ],
   },
 ];
-export const MK_HOLIDAY_FOOTNOTE = '开斋节、宰牲节日期待官方确认；政府可能临时增加或调整假期，以MK当期通知为准。';
+export const MK_HOLIDAY_FOOTNOTE = '开斋节、宰牲节日期待官方确认。';
 
 export const MK_FAQS: FaqItem[] = [
   { question: '伊洛伊洛是什么样的城市？', answer: '伊洛伊洛在菲律宾班乃岛，有70多所大学，老师资源充足；游客较少。从马尼拉坐飞机约50分钟，MK到SM City约5分钟、到机场约20分钟车程。' },

@@ -1723,12 +1723,13 @@
           <div class="compact-calendar-row" role="row" *ngFor="let month of calendarMonths" [class.is-peak]="month.peak">
             <span class="cal-month" role="rowheader">{{ month.month }}月<em *ngIf="month.peak">旺季</em></span>
             <span class="cal-holidays" role="cell">
-              <span *ngFor="let holiday of month.holidays"><b>{{ holiday.day }}</b>{{ holiday.name }}<small *ngIf="holiday.provisional">待定</small></span>
+              <span *ngFor="let holiday of month.holidays"><b>{{ holiday.day }}</b><em *ngIf="holiday.weekday">{{ holiday.weekday }}</em>{{ holiday.name }}<small *ngIf="holiday.provisional">待定</small></span>
               <i *ngIf="!month.holidays.length">—</i>
             </span>
             <span class="cal-exams" role="cell" *ngIf="copy.ielts">{{ month.exams.length ? month.exams.join('、') + '日' : '—' }}</span>
           </div>
         </div>
+        <p class="calendar-footnote" *ngIf="calendarMonths.length"><mat-icon>event_busy</mat-icon>{{ holidayCalendarNote }}</p>
         <p class="calendar-footnote" *ngIf="copy.calendar.footnote"><mat-icon>info</mat-icon>{{ copy.calendar.footnote }}</p>
         <p class="calendar-footnote" *ngIf="copy.ielts"><mat-icon>edit_calendar</mat-icon><span>{{ copy.ielts.intro }} <a [href]="copy.ielts.officialUrl" target="_blank" rel="noopener noreferrer">{{ copy.ielts.officialLinkLabel }}</a></span></p>
       </section>
@@ -1781,7 +1782,7 @@
                 <h4><span>{{ month.month }}</span>月</h4>
                 <ul>
                   <li *ngFor="let holiday of month.holidays">
-                    <time>{{ holiday.day }}</time>
+                    <time>{{ holiday.day }}<em *ngIf="holiday.weekday">{{ holiday.weekday }}</em></time>
                     <span>{{ holiday.name }}</span>
                     <small *ngIf="holiday.provisional">{{ copy.calendar.provisionalLabel }}</small>
                   </li>
@@ -1791,6 +1792,10 @@
           </details>
         </div>
 
+        <p class="calendar-footnote" *ngIf="holidayCalendars.length">
+          <mat-icon>event_busy</mat-icon>
+          {{ holidayCalendarNote }}
+        </p>
         <p class="calendar-footnote" *ngIf="copy.calendar.footnote">
           <mat-icon>info</mat-icon>
           {{ copy.calendar.footnote }}

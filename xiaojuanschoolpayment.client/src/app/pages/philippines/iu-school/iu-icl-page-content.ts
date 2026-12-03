@@ -177,7 +177,7 @@ export const IU_ICL_HOLIDAY_CALENDARS: HolidayCalendar[] = [
   },
 ];
 
-export const IU_ICL_HOLIDAY_FOOTNOTE = '只列平日的假期；其他日子照常上课，每月保证至少19个上课日，需要时学校会安排补课。2/25 EDSA纪念日照常上课。周末的假期（春节2/6、复活节前的周六3/27、劳动节5/1、独立日6/12、尼诺伊·阿基诺日8/21、圣诞节12/25）不占上课日，政府可能调整日期。';
+export const IU_ICL_HOLIDAY_FOOTNOTE = '只列平日的假期；其他日子照常上课，每月保证至少19个上课日，需要时学校会安排补课。2/25 EDSA纪念日照常上课。周末的假期（春节2/6、复活节前的周六3/27、劳动节5/1、独立日6/12、尼诺伊·阿基诺日8/21、圣诞节12/25）不占上课日。';
 
 const COMMON_FAQS: FaqItem[] = [
   {

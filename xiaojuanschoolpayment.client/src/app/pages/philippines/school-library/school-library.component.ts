@@ -151,7 +151,7 @@ const libraryPages: Record<string, LibraryPage> = {
         title: '半斯巴达学校',
         tag: 'Semi-Sparta',
         text: '适合想要学习推动，但又希望保留一定生活自由度的学生，是多数成人学生的平衡选择。',
-        route: '/philippines-study/davao',
+        route: '/philippines-study/recommendations/semi-sparta-schools',
       },
       {
         icon: 'person_check',
@@ -178,7 +178,7 @@ const libraryPages: Record<string, LibraryPage> = {
         icon: 'verified_user',
         title: '舒适安全型',
         tag: 'Comfort',
-        text: '适合重视居住环境、安全管理和外教口语的学生，可重点关注克拉克和苏比克。',
+        text: '适合重视居住环境、安全管理和外教口语的学生，可重点关注克拉克。',
         route: '/philippines-study/clark',
       },
     ],
@@ -436,13 +436,6 @@ const libraryPages: Record<string, LibraryPage> = {
         tag: '亲子 / 低龄',
         text: '适合家庭用户、低龄孩子和第一次亲子游学体验。',
         route: '/philippines-study/recommendations/family-schools',
-      },
-      {
-        icon: 'public',
-        title: 'Clark / Subic Options',
-        tag: '外教口语 / 舒适环境',
-        text: '适合重视外教口语、安全感、美式氛围和较舒适生活环境的学生。',
-        route: '/philippines-study/subic',
       },
       {
         icon: 'golf_course',

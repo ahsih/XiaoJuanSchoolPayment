@@ -159,10 +159,11 @@ export const SEO_PAGES: Record<string, SeoPage> = {
     image: '/assets/philippines/smeag-encanto-campus-official.webp',
   },
   '/philippines-study/why-philippines': {
-    title: '菲律宾留学为什么选择菲律宾 | 英语游学优势',
+    title: '菲律宾游学 | 按城市找语言学校，为什么选择菲律宾',
     description:
-      '了解菲律宾留学和英语游学的优势：一对一课程、费用预算、语言环境、宿务/碧瑶/克拉克城市差异与适合人群。',
-    keywords: '菲律宾留学优势, 菲律宾游学优势, 菲律宾英语学习, 菲律宾语言学校, 菲律宾一对一英语',
+      '菲律宾英语游学总览：按宿务、碧瑶、克拉克、马尼拉、伊洛伊洛等城市查看语言学校和校区，按雅思、斯巴达、亲子等目标选校，了解一对一课程、费用和选校要点。',
+    keywords:
+      '菲律宾游学, 菲律宾语言学校, 菲律宾游学优势, 宿务语言学校, 碧瑶语言学校, 克拉克语言学校, 菲律宾一对一英语',
     image: '/assets/philippines/baguio-study-hero.webp',
   },
   '/philippines-study/bohol/english-mint-international-academy': {
@@ -180,7 +181,7 @@ export const SEO_PAGES: Record<string, SeoPage> = {
   '/philippines-study/schools/by-city': {
     title: '菲律宾语言学校城市选择 | 宿务碧瑶克拉克马尼拉',
     description:
-      '按城市比较菲律宾语言学校，覆盖宿务、碧瑶、克拉克、马尼拉、伊洛伊洛、达沃、苏比克等地区，帮助学生按预算和目标选校。',
+      '按城市比较菲律宾语言学校，覆盖宿务、碧瑶、克拉克、马尼拉、伊洛伊洛、巴科洛德、长滩岛、薄荷岛等地区，帮助学生按预算和目标选校。',
     keywords: '菲律宾语言学校, 菲律宾游学城市, 宿务语言学校, 碧瑶语言学校, 克拉克语言学校, 马尼拉语言学校',
     image: '/assets/philippines/clark-study-hero.webp',
   },
@@ -424,20 +425,6 @@ export const SEO_PAGES: Record<string, SeoPage> = {
       '菲律宾伊洛伊洛MK Language Training Center, MK Iloilo, MK Education Iloilo, MK报价, MK费用, 伊洛伊洛语言学校, 菲律宾亲子游学, 菲律宾雅思保分班',
     image: '/assets/mk/campus/main-building.webp',
   },
-  '/philippines-study/davao': {
-    title: '达沃菲律宾留学与英语游学 | Davao语言学校',
-    description:
-      '达沃菲律宾留学和英语游学城市指南，整理城市特点、适合人群、学习环境和费用规划方向。',
-    keywords: '达沃留学, 达沃游学, Davao语言学校, 菲律宾英语学校',
-    image: '/assets/philippines/manila-study-hero.webp',
-  },
-  '/philippines-study/subic': {
-    title: '苏比克菲律宾留学与英语游学 | Subic语言学校',
-    description:
-      '苏比克菲律宾留学和英语游学城市指南，适合关注生活环境、亲子游学、英语课程和安全感的学生家庭。',
-    keywords: '苏比克留学, 苏比克游学, Subic语言学校, 菲律宾亲子英语游学',
-    image: '/assets/philippines/clark-study-hero.webp',
-  },
   '/philippines-study/cost': {
     title: '菲律宾留学费用 | 英语游学学费住宿生活费预算',
     description:
@@ -515,6 +502,27 @@ export const SEO_PAGES: Record<string, SeoPage> = {
       '菲律宾斯巴达语言学校推荐，适合希望集中提升英语、雅思或口语的学生，比较管理强度、课程量和自习安排。',
     keywords: '菲律宾斯巴达学校, 菲律宾强化英语, 碧瑶斯巴达, 宿务斯巴达, 菲律宾雅思强化',
     image: '/assets/philippines/home-school-ev.webp',
+  },
+  '/philippines-study/recommendations/semi-sparta-schools': {
+    title: '菲律宾半斯巴达语言学校推荐 | 管理与自由平衡',
+    description:
+      '菲律宾半斯巴达语言学校推荐，比较宿务、碧瑶学校的门禁、自习、一对一课时和管理强度，适合第一次游学和口语提升。',
+    keywords: '菲律宾半斯巴达, 菲律宾半斯巴达学校, 宿务半斯巴达, 碧瑶半斯巴达',
+    image: '/assets/ev/campus-exterior.webp',
+  },
+  '/philippines-study/recommendations/facility-schools': {
+    title: '菲律宾环境设施好的语言学校推荐 | 度假村式校区',
+    description:
+      '菲律宾环境设施好的语言学校推荐，比较宿务、克拉克度假村式校区和新校区的住宿、设施、课程和价格。',
+    keywords: '菲律宾语言学校环境, 菲律宾度假村学校, 宿务新校区, 菲律宾设施好的语言学校',
+    image: '/assets/cia/campus-pool.webp',
+  },
+  '/philippines-study/recommendations/beach-schools': {
+    title: '菲律宾海景语言学校推荐 | 宿务麦克坦海边学校',
+    description:
+      '菲律宾海景语言学校推荐，比较宿务麦克坦岛海滨校区的课程、住宿、亲子营和交通，学习与海岛生活兼顾。',
+    keywords: '菲律宾海景学校, 宿务海边语言学校, 麦克坦岛语言学校, 菲律宾海滨校区',
+    image: '/assets/philippines/smeag-encanto-campus-official.webp',
   },
   '/philippines-study/schools/by-course': {
     title: '菲律宾语言学校按课程选择 | ESL雅思商务英语',
@@ -613,6 +621,7 @@ const SCHOOL_DETAIL_SEO: Array<{ path: string; name: string; brand: string; alia
   { path: '/philippines-study/boracay/boracay-coco-english-academy', name: '菲律宾长滩岛Boracay Coco English Academy', brand: 'Coco English', quote: false },
   { path: '/philippines-study/boracay/paradise-english-boracay-language-institute', name: '菲律宾长滩岛Paradise English语言学校', brand: 'Paradise English', quote: false },
   { path: '/philippines-study/clark/hana-academy', name: '菲律宾克拉克HANA语言学校', brand: 'HANA Academy', aliases: 'HANA Academy Clark', quote: true, image: '/assets/hana/campus/pool-fountain.webp' },
+  { path: '/philippines-study/clark/bela-e4u-academy', name: '菲律宾克拉克BELA语言学校', brand: 'BELA E4U Academy', aliases: 'BELA Academy Clark', quote: true, image: '/assets/bela/campus/pool-view.jpg' },
   { path: '/philippines-study/clark/talk-academy', name: '菲律宾克拉克TALK Academy语言学校', brand: 'TALK Academy', quote: false },
   { path: '/philippines-study/iloilo/gitc-college-international-language-center', name: '菲律宾伊洛伊洛GITC College语言学校', brand: 'GITC', aliases: 'GITC Iloilo', quote: true, image: '/assets/gitc-iloilo/campus-main.webp' },
   { path: '/philippines-study/cebu/gitc-cebu-campus', name: '菲律宾宿务GITC College语言学校（Cebu校区）', brand: 'GITC', aliases: 'GITC Cebu', quote: true, image: '/assets/gitc-cebu/campus-main.webp' },
@@ -737,6 +746,7 @@ const BREADCRUMB_LABELS: Record<string, string> = {
   'help-english-longlong-campus': 'HELP English Longlong Campus',
   'aelc-native-focused-clark-schools': '菲律宾克拉克AELC语言学校',
   'hana-academy': '菲律宾克拉克HANA Academy',
+  'bela-e4u-academy': '菲律宾克拉克BELA语言学校',
   'wales-new-clark-academy': '菲律宾克拉克WALES新克拉克校区',
   manila: '马尼拉',
   'enderun-extension': '菲律宾马尼拉Enderun语言学校',

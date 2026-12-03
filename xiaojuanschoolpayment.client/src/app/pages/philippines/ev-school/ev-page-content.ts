@@ -229,7 +229,7 @@ export const EV_HOLIDAY_CALENDARS: HolidayCalendar[] = [
     ],
   },
 ];
-export const EV_HOLIDAY_FOOTNOTE = '只列平日的假期，周末的节日不影响上课；开斋节、宰牲节日期待官方确认，政府可能临时增加或调整假期，以EV当期通知为准。';
+export const EV_HOLIDAY_FOOTNOTE = '只列平日的假期，周末的节日不影响上课；开斋节、宰牲节日期待官方确认。';
 
 export const EV_SUITABLE_FOR: EvFitItem[] = [
   { title: '目标清楚、想被学习节奏推动（选斯巴达）' },

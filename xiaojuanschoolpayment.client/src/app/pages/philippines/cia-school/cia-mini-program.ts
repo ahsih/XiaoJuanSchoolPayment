@@ -15,6 +15,7 @@ import {
   SchoolMiniPage,
 } from '../../../mini-program/school-mini-page';
 import { contactSection, miniAsset as asset, miniHeading as heading, miniNote as note, miniText as text } from '../../../mini-program/shared-sections';
+import { HOLIDAY_CALENDAR_NOTE, holidayDayWithWeekday } from '../school-page/holiday-calendar-note';
 import { cloneCiaContentConfig, createDefaultCiaContentConfig } from './cia-content-config';
 import {
   CIA_BASIC_INFO,
@@ -180,7 +181,7 @@ function calendarSections(): MiniSection[] {
               groups: calendar.months.map(month => ({
                 title: `${month.month}月`,
                 dates: month.holidays.map(holiday => ({
-                  day: holiday.day,
+                  day: holidayDayWithWeekday(calendar.year, month.month, holiday.day),
                   text: holiday.name,
                   note: holiday.provisional ? copy.calendar.provisionalLabel : undefined,
                 })),
@@ -188,6 +189,7 @@ function calendarSections(): MiniSection[] {
             }],
           })),
         },
+        note(HOLIDAY_CALENDAR_NOTE),
         note(copy.calendar.footnote),
       ],
     },

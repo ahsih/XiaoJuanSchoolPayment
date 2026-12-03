@@ -6,3 +6,6 @@
 .conflict, .save-error { margin: 10px 0 0; color: #b42318; font-weight: 700; }
 .map td select { width: 100%; max-width: 420px; }
 .map td:first-child { font-weight: 600; }
+.confirm-box { margin-top: 8px; padding: 12px 14px; border: 1px solid #f0b429; border-radius: 10px; background: #fffbea; }
+.confirm-box p { margin: 0 0 10px; color: #7a4b00; font-weight: 600; }
+.confirm-box button + button { margin-left: 8px; }

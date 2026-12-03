@@ -7,7 +7,7 @@ interface CityStudyLink {
   summary: string;
   bestFor: string;
   icon: string;
-  group: 'popular' | 'quiet' | 'comingSoon';
+  group: 'popular' | 'quiet';
 }
 
 interface CityStudyGroup {
@@ -33,11 +33,6 @@ export class CitySchoolsComponent {
       id: 'quiet',
       title: '小众与低成本城市',
       description: '适合想控制预算、减少干扰，或计划长期基础提升的学生。',
-    },
-    {
-      id: 'comingSoon',
-      title: '特色城市',
-      description: '适合有更明确学习偏好，例如想减少干扰、寻找外教口语或体验不同城市氛围。',
     },
   ];
 
@@ -114,29 +109,11 @@ export class CitySchoolsComponent {
       icon: 'spa',
       group: 'quiet',
     },
-    {
-      name: '达沃',
-      englishName: 'Davao',
-      route: '/philippines-study/davao',
-      summary: '华人比例和娱乐干扰较少，适合想在生活中更多使用英语、专心学习的学生。',
-      bestFor: '少干扰 / 华人较少 / 半斯巴达',
-      icon: 'visibility',
-      group: 'comingSoon',
-    },
-    {
-      name: '苏比克',
-      englishName: 'Subic',
-      route: '/philippines-study/subic',
-      summary: '带美式港湾氛围，治安和环境管理较好，适合外教口语和舒适型学习。',
-      bestFor: '外教口语 / 美式氛围 / 安全环境',
-      icon: 'anchor',
-      group: 'comingSoon',
-    },
   ];
 
   readonly stats = [
-    { value: '10', label: '城市入口' },
-    { value: '10', label: '已定位' },
+    { value: '8', label: '城市入口' },
+    { value: '8', label: '已定位' },
     { value: '0', label: '待补充' },
   ];
 

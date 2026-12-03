@@ -14,7 +14,6 @@ import { AdminSchoolNotesComponent } from './pages/admin-school-notes/admin-scho
 import { MainNavbarComponent } from './pages/main-navbar/main-navbar.component';
 import { WhyPhilippinesStudyComponent } from './pages/philippines/why-philippines-study/why-philippines-study.component';
 import { CitySchoolsComponent } from './pages/philippines/city-schools/city-schools.component';
-import { RegionalCityStudyComponent } from './pages/philippines/regional-city-study/regional-city-study.component';
 import { SchoolRecommendationComponent } from './pages/philippines/school-recommendation/school-recommendation.component';
 import { SchoolLibraryComponent } from './pages/philippines/school-library/school-library.component';
 import { PhilippinesInfoPageComponent } from './pages/philippines/info-page/philippines-info-page.component';
@@ -601,6 +600,11 @@ const routes: Routes = [
           import('./pages/philippines/hana-school/hana-school-page.component').then((m) => m.HanaSchoolPageComponent),
       },
       {
+        path: 'philippines-study/clark/bela-e4u-academy',
+        loadComponent: () =>
+          import('./pages/philippines/bela-school/bela-school-page.component').then((m) => m.BelaSchoolPageComponent),
+      },
+      {
         path: 'philippines-study/clark/gitc-college-international-language-center',
         redirectTo: '/philippines-study/iloilo/gitc-college-international-language-center',
         pathMatch: 'full',
@@ -715,15 +719,16 @@ const routes: Routes = [
             (m) => m.IloiloStudyComponent,
           ),
       },
+      // Davao and Subic have no schools, so their guide pages were removed (user decision 2026-12-02).
       {
         path: 'philippines-study/davao',
-        component: RegionalCityStudyComponent,
-        data: { cityKey: 'davao' },
+        redirectTo: '/philippines-study/why-philippines',
+        pathMatch: 'full',
       },
       {
         path: 'philippines-study/subic',
-        component: RegionalCityStudyComponent,
-        data: { cityKey: 'subic' },
+        redirectTo: '/philippines-study/why-philippines',
+        pathMatch: 'full',
       },
       {
         path: 'philippines-study/recommendations/ielts-schools',
@@ -749,6 +754,21 @@ const routes: Routes = [
         path: 'philippines-study/recommendations/sparta-schools',
         component: SchoolRecommendationComponent,
         data: { recommendationKey: 'sparta' },
+      },
+      {
+        path: 'philippines-study/recommendations/semi-sparta-schools',
+        component: SchoolRecommendationComponent,
+        data: { recommendationKey: 'semiSparta' },
+      },
+      {
+        path: 'philippines-study/recommendations/facility-schools',
+        component: SchoolRecommendationComponent,
+        data: { recommendationKey: 'facility' },
+      },
+      {
+        path: 'philippines-study/recommendations/beach-schools',
+        component: SchoolRecommendationComponent,
+        data: { recommendationKey: 'beach' },
       },
       {
         path: 'philippines-study/schools/by-course',

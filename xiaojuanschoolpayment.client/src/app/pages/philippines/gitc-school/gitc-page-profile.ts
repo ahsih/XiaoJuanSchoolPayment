@@ -18,6 +18,7 @@ import { GITC_CEBU_PAGE } from './gitc-cebu-page-content';
 import { GITC_ILOILO_PAGE } from './gitc-iloilo-page-content';
 import {
   GITC_CAMP_GUIDE,
+  GITC_ILOILO_GUARANTEE_GUIDE,
   GITC_FINAL_CTA_BADGES,
   GITC_PROGRAM_GUIDES,
   GITC_REFERENCE_NOTE,
@@ -196,7 +197,9 @@ export function gitcPageProfile(campus: GitcCampus): PhSchoolProfile {
     interviewVideos: [],
     courseGroups: page.courseGroups,
     studyModes: [],
-    courseDetailGuides: [...GITC_PROGRAM_GUIDES, GITC_CAMP_GUIDE],
+    courseDetailGuides: campus === 'iloilo'
+      ? [...GITC_PROGRAM_GUIDES, GITC_ILOILO_GUARANTEE_GUIDE, GITC_CAMP_GUIDE]
+      : [...GITC_PROGRAM_GUIDES, GITC_CAMP_GUIDE],
     scheduleColumns: [
       { code: 'MORNING', title: '上午', rows: page.schedule.slice(0, afternoon) },
       { code: 'AFTERNOON', title: '下午和晚上', rows: page.schedule.slice(afternoon) },

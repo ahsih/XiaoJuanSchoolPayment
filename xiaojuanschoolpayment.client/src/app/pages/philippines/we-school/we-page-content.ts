@@ -442,7 +442,7 @@ export const WE_HOLIDAY_CALENDARS: HolidayCalendar[] = [
   },
 ];
 
-export const WE_HOLIDAY_FOOTNOTE = '标“暂定”的日期以政府公布为准；菲律宾政府也可能临时宣布假期（包括台风停课），学校会另行通知。假日停课不补课、不退费。';
+export const WE_HOLIDAY_FOOTNOTE = '标“暂定”的日期以政府公布为准；台风停课以学校通知为准。';
 
 export const WE_FAQS: FaqItem[] = [
   { question: 'WE有旺季附加费吗？', answer: '没有。旺季（12–2月、6–8月）不加价，但报名时每人要和注册费一起先付300美元押金，这笔押金可抵扣学费全款，不是额外费用。旺季宿舍至少住2周，WE公寓至少住4周。' },

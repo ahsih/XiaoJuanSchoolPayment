@@ -1,6 +1,7 @@
 // All text and data of the ATC Language Schools page (Ireland). Pure data module (mini program compatible):
 // no Angular, DOM, storage or regex lookbehind. Prices come from atc-pricing.ts.
 import { BRAND_ADVANTAGES } from '../../../about-sida/about/brand-facts';
+import { HOLIDAY_CALENDAR_NOTE } from '../../../philippines/school-page/holiday-calendar-note';
 import { SCHOOL_REFERENCE_NOTE } from '../../../philippines/school-page/school-reference-note';
 import { WestImage, WestPriceTable, WestSchoolProfile } from '../../west-school-page/west-school-profile';
 import {
@@ -475,7 +476,7 @@ export const ATC_PROFILE: WestSchoolProfile = {
       { date: '10月25日（周一）', name: '十月公共假日' },
       { date: '12月18日–2028年1月3日', name: '圣诞假期', note: '学校放假，2028年1月4日（周二）复课' },
     ],
-    note: '公共假日缺课不退费。',
+    note: HOLIDAY_CALENDAR_NOTE,
   },
   fit: {
     title: 'ATC 适合谁',

@@ -31,6 +31,9 @@ const copyJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 export const GITC_2027_COURSE_START = '2027-02-15';
 export const GITC_2027_ARRIVAL_START = '2027-02-14';
 
+/** Extra one-to-one class (both brochures): 150 dollars for one more class a day per 4 course weeks. */
+export const GITC_EXTRA_ONE_TO_ONE_FEE = 150;
+
 /** The longest stay the school's local-fee sheet covers. */
 export const GITC_MAX_WEEKS = 24;
 

@@ -1730,7 +1730,7 @@ export const CIA_PAGE_COPY = {
     peakIntro: '课程或住宿计划覆盖以下完整学习周时，每名学生按实际重叠周数计收旺季附加费。',
     peakNote: '入学按周日、离校按周六；课程与住宿在同一周重叠只计一次，旺季附加费不参与思达启航折扣。',
     provisionalLabel: '日期待官方确认',
-    footnote: '开斋节、宰牲节日期待官方确认；政府可能临时增加或调整假期，以CIA当期通知为准。',
+    footnote: '开斋节、宰牲节日期待官方确认。',
   },
   ielts: {
     eyebrow: '2027 IELTS ON COMPUTER',

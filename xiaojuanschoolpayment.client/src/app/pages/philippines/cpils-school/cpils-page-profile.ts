@@ -112,7 +112,7 @@ const CPILS_COPY: PhPageCopy = {
     peakTitle: '2027年暑期旺季',
     peakIntro: '课程覆盖以下学习周时，每名学生按实际重叠的学习周计收旺季附加费。',
     peakNote: '入学按周日、离校按周六；旺季附加费不参与思达启航折扣。2026/12/31及之前报名2027年暑期的学生至少报8周。',
-    footnote: '开斋节、宰牲节以官方公布的日期为准，政府也可能临时调整假期。',
+    footnote: '开斋节、宰牲节以官方公布的日期为准。',
   },
   offers: {
     eyebrow: 'OFFERS',
