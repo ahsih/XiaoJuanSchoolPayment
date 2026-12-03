@@ -1575,9 +1575,8 @@ dd {
 .ledger-table small.order-inline { display: none; }
 /* Phones: the order number moves under the name and the student column stays in view while the row scrolls sideways. */
 @media (max-width: 720px) {
-  .ledger-table th:first-child, .ledger-table td:first-child { display: none; }
-  .ledger-table small.order-inline { display: block; color: #5b6a74; }
-  .ledger-table th:nth-child(2), .ledger-table td:nth-child(2) { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 #e3e8ec; }
-  .ledger-table th:nth-child(2) { z-index: 2; }
+  /* The student column (name, order number) stays in view while the rest scrolls sideways. */
+  .ledger-table th:first-child, .ledger-table td:first-child { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 #e3e8ec; }
+  .ledger-table th:first-child { z-index: 2; }
   .view-switch small { flex-basis: 100%; }
 }

@@ -7,6 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { ActivatedRoute } from '@angular/router';
 import { SchoolDTO } from '../../../interfaces/school.dto';
@@ -39,7 +40,7 @@ import { SIDA_PHILIPPINES_CONSULTANTS } from '../../components/sida-consultants'
 import { StaffPermissionService } from '../../../services/staff-permission.service';
 import { ReceivingAccountService } from '../../../services/receiving-account.service';
 import { EMPLOYEE_TYPE_LABELS, EmployeeDirectoryEntryDTO } from '../../../interfaces/staff-permission.dto';
-import { ORDER_COUNTRIES, OrderMonthCategoryDTO, OrderMonthSummaryDTO, SaveStudentProfileDTO, StudentOrderFieldsDTO, StudentProfileDTO, profileDisplayName } from '../../../interfaces/student-order.dto';
+import { ORDER_COUNTRIES, OrderMonthCategoryDTO, OrderMonthSummaryDTO, SaveStudentProfileDTO, OrderReminderKind, StudentOrderFieldsDTO, StudentProfileDTO, profileDisplayName } from '../../../interfaces/student-order.dto';
 import { CnyRates, FinanceService } from '../../../services/finance.service';
 import { SchoolContentService } from '../../../services/school-content.service';
 import { takeQuoteOrderDraft } from '../../../services/quote-order-draft';
@@ -53,6 +54,9 @@ import { SearchSelectComponent, SearchSelectOption } from '../../components/sear
 import { ApplicationLibraryDTO } from '../../../services/school-library.service';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import { campusCourseName, matchQuoteSources, OrderQuote, orderQuoteCampuses, OrderQuotePerson, OrderQuoteSource, quoteNameKey, WAIT_FOR_GROUP } from './order-quote';
+import { DAY_STRING_DATE_PROVIDERS } from '../../components/day-string-date-adapter';
+import { FOLLOW_UP_KINDS, FollowUpItem, OrderAlertKey, OrderAlertTile, followUpsFor, localMonth, orderAlertTiles } from './order-follow-ups';
+import { OrderAlertBoardComponent } from './order-alert-board.component';
 import { formatDay, parseDay, reminderWeek } from '../admin-home/admin-todo';
 import {
   LibraryCourse,
@@ -85,7 +89,9 @@ import { FileDropDirective } from '../../components/file-drop.directive';
     MatInputModule,
     MatIconModule,
     MatSelectModule,
+    MatDatepickerModule,
     MatSnackBarModule,
+    OrderAlertBoardComponent,
     StudentProfilePickerComponent,
     SchoolPaymentsPanelComponent,
     StudentLibraryPanelComponent,
@@ -95,7 +101,9 @@ import { FileDropDirective } from '../../components/file-drop.directive';
     FileDropDirective,
   ],
   templateUrl: './admin-student-applications.component.html',
-  styleUrls: ['./admin-student-applications.component.css', './admin-student-extras.css'],
+  styleUrls: ['./admin-student-applications.component.css', './admin-student-extras.css', './admin-student-orders.css'],
+  // Dates are 'yyyy-MM-dd' strings shown by the Material datepicker: Safari shows an empty native date input as today's date.
+  providers: [...DAY_STRING_DATE_PROVIDERS],
 })
 export class AdminStudentApplicationsComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
@@ -272,6 +280,10 @@ export class AdminStudentApplicationsComponent implements OnInit {
   private profileBirthDate = '';
   /** The published course and room lists (with their notes and week rules), before the calculator's lists replace them. */
   private contentLibrary: { courses: LibraryCourse[]; rooms: LibraryRoom[] } = { courses: [], rooms: [] };
+  /** The order as it was opened, to tell before saving whether the server will ask for a 修改原因. */
+  private editingOriginal: { start: string; fees: string; quote: number | null; referral: number | null } | null = null;
+  /** The save was stopped for a missing 修改原因: the field is highlighted. */
+  changeReasonAsked = false;
 
   get orderGroup() {
     return this.applicationForm.controls.order;
@@ -378,16 +390,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
     return schoolName ? '菲律宾' : '';
   }
 
-  /** 用这个价格: the system price becomes the 学生报价 (and the recorded 系统报价). */
-  useSystemQuote(): void {
-    const quote = this.systemQuote;
-    if (quote?.total == null) return;
-    const order = this.orderGroup.controls;
-    order.systemQuoteAmount.setValue(quote.total);
-    order.quoteCurrencyCode.setValue(quote.currency);
-    order.quoteAmount.setValue(quote.total);
-    this.applicationForm.markAsDirty();
-  }
+  /** The 学生报价 the system price replaced after the consultant's last change, shown as 已自动更新（原来 …）. */
+  systemQuoteReplaced: string | null = null;
 
   /** The system price differs from the 学生报价 (typed by hand or kept from before). */
   get systemQuoteDiffers(): boolean {
@@ -549,6 +553,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
 
   /** The current form becomes the starting point: later changes to school, students, course, room, dates or weeks fill 学生报价. */
   private markQuoteBaseline(): void {
+    this.systemQuoteReplaced = null;
     this.quoteBaselineKey = this.quoteInputsKey();
     this.recomputeQuote(true);
   }
@@ -624,20 +629,22 @@ export class AdminStudentApplicationsComponent implements OnInit {
         // 续费关联上一单: a returning student (no registration fee unless the school's own rule says otherwise).
         returning: !!this.orderGroup.controls.previousApplicationId.value,
       });
-    // Fill 学生报价 after a consultant's change (a group as the website's group quote prices it); a quote typed by hand stays
-    // and the reason field shows.
+    // 学生报价 follows the system price after every change the consultant makes to school, students, course, room, dates or
+    // weeks, a price typed by hand included (user request 2026-12-03: no button to press again and again). Opening an order is
+    // not a change, so a saved price stays until the plan changes; the card then says 已自动更新（原来 …）.
     if (this.quoteBaselineKey === null || key === this.quoteBaselineKey) return;
     if (this.systemQuote.total == null) return;
     this.quoteBaselineKey = key;
     const order = this.orderGroup.controls;
-    const previous = order.systemQuoteAmount.value;
     const current = order.quoteAmount.value;
-    const untouched = current == null || `${current}` === '' || (previous != null && Number(current) === Number(previous));
+    const empty = current == null || `${current}` === '';
+    const same = !empty && Number(current) === this.systemQuote.total && order.quoteCurrencyCode.value === this.systemQuote.currency;
     order.systemQuoteAmount.setValue(this.systemQuote.total);
-    if (untouched) {
-      order.quoteCurrencyCode.setValue(this.systemQuote.currency);
-      order.quoteAmount.setValue(this.systemQuote.total);
-    }
+    if (same) return;
+    this.systemQuoteReplaced = empty ? null
+      : `${Number(current).toLocaleString('zh-CN', { maximumFractionDigits: 2 })} ${this.currencyName(order.quoteCurrencyCode.value || 'USD')}`;
+    order.quoteCurrencyCode.setValue(this.systemQuote.currency);
+    order.quoteAmount.setValue(this.systemQuote.total);
   }
 
   /** Fills the quote's yuan amount at today's live rate (user decision 2026-11-30: accounting also uses live rates). */
@@ -911,7 +918,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
     const plan = this.applicationForm.controls.feePlan.getRawValue();
     const currencyCode = this.orderGroup.controls.quoteCurrencyCode.value || 'USD';
     const deposit = Number(plan.deposit) || 0;
-    const balanceDue = plan.balanceDue || this.defaultBalanceDue || undefined;
+    // An existing 尾款 keeps its own (possibly empty) due date, so opening and saving an order never changes its fees by itself.
+    const balanceDue = plan.balanceDue || (plan.balanceKey ? '' : this.defaultBalanceDue) || undefined;
     if (deposit <= 0) {
       return [{ key: plan.balanceKey || this.newKey('fee'), name: '全款', amount: total, currencyCode, dueDate: balanceDue }];
     }
@@ -1173,15 +1181,23 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.applicationService.getAll(this.search.trim()).subscribe({
       next: (applications) => {
         this.applications = applications ?? [];
+        this.alertTilesCache = null;
         this.loadMonthSummary();
+        this.loadThisMonth();
         if (this.selectedApplication) {
           this.selectedApplication = this.applications.find((x) => x.id === this.selectedApplication?.id) ?? null;
         }
         this.loading = false;
+        const focus = this.route.snapshot.queryParamMap.get('focus') as OrderAlertKey | null;
+        if (focus && !this.focusHandled) {
+          this.focusHandled = true;
+          if (this.alertTiles.some((tile) => tile.key === focus)) this.pickAlert(focus);
+        }
         if (this.targetApplicationId && !this.targetHandled) {
           this.targetHandled = true;
           const target = this.applications.find((application) => application.id === this.targetApplicationId);
-          if (target && (this.targetPaymentId || this.targetSubmissionId)) this.selectApplication(target);
+          // ?open=follow-ups (from 我的待办 → 今天要提醒学员) opens the order's 资料、付款与提醒 window at once.
+          if (target && (this.targetPaymentId || this.targetSubmissionId || this.route.snapshot.queryParamMap.get('open') === 'follow-ups')) this.selectApplication(target);
           window.setTimeout(() => document.getElementById(`application-${this.targetApplicationId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
           if (this.targetPaymentId) {
             window.setTimeout(() => document.getElementById(`payment-${this.targetPaymentId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
@@ -1208,6 +1224,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       if (this.activeFilter === 'uploads' && this.pendingUploads(application) === 0) return false;
       if (this.activeFilter === 'due-soon' && !this.isDueSoon(application)) return false;
       if (this.activeFilter === 'departing' && !this.isDepartingUnready(application)) return false;
+      if (this.activeFilter === 'follow-up' && !this.followUps(application).some((item) => item.actionable && (!this.followUpKind || item.kind === this.followUpKind))) return false;
       if (!this.matchesRecordState(application, this.recordStateFilter)) return false;
       if (this.monthCategory && !this.monthCategoryIds.has(application.id)) return false;
       if (this.schoolFilter && application.schoolId !== this.schoolFilter) return false;
@@ -1240,6 +1257,67 @@ export class AdminStudentApplicationsComponent implements OnInit {
       },
       error: () => (this.monthSummary = null),
     });
+  }
+
+  // ---------- 提醒看板: six big tiles at the top (order-alert-board.component.ts) ----------
+
+  /** This calendar month's 入学 and 报名 for the board: undefined while loading, null when it failed. */
+  thisMonthSummary: OrderMonthSummaryDTO | null | undefined = undefined;
+  private alertTilesCache: OrderAlertTile[] | null = null;
+  private focusHandled = false;
+
+  private loadThisMonth(): void {
+    const month = localMonth(new Date());
+    this.applicationService.getMonthlySummary(month).subscribe({
+      next: (summary) => {
+        this.thisMonthSummary = summary;
+        this.alertTilesCache = null;
+        if (this.summaryMonth === month && this.monthCategory) this.useMonthSummary(month, summary);
+      },
+      error: () => {
+        this.thisMonthSummary = null;
+        this.alertTilesCache = null;
+      },
+    });
+  }
+
+  get alertTiles(): OrderAlertTile[] {
+    if (!this.alertTilesCache) this.alertTilesCache = orderAlertTiles(this.applications, new Date(), this.thisMonthSummary);
+    return this.alertTilesCache;
+  }
+
+  /** The tile showing as picked: the reminder being filtered, or this month's 入学 / 报名. */
+  get activeAlert(): OrderAlertKey | '' {
+    if (this.activeFilter === 'follow-up' && this.followUpKind) return this.followUpKind;
+    if ((this.monthCategory === 'entered' || this.monthCategory === 'registered') && this.summaryMonth === localMonth(new Date())) return this.monthCategory;
+    return '';
+  }
+
+  /** A tile click filters the list to its students; clicking the picked tile again shows everyone. */
+  pickAlert(key: OrderAlertKey): void {
+    if (key !== 'entered' && key !== 'registered') {
+      if (this.monthCategory) {
+        this.monthCategory = '';
+        this.monthCategoryIdsCache = null;
+      }
+      this.showFollowUps(key);
+      return;
+    }
+    const same = this.activeAlert === key;
+    this.activeFilter = 'all';
+    this.followUpKind = '';
+    const month = localMonth(new Date());
+    if (this.thisMonthSummary) this.useMonthSummary(month, this.thisMonthSummary);
+    else this.summaryMonth = month;
+    this.monthCategory = same ? '' : key;
+    this.monthCategoryIdsCache = null;
+  }
+
+  private useMonthSummary(month: string, summary: OrderMonthSummaryDTO): void {
+    this.summaryMonth = month;
+    this.monthSummary = summary;
+    this.rescheduledIds = new Set(summary.rescheduledOrderIds);
+    this.monthCategoryIdsCache = null;
   }
 
   setMonthCategory(key: OrderMonthCategoryDTO['key']): void {
@@ -1382,6 +1460,14 @@ export class AdminStudentApplicationsComponent implements OnInit {
       .reduce((sum, payment) => sum + payment.amount, 0);
     const due = application.order?.quoteAmount ?? undefined;
     return { due, paid, rest: due == null ? undefined : Math.round((due - paid) * 100) / 100, currency };
+  }
+
+  /** 2026-12-06 周日: a table date with its weekday (arrivals are Sundays, so the weekday shows a wrong date at once). */
+  shortDate(value?: string | null): string {
+    const day = (value ?? '').slice(0, 10);
+    const [y, m, d] = day.split('-').map(Number);
+    if (!y || !m || !d) return '';
+    return `${day} ${['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date(y, m - 1, d).getDay()]}`;
   }
 
   /** ¥ for yuan; other currencies by their Chinese name (美元、欧元…), as on every money line of the site. */
@@ -1547,12 +1633,95 @@ export class AdminStudentApplicationsComponent implements OnInit {
       uploads: '学员上传待确认',
       'due-soon': '7天内要付款',
       departing: '14天内出发，资料或费用未齐',
+      'follow-up': this.followUpKind ? `今天要做：${FOLLOW_UP_KINDS.find((item) => item.kind === this.followUpKind)?.label ?? ''}` : '今天要提醒的学员',
     };
+    const category = this.activeFilter === 'all' && this.monthCategory ? this.monthSummary?.categories.find((item) => item.key === this.monthCategory) : undefined;
+    if (category) {
+      const thisMonth = this.summaryMonth === localMonth(new Date());
+      return thisMonth ? category.label : `${this.summaryMonth.replace('-', '年')}月 · ${category.label.replace(/^本月/, '')}`;
+    }
     return titles[this.activeFilter];
   }
 
   setFilter(filter: StudentWorkbenchFilter): void {
-    this.activeFilter = filter;
+    this.activeFilter = this.activeFilter === filter && filter !== 'all' ? 'all' : filter;
+    this.followUpKind = '';
+  }
+
+  // ---------- 提醒学员: 收款, 签证, 入境二维码, 手机卡 (order-follow-ups.ts) ----------
+
+  followUpKind: OrderReminderKind | '' = '';
+  followUpBusy = '';
+  private followUpCache = new WeakMap<StudentApplicationDTO, FollowUpItem[]>();
+
+  followUps(application: StudentApplicationDTO): FollowUpItem[] {
+    let items = this.followUpCache.get(application);
+    if (!items) {
+      items = followUpsFor(application, new Date());
+      this.followUpCache.set(application, items);
+    }
+    return items;
+  }
+
+  actionableFollowUps(application: StudentApplicationDTO): FollowUpItem[] {
+    return this.followUps(application).filter((item) => item.actionable);
+  }
+
+  showFollowUps(kind: OrderReminderKind): void {
+    const same = this.activeFilter === 'follow-up' && this.followUpKind === kind;
+    this.activeFilter = same ? 'all' : 'follow-up';
+    this.followUpKind = same ? '' : kind;
+  }
+
+  /** The small status tag of a reminder item; an item marked 已提醒 also says by whom and when. */
+  followUpStateLabel(item: FollowUpItem): string {
+    if (item.reminded && (item.status === 'reminded' || !item.actionable)) {
+      const at = new Date(item.reminded.remindedAt);
+      const when = Number.isNaN(at.getTime()) ? '' : ` ${at.getMonth() + 1}月${at.getDate()}日`;
+      return `${item.done}${item.reminded.remindedByName ? ' · ' + item.reminded.remindedByName : ''}${when}`;
+    }
+    const labels: Record<string, string> = { due: item.kind === 'sim' ? '该寄了' : '该提醒了', overdue: '已逾期', upcoming: '还没到时间', done: '已完成', waiting: '办理中', none: '不需要' };
+    return labels[item.status] ?? '';
+  }
+
+  copyFollowUp(item: FollowUpItem): void {
+    if (!item.message) return;
+    const done = () => this.notify(`提醒话术已复制，粘贴到微信发给学员；办完点“标记${item.done}”。`);
+    const fallback = () => {
+      const area = document.createElement('textarea');
+      area.value = item.message;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand('copy');
+      area.remove();
+      if (ok) done(); else window.prompt('复制下面的提醒话术：', item.message);
+    };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(item.message).then(done, fallback); else fallback();
+  }
+
+  markFollowUp(application: StudentApplicationDTO, item: FollowUpItem, reminded: boolean): void {
+    if (this.followUpBusy) return;
+    this.followUpBusy = `${application.id}:${item.kind}`;
+    this.applicationService.markReminder(application.id, item.kind, reminded).subscribe({
+      next: (saved) => {
+        this.followUpBusy = '';
+        this.replaceApplication(saved);
+        this.notify(reminded ? `已记下：${item.label} · ${item.done}` : `已撤销“${item.label}”的记录`);
+      },
+      error: (error) => {
+        this.followUpBusy = '';
+        this.notify(this.errorMessage(error));
+      },
+    });
+  }
+
+  /** Puts a record the server returned in place of the old one (the list, the open window and the reminder caches follow). */
+  private replaceApplication(saved: StudentApplicationDTO): void {
+    this.applications = this.applications.map((application) => (application.id === saved.id ? saved : application));
+    if (this.selectedApplication?.id === saved.id) this.selectedApplication = saved;
+    this.alertTilesCache = null;
   }
 
   setRecordStateFilter(filter: StudentRecordStateFilter): void {
@@ -1581,7 +1750,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   closeEditor(): void {
-    if (this.hasUnsavedChanges && !window.confirm('这份档案有修改还没有保存，关闭后会丢失。确定关闭吗？')) return;
+    if (this.hasUnsavedChanges && !window.confirm('这张订单有修改还没有保存，关闭后会丢失。确定关闭吗？')) return;
     this.editorOpen = false;
     this.resetForm();
   }
@@ -1615,6 +1784,13 @@ export class AdminStudentApplicationsComponent implements OnInit {
       this.notify('定金不能大于学生报价。');
       return;
     }
+    const reasonFor = this.changeReasonNeeded;
+    if (reasonFor && !this.applicationForm.controls.changeReason.value?.trim()) {
+      this.changeReasonAsked = true;
+      this.notify(`改了${reasonFor}，请在保存按钮上方写一句修改原因。`);
+      setTimeout(() => (document.querySelector('.editor-drawer .change-reason-field input') as HTMLInputElement | null)?.focus());
+      return;
+    }
     this.saving = true;
     const value = this.applicationForm.getRawValue();
     const members: StudentApplicationMemberDTO[] = (value.members ?? []).map((member) => ({
@@ -1627,16 +1803,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     }));
     const coursePlans = this.planPayload(value.coursePlans ?? []);
     const accommodationPlans = this.planPayload(value.accommodationPlans ?? []);
-    const feeItems: StudentFeeItemDTO[] = [...this.feePlanItems(), ...(value.feeItems ?? [])
-      .filter((fee) => !!fee.name?.trim() || fee.amount != null)
-      .map((fee) => ({
-        key: fee.key || this.newKey('fee'),
-        name: fee.name?.trim() ?? '',
-        amount: Number(fee.amount ?? 0),
-        currencyCode: fee.currencyCode || 'CNY',
-        dueDate: fee.dueDate || undefined,
-        note: fee.note?.trim() || undefined,
-      }))];
+    const feeItems = this.collectFeeItems();
     const requestedDocuments: StudentRequestedDocumentDTO[] = (value.requestedDocuments ?? []).map((request) => ({
       key: request.key || this.newKey('request'),
       documentType: request.documentType,
@@ -1676,16 +1843,60 @@ export class AdminStudentApplicationsComponent implements OnInit {
         if (saved?.id) this.uploadPendingQuote(saved.id);
         this.notify(this.editingId
           ? `修改已保存为草稿，${this.canPublish ? '可填写说明后直接同步' : '尚未同步给学生'}`
-          : `报名订单草稿已建立，${this.canPublish ? '可填写说明后直接同步' : '提交审核后才会同步'}`);
+          : `订单已建立（草稿），${this.canPublish ? '可填写说明后直接同步' : '提交审核后才会同步'}`);
         this.editorOpen = false;
         this.resetForm();
         this.loadApplications();
       },
       error: (error) => {
         this.saving = false;
-        this.notify(this.errorMessage(error));
+        const message = this.errorMessage(error);
+        if (message.includes('修改原因')) {
+          this.changeReasonAsked = true;
+          setTimeout(() => (document.querySelector('.editor-drawer .change-reason-field input') as HTMLInputElement | null)?.focus());
+        }
+        this.notify(message);
       },
     });
+  }
+
+  /** The fee items to save: 定金 / 尾款 (or 全款) from the quote, then every other fee line. */
+  private collectFeeItems(): StudentFeeItemDTO[] {
+    const value = this.applicationForm.getRawValue();
+    return [...this.feePlanItems(), ...(value.feeItems ?? [])
+      .filter((fee) => !!fee.name?.trim() || fee.amount != null)
+      .map((fee) => ({
+        key: fee.key || this.newKey('fee'),
+        name: fee.name?.trim() ?? '',
+        amount: Number(fee.amount ?? 0),
+        currencyCode: fee.currencyCode || 'CNY',
+        dueDate: fee.dueDate || undefined,
+        note: fee.note?.trim() || undefined,
+      }))];
+  }
+
+  private feeText(items: StudentFeeItemDTO[]): string {
+    return items.map((item) => `${item.name}|${Number(item.amount) || 0}|${item.currencyCode}|${item.dueDate?.slice(0, 10) ?? ''}`).join(';');
+  }
+
+  private earliestCourseStart(): string {
+    return [...this.coursePlansArray.controls, ...this.accommodationPlansArray.controls]
+      .map((plan) => plan.controls.startDate.value).filter(Boolean).sort()[0] ?? '';
+  }
+
+  /** What the server will ask a 修改原因 for (改期, 应付费用, 学生报价, 推荐费), worked out before saving; '' when nothing. */
+  get changeReasonNeeded(): string {
+    const original = this.editingOriginal;
+    if (!this.editingId || !original) return '';
+    const order = this.orderGroup.getRawValue();
+    const changed: string[] = [];
+    if (original.start && this.earliestCourseStart() !== original.start) changed.push('入学日期');
+    if (this.feeText(this.collectFeeItems()) !== original.fees) changed.push('应付费用');
+    const quote = order.quoteAmount == null || `${order.quoteAmount}` === '' ? null : Number(order.quoteAmount);
+    if (original.quote != null && quote !== original.quote) changed.push('学生报价');
+    const referral = order.referralFee == null || `${order.referralFee}` === '' ? null : Number(order.referralFee);
+    if (original.referral != null && referral !== original.referral) changed.push('推荐费');
+    return changed.join('、');
   }
 
   edit(application: StudentApplicationDTO): void {
@@ -1742,6 +1953,17 @@ export class AdminStudentApplicationsComponent implements OnInit {
     (application.coursePlans.length ? application.coursePlans : [undefined]).forEach((plan) => this.addPlan('course', plan));
     this.accommodationPlansArray.clear();
     (application.accommodationPlans.length ? application.accommodationPlans : [undefined]).forEach((plan) => this.addPlan('accommodation', plan));
+    // Orders imported from the finance sheet may have no passport spelling or phone yet: they can still be saved (user request
+    // 2026-12-03); a value that exists cannot be cleared.
+    this.setRequired('lastName', !!application.studentLastName?.trim());
+    this.setRequired('phoneNumber', !!application.studentPhone?.trim());
+    this.editingOriginal = {
+      start: this.earliestCourseStart(),
+      fees: this.feeText(this.collectFeeItems()),
+      quote: order.quoteAmount ?? null,
+      referral: order.referralFee ?? null,
+    };
+    this.applicationForm.markAsPristine();
     this.editorOpen = true;
     if (application.schoolId) this.loadQuoteSource(application.schoolId);
     this.markQuoteBaseline();
@@ -1756,13 +1978,24 @@ export class AdminStudentApplicationsComponent implements OnInit {
     }
   }
 
+  private setRequired(control: 'lastName' | 'phoneNumber', required: boolean): void {
+    const field = this.applicationForm.controls[control];
+    field.setValidators(required ? Validators.required : null);
+    field.updateValueAndValidity({ emitEvent: false });
+  }
+
   resetForm(): void {
     this.quoteBaselineKey = null;
+    this.systemQuoteReplaced = null;
     this.quoteRequestSchoolId = '';
     this.profileBirthDate = '';
     this.editingId = null;
     this.editingHasStudentAccount = false;
+    this.editingOriginal = null;
+    this.changeReasonAsked = false;
     this.saving = false;
+    this.setRequired('lastName', true);
+    this.setRequired('phoneNumber', true);
     this.applicationForm.reset({
       enrollmentType: '单人报名',
       enrollmentDate: this.todayInput(),
@@ -2203,7 +2436,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 }
 
-type StudentWorkbenchFilter = 'all' | 'incomplete' | 'draft' | 'review' | 'published' | 'payment-review' | 'uploads' | 'due-soon' | 'departing';
+type StudentWorkbenchFilter = 'all' | 'incomplete' | 'draft' | 'review' | 'published' | 'payment-review' | 'uploads' | 'due-soon' | 'departing' | 'follow-up';
 
 type StudentFeeFormGroup = FormGroup<{
   key: FormControl<string>;

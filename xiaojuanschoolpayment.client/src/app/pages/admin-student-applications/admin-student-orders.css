@@ -1,0 +1,161 @@
+/*
+ * 线下订单 layout (user request 2026-12-03: tidy, easy to scan, not crowded). One heading line, the reminder board (order-alert-board), one card
+ * holding search, state tabs, filters and the list. Loaded after the older stylesheets, so these rules win where they overlap.
+ */
+
+/* Heading */
+.orders-heading { align-items: center; margin-bottom: 14px; }
+.orders-heading h1 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 4px; font-size: clamp(24px, 2.4vw, 30px); }
+.orders-heading h1 small { color: #6b7d88; font-size: 14px; font-weight: 600; }
+.orders-heading p { font-size: 13px; }
+.orders-heading .role-badge { padding: 7px 10px; font-size: 13px; }
+
+/* 提醒看板 */
+app-order-alert-board { display: block; margin-bottom: 14px; }
+
+
+/* Search, state tabs, filters */
+.orders-card { overflow: visible; }
+.orders-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 16px 10px; }
+.orders-toolbar .search-box { width: min(340px, 100%); }
+.orders-toolbar .search-box input { padding: 9px 0; }
+.state-tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 11px; background: #f1f4f5; }
+.state-tabs button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border: 0; border-radius: 8px; background: transparent; color: #4f606b; font-size: 13px; font-weight: 650; cursor: pointer; }
+.state-tabs button b { color: #8696a0; font-size: 12px; font-weight: 700; }
+.state-tabs button.active { background: #fff; color: #14532d; box-shadow: 0 1px 3px rgba(16, 40, 34, .12); }
+.state-tabs button.active b { color: #14532d; }
+
+.orders-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 0 16px 12px; border-bottom: 1px solid #edf1f2; }
+.filter-select { position: relative; display: inline-flex; align-items: center; }
+.filter-select mat-icon { position: absolute; left: 9px; width: 17px; height: 17px; font-size: 17px; color: #7b8d98; pointer-events: none; }
+.filter-select select { max-width: 190px; height: 34px; padding: 0 28px 0 32px; border: 1px solid #d5dee2; border-radius: 9px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%237b8d98'/%3E%3C/svg%3E") no-repeat right 10px center; color: #33424d; font: inherit; font-size: 13px; appearance: none; cursor: pointer; }
+.filter-select select:hover { border-color: #087a5b; }
+.filter-select.set select { border-color: #087a5b; background-color: #eef8f4; color: #0b5d45; font-weight: 650; }
+.filter-select.set mat-icon { color: #087a5b; }
+.progress-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.progress-pills button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border: 1px solid #dfe6e9; border-radius: 999px; background: #fff; color: #51626d; font-size: 12px; font-weight: 650; cursor: pointer; }
+.progress-pills button b { color: #8a99a3; }
+.progress-pills button.alert { border-color: #f5c48f; color: #9a4b07; }
+.progress-pills button.alert b { color: #c2410c; }
+.progress-pills button:hover { border-color: #087a5b; }
+.progress-pills button.active { border-color: #087a5b; background: #087a5b; color: #fff; }
+.progress-pills button.active b { color: #fff; }
+
+.month-details { padding: 0 16px; border-bottom: 1px solid #edf1f2; }
+.month-details > summary { display: flex; align-items: center; gap: 6px; padding: 9px 0; color: #4c625e; font-size: 13px; font-weight: 700; cursor: pointer; list-style: none; }
+.month-details > summary::-webkit-details-marker { display: none; }
+.month-details > summary mat-icon { width: 18px; height: 18px; font-size: 18px; color: #087a5b; }
+.month-details > summary small { color: #8a9a96; font-weight: 500; }
+.month-details > summary::after { content: '展开'; margin-left: auto; color: #087a5b; font-size: 12px; }
+.month-details[open] > summary::after { content: '收起'; }
+.month-details .month-view { margin-bottom: 12px; }
+
+.result-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 16px 8px; }
+.result-bar p { margin: 0; color: #5b6a74; font-size: 13px; }
+.result-bar p strong { color: #173149; }
+.result-bar .view-switch { margin: 0 0 0 auto; }
+.result-bar .view-switch button { padding: 4px 10px; font-size: 13px; }
+.orders-card .loading { padding: 18px 16px; }
+.orders-card .ledger-groups { padding: 0 16px 16px; }
+
+/* Order table */
+.ledger-table td { padding: 9px 10px; vertical-align: middle; }
+.ledger-table td small.mono { color: #8492a0; font-size: 12px; }
+.ledger-table .missing { color: #b54708; }
+.ledger-table .money-cell span { font-weight: 700; }
+.ledger-table .money-cell span.settled { color: #15803d; font-weight: 650; }
+.ledger-table td.money-cell .owing { color: #b42318; }
+.ledger-table .quiet { color: #b6c0c7; }
+.ledger-table .name-link { display: inline-flex; align-items: center; gap: 3px; max-width: 170px; white-space: normal; line-height: 1.35; }
+.ledger-table .name-link mat-icon { flex: none; width: 14px; height: 14px; font-size: 14px; color: #8fb3a3; }
+.ledger-table .name-link:hover mat-icon { color: #14532d; }
+.ledger-table .school, .ledger-table small.course { max-width: 170px; }
+.ledger-table .badges span { margin-right: 2px; padding: 0 5px; }
+.ledger-table .row-actions { white-space: nowrap; text-align: right; }
+.ledger-table .row-actions .row-action + .row-action { margin-left: 4px; }
+.follow-cell { min-width: 96px; }
+.follow-chip { display: inline-flex; align-items: center; gap: 3px; margin: 1px 4px 1px 0; padding: 2px 8px 2px 5px; border: 1px solid #f3c9a8; border-radius: 999px; background: #fff4ec; color: #9a3d0a; font: inherit; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.follow-chip mat-icon { width: 15px; height: 15px; font-size: 15px; }
+.follow-chip[data-status='overdue'] { border-color: #f2a7a0; background: #fdecea; color: #a61b1b; }
+.follow-chip:hover { border-color: #ef6b32; }
+.card-follow-ups { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 8px 0 0; color: #7a3d0c; font-size: 13px; font-weight: 700; }
+
+/* Order editor: computed end date, auto price, footer with 修改原因 */
+.plan-end { display: grid; gap: 1px; align-content: center; min-height: 56px; padding: 6px 12px; border: 1px dashed #c9dcd5; border-radius: 12px; background: #f6faf8; }
+.plan-end span { color: #6b7a75; font-size: 12px; }
+.plan-end strong { color: #10233d; font-size: 14px; }
+.plan-end small { color: #8a9893; font-size: 11px; }
+.plan-end.empty strong { color: #8a9893; font-weight: 500; font-size: 13px; }
+
+.system-price .price-auto { flex-basis: 100%; padding: 4px 8px; border-radius: 8px; background: #e3f4ec; color: #0c5a43; font-weight: 600; }
+.system-price .price-auto.differs { background: #fff6e5; color: #7a4a0c; font-weight: 500; }
+.fee-plan .reason-field { margin-bottom: 8px; }
+
+.editor-drawer form { padding-bottom: 150px; }
+.drawer-actions { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 20px; }
+.drawer-buttons { display: flex; align-items: center; justify-content: flex-end; gap: 9px; }
+.dirty-note { margin-right: auto; color: #b45309; font-size: 13px; font-weight: 650; }
+.change-reason-field mat-form-field { width: 100%; }
+.change-reason-field.asked ::ng-deep .mdc-notched-outline > * { border-color: #d97706 !important; border-width: 2px !important; }
+.change-reason-field.asked ::ng-deep .mat-mdc-floating-label { color: #b45309 !important; }
+
+/* 资料与付款: 提醒学员 */
+.follow-up-panel { margin-bottom: 16px; padding: 14px 16px; border: 1px solid #f3dcc8; border-radius: 14px; background: #fffaf5; }
+.follow-up-panel h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 16px; }
+.follow-up-panel h3 mat-icon { color: #ef6b32; }
+.follow-up-panel h3 small { color: #8c6a4f; font-size: 12px; font-weight: 500; }
+.follow-up-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.follow-up-item { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 10px 12px; border: 1px solid #ece3da; border-radius: 11px; background: #fff; }
+.follow-up-item > mat-icon { grid-row: span 3; width: 22px; height: 22px; font-size: 22px; color: #9aa7b0; }
+.follow-up-item strong { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+.follow-up-item small { color: #6b7a83; font-size: 12px; line-height: 1.5; }
+.follow-up-state { padding: 0 7px; border-radius: 999px; background: #eef1f3; color: #5b6a74; font-size: 11px; font-weight: 700; line-height: 19px; }
+.follow-up-item[data-status='due'] { border-color: #f3c9a8; }
+.follow-up-item[data-status='due'] > mat-icon,
+.follow-up-item[data-status='due'] .follow-up-state { color: #c2410c; }
+.follow-up-item[data-status='due'] .follow-up-state { background: #ffedd5; }
+.follow-up-item[data-status='overdue'] { border-color: #f2a7a0; background: #fffafa; }
+.follow-up-item[data-status='overdue'] > mat-icon { color: #b42318; }
+.follow-up-item[data-status='overdue'] .follow-up-state { background: #fde2e1; color: #a61b1b; }
+.follow-up-item[data-status='reminded'] > mat-icon,
+.follow-up-item[data-status='done'] > mat-icon { color: #15803d; }
+.follow-up-item[data-status='reminded'] .follow-up-state,
+.follow-up-item[data-status='done'] .follow-up-state { background: #dcfce7; color: #166534; }
+.follow-up-item[data-status='waiting'] .follow-up-state { background: #e0f2fe; color: #075985; }
+.follow-up-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.follow-up-actions button { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid #d5dde3; border-radius: 8px; background: #fff; color: #33424d; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+.follow-up-actions button mat-icon { width: 16px; height: 16px; font-size: 16px; }
+.follow-up-actions button.primary { border-color: #ef6b32; background: #ef6b32; color: #fff; }
+.follow-up-actions button:disabled { opacity: .55; cursor: default; }
+
+@media (max-width: 900px) {
+  .progress-pills { margin-left: 0; }
+  .follow-up-list { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 760px) {
+  .orders-heading { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+  .orders-heading .heading-actions { width: auto; margin-left: auto; }
+  .orders-heading .role-badge { display: none; }
+  .orders-heading > div:first-child { flex: 1 1 0; min-width: 0; }
+  .orders-heading p { display: none; }
+  .month-details > summary small { display: none; }
+  .ledger-table .name-link { max-width: 110px; }
+  .orders-toolbar { padding: 12px 12px 8px; }
+  .orders-toolbar .search-box { width: 100%; }
+  .state-tabs { width: 100%; overflow-x: auto; flex-wrap: nowrap; }
+  .state-tabs button { flex: none; }
+  .orders-filters { padding: 0 12px 10px; }
+  .filter-select { flex: 1 1 calc(50% - 5px); }
+  .filter-select select { width: 100%; max-width: none; }
+  .result-bar, .month-details { padding-left: 12px; padding-right: 12px; }
+  .orders-card .ledger-groups { padding: 0 8px 12px; }
+  .drawer-actions { padding: 10px 12px; }
+}
+
+/* 费用汇总 in 资料、付款与提醒: the page-wide 4-column dl rule squeezed each card to one character per line; one card per currency
+   now fills the row, each figure with its label above. */
+.fee-overview-grid { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.fee-overview-card dl { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px 14px; }
+.fee-overview-card dl div { flex-direction: column; justify-content: flex-start; gap: 1px; }
+.fee-overview-card dd { text-align: left; }

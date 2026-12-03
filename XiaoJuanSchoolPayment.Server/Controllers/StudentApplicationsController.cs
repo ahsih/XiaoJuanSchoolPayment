@@ -558,9 +558,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
       var firstName = request.FirstName.Trim();
       if (string.IsNullOrWhiteSpace(firstName)) return BadRequest("请填写学生姓名。");
-      // Passport name and phone are required from the start (user decision 2026-12-01).
-      if (string.IsNullOrWhiteSpace(request.LastName)) return BadRequest("请填写护照姓名（拼音）。");
-      if (string.IsNullOrWhiteSpace(request.PhoneNumber)) return BadRequest("请填写联系电话。");
+      // Passport name and phone are required for a new order (user decision 2026-12-01). Orders imported from the finance sheet may
+      // have neither, and a consultant must still be able to save other changes (user request 2026-12-03): only an existing value
+      // cannot be cleared.
+      if (string.IsNullOrWhiteSpace(request.LastName) && !string.IsNullOrWhiteSpace(application.StudentLastName)) return BadRequest("请填写护照姓名（拼音）。");
+      if (string.IsNullOrWhiteSpace(request.PhoneNumber) && !string.IsNullOrWhiteSpace(application.StudentPhone)) return BadRequest("请填写联系电话。");
       var structureError = PrepareStructure(
         request.EnrollmentType, request.Members, request.CoursePlans, request.AccommodationPlans,
         out var enrollmentType, out var members, out var coursePlans, out var accommodationPlans);
@@ -1260,6 +1262,52 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     private const string LogApplication = "StudentApplication";
     private const string LogPayment = "StudentPayment";
 
+    /// <summary>
+    /// The four 提醒学员 items (user requests 2026-12-03); the order page works out when each is due. 快递手机卡 is a task for the
+    /// consultant (ship the SIM card once the balance is paid), so its mark reads 已寄出.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string> FollowUpKinds = new Dictionary<string, string>
+    {
+      ["payment"] = "提醒收款",
+      ["visa"] = "提醒签证",
+      ["entry"] = "提醒入境二维码",
+      ["sim"] = "快递手机卡",
+    };
+
+    /// <summary>
+    /// A consultant marks a 提醒学员 item as sent (or takes the mark back). Internal follow-up only: saved at once, without the draft
+    /// review, never shown to the student, and written to the order's 修改记录.
+    /// </summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    [HttpPost("{id:guid}/reminders")]
+    public async Task<ActionResult<StudentApplicationDTO>> MarkFollowUp(Guid id, [FromBody] MarkOrderReminderDTO request, CancellationToken cancellationToken)
+    {
+      if (!FollowUpKinds.TryGetValue(request.Kind, out var label)) return BadRequest("提醒类型无效。");
+      var application = await BaseQuery().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (application == null) return NotFound();
+      if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
+
+      var items = DeserializeDetails<OrderReminderMarkDTO>(application.ReminderMarksJson)
+        .Where(item => FollowUpKinds.ContainsKey(item.Kind) && item.Kind != request.Kind).ToList();
+      if (request.Reminded)
+      {
+        items.Add(new OrderReminderMarkDTO
+        {
+          Kind = request.Kind,
+          RemindedAt = DateTime.UtcNow,
+          RemindedByName = CurrentUserName(),
+          ForStartDate = application.StartDate?.Date,
+        });
+      }
+      application.ReminderMarksJson = SerializeDetails(items);
+      var log = new ChangeLog(_context, User);
+      log.Field(LogApplication, application.Id.ToString(), application.Id, label,
+        request.Reminded ? null : request.Kind == "sim" ? "已寄出" : "已提醒",
+        request.Kind == "sim" ? (request.Reminded ? "手机卡已寄出" : "撤销（还没寄出）") : (request.Reminded ? "已提醒学员" : "撤销（还没提醒）"));
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(ToDto(application, includeInternalNotes: true));
+    }
+
     /// <summary>The history of one student record and its payments, newest first; anyone who can open the record may read it.</summary>
     [Authorize(Roles = "Admin,Manager,Staff")]
     [HttpGet("{id:guid}/change-log")]
@@ -1711,6 +1759,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       // Every employee who can open the order sees its open red flags and warnings (user decision 2026-12-02).
       OpenChecks = OrderChecks.Open(application, returning: false).Select(x => x.Text).ToList(),
       Warnings = OrderChecks.For(application, returning: false).Where(x => x.Level == OrderChecks.Warn).Select(x => x.Text).ToList(),
+      ReminderMarks = DeserializeDetails<OrderReminderMarkDTO>(application.ReminderMarksJson)
+        .Select(item => { item.RemindedAt = DateTime.SpecifyKind(item.RemindedAt, DateTimeKind.Utc); return item; }).ToList(),
+      SimShipped = !string.IsNullOrWhiteSpace(application.SimTrackingNumber),
+      EntryQrUploaded = !string.IsNullOrWhiteSpace(application.EntryQrPath),
+      ArrivalAt = application.ArrivalAt,
     };
 
     private static IList<StudentPaymentDTO> ConfirmedPayments(StudentApplication application) =>

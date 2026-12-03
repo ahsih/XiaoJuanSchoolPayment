@@ -147,6 +147,12 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     /// <summary>保留 until this date (the 2,000-yuan deposit is kept at most one year); reminders come before it ends.</summary>
     public DateTime? HoldUntil { get; set; }
 
+    /// <summary>
+    /// 提醒学员 (user request 2026-12-03): which of 收款, 签证, 入境二维码 and 手机卡 a consultant has already reminded the student of,
+    /// as JSON (OrderReminderMarkDTO items). Internal: never part of the student snapshot, saved at once without review.
+    /// </summary>
+    public string? ReminderMarksJson { get; set; }
+
     /// <summary>What the school's own bill says we owe it, in its currency (学校账单); compared with what was paid (finance phase 3).</summary>
     [Column(TypeName = "decimal(18,2)")]
     public decimal? SchoolInvoiceAmount { get; set; }

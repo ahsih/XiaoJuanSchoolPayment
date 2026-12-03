@@ -23,10 +23,6 @@
           <mat-icon>calculate</mat-icon>
           <span>学校报价</span>
         </a>
-        <a routerLink="/admin/school-library" routerLinkActive="active">
-          <mat-icon>folder_copy</mat-icon>
-          <span>学校资料库</span>
-        </a>
         <a *ngIf="canReviewSchools" routerLink="/admin/reviews" routerLinkActive="active">
           <mat-icon>fact_check</mat-icon>
           <span>审核与发布</span>
@@ -40,12 +36,12 @@
       <section class="nav-section">
         <p class="nav-label">学生与订单</p>
         <a *ngIf="canUse('students')" routerLink="/admin/student-applications" routerLinkActive="active">
-          <mat-icon>folder_shared</mat-icon>
-          <span>报名订单</span>
+          <mat-icon>flight_takeoff</mat-icon>
+          <span>线下订单<small>游学 · 留学</small></span>
         </a>
         <a *ngIf="canUse('students')" routerLink="/admin/online-orders" routerLinkActive="active">
           <mat-icon>laptop_chromebook</mat-icon>
-          <span>线上订单</span>
+          <span>线上订单<small>线上英语课</small></span>
         </a>
         <a *ngIf="canUse('students')" routerLink="/admin/arrivals" routerLinkActive="active">
           <mat-icon>flight_land</mat-icon>

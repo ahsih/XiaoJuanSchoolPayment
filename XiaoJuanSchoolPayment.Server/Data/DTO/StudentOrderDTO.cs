@@ -52,6 +52,30 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public List<string> OpenChecks { get; set; } = [];
     /// <summary>Warnings that do not block (passport valid for less than a year at entry).</summary>
     public List<string> Warnings { get; set; } = [];
+    /// <summary>Read-only here (set through POST /student-applications/{id}/reminders): reminders already sent to the student.</summary>
+    public IList<OrderReminderMarkDTO> ReminderMarks { get; set; } = new List<OrderReminderMarkDTO>();
+    /// <summary>Read-only, from 报名服务: a SIM tracking number is filled in, the entry QR is uploaded, the flight's arrival time.</summary>
+    public bool SimShipped { get; set; }
+    public bool EntryQrUploaded { get; set; }
+    public DateTime? ArrivalAt { get; set; }
+  }
+
+  /// <summary>One 提醒学员 item a consultant marked as done: payment (收款), visa (签证), entry (入境二维码) or sim (手机卡).</summary>
+  public class OrderReminderMarkDTO
+  {
+    public required string Kind { get; set; }
+    public DateTime RemindedAt { get; set; }
+    public string? RemindedByName { get; set; }
+    /// <summary>The course start date the reminder was for; a later 改期 brings the reminder back.</summary>
+    public DateTime? ForStartDate { get; set; }
+  }
+
+  public class MarkOrderReminderDTO
+  {
+    [Required, MaxLength(20)]
+    public required string Kind { get; set; }
+    /// <summary>true marks the reminder as sent, false takes the mark back.</summary>
+    public bool Reminded { get; set; }
   }
 
   public class StudentProfileDTO
