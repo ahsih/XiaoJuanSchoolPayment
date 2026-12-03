@@ -8,7 +8,8 @@
 export interface NavLike {
   id: string;
   label: string;
-  route: string;
+  /** Menu groups have no page of their own (since the 2026-12-01 menu regroup). */
+  route?: string;
   type?: string;
   children?: NavLike[];
 }
@@ -476,8 +477,8 @@ export function orderCitySchools(cityKey: string, schools: SchoolLink[]): School
     .map((entry) => entry.school);
 }
 
-function isSchoolPage(item: NavLike): boolean {
-  return item.route.startsWith('/philippines-study/') && !item.route.endsWith('/quote');
+function isSchoolPage(item: NavLike): item is NavLike & { route: string } {
+  return !!item.route && item.route.startsWith('/philippines-study/') && !item.route.endsWith('/quote');
 }
 
 /** Each city on the page with the schools listed under it in the navbar, in SCHOOL_ORDER. */
