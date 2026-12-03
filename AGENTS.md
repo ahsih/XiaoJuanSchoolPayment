@@ -175,14 +175,15 @@ The solution-level build also evaluates the `.esproj` and therefore needs the Vi
 
 For visual work, verify both desktop and narrow mobile layouts. Important public pages are content-heavy, and a successful compiler build does not catch overflow, clipped Chinese text, broken image paths, or mobile menu regressions.
 
-## Preview servers and memory (user rule 2026-12-03)
+## Preview servers, memory and disk (user rule 2026-12-03)
 
-The user's Mac has 24 GB of memory and runs several sessions at once. On 2026-12-03 five forgotten `ng serve` preview servers held about 20 GB (each loads every site photo and video into memory, 3-4 GB) and pushed 14 GB into swap, and the Angular build cache had grown to about 360 GB (every server start wrote a new 7 GB copy). Therefore:
+The user's Mac has 24 GB of memory and runs several sessions at once. On 2026-12-03 five forgotten `ng serve` preview servers held about 20 GB (each loads every site photo and video into memory, 3-4 GB) and pushed 14 GB into swap, the Angular build cache had grown to about 360 GB (every server start wrote a new 7 GB copy), and forgotten build output, temporary checkouts and downloads in session scratchpads and worktrees used about 370 GB more. Therefore:
 
 - Run only one preview (dev) server at a time. Before `preview_start`, check whether a server for the same folder is already running and reuse it; never start a second configuration or port for the same folder (the per-school entries in `.claude/launch.json` all serve the same site).
 - Stop your server with `preview_stop` as soon as you have finished checking with it, and at the latest before the final answer of the task. Never end a task with a dev server, `dotnet run` or `dotnet watch` still running.
 - Stop processes only by exact PID, never by pattern, and never stop a server another working session is using.
 - The Angular persistent build cache is off (`cli.cache.enabled: false` in `angular.json`); do not turn it back on. The first `ng serve` or build after a start takes a little longer.
+- Before the task's final answer, delete what you built, copied or downloaded for it: build output (`dist` or any `ng build` folder, about 7 GB each), temporary checkouts in your scratchpad (`git worktree remove`, only once their work is committed and pushed) and downloaded videos or files that are already uploaded or no longer needed. Keep one build folder per task and overwrite it instead of making a new copy for each check. Never delete another session's files while it is working.
 
 ## Common change workflows
 
