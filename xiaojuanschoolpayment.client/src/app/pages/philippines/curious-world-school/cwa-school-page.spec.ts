@@ -193,6 +193,11 @@ describe('CWA school page on the shared template', () => {
       expect(card.videoSrc).toMatch(/^\/assets\/cwa\/videos\/[a-z-]+\.mp4$/);
       expect(card.poster).toBe(card.videoSrc.replace(/([a-z-]+)\.mp4$/, 'poster-$1.jpg'));
     }
+    for (const item of (CWA_PAGE_PROFILE.videoTabs ?? []).flatMap(tab => tab.items)) {
+      expect(item.src).toMatch(/^\/assets\/cwa\/videos\/[a-z-]+\.mp4$/);
+      expect(item.poster).toBe(item.src.replace(/([a-z-]+)\.mp4$/, 'poster-$1.jpg'));
+    }
+    expect(CWA_PAGE_PROFILE.videoTabs?.[0].items[0].src).toBe('/assets/cwa/videos/campus-tour.mp4');
     for (const id of Object.keys(CWA_PAGE_PROFILE.roomVideos ?? {})) {
       expect(CWA_PAGE_PROFILE.roomProfiles.some(profile => profile.id === id)).withContext(id).toBeTrue();
     }

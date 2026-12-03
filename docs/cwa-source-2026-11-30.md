@@ -45,6 +45,12 @@ sources on the page.
 - The 2026 summer surcharge note of about 5,000 yen a week and the registration fee range of 100–150 dollars.
 - 英检 from the TEST course.
 
+## Videos (2026-12-03)
+
+| Source | Used for |
+| --- | --- |
+| School YouTube channel `@cwaschool`, "Curious World Academy Campus Tour" (2:37, about 2026-07) | `campus-tour.mp4` with Chinese subtitles; Wi-Fi label, a student's name tag and a clinic company's QR posters mosaicked |
+
 ## User decisions 2026-12-03 (answers to the open questions)
 
 1. 30-day visa: use the cross-school rule. The first extension (30 to 59 days) is the usual Cebu fee of about 5,130

@@ -144,6 +144,20 @@ export interface CwaVideo {
 export const cwaVideoSrc = (video: CwaVideo) => `/assets/cwa/videos/${video.name}.mp4`;
 export const cwaVideoPoster = (video: CwaVideo) => `/assets/cwa/videos/poster-${video.name}.jpg`;
 
+/**
+ * The school's own campus tour from its official YouTube channel @cwaschool ("Curious World Academy Campus Tour",
+ * 2:37, about 2026-07; user rule 2026-12-03: videos only from the school's official account). A finished school video,
+ * so it is kept whole with its narration; the room's Wi-Fi name and password, a student's name on a room-key tag and a
+ * clinic company's posters with QR codes are mosaicked, and Chinese subtitles sit over the blurred English line.
+ */
+export const CWA_CAMPUS_TOUR = {
+  title: '校园导览',
+  description: '学校老师带你看大厅、宿舍、餐厅、楼顶、泳池、教室和医务室，中文字幕。设施和开放时间以学校实际安排为准。',
+  src: '/assets/cwa/videos/campus-tour.mp4',
+  poster: '/assets/cwa/videos/poster-campus-tour.jpg',
+  duration: '2:37',
+} as const;
+
 export const CWA_VIDEOS: CwaVideo[] = [
   {
     name: 'room-twin', roomId: 'twin', title: '双人间', duration: '0:16', label: 'TWIN ROOM',

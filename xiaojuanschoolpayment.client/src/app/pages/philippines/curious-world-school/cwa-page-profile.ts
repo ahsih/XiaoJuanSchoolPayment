@@ -35,6 +35,7 @@ import {
   CWA_ROOM_PROFILES,
   CWA_SCHEDULE,
   CWA_SUITABLE_FOR,
+  CWA_CAMPUS_TOUR,
   CWA_VIDEOS,
   cwaVideoPoster,
   cwaVideoSrc,
@@ -178,8 +179,11 @@ const albumVideo = (item: CwaVideo): PhVideoItem => ({
   title: item.title, text: item.description, src: cwaVideoSrc(item), poster: cwaVideoPoster(item), duration: item.duration, shape: 'wide',
 });
 
-/** Room videos in the hero album; each also opens its own room's album. */
-const CWA_VIDEO_TABS: PhVideoTab[] = [{ label: '宿舍视频', icon: 'videocam', items: CWA_VIDEOS.map(albumVideo) }];
+/** The school's campus tour, then the room videos (each also opens its own room's album). */
+const CWA_VIDEO_TABS: PhVideoTab[] = [
+  { label: '校园视频', icon: 'school', items: [{ ...CWA_CAMPUS_TOUR, text: CWA_CAMPUS_TOUR.description, shape: 'wide' }] },
+  { label: '宿舍视频', icon: 'videocam', items: CWA_VIDEOS.map(albumVideo) },
+];
 
 export const CWA_PAGE_PROFILE: PhSchoolProfile = {
   code: 'CWA',

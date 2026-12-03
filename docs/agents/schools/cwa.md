@@ -59,20 +59,22 @@ a second bed, the promo films, photos with brand logos, panoramas, the welcome k
 router shots with Wi-Fi labels. The Cebu list card uses `assets/cwa/campus/building.jpg`. No peer-agency or
 hotlinked images remain.
 
-More video sources found 2026-12-03 (not used yet). User rule 2026-12-03: videos only from the school's own
-official account (or the school's own files), never from agencies or other channels.
+Campus tour (added 2026-12-03, user rule the same day: videos only from the school's own official account, never
+agencies or other channels): `public/assets/cwa/videos/campus-tour.mp4` (2:37, 720p, 30 fps, about 1.2 Mbps) with
+`poster-campus-tour.jpg`, from the school's YouTube channel `@cwaschool` ("Curious World Academy Campus Tour", about
+2026-07), shown first in the hero album under 校园视频 (`CWA_CAMPUS_TOUR`). A finished school video, so it is kept
+whole with the teacher's narration and the school's own "200 School capacity" card. Mosaicked: the room's Wi-Fi name
+and password label (61.1–64.05 s), a student's name on a room-key tag at the front desk (32.44–34.75 s) and a clinic
+company's posters with QR codes on the clinic door (three shots, 132.56–154.95 s). The burned-in English captions are
+softly blurred and one fixed line of Chinese subtitles sits in their place (the English line leaves no room below it,
+and the place labels such as MAIN LOBBY and CLINIC take the space above it). Made on the Mac with yt-dlp (formats 299 +
+140) and the Swift AVFoundation renderer described in the mac-video-tools memory; the cue list and mosaic boxes were
+kept in the session scratchpad only.
 
-- The school's official YouTube channel `@cwaschool`. "Curious World Academy Campus Tour" (2:38, about 2026-07) shows
-  the lobby, arrival, all four room types, cafeteria, rooftop graduation, pool, classrooms and clinic, and ends on the
-  logo. A router label with the Wi-Fi name and password must be mosaicked, and the "200 school capacity" graphic
-  should be cut (rule 6). It has English subtitles only. yt-dlp is installed on the Mac (`~/.local/yt-dlp`), but
-  running it needs the user's permission (see the mac-video-tools memory). Not usable: "Korean Partners Visit", "x Superkid" (a
-  Taiwanese agency), the school-corporation interviews, the 2024 promo films (mostly sightseeing) and every
-  peer-agency review on YouTube.
-- The school's Drive folder 视频指南 holds the same short vertical series as its YouTube Shorts in Chinese
-  (`1cn`–`6cn`, `8cn`–`10cn`; English and Russian versions too): arrival, campus, daily timetable, placement test,
-  one-to-one class, weekend activities, certificate ceremony. These are the better source (Chinese, downloadable);
-  check each frame by frame before use.
+Other official videos not used yet: the school's student interviews (foreign languages; the 中国台湾 interview needs a
+flag check), a yoga class, a drone clip, short room clips and the Shorts series (the school's Drive folder 视频指南 holds
+Chinese versions of those Shorts, `1cn`–`6cn`, `8cn`, `10cn`). Not usable: "Korean Partners Visit", "x Superkid" (a
+Taiwanese agency), the school-corporation interviews and every peer-agency video.
 
 ## Holiday table
 
