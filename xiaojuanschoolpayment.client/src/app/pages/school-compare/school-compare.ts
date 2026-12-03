@@ -48,11 +48,23 @@ export interface CompareConditions {
   weeks: number;
   /** Sunday arrival (yyyy-mm-dd). */
   startDate: string;
-  ageGroup: 'adult' | 'minor';
+  ageGroup: CompareAgeGroup;
   visaType: 'tourist30' | 'tourist59';
   /** Some schools' offers and price years depend on the registration date. */
   registrationDate: string;
+  /**
+   * 多人: several students on one sheet (a family, friends), each person's age group, 学生1 first. Each school's own
+   * quote (as on its page) prices them, and each person's course, room and conditions can be changed there.
+   * Absent for one student (ageGroup applies).
+   */
+  group?: CompareAgeGroup[];
 }
+
+export type CompareAgeGroup = 'adult' | 'minor';
+
+/** Most students on one 多人 sheet; school pages' own 多人 quotes take more, but rooms sleep at most four. */
+export const COMPARE_GROUP_MAX = 6;
+
 
 export interface CompareCourseOption {
   id: string;
@@ -90,13 +102,25 @@ export interface CompareSchoolResult {
   localTotal: number;
   /** School-specific notes for the sheet footer. */
   notes: string[];
+  /** 多人: a student's weeks or arrival were changed in the school's quote, so they differ from the shared ones. */
+  ownDates?: boolean;
 }
 
 export interface CompareSchoolPlan {
+  /** The course; in a 多人 comparison the course every student starts on. */
   courseId: string;
+  /** The room; in a 多人 comparison the room every student starts in. */
   roomId: string;
   /** Prices the plan with the school's own calculator. */
   result(conditions: CompareConditions): CompareSchoolResult;
+  /**
+   * 多人: brings the school's own 多人 quote in line with the shared setup. A new student gets the plan's course and
+   * room with the shared weeks and arrival, and the shared conditions with their age group; `rows` also puts every
+   * student back on those course and room rows (their age groups and the school's choices stay as set).
+   */
+  syncGroup?(conditions: CompareConditions, rows: boolean): void;
+  /** 多人: one student's age group in the school's quote. */
+  setGroupAge?(index: number, ageGroup: CompareAgeGroup): void;
 }
 
 /** One school in the comparison. */
@@ -176,6 +200,8 @@ export class SchoolPriceComparison {
   readonly selections: CompareSelection[] = [];
   goal: CompareGoal = 'general';
   beds = 2;
+  /** The room size picked for one student, restored when leaving 多人. */
+  private soloBeds = 2;
   readonly conditions: CompareConditions = {
     weeks: 4,
     startDate: nextQuoteSunday(),
@@ -244,11 +270,51 @@ export class SchoolPriceComparison {
     this.goal = goal;
     for (const selection of this.selections) this.matchCourse(selection);
     this.respectMinimumWeeks();
+    this.syncGroups(true);
   }
 
   setBeds(beds: number): void {
     this.beds = beds;
     for (const selection of this.selections) this.matchRoom(selection);
+    this.syncGroups(true);
+  }
+
+  /** Students on the sheet: 1, or 2–6 for 多人. */
+  get people(): number { return this.conditions.group?.length ?? 1; }
+
+  get isGroup(): boolean { return !!this.conditions.group; }
+
+  /**
+   * 1 compares one student; 2–6 quotes them together in each school's own quote. The room size follows the count (up
+   * to four) and everyone starts on the goal's course and that room; new people start as adults. Leaving keeps 学生1.
+   */
+  setPeople(count: number): void {
+    const next = Math.min(COMPARE_GROUP_MAX, Math.max(1, Math.round(Number(count)) || 1));
+    if (next === this.people) return;
+    const group = this.conditions.group;
+    if (!group) this.soloBeds = this.beds;
+    if (next === 1) {
+      this.conditions.ageGroup = group?.[0] ?? this.conditions.ageGroup;
+      delete this.conditions.group;
+    } else {
+      this.conditions.group = Array.from({ length: next }, (_, index) => group?.[index] ?? (index === 0 ? this.conditions.ageGroup : 'adult'));
+    }
+    this.setBeds(next === 1 ? this.soloBeds : Math.min(next, COMPARE_ROOM_SIZES[COMPARE_ROOM_SIZES.length - 1].beds));
+    this.respectMinimumWeeks();
+  }
+
+  /** One student's age group, handed to every school's quote (each school then asks its own age bands). */
+  setPersonAge(index: number, ageGroup: CompareAgeGroup): void {
+    const group = this.conditions.group;
+    if (!group || index < 0 || index >= group.length) return;
+    group[index] = ageGroup;
+    for (const { plan } of this.selections) plan.setGroupAge?.(index, ageGroup);
+  }
+
+  /** 多人: every school's quote follows a change of the shared setup; `rows` resets the course and room rows. */
+  private syncGroups(rows: boolean): void {
+    if (!this.conditions.group) return;
+    for (const { plan } of this.selections) plan.syncGroup?.(this.conditions, rows);
   }
 
   setCourse(selection: CompareSelection, courseId: string): void {
@@ -264,6 +330,7 @@ export class SchoolPriceComparison {
 
   setWeeks(weeks: number): void {
     this.conditions.weeks = Math.min(WEEK_LIMIT, Math.max(1, Math.round(Number(weeks)) || 1));
+    this.syncGroups(true);
   }
 
   /** Accepts Sundays only, like every school quote; returns false when the date was rejected. */
@@ -271,6 +338,7 @@ export class SchoolPriceComparison {
     const date = parseDate(value);
     if (!date || date.getDay() !== 0) return false;
     this.conditions.startDate = value;
+    this.syncGroups(true);
     return true;
   }
 
@@ -279,6 +347,8 @@ export class SchoolPriceComparison {
     for (const selection of this.selections) {
       if (!selection.school.courses.some(course => course.id === selection.plan.courseId)) this.matchCourse(selection);
       if (!selection.school.rooms.some(room => room.id === selection.plan.roomId)) this.matchRoom(selection);
+      // 多人: the school's quote moves rows whose course or room is no longer offered, as on its page.
+      if (this.conditions.group) selection.plan.syncGroup?.(this.conditions, false);
     }
   }
 
@@ -341,6 +411,7 @@ export class SchoolPriceComparison {
     const goalLabel = COMPARE_GOALS.find(item => item.id === this.goal)?.label ?? '';
     const bedsLabel = COMPARE_ROOM_SIZES.find(item => item.beds === this.beds)?.label ?? '';
     const sameCurrency = schools.every(school => school.schoolCurrency === schools[0]?.schoolCurrency);
+    const group = this.conditions.group;
 
     const rows: PlanCompareRow[] = [
       { label: '课程', style: 'text', values: results.map(result => result.courseName) },
@@ -379,8 +450,9 @@ export class SchoolPriceComparison {
     const countries = [...new Set(schools.map(school => school.country))];
     const region = cities.length === 1 ? cities[0] : countries.length === 1 ? countries[0] : '';
     const notes = [
-      '学校费用与到校学杂费分开支付。到校学杂费为预计金额，仅供参考：到校后按学校实际收费，以现金（比索）付给学校；不含接机和可退押金。',
+      `学校费用与到校学杂费分开支付。到校学杂费为预计金额，仅供参考：到校后按学校实际收费，以现金（比索）付给学校；${group ? '不含可退押金，接机按各校报价里的选择计算' : '不含接机和可退押金'}。`,
       '各校课程、优惠和学杂费按各自学校的最新规则计算；各校课程安排和班型不同，请结合课程内容比较。',
+      ...(group ? [`多人报价：各项费用为${group.length}位学生合计；每位学生的课程、住宿和条件按各校报价里的选择计算。`] : []),
       ...(results.some(result => result.surcharge > 0) ? ['旺季附加费按各校规定按周计收，课程与住宿重叠周只计一次，不参与折扣。'] : []),
       ...[...new Set(results.flatMap(result => result.notes))],
       this.rateNote,
@@ -388,8 +460,10 @@ export class SchoolPriceComparison {
     ];
 
     return {
-      heading: `${region}学校对比报价`,
-      conditions: `相同条件：${[goalLabel, bedsLabel, `${this.conditions.weeks}周`, `${slash(this.conditions.startDate)}入学`].filter(Boolean).join(' · ')}`,
+      heading: `${region}${group ? '多人' : '学校'}对比报价`,
+      conditions: group
+        ? `报价条件：${[this.groupLabel(group), ...(results.some(result => result.ownDates) ? ['周数和入学日期见各校课程'] : [`${this.conditions.weeks}周`, `${slash(this.conditions.startDate)}入学`])].join(' · ')}`
+        : `相同条件：${[goalLabel, bedsLabel, `${this.conditions.weeks}周`, `${slash(this.conditions.startDate)}入学`].filter(Boolean).join(' · ')}`,
       plans: results.map((result, index) => {
         // The school fee in the currency the 学校费用差价 row compares in: the shared school currency, else renminbi.
         const sortValue = sameCurrency ? result.schoolTotal : this.toCny(result.schoolTotal, schools[index].schoolCurrency);
@@ -402,6 +476,14 @@ export class SchoolPriceComparison {
       rows,
       notes,
     };
+  }
+
+  /** For example “3人同时报名（2位成人、1位未满18岁）”. */
+  groupLabel(group: readonly CompareAgeGroup[]): string {
+    const minors = group.filter(age => age === 'minor').length;
+    const adults = group.length - minors;
+    const parts = [adults ? `${adults}位成人` : '', minors ? `${minors}位未满18岁` : ''].filter(Boolean).join('、');
+    return `${group.length}人同时报名（${parts}）`;
   }
 
   private get rateNote(): string {
@@ -428,6 +510,7 @@ export class SchoolPriceComparison {
     const selection: CompareSelection = { school, plan, courseNote: '', roomNote: '' };
     this.matchCourse(selection);
     this.matchRoom(selection);
+    if (this.conditions.group) plan.syncGroup?.(this.conditions, true);
     return selection;
   }
 

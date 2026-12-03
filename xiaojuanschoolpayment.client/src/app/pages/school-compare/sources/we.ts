@@ -3,7 +3,7 @@
 // Keep this file free of Angular, DOM and storage access.
 import type { CiaQuotePricing } from '../../philippines/cia-school/cia-quote-engine';
 import { cloneWeContentConfig, createDefaultWeContentConfig } from '../../philippines/we-school/we-content-config';
-import { WePageStudent, type WeQuotePricing } from '../../philippines/we-school/we-page-quote';
+import { WePageStudent, WeQuote, type WeQuotePricing } from '../../philippines/we-school/we-page-quote';
 import { PhCompareSchool } from '../ph-compare-school';
 import type { CompareSchoolSource } from '../school-compare';
 import { cebuContentPricing } from './cebu-content-pricing';
@@ -20,6 +20,7 @@ export function createWeCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/clark/clark-we-academy',
     pricing,
     createStudent: () => new WePageStudent(pricing),
+    createQuote: () => new WeQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

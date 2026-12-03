@@ -2,7 +2,7 @@
 // Keep this file free of Angular, DOM and storage access.
 import type { CiaQuotePricing } from '../../philippines/cia-school/cia-quote-engine';
 import { cloneLaMerContentConfig, createDefaultLaMerContentConfig, LA_MER_SCHOOL_NAME } from '../../philippines/la-mer-school/la-mer-content-config';
-import { LaMerPageStudent, type LaMerQuotePricing } from '../../philippines/la-mer-school/la-mer-page-quote';
+import { LaMerPageStudent, LaMerQuote, type LaMerQuotePricing } from '../../philippines/la-mer-school/la-mer-page-quote';
 import type { LaMerPolicy } from '../../philippines/la-mer-school/la-mer-types';
 import { PhCompareSchool } from '../ph-compare-school';
 import type { CompareSchoolSource } from '../school-compare';
@@ -25,6 +25,7 @@ export function createLaMerCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/cebu/ev-la-mer',
     pricing,
     createStudent: () => new LaMerPageStudent(pricing),
+    createQuote: () => new LaMerQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

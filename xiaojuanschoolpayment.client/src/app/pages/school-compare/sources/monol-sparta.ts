@@ -4,7 +4,7 @@
 import type { CiaQuotePricing } from '../../philippines/cia-school/cia-quote-engine';
 import { cloneMonolSpartaContentConfig, createDefaultMonolSpartaContentConfig } from '../../philippines/monol-sparta-school/monol-sparta-content-config';
 import { applyMonolSpartaDatabasePrices, MONOL_SPARTA_SCHOOL_NAMES } from '../../philippines/monol-sparta-school/monol-sparta-database-prices';
-import { MonolSpartaPageStudent, type MonolSpartaQuotePricing } from '../../philippines/monol-sparta-school/monol-sparta-page-quote';
+import { MonolSpartaPageStudent, MonolSpartaQuote, type MonolSpartaQuotePricing } from '../../philippines/monol-sparta-school/monol-sparta-page-quote';
 import { PhCompareSchool } from '../ph-compare-school';
 import type { CompareSchoolSource } from '../school-compare';
 import { cebuContentPricing } from './cebu-content-pricing';
@@ -21,6 +21,7 @@ export function createMonolSpartaCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/baguio/monol-sparta-campus',
     pricing,
     createStudent: () => new MonolSpartaPageStudent(pricing),
+    createQuote: () => new MonolSpartaQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

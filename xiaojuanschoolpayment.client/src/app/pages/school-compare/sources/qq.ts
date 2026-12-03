@@ -4,7 +4,7 @@
 import type { CiaContentConfig } from '../../philippines/cia-school/cia-content-config';
 import { applyCiaQuoteContent, createCiaQuotePricing, type CiaQuotePricing } from '../../philippines/cia-school/cia-quote-engine';
 import { syncSingleCoursePrices } from '../../philippines/school-page/course-price-years';
-import { QqPageStudent, type QqQuotePricing } from '../../philippines/qq-school/qq-page-quote';
+import { QqPageStudent, QqQuote, type QqQuotePricing } from '../../philippines/qq-school/qq-page-quote';
 import { qqCampusContent } from '../../philippines/qq-school/qq-content-config';
 import { QQ_SCHOOL_NAME, qqCampusDefaults } from '../../philippines/qq-school/qq-page-profile';
 import type { QqCampus } from '../../philippines/qq-school/qq-pricing';
@@ -26,6 +26,7 @@ function createQqCampusSource(campus: QqCampus, info: { id: string; tag: string;
     city: '宿务',
     pricing,
     createStudent: () => new QqPageStudent(pricing, campus),
+    createQuote: () => new QqQuote(pricing, campus),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

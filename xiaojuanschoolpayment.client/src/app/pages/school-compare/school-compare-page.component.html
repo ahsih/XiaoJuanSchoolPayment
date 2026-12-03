@@ -2,7 +2,7 @@
   <header class="compare-hero">
     <nav class="crumbs" aria-label="面包屑"><a routerLink="/">首页</a> / <a routerLink="/philippines-study/why-philippines">菲律宾游学</a> / 学校价格对比</nav>
     <h1>学校价格对比</h1>
-    <p>先选国家和想比较的学校，再选学习目标、房型、周数和入学日期，每所学校按自己的最新价格和优惠同时算出费用。</p>
+    <p>先选国家和想比较的学校，再选报名人数、学习目标、房型、周数和入学日期，每所学校按自己的最新价格和优惠同时算出费用。</p>
   </header>
 
   <section class="compare-card" aria-labelledby="compare-schools-title">
@@ -43,7 +43,29 @@
     <h2 id="compare-setup-title"><span class="step">2</span>选择学习条件</h2>
 
     <div class="field">
-      <span class="field-label">学习目标</span>
+      <span class="field-label">报名人数<small>多人（亲子、朋友）合在一张报价单</small></span>
+      <div class="chips" role="group" aria-label="报名人数">
+        <button type="button" class="chip" *ngFor="let count of peopleCounts"
+          [class.active]="comparison.people === count" [attr.aria-pressed]="comparison.people === count"
+          (click)="comparison.setPeople(count)">{{ count }}人</button>
+      </div>
+    </div>
+
+    <div class="field" *ngIf="comparison.conditions.group as group">
+      <span class="field-label">每人年龄段</span>
+      <div class="people-ages">
+        <div class="person-age" role="group" *ngFor="let age of group; let i = index; trackBy: trackIndex" [attr.aria-label]="'学生' + (i + 1) + '年龄段'">
+          <span>学生{{ i + 1 }}</span>
+          <button type="button" class="chip chip--small" [class.active]="age === 'adult'" [attr.aria-pressed]="age === 'adult'"
+            (click)="comparison.setPersonAge(i, 'adult')">成人</button>
+          <button type="button" class="chip chip--small" [class.active]="age === 'minor'" [attr.aria-pressed]="age === 'minor'"
+            (click)="comparison.setPersonAge(i, 'minor')">未满18岁</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="field-label">学习目标<small *ngIf="comparison.isGroup">各校先按这类课程选好，下一步可以按人换</small></span>
       <div class="chips" role="group" aria-label="学习目标">
         <button type="button" class="chip" *ngFor="let goal of goals"
           [class.active]="comparison.goal === goal.id" [attr.aria-pressed]="comparison.goal === goal.id"
@@ -52,7 +74,7 @@
     </div>
 
     <div class="field">
-      <span class="field-label">房型</span>
+      <span class="field-label">房型<small *ngIf="comparison.isGroup">各校先按这一房型选好，下一步可以按人换</small></span>
       <div class="chips" role="group" aria-label="房型">
         <button type="button" class="chip" *ngFor="let size of roomSizes"
           [class.active]="comparison.beds === size.beds" [attr.aria-pressed]="comparison.beds === size.beds"
@@ -72,7 +94,7 @@
       </label>
     </div>
 
-    <details class="more-conditions">
+    <details class="more-conditions" *ngIf="!comparison.isGroup">
       <summary><span>更多条件</span><small>{{ conditionsSummary }}</small><mat-icon>expand_more</mat-icon></summary>
       <div class="field-row">
         <label>抵达时年龄段
@@ -102,13 +124,16 @@
   <ng-container *ngIf="missingSchools === 0">
   <section class="compare-card" aria-labelledby="compare-plans-title">
     <h2 id="compare-plans-title"><span class="step">3</span>核对各校课程和房型</h2>
-    <p class="hint">已按学习目标和房型自动选好，也可以手动换。</p>
+    <p class="hint">{{ comparison.isGroup ? '每所学校的报价器和学校页面上的多人报价一样：每位学生可以分别选课程、房型、周数和学校的其他条件。改上方条件后，各校课程和房型会按上方重新选好。' : '已按学习目标和房型自动选好，也可以手动换。' }}</p>
     <div class="school-plans" [class.school-plans--three]="comparison.selections.length > 2">
       <article class="school-plan" *ngFor="let selection of comparison.selections; trackBy: trackSelection">
         <header>
           <span class="tag">{{ selection.school.tag }}</span>
           <a [routerLink]="selection.school.pagePath">学校介绍<mat-icon>chevron_right</mat-icon></a>
         </header>
+        <!-- 多人: the school's own calculator; one student: the matched course and room. -->
+        <app-compare-school-calculator *ngIf="groupQuote(selection) as quote; else singlePlan" [quote]="quote"></app-compare-school-calculator>
+        <ng-template #singlePlan>
         <label>课程
           <select [ngModel]="selection.plan.courseId" (ngModelChange)="comparison.setCourse(selection, $event)">
             <option *ngFor="let course of selection.school.courses" [value]="course.id">{{ course.name }}</option>
@@ -121,6 +146,7 @@
         </label>
         <p class="match-note" *ngIf="selection.courseNote">{{ selection.courseNote }}</p>
         <p class="match-note" *ngIf="selection.roomNote">{{ selection.roomNote }}</p>
+        </ng-template>
       </article>
     </div>
   </section>

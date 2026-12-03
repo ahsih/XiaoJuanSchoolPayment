@@ -43,6 +43,7 @@ function createCellaSource(
     pricing,
     // The page's own student factory (it holds the catalog view of the page's prices).
     createStudent: () => new CellaQuote(pricing, campus).students[0],
+    createQuote: () => new CellaQuote(pricing, campus),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

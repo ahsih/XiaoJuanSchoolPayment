@@ -602,6 +602,31 @@ input {
   font-size: 18px;
 }
 
+/* 多人: each person's age group in step 2, and each person's course and school choices in step 3. */
+.people-ages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+}
+
+.person-age {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.person-age > span {
+  font-size: 13px;
+  font-weight: 700;
+  color: #14233e;
+}
+
+.chip--small {
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+
 .match-note {
   margin: 0;
   padding: 8px 10px;

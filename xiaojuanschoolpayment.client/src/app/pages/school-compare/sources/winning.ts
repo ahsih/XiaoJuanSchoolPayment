@@ -6,7 +6,7 @@ import { applyCiaQuoteContent, createCiaQuotePricing, type CiaQuotePricing } fro
 import { syncSingleCoursePrices } from '../../philippines/school-page/course-price-years';
 import { winningCampusContent } from '../../philippines/winning-school/winning-content-config';
 import { WINNING_SCHOOL_NAME, winningCampusDefaults } from '../../philippines/winning-school/winning-page-profile';
-import { WinningPageStudent, type WinningQuotePricing } from '../../philippines/winning-school/winning-page-quote';
+import { WinningPageStudent, WinningQuote, type WinningQuotePricing } from '../../philippines/winning-school/winning-page-quote';
 import type { WinningCampus } from '../../philippines/winning-school/winning-pricing';
 import { PhCompareSchool, type PhCompareSchoolOptions } from '../ph-compare-school';
 import type { CompareSchoolSource } from '../school-compare';
@@ -30,6 +30,7 @@ function createWinningCampusSource(
     city: '宿务',
     pricing,
     createStudent: () => new WinningPageStudent(pricing, campus),
+    createQuote: () => new WinningQuote(pricing, campus),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

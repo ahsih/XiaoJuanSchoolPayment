@@ -5,7 +5,7 @@ import type { CiaContentConfig } from '../../philippines/cia-school/cia-content-
 import { applyCiaQuoteContent, createCiaQuotePricing, type CiaQuotePricing } from '../../philippines/cia-school/cia-quote-engine';
 import { fellaCampusContent } from '../../philippines/fella-school/fella-content-config';
 import { FELLA_SCHOOL_NAME, fellaCampusDefaults } from '../../philippines/fella-school/fella-page-profile';
-import { FellaPageStudent, type FellaQuotePricing } from '../../philippines/fella-school/fella-page-quote';
+import { FellaPageStudent, FellaQuote, type FellaQuotePricing } from '../../philippines/fella-school/fella-page-quote';
 import type { FellaCampus } from '../../philippines/fella-school/fella-pricing';
 import { syncSingleCoursePrices } from '../../philippines/school-page/course-price-years';
 import { PhCompareSchool, type PhCompareSchoolOptions } from '../ph-compare-school';
@@ -22,6 +22,7 @@ function createFellaSource(
     city: '宿务',
     pricing,
     createStudent: () => new FellaPageStudent(pricing, campus),
+    createQuote: () => new FellaQuote(pricing, campus),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

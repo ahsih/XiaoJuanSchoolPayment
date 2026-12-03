@@ -10,7 +10,7 @@ import {
   TARGET_IELTS_GUARANTEE_ID,
   TARGET_SCHOOL_CODE,
 } from '../../philippines/target-school/target-content-config';
-import { TargetPageStudent, type TargetQuotePricing } from '../../philippines/target-school/target-page-quote';
+import { TargetPageStudent, TargetQuote, type TargetQuotePricing } from '../../philippines/target-school/target-page-quote';
 import { PhCompareSchool } from '../ph-compare-school';
 import type { CompareSchoolSource } from '../school-compare';
 
@@ -34,6 +34,7 @@ export function createTargetCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/cebu/target-global-english-academy',
     pricing,
     createStudent: () => new TargetPageStudent(pricing),
+    createQuote: () => new TargetQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

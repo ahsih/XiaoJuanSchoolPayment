@@ -2,7 +2,7 @@
 // (content document only; the page ignores database prices) priced by the page's own GlcPageStudent.
 // Keep this file free of Angular, DOM and storage access.
 import { cloneGlcContentConfig, createDefaultGlcContentConfig, glcCourseFacts } from '../../philippines/glc-school/glc-content-config';
-import { GlcPageStudent, type GlcQuotePricing } from '../../philippines/glc-school/glc-page-quote';
+import { GlcPageStudent, GlcQuote, type GlcQuotePricing } from '../../philippines/glc-school/glc-page-quote';
 import type { CiaQuotePricing } from '../../philippines/cia-school/cia-quote-engine';
 import { PhCompareSchool } from '../ph-compare-school';
 import type { CompareSchoolSource } from '../school-compare';
@@ -22,6 +22,7 @@ export function createGlcCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/cebu/global-language-cebu',
     pricing,
     createStudent: () => new GlcPageStudent(pricing),
+    createQuote: () => new GlcQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

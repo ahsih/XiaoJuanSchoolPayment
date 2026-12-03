@@ -2,7 +2,7 @@
 // builds (its dated content document, priced by registration date) priced by the page's own CboaPageStudent.
 // Keep this file free of Angular, DOM and storage access.
 import { cloneBlueOceanContentConfig, createDefaultBlueOceanContentConfig } from '../../philippines/cebu-blue-ocean-school/cboa-content-config';
-import { CboaPageStudent, type CboaQuotePricing } from '../../philippines/cebu-blue-ocean-school/cboa-page-quote';
+import { CboaPageStudent, CboaQuote, type CboaQuotePricing } from '../../philippines/cebu-blue-ocean-school/cboa-page-quote';
 import type { CiaQuotePricing } from '../../philippines/cia-school/cia-quote-engine';
 import { PhCompareSchool } from '../ph-compare-school';
 import type { CompareSchoolSource } from '../school-compare';
@@ -21,6 +21,7 @@ export function createCboaCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/cebu/cebu-blue-ocean-academy',
     pricing,
     createStudent: () => new CboaPageStudent(pricing),
+    createQuote: () => new CboaQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

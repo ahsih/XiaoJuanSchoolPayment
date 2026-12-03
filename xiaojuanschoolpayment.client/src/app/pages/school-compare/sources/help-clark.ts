@@ -3,7 +3,7 @@
 // Keep this file free of Angular, DOM and storage access.
 import type { CiaQuotePricing } from '../../philippines/cia-school/cia-quote-engine';
 import { cloneHelpContentConfig, createDefaultHelpContentConfig, HELP_SCHOOL_CODE } from '../../philippines/help-school/help-content-config';
-import { HelpPageStudent, type HelpQuotePricing } from '../../philippines/help-school/help-page-quote';
+import { HelpPageStudent, HelpQuote, type HelpQuotePricing } from '../../philippines/help-school/help-page-quote';
 import { PhCompareSchool } from '../ph-compare-school';
 import type { CompareSchoolSource } from '../school-compare';
 import { cebuContentPricing } from './cebu-content-pricing';
@@ -20,6 +20,7 @@ export function createHelpClarkCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/clark/help-english-clark',
     pricing,
     createStudent: () => new HelpPageStudent(pricing),
+    createQuote: () => new HelpQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

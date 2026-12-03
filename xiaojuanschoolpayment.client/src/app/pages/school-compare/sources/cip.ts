@@ -3,7 +3,7 @@
 // Keep this file free of Angular, DOM and storage access.
 import type { CiaQuotePricing } from '../../philippines/cia-school/cia-quote-engine';
 import { cloneCipContentConfig, createDefaultCipContentConfig } from '../../philippines/cip-school/cip-content-config';
-import { CipPageStudent, type CipQuotePricing } from '../../philippines/cip-school/cip-page-quote';
+import { CipPageStudent, CipQuote, type CipQuotePricing } from '../../philippines/cip-school/cip-page-quote';
 import { PhCompareSchool } from '../ph-compare-school';
 import type { CompareSchoolSource } from '../school-compare';
 import { cebuContentPricing } from './cebu-content-pricing';
@@ -20,6 +20,7 @@ export function createCipCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/clark/cip-english-kepos',
     pricing,
     createStudent: () => new CipPageStudent(pricing),
+    createQuote: () => new CipQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

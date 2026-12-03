@@ -1,6 +1,6 @@
 // A&J ECO Campus in the cross-school comparison: the same pricing object and student class as its page
 // (content document only; the page ignores database prices). Keep this file free of Angular, DOM and storage access.
-import { AnjPageStudent, type AnjQuotePricing } from '../../philippines/anj-school/anj-page-quote';
+import { AnjPageStudent, AnjQuote, type AnjQuotePricing } from '../../philippines/anj-school/anj-page-quote';
 import { cloneAnjContentConfig, createDefaultAnjContentConfig } from '../../philippines/anj-school/anj-content-config';
 import { ANJ_PAGE_PROFILE } from '../../philippines/anj-school/anj-page-profile';
 import type { CiaContentConfig } from '../../philippines/cia-school/cia-content-config';
@@ -29,6 +29,7 @@ export function createAnjCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/baguio/anj-e-edu-english-academy',
     pricing,
     createStudent: () => new AnjPageStudent(pricing),
+    createQuote: () => new AnjQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

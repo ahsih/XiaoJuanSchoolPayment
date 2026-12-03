@@ -52,6 +52,7 @@ export function createSmeagEncantoCompareSource(): CompareSchoolSource {
     pricing: adultView(pricing),
     // The student class is built by the page's own quote; the comparison never touches family courses.
     createStudent: () => new EncantoQuote(pricing).students[0],
+    createQuote: () => new EncantoQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

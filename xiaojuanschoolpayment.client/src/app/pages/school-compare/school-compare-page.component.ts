@@ -20,8 +20,12 @@ import { buildPhilippinesDetailedQuote } from '../../components/philippines-quot
 import { consultantsInTodaysOrder, quoteContactCard, SIDA_PHILIPPINES_CONSULTANTS } from '../../components/sida-consultants';
 import { QuoteImageDownloadButtonComponent } from '../../components/quote-image-download-button.component';
 import type { QuoteImageCardData } from '../../components/quote-image-types';
+import type { PhPageStudent } from '../philippines/school-page/ph-school-profile';
+import type { PhSchoolQuote } from '../philippines/school-page/ph-school-quote';
+import { CompareSchoolCalculatorComponent } from './compare-school-calculator.component';
 import { createCompareSchools } from './compare-schools';
-import { COMPARE_GOALS, COMPARE_ROOM_SIZES, SchoolPriceComparison, type CompareSchool, type CompareSelection } from './school-compare';
+import { PhComparePlan } from './ph-compare-school';
+import { COMPARE_GOALS, COMPARE_GROUP_MAX, COMPARE_ROOM_SIZES, SchoolPriceComparison, type CompareSchool, type CompareSelection } from './school-compare';
 
 /** Title-card photo of the comparison image, by the first school's city. */
 const COMPARE_IMAGE_HEROES: Readonly<Record<string, string>> = {
@@ -33,7 +37,7 @@ const DEFAULT_IMAGE_HERO = COMPARE_IMAGE_HEROES['宿务'];
 @Component({
   selector: 'app-school-compare-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, MatIconModule, PlanCompareTableComponent, QuoteImageDownloadButtonComponent],
+  imports: [CommonModule, FormsModule, RouterModule, MatIconModule, PlanCompareTableComponent, QuoteImageDownloadButtonComponent, CompareSchoolCalculatorComponent],
   templateUrl: './school-compare-page.component.html',
   styleUrls: ['./school-compare-page.component.css'],
 })
@@ -50,6 +54,7 @@ export class SchoolComparePageComponent implements OnInit {
 
   readonly goals = COMPARE_GOALS;
   readonly roomSizes = COMPARE_ROOM_SIZES;
+  readonly peopleCounts = Array.from({ length: COMPARE_GROUP_MAX }, (_, index) => index + 1);
   readonly visaOptions = [
     { value: 'tourist59', label: '59天旅游签证' },
     { value: 'tourist30', label: '30天旅游签证' },
@@ -105,7 +110,7 @@ export class SchoolComparePageComponent implements OnInit {
   get conditionsSummary(): string {
     const conditions = this.comparison.conditions;
     return [
-      conditions.ageGroup === 'minor' ? '未满18岁' : '18岁及以上',
+      conditions.group ? '' : conditions.ageGroup === 'minor' ? '未满18岁' : '18岁及以上',
       this.visaOptions.find(option => option.value === conditions.visaType)?.label ?? '',
       `报名日${conditions.registrationDate.replace(/-/g, '/')}`,
     ].filter(Boolean).join(' · ');
@@ -121,6 +126,12 @@ export class SchoolComparePageComponent implements OnInit {
   }
 
   trackSelection(_index: number, selection: CompareSelection): string { return selection.school.id; }
+  trackIndex(index: number): number { return index; }
+/** 多人: the school's own quote, shown as its calculator (schools on the shared Philippine template). */
+  groupQuote(selection: CompareSelection): PhSchoolQuote<PhPageStudent> | undefined {
+    if (!this.comparison.isGroup || !(selection.plan instanceof PhComparePlan)) return undefined;
+    return selection.plan.groupQuote as unknown as PhSchoolQuote<PhPageStudent> | undefined;
+  }
   trackCity(_index: number, group: { city: string }): string { return group.city; }
   trackSchool(_index: number, school: CompareSchool): string { return school.id; }
 

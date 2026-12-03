@@ -14,6 +14,7 @@ import {
   IU_ICL_SCHOOL_NAMES,
   iuIclPackageData,
   IuIclPageStudent,
+  IuIclQuote,
   type IuIclPackageData,
   type IuIclQuotePricing,
 } from '../../philippines/iu-school/iu-icl-page-quote';
@@ -51,6 +52,7 @@ function createIuIclCompareSource(campus: IuIclCampus): CompareSchoolSource {
     pagePath: IU_ICL_PAGE_PATHS[campus],
     pricing,
     createStudent: () => new IuIclPageStudent(pricing),
+    createQuote: () => new IuIclQuote(pricing, campus),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

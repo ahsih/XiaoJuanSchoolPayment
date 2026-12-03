@@ -1,10 +1,14 @@
 // A Philippine school on the shared school template (school-page/) as a cross-school comparison
 // entry. The school's own per-student calculator (the one its page, plan comparison and quote image
 // use) prices every plan; this adapter only hands it one course row, one room row and the shared
-// conditions, and reads the results back. Keep it free of Angular, DOM and storage access.
+// conditions, and reads the results back. Several students (多人) are priced by the school page's own quote in its
+// 多人 mode, which the comparison page shows as that school's calculator; every school rule applies as on its page.
+// Keep it free of Angular, DOM and storage access.
 import type { PhComparePricing, PhCompareStudent } from '../philippines/school-page/ph-plan-compare';
+import type { PhSchoolQuote } from '../philippines/school-page/ph-school-quote';
 import {
   compareRoomFacts,
+  type CompareAgeGroup,
   type CompareConditions,
   type CompareCourseOption,
   type CompareCurrency,
@@ -28,6 +32,8 @@ export interface PhCompareSchoolOptions<S extends PhCompareStudent> {
   createStudent(): S;
   /** Copies the shared conditions onto the school's own student. */
   applyConditions(student: S, conditions: CompareConditions): void;
+  /** The school page's own quote (what its page's createQuote builds); 多人 is priced in its 多人 mode. */
+  createQuote?(): PhSchoolQuote<S>;
   /** Course ids per goal, best match first; `closest` when the school has no real course of that kind. */
   goals: Partial<Record<CompareGoal, { ids: readonly string[]; closest?: boolean }>>;
   /**
@@ -90,15 +96,20 @@ export class PhCompareSchool<S extends PhCompareStudent> implements CompareSchoo
   }
 }
 
-class PhComparePlan<S extends PhCompareStudent> implements CompareSchoolPlan {
+export class PhComparePlan<S extends PhCompareStudent> implements CompareSchoolPlan {
   private readonly student: S;
   private rowsKey = '';
+  /** 多人: the school page's own quote, shown on the comparison page as the school's calculator. */
+  groupQuote?: PhSchoolQuote<S>;
+  /** 多人: students already given the shared setup; later changes in the calculator are theirs to keep. */
+  private readonly prepared = new WeakSet<S>();
 
   constructor(private readonly options: PhCompareSchoolOptions<S>, public courseId: string, public roomId: string) {
     this.student = options.createStudent();
   }
 
   result(conditions: CompareConditions): CompareSchoolResult {
+    if (conditions.group) return this.groupResult(conditions, conditions.group.length);
     const { weeks, startDate } = conditions;
     const key = [this.courseId, this.roomId, weeks, startDate].join('|');
     const plan = this.student.quotePlan;
@@ -129,4 +140,77 @@ class PhComparePlan<S extends PhCompareStudent> implements CompareSchoolPlan {
       notes: extra ? [`${this.options.tag}：${extra}`] : [],
     };
   }
+
+  syncGroup(conditions: CompareConditions, rows: boolean): void {
+    const group = conditions.group;
+    if (!group || !this.options.createQuote) return;
+    const quote = this.groupQuote ??= this.options.createQuote();
+    quote.setQuoteMode('group');
+    quote.studentCount = group.length;
+    const { weeks, startDate } = conditions;
+    quote.activeStudents.forEach((student, index) => {
+      const fresh = !this.prepared.has(student);
+      if (fresh || rows) {
+        student.quotePlan.courses = [{ id: 1, optionId: this.courseId, weeks, startDate }];
+        student.quotePlan.rooms = [{ id: 2, optionId: this.roomId, weeks, startDate }];
+      }
+      if (fresh) {
+        this.options.applyConditions(student, { ...conditions, ageGroup: group[index] });
+        this.prepared.add(student);
+      }
+    });
+    quote.retainValidSelections();
+  }
+
+  setGroupAge(index: number, ageGroup: CompareAgeGroup): void {
+    const student = this.groupQuote?.activeStudents[index] as { selectedAgeGroup?: CompareAgeGroup } | undefined;
+    if (student) student.selectedAgeGroup = ageGroup;
+  }
+
+  /** Everyone on one sheet: the school's 多人 totals, each student's courses and rooms as set in its quote. */
+  private groupResult(conditions: CompareConditions, count: number): CompareSchoolResult {
+    const pricing = this.options.pricing;
+    const tag = this.options.tag;
+    if (this.groupQuote?.activeStudents.length !== count) this.syncGroup(conditions, false);
+    const quote = this.groupQuote;
+    const students = quote?.activeStudents;
+    if (!quote || !students) {
+      return { courseName: '—', courseSchedule: '', roomName: '—', ...EMPTY_RESULT, error: `${tag}暂不能在这里报多人价格，请到学校页面用多人报价` };
+    }
+    const ownDates = students.some(student => [...student.quotePlan.courses, ...student.quotePlan.rooms]
+      .some(row => row.weeks !== conditions.weeks || row.startDate !== conditions.startDate));
+    const rowsText = (rows: ReadonlyArray<{ optionId: string; weeks: number }>, names: ReadonlyArray<{ id: string; name: string }>) =>
+      rows.map(row => `${names.find(item => item.id === row.optionId)?.name ?? '请选择'}${ownDates ? `（${row.weeks}周）` : ''}`).join('＋');
+    // The same choice for everyone is written once (×N); otherwise each student's line.
+    const perStudent = (texts: string[], suffix: string) => new Set(texts).size === 1
+      ? `${texts[0]}${suffix}`
+      : texts.map((text, index) => `学生${index + 1}：${text}`).join('；');
+    const courseIds = [...new Set(students.flatMap(student => student.quotePlan.courses.map(row => row.optionId)))];
+    const courses = courseIds.map(id => pricing.courseFees.find(item => item.id === id)).filter(course => !!course);
+    const notes = students.flatMap((student, index) => {
+      const extra = student.extraPaymentNote ?? '';
+      return extra ? [`${tag} · 学生${index + 1}：${extra}`] : [];
+    });
+    return {
+      courseName: perStudent(students.map(student => rowsText(student.quotePlan.courses, pricing.courseFees)), ` ×${count}`),
+      courseSchedule: courses.length === 1 ? courses[0].schedule ?? '' : courses.map(course => `${course.name}：${course.schedule || '—'}`).join('；'),
+      roomName: perStudent(students.map(student => rowsText(student.quotePlan.rooms, pricing.roomFees)), `（${count}人）`),
+      error: quote.quoteError,
+      tuition: quote.tuitionForSelectedWeeks,
+      accommodation: quote.roomFeeForSelectedWeeks,
+      registration: quote.payableRegistrationFee,
+      discount: students.reduce((sum, student) => sum + student.promotionDiscountTotal, 0),
+      discountNames: [...new Set(students.flatMap(student => student.discountNames.split('、')).filter(Boolean))].join('、'),
+      surcharge: quote.seasonalSurcharge,
+      schoolTotal: quote.quoteUsd,
+      localTotal: quote.estimatedLocalFeeTotal,
+      notes,
+      ownDates,
+    };
+  }
 }
+
+const EMPTY_RESULT = {
+  tuition: 0, accommodation: 0, registration: 0, discount: 0, discountNames: '', surcharge: 0, schoolTotal: 0, localTotal: 0,
+  notes: [] as string[],
+};

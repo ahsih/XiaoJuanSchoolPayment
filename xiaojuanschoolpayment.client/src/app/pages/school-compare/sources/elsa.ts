@@ -4,7 +4,7 @@
 import type { CiaContentConfig } from '../../philippines/cia-school/cia-content-config';
 import { applyCiaQuoteContent, createCiaQuotePricing, type CiaQuotePricing } from '../../philippines/cia-school/cia-quote-engine';
 import { cloneElsaContentConfig, createDefaultElsaContentConfig, ELSA_SCHOOL_CODE } from '../../philippines/elsa-school/elsa-content-config';
-import { ElsaPageStudent, type ElsaQuotePricing } from '../../philippines/elsa-school/elsa-page-quote';
+import { ElsaPageStudent, ElsaQuote, type ElsaQuotePricing } from '../../philippines/elsa-school/elsa-page-quote';
 import { syncSingleCoursePrices } from '../../philippines/school-page/course-price-years';
 import { PhCompareSchool } from '../ph-compare-school';
 import type { CompareSchoolSource } from '../school-compare';
@@ -29,6 +29,7 @@ export function createElsaCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/cebu/elsa-international-language-school',
     pricing,
     createStudent: () => new ElsaPageStudent(pricing),
+    createQuote: () => new ElsaQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

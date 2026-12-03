@@ -23,6 +23,7 @@ function createJicSource(
     pricing,
     // The page's own student factory (it holds the catalog view of the page's prices).
     createStudent: () => new JicQuote(pricing, campus).students[0],
+    createQuote: () => new JicQuote(pricing, campus),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

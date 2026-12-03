@@ -3,7 +3,7 @@
 import type { CiaQuotePricing } from '../../philippines/cia-school/cia-quote-engine';
 import { cloneSmeagContentConfig, createDefaultSmeagContentConfig } from '../../philippines/smeag-capital-school/smeag-content-config';
 import { applySmeagDatabasePrices, SMEAG_SCHOOL_NAMES } from '../../philippines/smeag-capital-school/smeag-database-prices';
-import { SmeagPageStudent, type SmeagQuotePricing } from '../../philippines/smeag-capital-school/smeag-page-quote';
+import { SmeagPageStudent, SmeagQuote, type SmeagQuotePricing } from '../../philippines/smeag-capital-school/smeag-page-quote';
 import { PhCompareSchool } from '../ph-compare-school';
 import type { CompareSchoolSource } from '../school-compare';
 import { contentPricingFor } from './sparta-smeag-lamer-pricing';
@@ -20,6 +20,7 @@ export function createSmeagCapitalCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/cebu/smeag-capital',
     pricing,
     createStudent: () => new SmeagPageStudent(pricing),
+    createQuote: () => new SmeagQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

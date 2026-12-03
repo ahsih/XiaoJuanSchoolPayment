@@ -6,7 +6,7 @@ import type { CiaContentConfig } from '../../philippines/cia-school/cia-content-
 import { applyCiaQuoteContent, createCiaQuotePricing, type CiaQuotePricing } from '../../philippines/cia-school/cia-quote-engine';
 import { beciCampusContent, type BeciCampus, type BeciCourseContent, type BeciRoomContent } from '../../philippines/beci-school/beci-content-config';
 import { BECI_SCHOOL_NAMES, beciCampusDefaults } from '../../philippines/beci-school/beci-page-profile';
-import { BeciPageStudent, type BeciQuotePricing } from '../../philippines/beci-school/beci-page-quote';
+import { BeciPageStudent, BeciQuote, type BeciQuotePricing } from '../../philippines/beci-school/beci-page-quote';
 import { isContentFor } from './cebu-content-pricing';
 import { syncSingleCoursePrices } from '../../philippines/school-page/course-price-years';
 import { PhCompareSchool, type PhCompareSchoolOptions } from '../ph-compare-school';
@@ -51,6 +51,7 @@ function createBeciSource(
     city: '碧瑶',
     pricing,
     createStudent: () => new BeciPageStudent(pricing, campus),
+    createQuote: () => new BeciQuote(pricing, campus),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

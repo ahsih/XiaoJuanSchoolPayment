@@ -3,7 +3,7 @@
 // Keep this file free of Angular, DOM and storage access.
 import { btesQuoteExtension, cloneBtesContentConfig, createDefaultBtesContentConfig } from '../../philippines/btes-school/btes-content-config';
 import { btesCourseOffered } from '../../philippines/btes-school/btes-page-profile';
-import { BtesPageStudent, type BtesQuotePricing } from '../../philippines/btes-school/btes-page-quote';
+import { BtesPageStudent, BtesQuote, type BtesQuotePricing } from '../../philippines/btes-school/btes-page-quote';
 import type { CiaContentConfig } from '../../philippines/cia-school/cia-content-config';
 import type { CiaQuotePricing } from '../../philippines/cia-school/cia-quote-engine';
 import { PhCompareSchool } from '../ph-compare-school';
@@ -36,6 +36,7 @@ export function createBtesCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/cebu/btes-english-academy',
     pricing,
     createStudent: () => new BtesPageStudent(pricing),
+    createQuote: () => new BtesQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

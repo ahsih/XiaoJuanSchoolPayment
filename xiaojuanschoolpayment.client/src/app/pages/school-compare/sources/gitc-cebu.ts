@@ -5,7 +5,7 @@
 import type { CiaContentConfig } from '../../philippines/cia-school/cia-content-config';
 import { applyCiaQuoteContent, createCiaQuotePricing, type CiaQuotePricing } from '../../philippines/cia-school/cia-quote-engine';
 import { GITC_SCHOOL_CODE, gitcCampusContent, type GitcCourseContent, type GitcRoomContent } from '../../philippines/gitc-school/gitc-content-config';
-import { GitcPageStudent, type GitcQuotePricing } from '../../philippines/gitc-school/gitc-page-quote';
+import { GitcPageStudent, GitcQuote, type GitcQuotePricing } from '../../philippines/gitc-school/gitc-page-quote';
 import { GITC_SCHOOL_NAMES, gitcCampusDefaults } from '../../philippines/gitc-school/gitc-page-profile';
 import { syncSingleCoursePrices } from '../../philippines/school-page/course-price-years';
 import { PhCompareSchool } from '../ph-compare-school';
@@ -38,6 +38,7 @@ export function createGitcCebuCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/cebu/gitc-cebu-campus',
     pricing,
     createStudent: () => new GitcPageStudent(pricing, 'cebu'),
+    createQuote: () => new GitcQuote(pricing, 'cebu'),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

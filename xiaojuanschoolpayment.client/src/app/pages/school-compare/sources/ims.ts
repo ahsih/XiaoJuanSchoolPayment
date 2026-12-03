@@ -4,7 +4,7 @@
 import type { CiaContentConfig } from '../../philippines/cia-school/cia-content-config';
 import { applyCiaQuoteContent, createCiaQuotePricing, type CiaQuotePricing } from '../../philippines/cia-school/cia-quote-engine';
 import { cloneImsContentConfig, createDefaultImsContentConfig } from '../../philippines/ims-school/ims-content-config';
-import { ImsPageStudent, type ImsQuotePricing } from '../../philippines/ims-school/ims-page-quote';
+import { ImsPageStudent, ImsQuote, type ImsQuotePricing } from '../../philippines/ims-school/ims-page-quote';
 import { syncSingleCoursePrices } from '../../philippines/school-page/course-price-years';
 import { PhCompareSchool } from '../ph-compare-school';
 import type { CompareSchoolSource } from '../school-compare';
@@ -29,6 +29,7 @@ export function createImsCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/cebu/ims-academy',
     pricing,
     createStudent: () => new ImsPageStudent(pricing),
+    createQuote: () => new ImsQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

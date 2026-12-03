@@ -3,7 +3,7 @@
 // Keep this file free of Angular, DOM and storage access.
 import type { CiaQuotePricing } from '../../philippines/cia-school/cia-quote-engine';
 import { cloneHanaContentConfig, createDefaultHanaContentConfig } from '../../philippines/hana-school/hana-content-config';
-import { HanaPageStudent, type HanaQuotePricing } from '../../philippines/hana-school/hana-page-quote';
+import { HanaPageStudent, HanaQuote, type HanaQuotePricing } from '../../philippines/hana-school/hana-page-quote';
 import { PhCompareSchool } from '../ph-compare-school';
 import type { CompareSchoolSource } from '../school-compare';
 import { cebuContentPricing } from './cebu-content-pricing';
@@ -20,6 +20,7 @@ export function createHanaCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/clark/hana-academy',
     pricing,
     createStudent: () => new HanaPageStudent(pricing),
+    createQuote: () => new HanaQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

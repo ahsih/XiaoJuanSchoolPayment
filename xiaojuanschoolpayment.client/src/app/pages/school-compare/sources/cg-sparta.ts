@@ -1,6 +1,7 @@
 // CG Sparta in the cross-school comparison: the same pricing object and student class as its page.
 // Keep this file free of Angular, DOM and storage access.
 import { CgPageStudent, type CgQuotePricing } from '../../philippines/cg-page-quote';
+import { CgSpartaQuote } from '../../philippines/cg-sparta-school/cg-sparta-page-quote';
 import { cloneCgSpartaContentConfig, createDefaultCgSpartaContentConfig } from '../../philippines/cg-sparta-school/cg-sparta-content-config';
 import { CG_SPARTA_RULES } from '../../philippines/cg-sparta-school/cg-sparta-page-quote';
 import type { CiaQuotePricing } from '../../philippines/cia-school/cia-quote-engine';
@@ -20,6 +21,7 @@ export function createCgSpartaCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/cebu/cg-academy-sparta-campus',
     pricing,
     createStudent: () => new CgPageStudent(pricing, CG_SPARTA_RULES),
+    createQuote: () => new CgSpartaQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

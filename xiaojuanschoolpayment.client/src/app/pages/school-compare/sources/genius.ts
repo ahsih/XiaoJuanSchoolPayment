@@ -4,7 +4,7 @@
 // Keep this file free of Angular, DOM and storage access.
 import type { CiaQuotePricing } from '../../philippines/cia-school/cia-quote-engine';
 import { cloneGeniusContentConfig, createDefaultGeniusContentConfig, GENIUS_FAMILY_IDS } from '../../philippines/genius-school/genius-content-config';
-import { GeniusPageStudent, type GeniusQuotePricing } from '../../philippines/genius-school/genius-page-quote';
+import { GeniusPageStudent, GeniusQuote, type GeniusQuotePricing } from '../../philippines/genius-school/genius-page-quote';
 import { PhCompareSchool } from '../ph-compare-school';
 import type { CompareSchoolSource } from '../school-compare';
 import { cebuContentPricing } from './cebu-content-pricing';
@@ -23,6 +23,7 @@ export function createGeniusCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/cebu/genius-english-academy',
     pricing,
     createStudent: () => new GeniusPageStudent(pricing, () => 1, false),
+    createQuote: () => new GeniusQuote(pricing),
     // Dollar-priced local fees (materials, maintenance, laundry, water) are converted to pesos with live rates.
     ratesInPricing: true,
     applyConditions: (student, conditions) => {

@@ -7,23 +7,24 @@
 import { cloneCgBaniladContentConfig, createDefaultCgBaniladContentConfig } from '../philippines/cg-banilad-school/cg-banilad-content-config';
 import { CG_BANILAD_RULES } from '../philippines/cg-banilad-school/cg-banilad-page-quote';
 import { CgPageStudent, type CgQuotePricing } from '../philippines/cg-page-quote';
+import { CgBaniladQuote } from '../philippines/cg-banilad-school/cg-banilad-page-quote';
 import { cloneCiaContentConfig, createDefaultCiaContentConfig, type CiaContentConfig } from '../philippines/cia-school/cia-content-config';
-import { applyCiaQuoteContent, createCiaQuotePricing, isCiaContentConfig, type CiaQuotePricing } from '../philippines/cia-school/cia-quote-engine';
+import { applyCiaQuoteContent, CiaQuote, createCiaQuotePricing, isCiaContentConfig, type CiaQuotePricing } from '../philippines/cia-school/cia-quote-engine';
 import { CiaStudentQuote } from '../philippines/cia-school/cia-student-quote';
 import { cloneCpiContentConfig, createDefaultCpiContentConfig, CPI_IELTS_GUARANTEE_ID } from '../philippines/cpi-school/cpi-content-config';
-import { CpiPageStudent } from '../philippines/cpi-school/cpi-page-quote';
+import { CpiPageStudent, CpiQuote } from '../philippines/cpi-school/cpi-page-quote';
 import { cloneCpilsContentConfig, createDefaultCpilsContentConfig } from '../philippines/cpils-school/cpils-content-config';
-import { CpilsPageStudent, type CpilsQuotePricing } from '../philippines/cpils-school/cpils-page-quote';
+import { CpilsPageStudent, CpilsQuote, type CpilsQuotePricing } from '../philippines/cpils-school/cpils-page-quote';
 import { cpilsRooms2027, cpilsVisibleCourses } from '../philippines/cpils-school/cpils-pricing';
 import { cloneEvContentConfig, createDefaultEvContentConfig, EV_IELTS_GUARANTEE_ID } from '../philippines/ev-school/ev-content-config';
 import { cloneIbreezeContentConfig, createDefaultIbreezeContentConfig } from '../philippines/ibreeze-school/ibreeze-content-config';
-import { IbreezePageStudent, IbreezePricesView, type IbreezeQuotePricing } from '../philippines/ibreeze-school/ibreeze-page-quote';
+import { IbreezePageStudent, IbreezePricesView, IbreezeQuote, type IbreezeQuotePricing } from '../philippines/ibreeze-school/ibreeze-page-quote';
 import { cloneMonolContentConfig, createDefaultMonolContentConfig } from '../philippines/monol-school/monol-content-config';
-import { MonolPageStudent, monolRoomFees2027, type MonolQuotePricing } from '../philippines/monol-school/monol-page-quote';
+import { MonolPageStudent, MonolQuote, monolRoomFees2027, type MonolQuotePricing } from '../philippines/monol-school/monol-page-quote';
 import { clonePinesContentConfig, createDefaultPinesContentConfig } from '../philippines/pines-school/pines-content-config';
-import { PinesPageStudent, type PinesQuotePricing } from '../philippines/pines-school/pines-page-quote';
+import { PinesPageStudent, PinesQuote, type PinesQuotePricing } from '../philippines/pines-school/pines-page-quote';
 import { syncSingleCoursePrices } from '../philippines/school-page/course-price-years';
-import { EvPageStudent, type EvQuotePricing } from '../philippines/ev-school/ev-page-quote';
+import { EvPageStudent, EvQuote, type EvQuotePricing } from '../philippines/ev-school/ev-page-quote';
 import { PhCompareSchool } from './ph-compare-school';
 import type { CompareSchoolSource } from './school-compare';
 import { createAnjCompareSource } from './sources/anj';
@@ -74,6 +75,7 @@ export function createCiaCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/cebu/cia-cebu-international-academy',
     pricing,
     createStudent: () => new CiaStudentQuote(pricing),
+    createQuote: () => new CiaQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;
@@ -114,6 +116,7 @@ export function createEvCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/cebu/ev-academy',
     pricing,
     createStudent: () => new EvPageStudent(pricing),
+    createQuote: () => new EvQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;
@@ -163,6 +166,7 @@ export function createCpilsCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/cebu/cpils',
     pricing,
     createStudent: () => new CpilsPageStudent(cpilsPricing),
+    createQuote: () => new CpilsQuote(cpilsPricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;
@@ -199,6 +203,7 @@ export function createCpiCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/cebu/cpi-cebu-pelis-institute',
     pricing,
     createStudent: () => new CpiPageStudent(pricing),
+    createQuote: () => new CpiQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;
@@ -258,6 +263,7 @@ export function createCgBaniladCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/cebu/cg-academy-banilad-campus',
     pricing,
     createStudent: () => new CgPageStudent(pricing, CG_BANILAD_RULES),
+    createQuote: () => new CgBaniladQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;
@@ -291,6 +297,7 @@ export function createIbreezeCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/cebu/ibreeze',
     pricing,
     createStudent: () => new IbreezePageStudent(prices),
+    createQuote: () => new IbreezeQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;
@@ -326,6 +333,7 @@ export function createPinesCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/baguio/pines-international-academy',
     pricing,
     createStudent: () => new PinesPageStudent(pricing),
+    createQuote: () => new PinesQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;
@@ -362,6 +370,7 @@ export function createMonolCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/baguio/monol',
     pricing,
     createStudent: () => new MonolPageStudent(pricing),
+    createQuote: () => new MonolQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

@@ -9,7 +9,7 @@ import {
   isPhilinterContentConfig,
   type PhilinterQuoteSettings,
 } from '../../philippines/philinter-school/philinter-content-config';
-import { PhilinterPageStudent, type PhilinterQuotePricing } from '../../philippines/philinter-school/philinter-page-quote';
+import { PhilinterPageStudent, PhilinterQuote, type PhilinterQuotePricing } from '../../philippines/philinter-school/philinter-page-quote';
 import { syncSingleCoursePrices } from '../../philippines/school-page/course-price-years';
 import { PhCompareSchool } from '../ph-compare-school';
 import type { CompareSchoolSource } from '../school-compare';
@@ -39,6 +39,7 @@ export function createPhilinterCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/cebu/philinter-academy',
     pricing,
     createStudent: () => new PhilinterPageStudent(pricing),
+    createQuote: () => new PhilinterQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;

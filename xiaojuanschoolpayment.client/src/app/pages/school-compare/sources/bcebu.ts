@@ -3,7 +3,7 @@
 // priced by the page's own BCebuPageStudent.
 // Keep this file free of Angular, DOM and storage access.
 import { cloneBCebuContentConfig, createDefaultBCebuContentConfig } from '../../philippines/bcebu-school/bcebu-content-config';
-import { BCebuPageStudent, type BCebuQuotePricing } from '../../philippines/bcebu-school/bcebu-page-quote';
+import { BCebuPageStudent, BCebuQuote, type BCebuQuotePricing } from '../../philippines/bcebu-school/bcebu-page-quote';
 import type { CiaQuotePricing } from '../../philippines/cia-school/cia-quote-engine';
 import { PhCompareSchool } from '../ph-compare-school';
 import type { CompareSchoolSource } from '../school-compare';
@@ -32,6 +32,7 @@ export function createBCebuCompareSource(): CompareSchoolSource {
     pagePath: '/philippines-study/cebu/bcebu',
     pricing,
     createStudent: () => new BCebuPageStudent(pricing),
+    createQuote: () => new BCebuQuote(pricing),
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;
