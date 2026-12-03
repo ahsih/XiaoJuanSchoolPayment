@@ -218,7 +218,7 @@ export const IMS_PAGE_PROFILE: PhSchoolProfile = {
     { icon: 'school', title: '托福和SAT', text: '强化班和SAT至少读4周', courseIds: ['intensive-toefl', 'pre-toefl', 'sat'] },
     { icon: 'cast_for_education', title: 'TESOL 英语教学', text: '20岁以上，至少读4周', courseIds: ['mommy-tesol', 'tesol-light'] },
     {
-      icon: 'family_restroom', title: '亲子课程', text: '家长和7–14岁孩子一起读',
+      icon: 'family_restroom', title: '亲子课程', text: '家长和4–14岁孩子一起来',
       courseIds: ['parents-esl', 'junior-esl-6', 'junior-esl-8', 'junior-esl-9'],
     },
   ],
