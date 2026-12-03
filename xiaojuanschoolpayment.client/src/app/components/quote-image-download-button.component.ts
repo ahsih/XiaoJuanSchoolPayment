@@ -41,6 +41,20 @@ const EMPLOYEE_ROLES = new Set(['admin', 'manager', 'staff']);
 /** Pages where the employee 存到学员档案 button is not added (the CIA page is locked). */
 const STUDENT_SAVE_EXCLUDED_PATHS = ['/philippines-study/cebu/cia-cebu-international-academy'];
 
+/**
+ * Text of an amount the calculator could not compute: "NaN", "∞" (quoteMoney of Infinity), or "Infinity" written as an
+ * amount (signed, or beside a currency). A bare word "Infinity" is a name: WALES' course (EEP／Infinity, Infinity Lite).
+ */
+const NON_FINITE_AMOUNT_TEXT = /NaN|∞|(?:^|[^A-Za-z])[-+]Infinity|[$¥₱]\s*Infinity|Infinity\s*(?:美元|比索|人民币|元|%)/;
+
+/** Whether any text of the quote shows a NaN or infinite amount, so the image must not be drawn. */
+export function quoteShowsNonFiniteAmount(value: unknown): boolean {
+  if (typeof value === 'string') return NON_FINITE_AMOUNT_TEXT.test(value);
+  if (Array.isArray(value)) return value.some(quoteShowsNonFiniteAmount);
+  if (value && typeof value === 'object') return Object.values(value).some(quoteShowsNonFiniteAmount);
+  return false;
+}
+
 import type {
   QuoteImageInfoItem,
   QuoteImagePaymentItem,
@@ -508,7 +522,7 @@ export class QuoteImageDownloadButtonComponent implements OnInit, OnDestroy {
   }
 
   private async createQuoteImageBlob(scaleOverride?: number): Promise<Blob> {
-    if (!this.ratesReady || /NaN|Infinity/.test(JSON.stringify(this.quote))) throw new Error('最新参考汇率暂不可用，请稍后重试。');
+    if (!this.ratesReady || quoteShowsNonFiniteAmount(this.quote)) throw new Error('最新参考汇率暂不可用，请稍后重试。');
     const consultants = this.quote.consultants?.length ? this.quote.consultants : [this.quote.contact];
     const compareSheet = this.quote.layout === 'plan-compare' ? this.quote.planCompare : undefined;
     if (this.quote.layout === 'plan-compare' && (!compareSheet || !planCompareReady(compareSheet))) throw new Error('对比方案还有需要修改的地方。');
