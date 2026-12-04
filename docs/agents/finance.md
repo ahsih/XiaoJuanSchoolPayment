@@ -194,6 +194,7 @@ The user approved every point of a finance and industry review and added the det
 ## Referrer types (user decision 2026-12-02)
 
 - Two kinds: 代理 (`ReferralAgent`, page `/admin/referral-agents`, API `/finance/referral-agents`) for agencies that refer over time, and 学生推荐 (the referring student's `StudentProfile`). Both have a rule: 金额 (fixed yuan) or 百分比 of the order's quote in yuan, local fees excluded (`Services/Students/ReferralFees.cs`). An order's empty 推荐费 takes the referrer's rule; the fee can still be changed. 主顾问, 管理 and the owner set the rules; a 助理顾问 cannot (server). The 代理 page shows each agency's orders and unpaid fees. Orders keep `ReferrerName` filled, so the 推荐费 page and the commission engine are unchanged.
+- 代理中心 (user decisions 2026-12-04, details in `agents.md`): agencies log in at `/agent` and see their students and, for the 负责人 only, their 返佣. The owner and 管理 settle agency fees on the 代理 page with the transfer screenshot; each line is a ledger row 推荐费付款 (money out) or 推荐费退回 (a cancelled order's fee taken back, money in). The 推荐费 page no longer marks agency orders paid; it links to the 代理 page.
 - An order created from 用这份报价新建订单 keeps the system quote (`SystemQuoteAmount`); a different 学生报价 needs `QuoteDifferenceReason`, shown to 管理 in review and in the order's checks.
 
 ## 线下订单 tidy-up, reminders and auto price (user requests 2026-12-03, branch claude/consultant-orders)

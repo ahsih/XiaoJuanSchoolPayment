@@ -199,6 +199,90 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.ToTable("AccountVerificationCodes");
                 });
 
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.AgentSettlement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CreatedByName")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("varchar(450)");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime>("PaidOn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ProofContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("ProofFileName")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("ProofFilePath")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<Guid>("ReferralAgentId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReferralAgentId", "PaidOn");
+
+                    b.ToTable("AgentSettlements");
+                });
+
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.AgentSettlementLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AgentSettlementId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<bool>("IsOpening")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<Guid?>("LedgerEntryId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("StudentApplicationId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AgentSettlementId");
+
+                    b.HasIndex("StudentApplicationId");
+
+                    b.ToTable("AgentSettlementLines");
+                });
+
             modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.ChangeLogEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -748,6 +832,12 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
 
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsAgentStaff")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<Guid?>("ReferralAgentId")
+                        .HasColumnType("char(36)");
 
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("datetime(6)");
@@ -2430,6 +2520,9 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                         .IsRequired()
                         .HasColumnType("longtext");
 
+                    b.Property<bool>("IsAgentStaff")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<bool>("IsAssistantConsultant")
                         .HasColumnType("tinyint(1)");
 
@@ -2459,6 +2552,9 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
 
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("tinyint(1)");
+
+                    b.Property<Guid?>("ReferralAgentId")
+                        .HasColumnType("char(36)");
 
                     b.Property<Guid?>("ReferredByProfileId")
                         .HasColumnType("char(36)");
@@ -2492,6 +2588,8 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
 
                     b.HasIndex("PhoneNumber")
                         .IsUnique();
+
+                    b.HasIndex("ReferralAgentId");
 
                     b.HasIndex("WeChatLoginOpenId")
                         .IsUnique();
@@ -3561,6 +3659,36 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.AgentSettlement", b =>
+                {
+                    b.HasOne("XiaoJuanSchoolPayment.Server.Data.Models.ReferralAgent", "ReferralAgent")
+                        .WithMany()
+                        .HasForeignKey("ReferralAgentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ReferralAgent");
+                });
+
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.AgentSettlementLine", b =>
+                {
+                    b.HasOne("XiaoJuanSchoolPayment.Server.Data.Models.AgentSettlement", "AgentSettlement")
+                        .WithMany("Lines")
+                        .HasForeignKey("AgentSettlementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("XiaoJuanSchoolPayment.Server.Data.Models.StudentApplication", "StudentApplication")
+                        .WithMany()
+                        .HasForeignKey("StudentApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AgentSettlement");
+
+                    b.Navigation("StudentApplication");
+                });
+
             modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.FinanceBalanceUse", b =>
                 {
                     b.HasOne("XiaoJuanSchoolPayment.Server.Data.Models.FinanceBalance", "FinanceBalance")
@@ -3930,6 +4058,11 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                         .IsRequired();
 
                     b.Navigation("StudentApplication");
+                });
+
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.AgentSettlement", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.FinanceBalance", b =>

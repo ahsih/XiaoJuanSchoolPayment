@@ -46,7 +46,8 @@
             <small *ngIf="row.paid">{{ row.paidAt | date: 'yyyy-MM-dd' }} · {{ row.paidByName }}</small>
           </td>
           <td data-label="">
-            <button type="button" class="secondary" *ngIf="list.canMarkPaid" [disabled]="busyId === row.applicationId" (click)="togglePaid(row)">{{ row.paid ? '改回未付' : '标记已付' }}</button>
+            <button type="button" class="secondary" *ngIf="list.canMarkPaid && !row.agentId" [disabled]="busyId === row.applicationId" (click)="togglePaid(row)">{{ row.paid ? '改回未付' : '标记已付' }}</button>
+            <a class="secondary-link" *ngIf="row.agentId" [routerLink]="['/admin/referral-agents']" [queryParams]="{ agent: row.agentId, settle: row.paid ? null : 1 }">{{ row.paid ? '看代理结算' : list.canMarkPaid ? '去代理页结算' : '代理结算' }}</a>
           </td>
         </tr>
       </tbody>

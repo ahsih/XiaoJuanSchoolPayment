@@ -61,7 +61,9 @@ export class LoginComponent {
         this.loading = false;
         const roles = response.roles.map((role) => role.toLowerCase());
         const employee = roles.some((role) => role === 'admin' || role === 'manager' || role === 'staff');
-        if (!employee && this.nextUrl) this.router.navigateByUrl(this.nextUrl);
+        // 代理 accounts (2026-12-04) have their own page, never the employee backend.
+        if (!employee && roles.includes('agent')) this.router.navigate(['/agent']);
+        else if (!employee && this.nextUrl) this.router.navigateByUrl(this.nextUrl);
         else this.router.navigate([employee ? '/admin' : '/student']);
       },
       error: (error) => {

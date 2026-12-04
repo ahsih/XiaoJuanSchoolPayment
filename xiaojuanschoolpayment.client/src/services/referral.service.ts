@@ -18,6 +18,8 @@ export interface ReferralFeeRowDTO {
   paidAt?: string;
   paidByName?: string;
   overdue: boolean;
+  /** The 代理 of the order: its fee is settled on the 代理 page with the transfer screenshot (2026-12-04). */
+  agentId?: string | null;
 }
 
 export interface ReferralFeeListDTO {

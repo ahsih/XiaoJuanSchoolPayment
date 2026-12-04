@@ -395,6 +395,7 @@ app.MapGet("/robots.txt", (HttpRequest request) =>
     "Allow: /student-feedback/",
     "Disallow: /admin",
     "Disallow: /student",
+    "Disallow: /agent",
     "Disallow: /login",
     "Disallow: /register",
     "Disallow: /reset-password",

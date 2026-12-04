@@ -1,0 +1,196 @@
+<div class="fin-page ag">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">财务</span>
+      <h1>代理</h1>
+      <p>长期推荐学生的代理和他们的返佣（订单里的推荐费）。学生入学后的下个月变成待结算；代理用邀请码注册后，在“代理中心”看到自己的学生和返佣。偶尔推荐朋友的学生在“学生档案”里设推荐费。</p>
+    </div>
+    <div class="toolbar">
+      <button type="button" class="primary" (click)="startNew()"><mat-icon>add</mat-icon>添加代理</button>
+    </div>
+  </header>
+
+  <p class="state" *ngIf="message">{{ message }}</p>
+
+  <div class="totals" *ngIf="agents.length">
+    <span>待结算 <b>{{ yuan(totalDue()) }}</b>（{{ dueAgents() }} 家代理）</span>
+    <span>未到结算 <b>{{ yuan(totalNotDue()) }}</b></span>
+    <span>已结算 <b>{{ yuan(totalSettled()) }}</b></span>
+  </div>
+
+  <form class="card ag-form" *ngIf="draft" (ngSubmit)="save()">
+    <h2>{{ draft.id ? '修改代理' : '添加代理' }}</h2>
+    <div class="ag-grid">
+      <label>代理名称<input name="name" [(ngModel)]="draft.name" maxlength="100" required /></label>
+      <label>电话<input name="phone" [(ngModel)]="draft.phone" maxlength="40" /></label>
+      <label>微信<input name="wechat" [(ngModel)]="draft.weChat" maxlength="60" /></label>
+      <label>返佣方式
+        <select name="mode" [(ngModel)]="draft.feeMode"><option value="金额">固定金额（人民币）</option><option value="百分比">学生报价的百分比</option></select>
+      </label>
+      <label *ngIf="draft.feeMode === '金额'">每位学生（人民币）<input name="amount" type="number" min="0" [(ngModel)]="draft.feeAmount" /></label>
+      <label *ngIf="draft.feeMode === '百分比'">百分比（%）<input name="percent" type="number" min="0" max="100" step="0.1" [(ngModel)]="draft.feePercent" /></label>
+      <label class="ag-wide">备注（只给员工看）<input name="note" [(ngModel)]="draft.note" maxlength="500" /></label>
+      <label class="ag-check" *ngIf="draft.id"><input name="archived" type="checkbox" [(ngModel)]="draft.archived" />停用（代理账号也不能再登录看数据）</label>
+    </div>
+    <p class="ag-hint">百分比按订单的学生报价（人民币）算，不含到校学杂费；订单里的推荐费仍可以改。只有主顾问、管理和老板能添加和修改代理。</p>
+    <div class="ag-actions">
+      <button type="submit" class="primary">{{ draft.id ? '保存修改' : '添加代理' }}</button>
+      <button type="button" class="secondary" (click)="draft = null">取消</button>
+    </div>
+  </form>
+
+  <section class="card">
+    <table class="stack ag-two">
+      <thead>
+        <tr><th>代理</th><th>返佣规则</th><th class="num">学生</th><th class="num">待结算</th><th class="num">未到结算</th><th class="num">已结算</th><th class="num">账号</th><th></th></tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let agent of agents; trackBy: byId" [class.ag-off]="agent.archived" [class.ag-open]="openId === agent.id">
+          <td data-label="代理"><a class="who" role="button" tabindex="0" (click)="open(agent)" (keydown.enter)="open(agent)">{{ agent.name }}</a><small>{{ agent.phone }} {{ agent.weChat }}<ng-container *ngIf="agent.archived"> · 已停用</ng-container></small></td>
+          <td data-label="返佣规则">{{ rule(agent) }}</td>
+          <td data-label="学生" class="num">{{ agent.orders }}</td>
+          <td data-label="待结算" class="num" [class.zero]="!agent.due"><b [class.ag-due]="agent.due">{{ yuan(agent.due) }}</b><small *ngIf="agent.dueCount">{{ agent.dueCount }} 位学生</small></td>
+          <td data-label="未到结算" class="num" [class.zero]="!agent.notDue">{{ yuan(agent.notDue) }}</td>
+          <td data-label="已结算" class="num" [class.zero]="!agent.settled">{{ yuan(agent.settled) }}</td>
+          <td data-label="账号" class="num">{{ agent.accounts || 0 }}</td>
+          <td class="ag-row-actions">
+            <button type="button" class="primary" *ngIf="isManager && agent.due" (click)="open(agent, true)">结算</button>
+            <button type="button" class="secondary" (click)="open(agent)">{{ openId === agent.id ? '收起' : '学生与账号' }}</button>
+            <button type="button" class="secondary" (click)="edit(agent)">修改</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="empty" *ngIf="!agents.length && !loading">还没有代理。点“添加代理”开始。</p>
+  </section>
+
+  <section class="card ag-detail" id="ag-detail" *ngIf="statement as s">
+    <div class="ag-detail-head">
+      <div>
+        <h2>{{ s.agent.name }}</h2>
+        <p class="ag-hint">返佣规则：{{ rule(s.agent) }}<ng-container *ngIf="!s.seesAllOrders"> · 这里只列出你负责的学生</ng-container></p>
+      </div>
+      <button type="button" class="secondary" (click)="close()">关闭</button>
+    </div>
+
+    <!-- 结算: 管理 and the owner pay the due lines in place; the totals above and the agency's page drop at once. -->
+    <div class="ag-settle" id="ag-settle" *ngIf="s.canSettle && payable().length">
+      <h3>待结算 {{ yuan(selectedTotal()) }} <small>{{ selected.size }} / {{ payable().length }} 位学生</small></h3>
+      <table class="stack">
+        <thead><tr><th></th><th>学生</th><th>学校</th><th>入学日期</th><th>原因</th><th class="num">金额</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let o of payable(); trackBy: byApplication">
+            <td><input type="checkbox" [checked]="selected.has(o.applicationId)" (change)="toggle(o.applicationId)" [attr.aria-label]="'结算 ' + o.studentName" /></td>
+            <td data-label="学生"><a class="who" [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: o.applicationId }">{{ o.studentName }}</a><span class="order-no">{{ o.orderNumber }}</span></td>
+            <td data-label="学校">{{ o.schoolName }}</td>
+            <td data-label="入学日期">{{ day(o.startDate) }}</td>
+            <td data-label="原因">{{ o.state === '待扣回' ? '学生已取消，扣回已结算的返佣' : o.settled ? '返佣改了，补差额' : (o.dueMonth || '') + ' 应结算' }}</td>
+            <td data-label="金额" class="num" [class.out]="o.outstanding < 0">{{ o.outstanding < 0 ? '扣回 ' + yuan(-o.outstanding) : yuan(o.outstanding) }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="ag-settle-form">
+        <label>付款日期<input type="date" [(ngModel)]="settleDate" [max]="today" name="paidOn" /></label>
+        <label>方式
+          <select [(ngModel)]="settleMethod" name="method"><option *ngFor="let m of methods" [value]="m">{{ m }}</option></select>
+        </label>
+        <label class="ag-wide">备注（代理能看到）<input [(ngModel)]="settleNote" name="note" maxlength="500" placeholder="例如：11 月入学学生返佣" /></label>
+        <span class="drop-file ag-wide" appFileDrop="page" fileDropAccept=".png,.jpg,.jpeg,.webp,.pdf" [fileDropMaxBytes]="maxProofBytes" (filesSelected)="settleProof = $event[0] || null" (fileDropError)="message = $event">
+          <mat-icon>add_photo_alternate</mat-icon>
+          <span>{{ settleProof ? settleProof.name : (selectedTotal() === 0 ? '转账截图（这次金额是 0，可以不传）' : '转账截图（必传，图片或 PDF，最多 15MB）') }}
+            <small class="file-drop-hint">也可以拖到这里，或复制截图后按 Ctrl/⌘+V 粘贴。代理负责人能看到这张截图。</small></span>
+          <input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" />
+        </span>
+      </div>
+      <div class="ag-actions">
+        <button type="button" class="primary" [disabled]="settling || !selected.size || (!settleProof && selectedTotal() !== 0)" (click)="settle()">
+          {{ settling ? '正在保存…' : selectedTotal() < 0 ? '确认代理已退回 ' + yuan(-selectedTotal()) : '确认已付 ' + yuan(selectedTotal()) }}
+        </button>
+        <span class="ag-hint">保存后这些学生变成“已结算”，记一笔收付款流水（推荐费付款），并发邮件告诉代理负责人。</span>
+      </div>
+    </div>
+    <p class="ag-hint" *ngIf="s.canSettle && !payable().length">这个代理现在没有待结算的返佣。</p>
+
+    <h3>学生 <small>{{ s.orders.length }}</small></h3>
+    <table class="stack ag-two" *ngIf="s.orders.length">
+      <thead><tr><th>学生</th><th>学校</th><th>顾问</th><th>入学日期</th><th>状态</th><th class="num">返佣</th><th class="num">已结算</th><th>结算</th></tr></thead>
+      <tbody>
+        <tr *ngFor="let o of s.orders; trackBy: byApplication" [class.ag-off]="o.group === '已取消'">
+          <td data-label="学生"><a class="who" [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: o.applicationId }">{{ o.studentName }}</a><span class="order-no">{{ o.orderNumber }}</span></td>
+          <td data-label="学校">{{ o.schoolName }}</td>
+          <td data-label="顾问">{{ o.consultantName || '—' }}</td>
+          <td data-label="入学日期">{{ day(o.startDate) }}</td>
+          <td data-label="状态">{{ o.status }}</td>
+          <td data-label="返佣" class="num" [class.zero]="!o.fee">{{ yuan(o.fee) }}</td>
+          <td data-label="已结算" class="num" [class.zero]="!o.settled">{{ yuan(o.settled) }}</td>
+          <td data-label="结算"><span class="ag-state" [attr.data-state]="o.state">{{ stateText(o) }}</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="empty" *ngIf="!s.orders.length">还没有订单选这个代理。在订单的“推荐人”里选代理后，这里和代理中心都会显示。</p>
+
+    <ng-container *ngIf="s.canSettle">
+      <h3>结算记录 <small>{{ s.settlements.length }}</small></h3>
+      <p class="empty" *ngIf="!s.settlements.length">还没有结算记录。</p>
+      <div class="ag-settlement" *ngFor="let st of s.settlements; trackBy: byId">
+        <div class="ag-settlement-head">
+          <strong>{{ st.paidOn | date: 'yyyy-MM-dd' }}</strong>
+          <span>{{ st.method }} · {{ st.lines.length }} 位学生 · {{ st.createdByName }}</span>
+          <b class="num" [class.out]="st.amount < 0">{{ st.amount < 0 ? '代理退回 ' + yuan(-st.amount) : yuan(st.amount) }}</b>
+        </div>
+        <p class="ag-lines">
+          <span *ngFor="let line of st.lines">{{ line.studentName }} {{ line.amount < 0 ? '扣回 ' + yuan(-line.amount) : yuan(line.amount) }}</span>
+        </p>
+        <p class="ag-hint" *ngIf="st.note">备注：{{ st.note }}</p>
+        <div class="ag-actions">
+          <button type="button" class="secondary" *ngIf="st.hasProof" (click)="openProof(st.id)">查看转账截图</button>
+          <button type="button" class="secondary ag-danger" *ngIf="isOwner" (click)="undo(st)">撤销这次结算</button>
+        </div>
+      </div>
+    </ng-container>
+
+    <!-- 账号: every employee invites; 管理 and the owner change or stop an account. -->
+    <h3>代理中心账号 <small>{{ s.accounts.length }}</small></h3>
+    <p class="ag-hint">负责人能看到学生和返佣（利润、待结算、已结算、结算凭证）；员工只看到学生，看不到任何金额。一个代理可以有几个账号。</p>
+    <table class="stack ag-two" *ngIf="s.accounts.length">
+      <thead><tr><th>姓名</th><th>邮箱 / 手机</th><th>权限</th><th>状态</th><th></th></tr></thead>
+      <tbody>
+        <tr *ngFor="let a of s.accounts; trackBy: byUser" [class.ag-off]="!a.active">
+          <td data-label="姓名"><strong class="who">{{ a.name }}</strong></td>
+          <td data-label="邮箱 / 手机">{{ a.email }}<small>{{ a.phone }}</small></td>
+          <td data-label="权限">{{ a.isAgentStaff ? '员工（看不到金额）' : '负责人' }}</td>
+          <td data-label="状态">{{ a.active ? '正常' : '已停用' }}</td>
+          <td class="ag-row-actions">
+            <ng-container *ngIf="isManager">
+              <button type="button" class="secondary" (click)="updateAccount(a, { agentStaff: !a.isAgentStaff })">{{ a.isAgentStaff ? '改为负责人' : '改为员工' }}</button>
+              <button type="button" class="secondary" [class.ag-danger]="a.active" (click)="updateAccount(a, { active: !a.active })">{{ a.active ? '停用' : '恢复' }}</button>
+            </ng-container>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="ag-actions" *ngIf="!s.agent.archived">
+      <button type="button" class="secondary" (click)="invite(false)" [disabled]="inviting">邀请负责人</button>
+      <button type="button" class="secondary" (click)="invite(true)" [disabled]="inviting">邀请员工</button>
+    </div>
+    <div class="ag-invite" *ngIf="newInvite">
+      <p><b>{{ newInvite.isAgentStaff ? '员工' : '负责人' }}邀请码（7 天内有效，只显示这一次）：</b>{{ newInvite.code }}</p>
+      <textarea readonly rows="3">{{ inviteText(newInvite) }}</textarea>
+      <button type="button" class="primary" (click)="copyInvite(newInvite)">复制邀请消息</button>
+    </div>
+    <ul class="ag-invites" *ngIf="s.invitations.length">
+      <li *ngFor="let i of s.invitations; trackBy: byId">
+        <span>{{ i.codePrefix }}… · {{ i.isAgentStaff ? '员工' : '负责人' }} · {{ i.createdByName }} 发出 · {{ i.expiresAt | date: 'MM-dd HH:mm' }} 前有效</span>
+        <button type="button" class="secondary" *ngIf="i.canRevoke" (click)="revoke(i)">撤销</button>
+      </li>
+    </ul>
+  </section>
+
+  <div class="ag-overlay" *ngIf="preview" (click)="closeProof()">
+    <div class="ag-overlay-box" (click)="$event.stopPropagation()">
+      <img *ngIf="preview.isImage" [src]="preview.url" alt="转账截图" />
+      <a *ngIf="!preview.isImage" [href]="preview.url" target="_blank" rel="noopener">打开凭证（PDF）</a>
+      <button type="button" class="secondary" (click)="closeProof()">关闭</button>
+    </div>
+  </div>
+</div>

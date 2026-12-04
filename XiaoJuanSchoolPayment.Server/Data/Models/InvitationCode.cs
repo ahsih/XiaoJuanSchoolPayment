@@ -19,6 +19,11 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [MaxLength(450)]
     public string? UsedByUserId { get; set; }
 
+    /// <summary>For an Agent invitation: the agency the new account belongs to and whether it is the agency's staff.</summary>
+    public Guid? ReferralAgentId { get; set; }
+
+    public bool IsAgentStaff { get; set; }
+
     public DateTime CreatedAt { get; set; }
     public DateTime ExpiresAt { get; set; }
     public DateTime? UsedAt { get; set; }

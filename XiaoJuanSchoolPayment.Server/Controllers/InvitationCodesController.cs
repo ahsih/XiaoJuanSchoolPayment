@@ -102,7 +102,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     {
       var value = Convert.ToHexString(RandomNumberGenerator.GetBytes(10));
       var groups = Enumerable.Range(0, 5).Select(index => value.Substring(index * 4, 4));
-      var prefix = role == "Manager" ? "YG-MGR" : role == "Staff" ? "YG-CNS" : "YG-STU";
+      var prefix = role == "Manager" ? "YG-MGR" : role == "Staff" ? "YG-CNS" : role == "Agent" ? "YG-AGT" : "YG-STU";
       return $"{prefix}-{string.Join('-', groups)}";
     }
 

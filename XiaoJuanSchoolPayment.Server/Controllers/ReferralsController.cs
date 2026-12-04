@@ -25,6 +25,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     public string? PaidByName { get; set; }
     /// <summary>Unpaid and its due month is before the month being viewed.</summary>
     public bool Overdue { get; set; }
+    /// <summary>The 代理 of the order: its fee is paid by a settlement on the 代理 page (2026-12-04), not marked here.</summary>
+    public Guid? AgentId { get; set; }
   }
 
   public class ReferralFeeListDTO
@@ -110,6 +112,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var application = await _context.StudentApplications.FirstOrDefaultAsync(x => x.Id == applicationId, cancellationToken);
       if (application == null) return NotFound();
       if (application.ReferralFee is not > 0) return BadRequest("这张订单没有推荐费。");
+      if (application.ReferralAgentId != null) return BadRequest("代理的推荐费请在“代理”页结算（要上传转账截图），代理那边也会看到。");
       if (application.ReferralFeePaid == request.Paid) return NoContent();
       var name = User.Identity?.Name ?? User.FindFirstValue(ClaimTypes.Email);
       new ChangeLog(_context, User).Field("StudentApplication", application.Id.ToString(), application.Id, "推荐费",
@@ -161,7 +164,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         .Select(x => new
         {
           x.Id, x.OrderNumber, x.StudentFirstName, x.StudentLastName, SchoolName = x.School!.Name, x.StartDate, x.ReferrerName,
-          x.ReferrerProfileId, x.ReferralFee, x.ReferralFeePaid, x.ReferralFeePaidAt, x.ReferralFeePaidByName,
+          x.ReferrerProfileId, x.ReferralFee, x.ReferralFeePaid, x.ReferralFeePaidAt, x.ReferralFeePaidByName, x.ReferralAgentId,
         })
         .ToListAsync(cancellationToken);
       var referrerIds = orders.Where(x => x.ReferrerProfileId != null).Select(x => x.ReferrerProfileId!.Value).Distinct().ToList();
@@ -181,6 +184,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         Paid = x.ReferralFeePaid,
         PaidAt = x.ReferralFeePaidAt.HasValue ? DateTime.SpecifyKind(x.ReferralFeePaidAt.Value, DateTimeKind.Utc) : null,
         PaidByName = x.ReferralFeePaidByName,
+        AgentId = x.ReferralAgentId,
       }).ToList();
     }
 

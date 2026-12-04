@@ -1421,6 +1421,13 @@ const routes: Routes = [
     loadComponent: () => import('./pages/student-link/student-link.component').then((m) => m.StudentLinkComponent),
   },
   {
+    // 代理中心 (user decisions 2026-12-04): agency accounts see their own students and 返佣 here, never the employee backend.
+    path: 'agent',
+    data: { role: 'agent' },
+    canActivate: [RoleGuard],
+    loadComponent: () => import('./pages/agent-portal/agent-portal.component').then((m) => m.AgentPortalComponent),
+  },
+  {
     path: 'student',
     data: { role: 'student' },
     canActivate: [RoleGuard],

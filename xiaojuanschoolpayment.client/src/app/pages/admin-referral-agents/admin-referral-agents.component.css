@@ -1,0 +1,50 @@
+.ag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; align-items: end; }
+.ag-grid label, .ag-settle-form label { display: grid; gap: 4px; font-size: 12px; color: #4b5b66; font-weight: 700; }
+.ag-wide { grid-column: span 2; }
+.ag-check { display: flex !important; gap: 6px; align-items: center; font-size: 13px !important; }
+.ag-hint { color: #667085; font-size: 13px; margin: 6px 0; }
+.ag-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.ag-row-actions { white-space: nowrap; text-align: right; }
+.ag-row-actions button { padding: 6px 10px; margin-left: 4px; font-size: 13px; }
+.ag-off { opacity: .55; }
+.ag-open > td { background: #f0faf6; }
+td small { display: block; }
+.ag-due { color: #b54708; }
+.ag-danger { border-color: #b42318 !important; color: #b42318 !important; }
+.ag-detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.ag-detail-head h2 { margin: 0; }
+.ag-detail h3 { margin: 18px 0 8px; font-size: 15px; }
+.ag-detail h3 small { color: #667085; font-weight: 400; margin-left: 6px; }
+.ag-settle { margin-top: 12px; padding: 12px 14px; border: 1px solid #fedf89; border-radius: 12px; background: #fffcf5; }
+.ag-settle h3 { margin-top: 0; color: #b54708; }
+.ag-settle-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; margin-top: 10px; }
+.ag-state { white-space: nowrap; color: #667085; font-size: 13px; }
+.ag-state[data-state='已结算'] { color: #027a48; }
+.ag-state[data-state='待结算'] { color: #b54708; font-weight: 700; }
+.ag-state[data-state='待扣回'] { color: #b42318; font-weight: 700; }
+.ag-settlement { border-top: 1px solid #eef2f1; padding: 8px 0; }
+.ag-settlement-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.ag-settlement-head span { color: #667085; font-size: 13px; }
+.ag-settlement-head b { margin-left: auto; color: #006b4f; }
+.ag-lines { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0; font-size: 13px; color: #344054; }
+.ag-invite { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #f0faf6; }
+.ag-invite p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.ag-invite textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; margin-bottom: 6px; }
+.ag-invites { list-style: none; padding: 0; margin: 8px 0 0; font-size: 13px; color: #475467; }
+.ag-invites li { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 4px 0; border-top: 1px solid #f2f4f7; }
+.ag-invites button { padding: 4px 10px; font-size: 12px; }
+a.who { cursor: pointer; }
+.ag-overlay { position: fixed; inset: 0; background: rgba(16, 24, 40, .6); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 1000; }
+.ag-overlay-box { background: #fff; border-radius: 12px; padding: 12px; max-width: 800px; max-height: 90vh; overflow: auto; display: grid; gap: 10px; justify-items: center; }
+.ag-overlay-box img { max-width: 100%; max-height: 75vh; }
+@media (max-width: 760px) {
+  .ag-wide { grid-column: auto; }
+  .ag-settle-form { grid-template-columns: 1fr; }
+  .ag-row-actions { text-align: left; white-space: normal; }
+  .ag-row-actions button { margin: 4px 4px 0 0; }
+  .ag-settle { padding: 10px; }
+  /* Compact cards on phones (user rule 2026-12-02): two short fields per line; the name and the buttons keep a whole line. */
+  table.stack.ag-two td { display: inline-block; width: 50%; vertical-align: top; }
+  table.stack.ag-two td:first-child, table.stack.ag-two td.ag-row-actions { width: 100%; }
+  table.stack.ag-two tr { padding: 6px 2px; }
+}

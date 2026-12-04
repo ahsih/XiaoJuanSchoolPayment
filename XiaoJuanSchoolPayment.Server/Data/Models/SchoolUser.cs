@@ -42,6 +42,16 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     /// </summary>
     public DateTime? DeactivatedAt { get; set; }
 
+    /// <summary>
+    /// 代理 accounts (user decision 2026-12-04): the agency (ReferralAgent) this Agent account belongs to. One agency may have
+    /// several accounts; <see cref="IsAgentStaff"/> marks the agency's own staff, who see its students but never its 返佣 amounts.
+    /// Both are read from the database on every /agent-portal call, so a change counts at once.
+    /// </summary>
+    public Guid? ReferralAgentId { get; set; }
+
+    /// <inheritdoc cref="ReferralAgentId"/>
+    public bool IsAgentStaff { get; set; }
+
     /// <summary>The student record whose 推荐链接 this Student account registered through (user decision 2026-12-01).</summary>
     public Guid? ReferredByProfileId { get; set; }
     [System.ComponentModel.DataAnnotations.MaxLength(256)]

@@ -12,7 +12,7 @@ XiaoJuanSchoolPayment is the codebase for **思达启航教育 (Sida Qihang Educ
 - School-specific quote calculators backed by database pricing.
 - Contact and quote-image email forms.
 
-There is also a JWT-protected employee area for maintaining schools, lessons, rooms, fees, notes, student applications, private documents, invitations, and uploaded school photos. Accounts register with a required email, an optional phone number, an access/invitation code, and a password; the configured access code always grants owner-level Admin while invitation codes carry their stored Staff (顾问), Manager (管理), or Student role. Login is password-only and accepts either the registered email or optional phone number. Password recovery accepts either identifier but always emails the reset link to the account's registered email.
+There is also a JWT-protected employee area for maintaining schools, lessons, rooms, fees, notes, student applications, private documents, invitations, and uploaded school photos. Accounts register with a required email, an optional phone number, an access/invitation code, and a password; the configured access code always grants owner-level Admin while invitation codes carry their stored Staff (顾问), Manager (管理), Student or Agent (代理, partner agencies; see `docs/agents/agents.md`) role. Login is password-only and accepts either the registered email or optional phone number. Password recovery accepts either identifier but always emails the reset link to the account's registered email.
 
 ## Philippine school page rules (user decision 2026-11-21)
 
@@ -61,6 +61,7 @@ Topics in `docs/agents/`:
 - `quote-images.md`: quote-image export and layout conventions.
 - `employee-backend.md`: `/admin`, the visual school editors and their preview handshake. `api.md`: endpoint groups and roles.
 - `student-portal.md`: student applications, documents, payments, uploads, emails and reminders.
+- `agents.md`: the 代理中心 (`/agent`) for partner agencies, agency accounts and invitations, 返佣 states and settlements on the 代理 page.
 - `holiday-calendars.md`: which school pages have their school's holiday table and which are still waiting for the school's calendar.
 - `mini-program.md`, `seo-and-brand.md` (SEO tags, prerendering, brand facts, `llms.txt`), `deployment.md`, `local-setup.md`, `study60.md`, `price-compare.md`, `school-knowledge-pack.md`, `finance.md` (planned back-office finance: orders, payments, commissions, payroll; 管理 is also finance).
 - `school-library.md`: the per-school file library (学校资料库): upload, one review by a 主顾问 or 管理, 合同已签 on the order, and the 学校资料 section of the student portal and mini program.

@@ -24,7 +24,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
   {
     private static readonly string[] BalanceKinds = { "学校可抵扣余额", "在校佣金", "待结算佣金", "个人代付余额", "员工借款" };
     private static readonly string[] ExpenseCategories = { "房租", "工资社保", "软件订阅", "广告推广", "办公", "差旅", "教师工资", "退款损失", "其他" };
-    private static readonly string[] OutTypes = { "学校付款", "学生退款", "顾问工资付款", "公司支出" };
+    private static readonly string[] OutTypes = { "学校付款", "学生退款", "顾问工资付款", "公司支出", AgentMoney.PaymentEntryType };
     /// <summary>About one US dollar in each currency, for the school bill check (finance requirement: difference over USD 1).</summary>
     private static readonly Dictionary<string, decimal> OneDollar = new(StringComparer.OrdinalIgnoreCase)
     {

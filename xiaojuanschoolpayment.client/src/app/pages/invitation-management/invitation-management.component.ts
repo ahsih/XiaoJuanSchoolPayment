@@ -67,6 +67,7 @@ export class InvitationManagementComponent implements OnInit {
   roleLabel(invitation: InvitationCodeDTO): string {
     if (invitation.role === 'Manager') return '管理账号';
     if (invitation.role === 'Staff') return '顾问账号';
+    if (invitation.role === 'Agent') return '代理账号';
     return '学生账号';
   }
 

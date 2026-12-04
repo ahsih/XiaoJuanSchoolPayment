@@ -83,6 +83,8 @@ export interface PassportOcrResultDTO {
 export interface ReferralAgentDTO {
   id?: string; name: string; phone?: string | null; weChat?: string | null; feeMode: '金额' | '百分比';
   feeAmount?: number | null; feePercent?: number | null; note?: string | null; archived?: boolean; orders?: number; unpaidFees?: number;
+  /** 代理结算 (2026-12-04): 待结算 now, how many orders, not due yet, settled so far, active 代理中心 accounts. */
+  due?: number; dueCount?: number; notDue?: number; settled?: number; accounts?: number;
 }
 
 @Injectable({ providedIn: 'root' })

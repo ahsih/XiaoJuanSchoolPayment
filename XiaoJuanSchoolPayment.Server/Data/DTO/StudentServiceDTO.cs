@@ -181,6 +181,12 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     /// <summary>Read-only: orders referred and the fees not paid yet (yuan).</summary>
     public int Orders { get; set; }
     public decimal UnpaidFees { get; set; }
+    /// <summary>Read-only (代理结算, 2026-12-04): 待结算 now (net of 待扣回), how many orders, not due yet, settled so far, accounts.</summary>
+    public decimal Due { get; set; }
+    public int DueCount { get; set; }
+    public decimal NotDue { get; set; }
+    public decimal Settled { get; set; }
+    public int Accounts { get; set; }
   }
 
   public class PassportOcrResultDTO

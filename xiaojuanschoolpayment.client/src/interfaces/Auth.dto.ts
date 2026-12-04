@@ -13,7 +13,7 @@ export interface InvitationCodeDTO {
   id: string;
   code?: string;
   codePrefix: string;
-  role: 'Staff' | 'Manager' | 'Student';
+  role: 'Staff' | 'Manager' | 'Student' | 'Agent';
   createdAt: string;
   expiresAt: string;
   usedAt?: string;

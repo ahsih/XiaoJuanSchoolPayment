@@ -32,16 +32,23 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     public async Task<ActionResult<IList<ReferralAgentDTO>>> GetAll(CancellationToken cancellationToken)
     {
       var agents = await _context.ReferralAgents.AsNoTracking().OrderBy(x => x.ArchivedAt != null).ThenBy(x => x.Name).ToListAsync(cancellationToken);
-      var stats = await _context.StudentApplications.AsNoTracking()
-        .Where(x => x.ReferralAgentId != null && x.Status != "已取消")
-        .GroupBy(x => x.ReferralAgentId!.Value)
-        .Select(g => new { Id = g.Key, Orders = g.Count(), Unpaid = g.Where(x => !x.ReferralFeePaid).Sum(x => x.ReferralFee ?? 0) })
-        .ToListAsync(cancellationToken);
-      return Ok(agents.Select(agent =>
-      {
-        var stat = stats.FirstOrDefault(x => x.Id == agent.Id);
-        return ToDto(agent, stat?.Orders ?? 0, stat?.Unpaid ?? 0);
-      }).ToList());
+      // 代理结算 (2026-12-04): 待结算, 未到结算 and 已结算 per agency from AgentMoney, the same numbers the agency sees on /agent.
+      var rows = (await AgentMoneyData.LoadAsync(_context, _context.StudentApplications, cancellationToken)).ToLookup(row => row.AgentId);
+      var accounts = await _context.Users.AsNoTracking().Where(x => x.ReferralAgentId != null && x.DeactivatedAt == null)
+        .GroupBy(x => x.ReferralAgentId!.Value).Select(g => new { Id = g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.Count, cancellationToken);
+      return Ok(agents.Select(agent => ToDto(agent, rows[agent.Id].ToList(), accounts.GetValueOrDefault(agent.Id))).ToList());
+    }
+
+    internal static ReferralAgentDTO ToDto(ReferralAgent agent, IList<AgentMoneyData.Row> rows, int accounts)
+    {
+      var dto = ToDto(agent, rows.Count(row => row.Money.Status != "已取消"), rows.Where(row => row.Money.Outstanding > 0).Sum(row => row.Money.Outstanding));
+      var payable = rows.Where(row => AgentMoney.IsPayableNow(row.Money)).ToList();
+      dto.Due = payable.Sum(row => row.Money.Outstanding);
+      dto.DueCount = payable.Count;
+      dto.NotDue = rows.Where(row => row.Money.State == AgentMoney.NotDue).Sum(row => row.Money.Outstanding);
+      dto.Settled = rows.Sum(row => row.Money.Settled);
+      dto.Accounts = accounts;
+      return dto;
     }
 
     [HttpPost]

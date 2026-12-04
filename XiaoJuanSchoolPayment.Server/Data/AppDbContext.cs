@@ -52,6 +52,8 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<SchoolInvoiceFile> SchoolInvoiceFiles { get; set; }
     public DbSet<ReferralLead> ReferralLeads { get; set; }
     public DbSet<ReferralAgent> ReferralAgents { get; set; }
+    public DbSet<AgentSettlement> AgentSettlements { get; set; }
+    public DbSet<AgentSettlementLine> AgentSettlementLines { get; set; }
     public DbSet<StudentAccessLink> StudentAccessLinks { get; set; }
     public DbSet<StudentFeedback> StudentFeedbacks { get; set; }
     public DbSet<SchoolPayeeAccount> SchoolPayeeAccounts { get; set; }
@@ -108,6 +110,11 @@ namespace XiaoJuanSchoolPayment.Server.Data
       builder.Entity<StudentAccessLink>().HasOne(x => x.StudentApplication).WithMany().HasForeignKey(x => x.StudentApplicationId).OnDelete(DeleteBehavior.Cascade);
       builder.Entity<StudentFeedback>().HasOne(x => x.StudentApplication).WithMany().HasForeignKey(x => x.StudentApplicationId).OnDelete(DeleteBehavior.Cascade);
       builder.Entity<StudentApplication>().HasOne(x => x.ReferralAgent).WithMany().HasForeignKey(x => x.ReferralAgentId).OnDelete(DeleteBehavior.SetNull);
+      builder.Entity<AgentSettlement>().HasOne(x => x.ReferralAgent).WithMany().HasForeignKey(x => x.ReferralAgentId).OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<AgentSettlement>().HasIndex(x => new { x.ReferralAgentId, x.PaidOn });
+      builder.Entity<AgentSettlementLine>().HasOne(x => x.AgentSettlement).WithMany(x => x.Lines).HasForeignKey(x => x.AgentSettlementId).OnDelete(DeleteBehavior.Cascade);
+      builder.Entity<AgentSettlementLine>().HasOne(x => x.StudentApplication).WithMany().HasForeignKey(x => x.StudentApplicationId).OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<SchoolUser>().HasIndex(x => x.ReferralAgentId);
       builder.Entity<ReferralLead>().HasIndex(x => x.ReferrerProfileId);
       builder.Entity<ReferralLead>().HasIndex(x => x.StudentProfileId);
       builder.Entity<StudentApplication>().HasIndex(x => x.OrderNumber).IsUnique();

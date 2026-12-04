@@ -123,6 +123,14 @@ namespace MyProject.Controllers
                     return BadRequest("邀请码或管理员访问码无效、已使用或已过期。");
                 }
                 role = invitation.Role;
+                // 代理 accounts (user decision 2026-12-04): the invitation names the agency; a stopped agency takes no new accounts.
+                if (string.Equals(role, "Agent", StringComparison.OrdinalIgnoreCase)
+                  && (invitation.ReferralAgentId is not Guid agencyId
+                    || !await _context.ReferralAgents.AnyAsync(x => x.Id == agencyId && x.ArchivedAt == null, cancellationToken)))
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return BadRequest("这个代理邀请码对应的代理已停用，请联系思达启航顾问。");
+                }
             }
 
             var displayName = request.Name.Trim();
@@ -141,6 +149,8 @@ namespace MyProject.Controllers
                 LastName = string.Empty,
                 UserName = email.UserName,
                 ReferredByProfileId = referrer?.Id,
+                ReferralAgentId = string.Equals(role, "Agent", StringComparison.OrdinalIgnoreCase) ? invitation?.ReferralAgentId : null,
+                IsAgentStaff = string.Equals(role, "Agent", StringComparison.OrdinalIgnoreCase) && invitation?.IsAgentStaff == true,
             };
 
             var createResult = await _userManager.CreateAsync(user, request.Password);
@@ -198,12 +208,13 @@ namespace MyProject.Controllers
             await transaction.CommitAsync(cancellationToken);
             // Employee reminders (user request 2026-12-04): the inviter hears that the code was used; a new owner account made with
             // the access code is told to every other owner, because that code is an administrator credential.
-            var roleName = role switch { "Admin" => "老板", "Manager" => "管理", "Staff" => "顾问", "Student" => "学生", _ => role };
+            var roleName = role switch { "Admin" => "老板", "Manager" => "管理", "Staff" => "顾问", "Student" => "学生", "Agent" => "代理", _ => role };
             if (invitation != null)
             {
                 _notifier.Send(Recipients.Users(invitation.CreatedByUserId), new Notice(NoticeCategory.Staff, "invitation-used",
                   $"{user.FirstName} 用你的邀请码注册了{roleName}账号", user.Email,
-                  string.Equals(role, "Student", StringComparison.OrdinalIgnoreCase) ? null : AdminLinks.StaffPermissions), user.Id, user.FirstName);
+                  string.Equals(role, "Student", StringComparison.OrdinalIgnoreCase) ? null
+                    : string.Equals(role, "Agent", StringComparison.OrdinalIgnoreCase) ? "/admin/referral-agents" : AdminLinks.StaffPermissions), user.Id, user.FirstName);
             }
             else if (string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase))
             {
