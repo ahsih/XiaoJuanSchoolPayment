@@ -33,5 +33,7 @@ Key endpoint groups use route prefixes without `/api`:
   - `POST student-applications/{id}/payments/{pid}/school-net` (`{ schoolNetAmount }`, anyone who sees the order): the 中介金额 of a 学生直付学校 receipt; once confirmed, its automatic 付学校款 and 在校佣金 are remade (refused after that 在校佣金 was used). Receipts also take `schoolNetAmount` on submit and resubmit.
   - `POST finance/school-payments` takes `offsets` (JSON `[{financeBalanceId, amount, cnyEstimate?}]`); `amount` may be 0 when fully offset.
   - `POST student-applications/{id}/documents/{documentId}/visibility` `{isVisibleToStudent}` (Admin, Manager, Staff): a file's student switch; puts the order back in draft.
-  - `POST finance/school-commission-receipts` (multipart with `proof`), `DELETE …/{id}` (Admin), `GET …/{id}/proof`.
+  - `POST finance/school-commission-receipts` (multipart with `proof`; `method` 现金 with `collectedBy`, optional `receivedCurrencyCode`/`receivedAmount`), `DELETE …/{id}` (Admin), `GET …/{id}/proof`.
+  - `GET finance/commission-accounts` (Admin, Manager, Staff except 助理顾问): every school's 在校佣金 statement. `POST …/transfers` (multipart, optional `proof`), `POST …/adjustments` (JSON), `POST …/checks` (multipart, also Manager); `DELETE` transfers and adjustments (Admin), checks (Admin, Manager, payers); proofs `GET …/transfers/{id}/proof`, `…/checks/{id}/proof`.
+  - `POST student-applications/{id}/school-payment-requests` takes `offsetAmount`/`offsetHolder`; `schoolPayeeAccountId` may be empty when the offset covers the amount.
   - Confirmations refuse the submitter's own record and records dated in a month whose pay is paid. The owner is exempt from both.

@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
+import { RouterModule } from '@angular/router';
 import { Observable } from 'rxjs';
 import { studentCurrencyName, studentMoney } from '../../../interfaces/student-application.dto';
 import { BALANCE_KINDS, CompanyExpenseDTO, EXPENSE_CATEGORIES, FinanceBalanceDTO } from '../../../interfaces/student-order.dto';
@@ -21,7 +22,7 @@ import { FileDropDirective } from '../../components/file-drop.directive';
 @Component({
   selector: 'app-admin-balances',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, FileDropDirective],
+  imports: [CommonModule, FormsModule, MatIconModule, RouterModule, FileDropDirective],
   templateUrl: './admin-balances.component.html',
   styleUrls: ['../admin-finance.css', './admin-balances.component.css'],
 })

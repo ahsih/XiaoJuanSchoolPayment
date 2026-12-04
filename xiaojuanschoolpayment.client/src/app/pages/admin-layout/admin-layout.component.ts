@@ -52,7 +52,10 @@ export class AdminLayoutComponent implements OnDestroy {
     this.subscriptions.unsubscribe();
   }
 
-  /** 审核与发布: 管理, the owner and 主顾问 (school page changes); 助理顾问 only submit. */
+  /**
+   * 审核与发布: 管理, the owner and 主顾问 (school page changes); 助理顾问 only submit. The same people see 在校佣金 (2026-12-04);
+   * 助理顾问 never see school money.
+   */
   get canReviewSchools(): boolean {
     return this.isPublisher || (this.permissionsLoaded && this.staffPermissions.isMainConsultant());
   }

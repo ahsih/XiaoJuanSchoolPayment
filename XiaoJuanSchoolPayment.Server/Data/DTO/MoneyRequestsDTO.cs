@@ -81,6 +81,9 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public DateTime? ReviewedAt { get; set; }
     public string? ReviewNote { get; set; }
     public Guid? SchoolPaymentId { get; set; }
+    /// <summary>The part to take from OffsetHolder's 在校佣金 (2026-12-04); the rest is paid by bank.</summary>
+    public decimal? OffsetAmount { get; set; }
+    public string? OffsetHolder { get; set; }
   }
 
   public class SubmitSchoolPaymentRequestDTO
@@ -92,9 +95,14 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     [Required, MaxLength(10)]
     public required string CurrencyCode { get; set; }
     public DateTime? DueDate { get; set; }
-    public Guid SchoolPayeeAccountId { get; set; }
+    /// <summary>Required unless 在校佣金 pays the whole amount.</summary>
+    public Guid? SchoolPayeeAccountId { get; set; }
     [MaxLength(500)]
     public string? Note { get; set; }
+    /// <summary>The part to take from OffsetHolder's 在校佣金 (2026-12-04), in the request's currency.</summary>
+    public decimal? OffsetAmount { get; set; }
+    [MaxLength(150)]
+    public string? OffsetHolder { get; set; }
   }
 
   public class StudentRefundDTO
@@ -216,6 +224,10 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? ProofFileName { get; set; }
     public string? ProofUrl { get; set; }
     public string? CreatedByName { get; set; }
+    public string Method { get; set; } = "银行转账";
+    public string? CollectedBy { get; set; }
+    public string? ReceivedCurrencyCode { get; set; }
+    public decimal? ReceivedAmount { get; set; }
   }
 
   public class SaveSchoolCommissionReceiptDTO
@@ -234,5 +246,14 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? Account { get; set; }
     [MaxLength(500)]
     public string? Note { get; set; }
+    /// <summary>银行转账 (default) or 现金 (collected at the school, 2026-12-04).</summary>
+    [MaxLength(20)]
+    public string? Method { get; set; }
+    [MaxLength(100)]
+    public string? CollectedBy { get; set; }
+    /// <summary>What was handed over when it is another currency than the balance (pesos for a dollar balance).</summary>
+    [MaxLength(10)]
+    public string? ReceivedCurrencyCode { get; set; }
+    public decimal? ReceivedAmount { get; set; }
   }
 }

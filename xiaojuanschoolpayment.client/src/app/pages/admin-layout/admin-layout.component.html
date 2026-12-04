@@ -84,6 +84,10 @@
           <mat-icon>request_quote</mat-icon>
           <span>{{ isAdmin ? '工资单' : '我的工资' }}</span>
         </a>
+        <a *ngIf="canReviewSchools" routerLink="/admin/commission-accounts" routerLinkActive="active">
+          <mat-icon>account_balance</mat-icon>
+          <span>在校佣金<small>各学校佣金明细</small></span>
+        </a>
         <a *ngIf="isPublisher" routerLink="/admin/balances" routerLinkActive="active">
           <mat-icon>savings</mat-icon>
           <span>余额与支出</span>

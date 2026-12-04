@@ -29,7 +29,7 @@ const SCHOOL_HELD_KINDS = ['在校佣金', '学校可抵扣余额'];
   template: `
     <section class="sp" *ngIf="allowed">
       <h3><mat-icon>account_balance</mat-icon>付学校款 <small>老板、管理和主顾问能看到；由老板付款，登记尾款或全款后才算最终提成</small></h3>
-      <app-school-payment-requests #requests [applicationId]="applicationId" [schoolId]="schoolId" [canPay]="canPay"
+      <app-school-payment-requests #requests [applicationId]="applicationId" [schoolId]="schoolId" [schoolName]="schoolName" [canPay]="canPay"
         [canManageAccounts]="canManage" (pay)="startPay($event)" (changed)="loadBill()"></app-school-payment-requests>
       <p class="sp-hint" *ngIf="loading">正在读取…</p>
       <ul class="sp-list" *ngIf="!loading && payments.length">
@@ -183,6 +183,8 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
   private readonly moneyService = inject(MoneyService);
   @Input({ required: true }) applicationId!: string;
   @Input({ required: true }) schoolId!: string;
+  /** The order's school (FinanceBalance.Holder of its 在校佣金). */
+  @Input() schoolName = '';
   /** The owner, or an employee given 付学校款 (MoneyRights): pays, corrects and deletes school payments. */
   @Input() canPay = false;
   /** 管理 and the owner: the school bill and the default school account. */
@@ -270,7 +272,25 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
   /** Fills the form from a 付学校申请; saving it marks the request paid. */
   startPay(request: SchoolPaymentRequestDTO): void {
     this.paying = request;
+    this.offsets = [];
     this.draft = { ...this.empty(), stage: request.stage, amount: request.amount, currencyCode: request.currencyCode };
+    // The 主顾问 asked to take part from a school's 在校佣金 (2026-12-04): that school's balances in the request's currency, oldest
+    // first, and the transfer is what is left.
+    if (request.offsetAmount && request.offsetHolder) {
+      const currency = request.currencyCode.toUpperCase();
+      let due = Math.min(request.offsetAmount, request.amount);
+      const pool = [...this.ownBalances, ...this.otherBalances]
+        .filter((b) => b.holder === request.offsetHolder && b.currencyCode.toUpperCase() === currency)
+        .sort((a, b) => a.date.localeCompare(b.date));
+      for (const balance of pool) {
+        if (due <= 0) break;
+        const amount = this.max0(Math.min(balance.remaining, due));
+        this.offsets.push({ balanceId: balance.id, amount });
+        due = this.max0(due - amount);
+      }
+      const covered = this.offsets.reduce((sum, o) => sum + (Number(o.amount) || 0), 0);
+      this.draft.amount = this.max0(request.amount - covered) || null;
+    }
     this.estimate();
   }
 

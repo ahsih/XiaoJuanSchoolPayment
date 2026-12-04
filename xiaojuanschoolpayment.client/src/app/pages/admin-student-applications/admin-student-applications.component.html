@@ -1107,7 +1107,7 @@
       <app-student-refunds-panel [application]="selectedApplication" [canConfirm]="moneyRights.refunds" (changed)="loadApplications()"></app-student-refunds-panel>
 
       <app-school-payments-panel *ngIf="!isAssistant" [applicationId]="selectedApplication.id" [schoolId]="selectedApplication.schoolId"
-        [canPay]="moneyRights.schoolPayments" [canManage]="canPublish"></app-school-payments-panel>
+        [schoolName]="selectedApplication.schoolName || ''" [canPay]="moneyRights.schoolPayments" [canManage]="canPublish"></app-school-payments-panel>
 
 
 

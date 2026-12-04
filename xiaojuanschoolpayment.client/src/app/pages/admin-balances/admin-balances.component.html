@@ -48,7 +48,7 @@
 
   <section class="card" *ngIf="heldAllowed">
     <h2><mat-icon>school</mat-icon>在校佣金（按学校）</h2>
-    <p class="hint">学校手里我们的钱。学生直接付给学校时，顾问在订单的收款上填“应付学校的中介金额”，确认到账后差价自动记到这所学校，写明是哪个学生、怎么算的。付学校款时可以抵扣任何学生的学校费用；学校转给公司时在这里登记，从最早的一笔开始扣减。</p>
+    <p class="hint">学校手里我们的钱。学生直接付给学校时，顾问在订单的收款上填“应付学校的中介金额”，确认到账后差价自动记到这所学校，写明是哪个学生、怎么算的。付学校款时可以抵扣任何学生的学校费用；学校转给公司时在这里登记，从最早的一笔开始扣减。按学校逐笔看余额、现金领取、学校之间转、调整和对账，在 <a routerLink="/admin/commission-accounts">在校佣金</a> 页面。</p>
     <p class="empty" *ngIf="!held.length">学校手里现在没有我们的钱。</p>
     <div class="scroll" *ngIf="held.length">
       <table>

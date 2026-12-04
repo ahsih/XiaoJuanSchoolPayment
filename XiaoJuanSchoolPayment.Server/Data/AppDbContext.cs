@@ -53,6 +53,9 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<SchoolPaymentRequest> SchoolPaymentRequests { get; set; }
     public DbSet<StudentRefund> StudentRefunds { get; set; }
     public DbSet<SchoolCommissionReceipt> SchoolCommissionReceipts { get; set; }
+    public DbSet<SchoolCommissionTransfer> SchoolCommissionTransfers { get; set; }
+    public DbSet<SchoolCommissionAdjustment> SchoolCommissionAdjustments { get; set; }
+    public DbSet<SchoolCommissionCheck> SchoolCommissionChecks { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -171,6 +174,10 @@ namespace XiaoJuanSchoolPayment.Server.Data
         .OnDelete(DeleteBehavior.Restrict);
       builder.Entity<StudentRefund>().HasIndex(x => new { x.Status, x.SubmittedAt });
       builder.Entity<SchoolCommissionReceipt>().HasIndex(x => new { x.Holder, x.ReceivedAt });
+      builder.Entity<SchoolCommissionTransfer>().HasIndex(x => new { x.FromHolder, x.Date });
+      builder.Entity<SchoolCommissionTransfer>().HasIndex(x => new { x.ToHolder, x.Date });
+      builder.Entity<SchoolCommissionAdjustment>().HasIndex(x => new { x.Holder, x.Date });
+      builder.Entity<SchoolCommissionCheck>().HasIndex(x => new { x.Holder, x.Date });
       builder.Entity<StudentPayment>().HasIndex(x => x.FileSha256);
       builder.Entity<StudentPayment>().HasIndex(x => x.PaymentGroupId);
       builder.Entity<OnlineOrderPayment>().HasIndex(x => x.FileSha256);

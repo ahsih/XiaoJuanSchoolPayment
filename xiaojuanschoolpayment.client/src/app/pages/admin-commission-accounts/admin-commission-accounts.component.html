@@ -1,0 +1,205 @@
+<div class="fin-page">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">财务</span>
+      <h1>在校佣金</h1>
+      <p>学校替我们留着的佣金：每一笔从哪个学生来、抵了哪个学生的学费、转给了公司还是现金领走、转到了哪所学校，按学校逐笔记账。学生直付学校的收款填了中介金额、确认到账后，差价自动记到这里；用佣金抵学费在订单的“付学校申请 / 付学校款”里选。</p>
+    </div>
+    <button type="button" class="secondary" *ngIf="data?.accounts?.length" (click)="exportSummary()"><mat-icon>download</mat-icon>导出 Excel</button>
+  </header>
+
+  <p class="state" *ngIf="loading">正在读取…</p>
+  <p class="state error" *ngIf="forbidden">助理顾问看不到学校佣金。</p>
+  <p class="state error" *ngIf="error && !panel" role="alert">{{ error }}</p>
+
+  <ng-container *ngIf="data && !loading">
+    <div class="totals" *ngIf="totals.length">
+      <span *ngFor="let row of totals">还在学校 <b>{{ money(row.amount, row.currencyCode) }}</b><small *ngIf="row.pending > 0">另有待记入 {{ money(row.pending, row.currencyCode) }}</small></span>
+      <span *ngIf="totalCny != null">约合 <b>{{ money(totalCny, 'CNY') }}</b><small>按今天汇率</small></span>
+    </div>
+
+    <section class="card">
+      <h2><mat-icon>account_balance</mat-icon>各学校在校佣金
+        <span class="head-actions">
+          <input type="search" [(ngModel)]="search" placeholder="搜学校" aria-label="搜学校" />
+          <label class="check" *ngIf="hiddenEmpty"><input type="checkbox" [(ngModel)]="showEmpty" />显示已用完的学校（{{ hiddenEmpty }}）</label>
+        </span>
+      </h2>
+      <p class="empty" *ngIf="!accounts.length">{{ data.accounts.length ? '没有符合条件的学校。' : '还没有学校留着在校佣金。学生直付学校的收款填了中介金额、确认到账后，差价会自动记到这里。' }}</p>
+      <div class="scroll" *ngIf="accounts.length">
+        <table class="stack">
+          <thead><tr><th>学校</th><th class="num">还在学校</th><th class="num">累计进 / 出</th><th class="num">待记入</th><th>最近变动</th><th>最近对账</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let account of accounts; trackBy: trackAccount" [class.active]="key(account) === selectedKey" (click)="select(account)">
+              <td data-label="学校"><strong>{{ account.holder }}</strong><small>{{ currencyName(account.currencyCode) }}</small></td>
+              <td data-label="还在学校" class="num"><b>{{ money(account.remaining, account.currencyCode) }}</b>
+                <small *ngIf="account.remaining > 0 && account.currencyCode !== 'CNY' && cny(account.remaining, account.currencyCode) as value">约 {{ money(value, 'CNY') }}</small></td>
+              <td data-label="累计进 / 出" class="num">{{ money(account.totalIn, account.currencyCode) }}<small>出 {{ money(account.totalOut, account.currencyCode) }}</small></td>
+              <td data-label="待记入" class="num">{{ account.pendingAmount > 0 ? money(account.pendingAmount, account.currencyCode) : (account.pending.length ? '' : '—') }}<small *ngIf="account.pending.length">{{ account.pending.length }} 笔学生直付</small></td>
+              <td data-label="最近变动" class="nowrap">{{ account.lastDate ? (account.lastDate | date: 'yyyy-MM-dd') : '—' }}</td>
+              <td data-label="最近对账">
+                <ng-container *ngIf="lastCheck(account) as check; else noCheck">
+                  {{ check.date | date: 'yyyy-MM-dd' }}
+                  <small [class.diff]="check.schoolAmount !== check.ourAmount">{{ check.schoolAmount === check.ourAmount ? '一致' : '差 ' + money(check.schoolAmount - check.ourAmount, account.currencyCode) }}</small>
+                </ng-container>
+                <ng-template #noCheck>—</ng-template>
+              </td>
+              <td class="actions"><button type="button" class="secondary small">{{ key(account) === selectedKey ? '收起' : '明细' }}</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" id="statement" *ngIf="selected as account">
+      <h2><mat-icon>receipt_long</mat-icon>{{ account.holder }} · {{ currencyName(account.currencyCode) }}
+        <span class="head-actions">
+          <button type="button" class="secondary small" (click)="exportStatement()"><mat-icon>download</mat-icon>导出明细</button>
+        </span>
+      </h2>
+      <div class="totals">
+        <span>还在学校 <b>{{ money(account.remaining, account.currencyCode) }}</b><small *ngIf="account.remaining > 0 && account.currencyCode !== 'CNY' && cny(account.remaining, account.currencyCode) as value">约 {{ money(value, 'CNY') }}</small></span>
+        <span>累计进 <b>{{ money(account.totalIn, account.currencyCode) }}</b></span>
+        <span>累计出 <b>{{ money(account.totalOut, account.currencyCode) }}</b></span>
+      </div>
+
+      <div class="actions-bar" *ngIf="data.canMove || data.canCheck">
+        <button type="button" [class.primary]="panel === 'receipt'" class="secondary" *ngIf="data.canMove" (click)="open('receipt')"><mat-icon>savings</mat-icon>学校转来 / 现金领取</button>
+        <button type="button" [class.primary]="panel === 'transfer'" class="secondary" *ngIf="data.canMove" (click)="open('transfer')"><mat-icon>swap_horiz</mat-icon>转到其他学校</button>
+        <button type="button" [class.primary]="panel === 'adjust'" class="secondary" *ngIf="data.canMove" (click)="open('adjust')"><mat-icon>tune</mat-icon>调整（学校扣回 / 奖励 / 差额）</button>
+        <button type="button" [class.primary]="panel === 'check'" class="secondary" *ngIf="data.canCheck" (click)="open('check')"><mat-icon>fact_check</mat-icon>和学校对账</button>
+      </div>
+      <p class="hint" *ngIf="!data.canMove">要用这里的佣金抵学生学费：在那张订单的“付学校申请”里勾选“用在校佣金抵扣”，付款人付款时按申请扣。学校转来、现金领取、转校和调整由老板或负责付学校款的同事登记。</p>
+
+      <!-- 学校转来 / 现金领取 -->
+      <div class="form" *ngIf="panel === 'receipt'" (keydown.enter)="$event.preventDefault()">
+        <label>方式
+          <select [(ngModel)]="receipt.method" (ngModelChange)="estimateReceipt()"><option value="银行转账">学校转账给公司</option><option value="现金">去学校领现金</option></select>
+        </label>
+        <label>扣掉的在校佣金（{{ currencyName(account.currencyCode) }}）<input type="number" min="0" [(ngModel)]="receipt.amount" (ngModelChange)="estimateReceipt()" /></label>
+        <label class="check"><input type="checkbox" [(ngModel)]="receipt.otherCurrency" (ngModelChange)="estimateReceipt()" />学校给的是其他币种</label>
+        <ng-container *ngIf="receipt.otherCurrency">
+          <label>实收币种<select [(ngModel)]="receipt.receivedCurrencyCode" (ngModelChange)="estimateReceipt()"><option *ngFor="let code of currencies" [value]="code" [disabled]="code === account.currencyCode">{{ currencyName(code) }}</option></select></label>
+          <label>实收金额<input type="number" min="0" [(ngModel)]="receipt.receivedAmount" (ngModelChange)="estimateReceipt()" /></label>
+        </ng-container>
+        <label>{{ receipt.method === '现金' ? '折合人民币' : '到账人民币' }}<input type="number" min="0" [(ngModel)]="receipt.cnyAmount" /></label>
+        <label>{{ receipt.method === '现金' ? '领取日期' : '到账日期' }}<input type="date" [(ngModel)]="receipt.date" /></label>
+        <label>时间<input type="time" [(ngModel)]="receipt.time" /></label>
+        <label *ngIf="receipt.method === '现金'">领取人<input [(ngModel)]="receipt.collectedBy" maxlength="100" placeholder="谁去学校拿的" /></label>
+        <label *ngIf="receipt.method !== '现金'">收款账户
+          <select *ngIf="bankAccounts.length; else freeAccount" [(ngModel)]="receipt.account"><option value="">请选择</option><option *ngFor="let name of bankAccounts" [value]="name">{{ name }}</option></select>
+          <ng-template #freeAccount><input [(ngModel)]="receipt.account" maxlength="150" /></ng-template>
+        </label>
+        <label class="wide">备注<input [(ngModel)]="receipt.note" maxlength="400" [placeholder]="receipt.method === '现金' ? '例如：现金先放在菲律宾，用于学生接机' : ''" /></label>
+        <div class="upload" appFileDrop="self" [fileDropAccept]="accept" [fileDropMaxBytes]="maxBytes" [fileDropDisabled]="busy" (filesSelected)="proof = $event[0] ?? null" (fileDropError)="error = $event">
+          <label class="file"><mat-icon>upload_file</mat-icon>{{ receipt.method === '现金' ? '现金签收单或照片' : '到账凭证' }}（必传）<input type="file" [accept]="accept" [disabled]="busy" /></label>
+          <span *ngIf="proof">{{ proof.name }}</span>
+          <small>PDF 或图片，最多 15MB；也可以拖进来或 Ctrl/⌘+V 粘贴。现金按当天汇率折合人民币记入收付款流水，账户写“现金 · 领取人”。</small>
+        </div>
+        <button type="button" class="primary" [disabled]="busy" (click)="saveReceipt()">{{ receipt.method === '现金' ? '登记现金领取' : '登记佣金到账' }}</button>
+      </div>
+
+      <!-- 转到其他学校 -->
+      <div class="form" *ngIf="panel === 'transfer'" (keydown.enter)="$event.preventDefault()">
+        <label class="wide">收款学校
+          <select [(ngModel)]="transfer.toHolder"><option value="">请选择</option><option *ngFor="let name of transferTargets" [value]="name">{{ name }}</option></select>
+        </label>
+        <label>转出（{{ currencyName(account.currencyCode) }}）<input type="number" min="0" [(ngModel)]="transfer.fromAmount" /></label>
+        <label>对方收到的币种<select [(ngModel)]="transfer.toCurrencyCode"><option *ngFor="let code of currencies" [value]="code">{{ currencyName(code) }}</option></select></label>
+        <label *ngIf="transfer.toCurrencyCode !== account.currencyCode">对方收到的金额<input type="number" min="0" [(ngModel)]="transfer.toAmount" /></label>
+        <label>日期<input type="date" [(ngModel)]="transfer.date" /></label>
+        <label class="wide">备注<input [(ngModel)]="transfer.note" maxlength="400" placeholder="例如：按两校邮件，替 LX-0230 先存到对方学校" /></label>
+        <div class="upload" appFileDrop="self" [fileDropAccept]="accept" [fileDropMaxBytes]="maxBytes" [fileDropDisabled]="busy" (filesSelected)="proof = $event[0] ?? null" (fileDropError)="error = $event">
+          <label class="file"><mat-icon>upload_file</mat-icon>两校确认截图（可选）<input type="file" [accept]="accept" [disabled]="busy" /></label>
+          <span *ngIf="proof">{{ proof.name }}</span>
+          <small>转过去的钱记到收款学校的在校佣金里，以后付那所学校的学费可以直接抵。只给某一个学生付学费时，不用在这里转：在那张订单付学校款时选 {{ account.holder }} 的在校佣金，就记成代付。</small>
+        </div>
+        <button type="button" class="primary" [disabled]="busy" (click)="saveTransfer()">登记转校</button>
+      </div>
+
+      <!-- 调整 -->
+      <div class="form" *ngIf="panel === 'adjust'" (keydown.enter)="$event.preventDefault()">
+        <label>增加还是减少
+          <select [(ngModel)]="adjust.direction" (ngModelChange)="pickDirection()"><option value="take">减少（学校扣回、对账少了）</option><option value="add">增加（奖励、补登、对账多了）</option></select>
+        </label>
+        <label>原因<select [(ngModel)]="adjust.reason"><option *ngFor="let reason of adjustReasons" [value]="reason">{{ reason }}</option></select></label>
+        <label>金额（{{ currencyName(account.currencyCode) }}）<input type="number" min="0" [(ngModel)]="adjust.amount" (ngModelChange)="estimateAdjust()" /></label>
+        <label class="wide">关联订单（可选，只为查账）
+          <select [(ngModel)]="adjust.orderId">
+            <option value="">不关联订单</option>
+            <option *ngFor="let order of account.orders" [value]="order.id">{{ order.orderNumber || '未编号' }} {{ order.studentName || '' }}</option>
+          </select>
+        </label>
+        <label *ngIf="adjust.direction === 'add' && account.currencyCode !== 'CNY'">折合人民币（按当天汇率）<input type="number" min="0" [(ngModel)]="adjust.cnyAmount" /></label>
+        <label>日期<input type="date" [(ngModel)]="adjust.date" /></label>
+        <label class="wide">原因说明（必填）<input [(ngModel)]="adjust.note" maxlength="400" placeholder="例如：学生缩短 4 周，学校扣回 4 周佣金" /></label>
+        <button type="button" class="primary" [disabled]="busy" (click)="saveAdjust()">登记调整</button>
+        <small class="form-note">调整只改这所学校手里的在校佣金，不改订单利润和顾问提成（订单利润按学生付的钱和付学校的钱算）。学校扣回的比它手里的佣金还多时，多出的是我们欠学校的钱，请在那个学生订单的“付学校款”里付。</small>
+      </div>
+
+      <!-- 对账 -->
+      <div class="form" *ngIf="panel === 'check'" (keydown.enter)="$event.preventDefault()">
+        <label>学校对账单日期<input type="date" [(ngModel)]="check.date" /></label>
+        <label>学校说还剩（{{ currencyName(account.currencyCode) }}）<input type="number" [(ngModel)]="check.schoolAmount" /></label>
+        <label class="wide">备注<input [(ngModel)]="check.note" maxlength="500" /></label>
+        <div class="upload" appFileDrop="self" [fileDropAccept]="accept" [fileDropMaxBytes]="maxBytes" [fileDropDisabled]="busy" (filesSelected)="proof = $event[0] ?? null" (fileDropError)="error = $event">
+          <label class="file"><mat-icon>upload_file</mat-icon>学校对账单（可选）<input type="file" [accept]="accept" [disabled]="busy" /></label>
+          <span *ngIf="proof">{{ proof.name }}</span>
+          <small>系统会记下那天我们账上的余额，两边不一样时在学校列表里标红；核对清楚后用“调整”补平。</small>
+        </div>
+        <button type="button" class="primary" [disabled]="busy" (click)="saveCheck()">登记对账</button>
+      </div>
+      <p class="state error" *ngIf="error && panel" role="alert">{{ error }}</p>
+
+      <div class="pending" *ngIf="account.pending.length">
+        <h3>学生直付学校、还没记进来的佣金（不算进余额）</h3>
+        <p *ngFor="let row of account.pending">
+          <a *ngIf="!row.otherConsultant; else otherPending" routerLink="/admin/student-applications" [queryParams]="{ applicationId: row.studentApplicationId, open: 'money' }">{{ row.orderNumber || '未编号' }} {{ row.studentName || '' }}</a>
+          <ng-template #otherPending><span>{{ row.orderNumber || '未编号' }} · 其他顾问的学生</span></ng-template>
+          · {{ row.paidAt | date: 'yyyy-MM-dd' }} 付学校 {{ money(row.paid, account.currencyCode) }}
+          · {{ row.amount != null ? '佣金 ' + money(row.amount, account.currencyCode) : '中介金额还没填' }}
+          <b class="diff">{{ row.status }}</b>
+        </p>
+      </div>
+
+      <div class="checks" *ngIf="account.checks.length">
+        <h3>对账记录</h3>
+        <p *ngFor="let item of account.checks">
+          {{ item.date | date: 'yyyy-MM-dd' }} 学校说 {{ money(item.schoolAmount, account.currencyCode) }} · 我们账上 {{ money(item.ourAmount, account.currencyCode) }}
+          <b [class.diff]="item.schoolAmount !== item.ourAmount">{{ item.schoolAmount === item.ourAmount ? '一致' : '差 ' + money(item.schoolAmount - item.ourAmount, account.currencyCode) }}</b>
+          <small>{{ item.note }}{{ item.createdByName ? ' · ' + item.createdByName : '' }}</small>
+          <button type="button" class="link" *ngIf="item.proofUrl" (click)="openProof(item.proofUrl, item.proofFileName)">对账单</button>
+          <button type="button" class="link" *ngIf="data.canCheck" (click)="deleteCheck(item)">删除</button>
+        </p>
+      </div>
+
+      <p class="empty" *ngIf="!account.lines.length">这所学校还没有已确认的在校佣金。</p>
+      <div class="scroll" *ngIf="account.lines.length">
+        <table class="stack lines">
+          <thead><tr><th>日期</th><th>类型</th><th>订单 · 说明</th><th class="num">金额</th><th class="num">余额</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let line of lines(account); trackBy: trackLine">
+              <td data-label="日期" class="nowrap">{{ line.date | date: 'yyyy-MM-dd' }}</td>
+              <td data-label="类型"><span class="kind" [class.in]="isIn(line)">{{ line.kind }}</span></td>
+              <td data-label="说明">
+                <ng-container *ngIf="line.studentApplicationId">
+                  <a *ngIf="!line.otherConsultant; else otherOrder" routerLink="/admin/student-applications" [queryParams]="{ applicationId: line.studentApplicationId, open: 'money' }">{{ line.orderNumber || '未编号' }} {{ line.studentName || '' }}</a>
+                  <ng-template #otherOrder><span>{{ line.orderNumber || '未编号' }} · 其他顾问的学生</span></ng-template>
+                </ng-container>
+                <small *ngIf="line.otherSchool">{{ line.kind === '从其他学校转来' ? '来自' : (line.kind === '代付其他学校' ? '付给' : '转给') }} {{ line.otherSchool }}</small>
+                <small *ngIf="line.detail">{{ line.detail }}</small>
+                <small *ngIf="line.ledgerNumber || line.createdByName">{{ line.ledgerNumber ? '流水 ' + line.ledgerNumber : '' }}{{ line.ledgerNumber && line.createdByName ? ' · ' : '' }}{{ line.createdByName }}</small>
+              </td>
+              <td data-label="金额" class="num"><b [class.plus]="isIn(line)">{{ isIn(line) ? '+' : '−' }}{{ money(line.amount < 0 ? -line.amount : line.amount, account.currencyCode) }}</b></td>
+              <td data-label="余额" class="num">{{ money(line.balance, account.currencyCode) }}</td>
+              <td class="actions">
+                <button type="button" class="link" *ngIf="line.proofUrl" (click)="openProof(line.proofUrl, line.proofFileName)">凭证</button>
+                <button type="button" class="link" *ngIf="line.deleteKind" (click)="remove(line)">删除</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </ng-container>
+</div>

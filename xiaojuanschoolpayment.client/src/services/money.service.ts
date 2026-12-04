@@ -2,7 +2,10 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, of } from 'rxjs';
 import {
+  CommissionAccountsDTO,
   ConfirmStudentRefundDTO,
+  SaveCommissionAdjustmentDTO,
+  SaveCommissionTransferDTO,
   MoneyQueueDTO,
   MoneyRightsDTO,
   SaveSchoolCommissionReceiptDTO,
@@ -83,6 +86,42 @@ export class MoneyService {
 
   deleteCommissionReceipt(id: string): Observable<void> {
     return this.http.delete<void>(`/finance/school-commission-receipts/${id}`, { headers: this.authHeaders() });
+  }
+
+  /** 在校佣金账户 (2026-12-04): every school's commission statement; 助理顾问 get 403. */
+  commissionAccounts(): Observable<CommissionAccountsDTO> {
+    return this.http.get<CommissionAccountsDTO>('/finance/commission-accounts', { headers: this.authHeaders() });
+  }
+
+  addCommissionTransfer(request: SaveCommissionTransferDTO, proof: File | null): Observable<{ id: string }> {
+    return this.http.post<{ id: string }>('/finance/commission-accounts/transfers', this.form(request, proof), { headers: this.authHeaders() });
+  }
+
+  deleteCommissionTransfer(id: string): Observable<void> {
+    return this.http.delete<void>(`/finance/commission-accounts/transfers/${id}`, { headers: this.authHeaders() });
+  }
+
+  addCommissionAdjustment(request: SaveCommissionAdjustmentDTO): Observable<{ id: string; number?: string | null }> {
+    return this.http.post<{ id: string; number?: string | null }>('/finance/commission-accounts/adjustments', request, { headers: this.authHeaders() });
+  }
+
+  deleteCommissionAdjustment(id: string): Observable<void> {
+    return this.http.delete<void>(`/finance/commission-accounts/adjustments/${id}`, { headers: this.authHeaders() });
+  }
+
+  addCommissionCheck(request: { holder: string; currencyCode: string; date: string; schoolAmount: number; note?: string | null }, proof: File | null): Observable<{ id: string; ourAmount: number }> {
+    return this.http.post<{ id: string; ourAmount: number }>('/finance/commission-accounts/checks', this.form(request, proof), { headers: this.authHeaders() });
+  }
+
+  deleteCommissionCheck(id: string): Observable<void> {
+    return this.http.delete<void>(`/finance/commission-accounts/checks/${id}`, { headers: this.authHeaders() });
+  }
+
+  private form(request: object, proof: File | null): FormData {
+    const body = new FormData();
+    Object.entries(request).forEach(([key, value]) => { if (value != null && value !== '') body.append(key, String(value)); });
+    if (proof) body.append('proof', proof);
+    return body;
   }
 
   /** Opens a private proof file (refund screenshot, bank slip) the server returns for a signed-in employee. */

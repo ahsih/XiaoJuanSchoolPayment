@@ -43,7 +43,8 @@ export interface SaveSchoolPayeeAccountDTO {
 
 export type MoneyRequestStatus = 'Pending' | 'Paid' | 'Confirmed' | 'Returned';
 /** Verified: paid to before and unchanged; Unverified: never paid to; Changed: edited since the request; Missing: deleted. */
-export type PayeeAccountStatus = 'Verified' | 'Unverified' | 'Changed' | 'Missing';
+/** Offset: 在校佣金 pays the whole request, no bank account (2026-12-04). */
+export type PayeeAccountStatus = 'Verified' | 'Unverified' | 'Changed' | 'Missing' | 'Offset';
 
 export interface SchoolPaymentRequestDTO {
   id: string;
@@ -67,6 +68,9 @@ export interface SchoolPaymentRequestDTO {
   reviewedAt?: string | null;
   reviewNote?: string | null;
   schoolPaymentId?: string | null;
+  /** Part to take from offsetHolder's 在校佣金 (2026-12-04); the rest is paid by bank. */
+  offsetAmount?: number | null;
+  offsetHolder?: string | null;
 }
 
 export interface SubmitSchoolPaymentRequestDTO {
@@ -74,8 +78,11 @@ export interface SubmitSchoolPaymentRequestDTO {
   amount: number;
   currencyCode: string;
   dueDate?: string | null;
-  schoolPayeeAccountId: string;
+  /** Not needed when 在校佣金 pays the whole amount. */
+  schoolPayeeAccountId?: string | null;
   note?: string | null;
+  offsetAmount?: number | null;
+  offsetHolder?: string | null;
 }
 
 export interface StudentRefundDTO {
@@ -139,6 +146,11 @@ export interface SchoolCommissionReceiptDTO {
   proofFileName?: string | null;
   proofUrl?: string | null;
   createdByName?: string | null;
+  /** 银行转账 or 现金 (2026-12-04). */
+  method?: string;
+  collectedBy?: string | null;
+  receivedCurrencyCode?: string | null;
+  receivedAmount?: number | null;
 }
 
 /** Money one school holds for us in one currency (学校代收, 在校佣金, 学校可抵扣余额): where it came from and where it went. */
@@ -176,7 +188,109 @@ export interface SaveSchoolCommissionReceiptDTO {
   receivedAt: string;
   account?: string | null;
   note?: string | null;
+  /** 银行转账 or 现金 (collected at the school, 2026-12-04). */
+  method?: string | null;
+  collectedBy?: string | null;
+  /** What was handed over when it is another currency (pesos for a dollar balance). */
+  receivedCurrencyCode?: string | null;
+  receivedAmount?: number | null;
 }
+
+/** 在校佣金账户 (2026-12-04): one line of a school's commission statement, with the balance after it. */
+export interface CommissionLineDTO {
+  key: string;
+  date: string;
+  kind: string;
+  amount: number;
+  balance: number;
+  studentApplicationId?: string | null;
+  orderNumber?: string | null;
+  /** Empty for a 顾问 when the order is another consultant's (otherConsultant). */
+  studentName?: string | null;
+  otherConsultant: boolean;
+  otherSchool?: string | null;
+  detail?: string | null;
+  ledgerNumber?: string | null;
+  proofUrl?: string | null;
+  proofFileName?: string | null;
+  createdByName?: string | null;
+  deleteKind?: 'receipt' | 'transfer' | 'adjustment' | null;
+  deleteId?: string | null;
+}
+
+export interface CommissionCheckDTO {
+  id: string;
+  date: string;
+  schoolAmount: number;
+  ourAmount: number;
+  note?: string | null;
+  proofUrl?: string | null;
+  proofFileName?: string | null;
+  createdByName?: string | null;
+}
+
+/** 学生直付学校 still to come: not confirmed yet (待确认到账) or without its 中介金额 (待填中介金额). */
+export interface CommissionPendingDTO {
+  studentApplicationId: string;
+  orderNumber?: string | null;
+  studentName?: string | null;
+  otherConsultant: boolean;
+  paid: number;
+  amount?: number | null;
+  paidAt: string;
+  status: string;
+}
+
+export interface CommissionAccountDTO {
+  holder: string;
+  currencyCode: string;
+  remaining: number;
+  totalIn: number;
+  totalOut: number;
+  pendingAmount: number;
+  pending: CommissionPendingDTO[];
+  lastDate?: string | null;
+  checks: CommissionCheckDTO[];
+  /** Oldest first. */
+  lines: CommissionLineDTO[];
+  orders: { id: string; orderNumber?: string | null; studentName?: string | null }[];
+}
+
+export interface CommissionAccountsDTO {
+  accounts: CommissionAccountDTO[];
+  schools: string[];
+  /** Records cash, transfers and adjustments: the owner and employees given school payments. */
+  canMove: boolean;
+  /** Records a school's statement: also 管理. */
+  canCheck: boolean;
+  isOwner: boolean;
+  currentUserName?: string | null;
+}
+
+export interface SaveCommissionTransferDTO {
+  fromHolder: string;
+  fromCurrencyCode: string;
+  fromAmount: number;
+  toHolder: string;
+  toCurrencyCode: string;
+  toAmount?: number | null;
+  date: string;
+  note?: string | null;
+}
+
+export interface SaveCommissionAdjustmentDTO {
+  holder: string;
+  currencyCode: string;
+  amount: number;
+  date: string;
+  reason: string;
+  note: string;
+  studentApplicationId?: string | null;
+  cnyAmount?: number | null;
+}
+
+export const COMMISSION_ADD_REASONS = ['学校奖励佣金', '补登佣金', '对账差额', '其他调整'] as const;
+export const COMMISSION_TAKE_REASONS = ['学校扣回佣金', '对账差额', '其他调整'] as const;
 
 /** 多付退回, 改付对公退回, 取消报名退款, 其他 (user decision 2026-12-03). */
 export const REFUND_KINDS = ['多付退回', '改付对公退回', '取消报名退款', '其他'] as const;

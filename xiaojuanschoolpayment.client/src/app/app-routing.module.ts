@@ -1320,6 +1320,11 @@ const routes: Routes = [
           import('./pages/admin-finance-overview/admin-finance-overview.component').then((m) => m.AdminFinanceOverviewComponent),
       },
       {
+        path: 'commission-accounts',
+        loadComponent: () =>
+          import('./pages/admin-commission-accounts/admin-commission-accounts.component').then((m) => m.AdminCommissionAccountsComponent),
+      },
+      {
         path: 'balances',
         data: { roles: ['admin', 'manager'] },
         canActivate: [RoleGuard],

@@ -57,6 +57,10 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public Guid? SchoolPaymentId { get; set; }
     /// <summary>The school's commission transfer (学校转来佣金) this use belongs to, when it is one.</summary>
     public Guid? SchoolCommissionReceiptId { get; set; }
+    /// <summary>The 在校佣金转校 (one school pays another school for us, 2026-12-04) this use belongs to, when it is one.</summary>
+    public Guid? SchoolCommissionTransferId { get; set; }
+    /// <summary>The 在校佣金调整 that took this off (学校扣回佣金, 对账差额, 其他调整; 2026-12-04), when it is one.</summary>
+    public Guid? SchoolCommissionAdjustmentId { get; set; }
     [MaxLength(500)]
     public string? Note { get; set; }
     [MaxLength(256)]

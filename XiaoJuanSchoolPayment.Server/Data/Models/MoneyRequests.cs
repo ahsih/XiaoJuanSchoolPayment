@@ -55,6 +55,14 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
 
     /// <summary>The school payment that paid this request.</summary>
     public Guid? SchoolPaymentId { get; set; }
+    /// <summary>
+    /// The part the 主顾问 asks to take from a school's 在校佣金 (2026-12-04), in the request's currency, and the school whose
+    /// commission pays it (FinanceBalance.Holder; another school when that school pays for us). The rest is paid by bank.
+    /// </summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? OffsetAmount { get; set; }
+    [MaxLength(150)]
+    public string? OffsetHolder { get; set; }
   }
 
   /// <summary>
@@ -142,9 +150,20 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public decimal CnyAmount { get; set; }
     [WallClockTime]
     public DateTime ReceivedAt { get; set; }
-    /// <summary>Our account the money arrived in.</summary>
+    /// <summary>Our account the money arrived in; for cash, who holds it.</summary>
     [MaxLength(150)]
     public string? Account { get; set; }
+    /// <summary>银行转账, or 现金 (2026-12-04: we sometimes collect the commission in cash at the school).</summary>
+    [MaxLength(20)]
+    public string Method { get; set; } = "银行转账";
+    /// <summary>Cash: the employee who collected it at the school.</summary>
+    [MaxLength(100)]
+    public string? CollectedBy { get; set; }
+    /// <summary>What was actually handed over, when it is another currency than the balance (pesos for a dollar balance).</summary>
+    [MaxLength(10)]
+    public string? ReceivedCurrencyCode { get; set; }
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? ReceivedAmount { get; set; }
     [MaxLength(500)]
     public string? Note { get; set; }
     public Guid? LedgerEntryId { get; set; }

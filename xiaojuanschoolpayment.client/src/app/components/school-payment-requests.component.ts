@@ -2,9 +2,11 @@ import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, OnChanges, Output, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
+import { RouterModule } from '@angular/router';
 import { accountSnapshot, copyText, payeeCopyText } from './copy-text';
 import { studentCurrencyName, studentMoney } from '../../interfaces/student-application.dto';
-import { SchoolPayeeAccountDTO, SchoolPaymentRequestDTO, moneyTime, nowParts } from '../../interfaces/money.dto';
+import { CommissionAccountsDTO, SchoolPayeeAccountDTO, SchoolPaymentRequestDTO, moneyTime, nowParts } from '../../interfaces/money.dto';
+import { CommissionOffsetOption, commissionOffsetOptions, round2 } from './commission-offset';
 import { MoneyService } from '../../services/money.service';
 import { AdminAskService } from './admin-ask.service';
 import { SchoolInvoicePanelComponent } from './school-invoice-panel.component';
@@ -18,7 +20,7 @@ import { SchoolInvoicePanelComponent } from './school-invoice-panel.component';
 @Component({
   selector: 'app-school-payment-requests',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, SchoolInvoicePanelComponent],
+  imports: [CommonModule, FormsModule, MatIconModule, RouterModule, SchoolInvoicePanelComponent],
   template: `
     <div class="rq" *ngIf="allowed">
       <app-school-invoice-panel [applicationId]="applicationId" [embedded]="true" (uploaded)="onInvoiceUploaded()"></app-school-invoice-panel>
@@ -34,7 +36,8 @@ import { SchoolInvoicePanelComponent } from './school-invoice-panel.component';
               <span class="rq-status">{{ statusLabel(request) }}</span>
             </div>
             <small>{{ request.submittedByName }} 提交于 {{ time(request.submittedAt) }}{{ request.dueDate ? ' · 学校截止 ' + request.dueDate.slice(0, 10) : '' }}{{ request.note ? ' · ' + request.note : '' }}</small>
-            <div class="rq-account" [class.warn]="request.status === 'Pending' && request.payeeAccountStatus !== 'Verified'">
+            <small class="rq-offset" *ngIf="request.offsetAmount">用 {{ request.offsetHolder }} 在校佣金抵扣 {{ money(request.offsetAmount, request.currencyCode) }}{{ request.offsetHolder !== schoolName ? '（代付）' : '' }} · 银行付 {{ money(cashPart(request.amount, request.offsetAmount), request.currencyCode) }}</small>
+            <div class="rq-account" [class.warn]="request.status === 'Pending' && request.payeeAccountStatus !== 'Verified' && request.payeeAccountStatus !== 'Offset'">
               <span *ngFor="let line of lines(request.payeeAccountSnapshot)">{{ line }}</span>
               <em *ngIf="request.status === 'Pending'" [class]="'flag ' + request.payeeAccountStatus">{{ accountFlag(request) }}</em>
             </div>
@@ -62,7 +65,24 @@ import { SchoolInvoicePanelComponent } from './school-invoice-panel.component';
         <label class="rq-check"><input type="checkbox" [(ngModel)]="draft.hasDue" (ngModelChange)="draft.dueDate = draft.dueDate || today()" />发票上有付款截止日期</label>
         <label *ngIf="draft.hasDue">学校截止日期<input type="date" [(ngModel)]="draft.dueDate" /></label>
 
-        <div class="rq-accounts">
+        <div class="rq-offset-box" *ngIf="offsetOptions.length">
+          <label class="rq-check"><input type="checkbox" [(ngModel)]="draft.useOffset" (ngModelChange)="pickOffset()" />用在校佣金抵扣
+            <small>{{ offsetOptions[0].own ? '这所学校' : offsetOptions[0].holder }}还有 {{ money(offsetOptions[0].remaining, draft.currencyCode) }}</small></label>
+          <ng-container *ngIf="draft.useOffset">
+            <label>用哪所学校的佣金
+              <select [(ngModel)]="draft.offsetHolder" (ngModelChange)="pickOffset()">
+                <option *ngFor="let option of offsetOptions; trackBy: trackHolder" [value]="option.holder">{{ option.holder }}{{ option.own ? '' : '（代付）' }} · 还有 {{ money(option.remaining, draft.currencyCode) }}</option>
+              </select>
+            </label>
+            <label>抵扣金额<input type="number" min="0" [(ngModel)]="draft.offsetAmount" /></label>
+            <p class="rq-offset-sum">抵扣 <b>{{ money(offsetValue, draft.currencyCode) }}</b>，还要银行付 <b>{{ money(cashPart(draft.amount, offsetValue), draft.currencyCode) }}</b>
+              <a *ngIf="offsetOption" routerLink="/admin/commission-accounts" [queryParams]="{ school: offsetOption.holder, currency: draft.currencyCode }" target="_blank">看这所学校的佣金明细</a>
+              <small *ngIf="offsetOption && !offsetOption.own">请先和 {{ offsetOption.holder }} 确认同意替我们付给这所学校。</small></p>
+          </ng-container>
+        </div>
+
+        <p class="rq-hint" *ngIf="fullyOffset">在校佣金抵扣全部金额，不用选收款账户。</p>
+        <div class="rq-accounts" *ngIf="!fullyOffset">
           <div class="rq-accounts-head">
             <strong>学校收款账户</strong>
             <button type="button" *ngIf="!accountFormOpen" (click)="openAccountForm()"><mat-icon>add</mat-icon>新增账户</button>
@@ -141,6 +161,13 @@ import { SchoolInvoicePanelComponent } from './school-invoice-panel.component';
     .rq-error { margin: 0; color: #b42318; }
     .rq-form, .rq-account-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-items: end; padding: 12px; border: 1px solid #a9ccc1; border-radius: 10px; background: #eef8f4; }
     .rq-account-form { background: #fff; border-style: dashed; }
+    .rq-offset { color: #006b4f !important; font-weight: 700; }
+    .rq-offset-box { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; align-items: end; padding: 10px; border: 1px dashed #7fbfa8; border-radius: 10px; background: #fff; }
+    .rq-offset-box .rq-check small { margin-left: 6px; color: #697782; font-weight: 600; }
+    .rq-offset-sum { grid-column: 1 / -1; margin: 0; color: #344b43; font-size: 13px; font-weight: 600; }
+    .rq-offset-sum b { color: #006b4f; }
+    .rq-offset-sum a { margin-left: 8px; color: #006b4f; font-size: 12px; }
+    .rq-offset-sum small { display: block; color: #9a4a12; }
     .rq-form label, .rq-account-form label { display: grid; gap: 4px; color: #4b5b66; font-size: 13px; font-weight: 700; }
     .rq-form .wide, .rq-account-form .wide, .rq-accounts, .rq-buttons, .rq-account-form { grid-column: 1 / -1; }
     .rq-check { display: flex !important; align-items: center; gap: 6px; }
@@ -175,6 +202,8 @@ export class SchoolPaymentRequestsComponent implements OnChanges {
   @Input() canPay = false;
   /** 管理 and the owner choose the default account and stop old ones. */
   @Input() canManageAccounts = false;
+  /** The order's school, so its own 在校佣金 is offered first (2026-12-04). */
+  @Input() schoolName = '';
   /** Asks the 付学校款 form below to pay this request. */
   @Output() readonly pay = new EventEmitter<SchoolPaymentRequestDTO>();
   /** A request was submitted, returned or withdrawn: the school bill follows the requests (user request 2026-12-03). */
@@ -197,6 +226,8 @@ export class SchoolPaymentRequestsComponent implements OnChanges {
   error = '';
   draft = this.emptyDraft();
   account = this.emptyAccount();
+  /** Every school's 在校佣金 (2026-12-04), for 用在校佣金抵扣; empty when this employee cannot read it. */
+  commission: CommissionAccountsDTO | null = null;
 
   ngOnChanges(): void {
     this.formOpen = false;
@@ -222,6 +253,37 @@ export class SchoolPaymentRequestsComponent implements OnChanges {
     const last = this.requests.find((request) => request.status !== 'Returned');
     if (last) this.draft.currencyCode = last.currencyCode;
     this.loadAccounts();
+    this.money$.commissionAccounts().subscribe({ next: (data) => (this.commission = data), error: () => (this.commission = null) });
+  }
+
+  get offsetOptions(): CommissionOffsetOption[] {
+    return commissionOffsetOptions(this.commission, this.draft.currencyCode, this.schoolName);
+  }
+
+  get offsetOption(): CommissionOffsetOption | null {
+    return this.offsetOptions.find((option) => option.holder === this.draft.offsetHolder) ?? null;
+  }
+
+  get offsetValue(): number {
+    return this.draft.useOffset && this.offsetOption ? Math.max(0, Number(this.draft.offsetAmount) || 0) : 0;
+  }
+
+  get fullyOffset(): boolean {
+    const amount = Number(this.draft.amount);
+    return amount > 0 && this.offsetValue >= amount;
+  }
+
+  cashPart(amount: number | null | undefined, offset: number | null | undefined): number {
+    return Math.max(0, round2((Number(amount) || 0) - (Number(offset) || 0)));
+  }
+
+  /** Picks the order's own school first and offers as much as it holds, up to the invoice. */
+  pickOffset(): void {
+    if (!this.draft.useOffset) return;
+    if (!this.offsetOption) this.draft.offsetHolder = this.offsetOptions[0]?.holder ?? '';
+    const option = this.offsetOption;
+    const amount = Number(this.draft.amount) || 0;
+    this.draft.offsetAmount = option ? round2(amount > 0 ? Math.min(option.remaining, amount) : option.remaining) : null;
   }
 
   /** An invoice was just uploaded above: open the request with the cursor in the amount (user request 2026-12-03). */
@@ -241,7 +303,16 @@ export class SchoolPaymentRequestsComponent implements OnChanges {
       this.error = '请填写发票上的金额。';
       return;
     }
-    if (!this.draft.accountId) {
+    const offset = this.offsetValue;
+    if (this.draft.useOffset && this.offsetOption && offset > this.offsetOption.remaining) {
+      this.error = `${this.offsetOption.holder} 的在校佣金只有 ${studentMoney(this.offsetOption.remaining, this.draft.currencyCode)}。`;
+      return;
+    }
+    if (offset > amount) {
+      this.error = '抵扣金额不能超过发票金额。';
+      return;
+    }
+    if (!this.fullyOffset && !this.draft.accountId) {
       this.error = '请选择学校收款账户。';
       return;
     }
@@ -250,8 +321,10 @@ export class SchoolPaymentRequestsComponent implements OnChanges {
       amount,
       currencyCode: this.draft.currencyCode,
       dueDate: this.draft.hasDue && this.draft.dueDate ? this.draft.dueDate : null,
-      schoolPayeeAccountId: this.draft.accountId,
+      schoolPayeeAccountId: this.fullyOffset ? null : this.draft.accountId,
       note: this.draft.note.trim() || null,
+      offsetAmount: offset > 0 ? offset : null,
+      offsetHolder: offset > 0 ? this.draft.offsetHolder : null,
     }), () => (this.formOpen = false));
   }
 
@@ -315,6 +388,7 @@ export class SchoolPaymentRequestsComponent implements OnChanges {
       case 'Verified': return `已付过款的账户${request.payeeAccountIsDefault ? '（常用）' : ''}`;
       case 'Changed': return '账户在提交后被修改过，付款前请和学校核对';
       case 'Missing': return '这个账户已被删除，请核对';
+      case 'Offset': return '全部用在校佣金抵扣，不用转账';
       default: return '新账户，还没付过款：付款前请和学校核实账户';
     }
   }
@@ -325,6 +399,11 @@ export class SchoolPaymentRequestsComponent implements OnChanges {
 
   today(): string {
     return nowParts().date;
+  }
+
+  /** The options are rebuilt on every check, so the open list needs trackBy (AGENTS: selects close on desktop otherwise). */
+  trackHolder(_: number, option: CommissionOffsetOption): string {
+    return option.holder;
   }
 
   trackById(_: number, item: { id: string }): string {
@@ -401,7 +480,10 @@ export class SchoolPaymentRequestsComponent implements OnChanges {
   }
 
   private emptyDraft() {
-    return { stage: '全款', amount: null as number | null, currencyCode: 'USD', hasDue: false, dueDate: '', accountId: '', note: '' };
+    return {
+      stage: '全款', amount: null as number | null, currencyCode: 'USD', hasDue: false, dueDate: '', accountId: '', note: '',
+      useOffset: false, offsetHolder: '', offsetAmount: null as number | null,
+    };
   }
 
   private emptyAccount() {
