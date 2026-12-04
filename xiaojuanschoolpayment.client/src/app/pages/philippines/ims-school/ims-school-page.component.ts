@@ -4,7 +4,7 @@ import { SchoolDTO } from '../../../../interfaces/school.dto';
 import type { CourseFee } from '../cia-school/cia-page-content';
 import { PH_SCHOOL_PAGE_IMPORTS, PhSchoolPageComponent } from '../school-page/ph-school-page.component';
 import type { PhSchoolProfile } from '../school-page/ph-school-profile';
-import { IMS_GUARANTEE_COURSE_IDS } from './ims-content-config';
+import { IMS_COMPANION_COURSE_ID, IMS_GUARANTEE_COURSE_IDS } from './ims-content-config';
 import { ImsPageStudent, ImsPlanComparison, ImsQuote } from './ims-page-quote';
 import { IMS_PAGE_PROFILE } from './ims-page-profile';
 
@@ -40,6 +40,11 @@ export class ImsSchoolPageComponent extends PhSchoolPageComponent<ImsPageStudent
 
   /** Prices come only from the content document (the school's 2026 price list); the database rows are older copies. */
   protected override applyPricingData(): void {}
+
+  /** A parent who only accompanies pays no tuition, so the course list names that instead of 0 美元. */
+  override coursePriceLabel(fee: CourseFee): string | null {
+    return fee.id === IMS_COMPANION_COURSE_ID ? '不收课程费' : super.coursePriceLabel(fee);
+  }
 
   /** Guarantee courses are 12- to 24-week packages; the list shows the 12-week price. */
   override coursePriceUnit(fee: CourseFee): string {

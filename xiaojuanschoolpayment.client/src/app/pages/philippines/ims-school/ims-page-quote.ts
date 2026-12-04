@@ -11,7 +11,8 @@
 // Family courses (IMS notice and the school's answers of 2026-12-03, offers per head): a child on a Junior course
 // takes 300 dollars off per four weeks in the family offer's own class dates and never joins 2+2; a parent who studies
 // is an ordinary adult student (the off-season offer, or 2+2 once). Children are 4–14 with a parent, 7–14 alone with
-// the school's guardian.
+// the school's guardian. A parent who only accompanies (家长陪读, 2026-12-04) pays room and registration, no tuition,
+// only in the off-season, and takes no tuition offer, no 2+2 and no textbook fee.
 import { SCHOOL_VISA_OPTIONS, SchoolLocalFee, SchoolPaymentLine } from '../../../components/school-group-quote';
 import { nextQuoteSunday, QuotePlanKind, QuotePlanRow, SchoolQuotePlan } from '../../../components/school-quote-plan';
 import { quoteCurrencyText } from '../../../../services/quote-currency-text';
@@ -22,6 +23,7 @@ import { PhComparePricing, PhPlanComparison } from '../school-page/ph-plan-compa
 import { PhOptionalFeeItem, PhSchoolQuote } from '../school-page/ph-school-quote';
 import type { PhExtraChoice, PhPageStudent } from '../school-page/ph-school-profile';
 import {
+  IMS_COMPANION_COURSE_ID,
   IMS_FAMILY_OFFER_PERIODS,
   IMS_FAMILY_RULE_ID,
   IMS_GUARANTEE_COURSE_IDS,
@@ -39,7 +41,7 @@ import { IMS_QUOTE_IMAGE_HERO } from './ims-page-content';
 
 const DAY = 86400000;
 /** Courses for students aged 20 or older (brochure course table); Senior ESL is for 50 and older. */
-const ADULT_ONLY_COURSE_IDS: readonly string[] = ['toeic-speaking', 'opic', 'mommy-tesol', 'tesol-light', 'parents-esl', 'senior-esl'];
+const ADULT_ONLY_COURSE_IDS: readonly string[] = ['toeic-speaking', 'opic', 'mommy-tesol', 'tesol-light', 'parents-esl', 'senior-esl', IMS_COMPANION_COURSE_ID];
 
 /** Everything IMS's quote reads; the page component is one. */
 export interface ImsQuotePricing extends PhComparePricing {
@@ -208,7 +210,13 @@ export class ImsPageStudent implements PhPageStudent {
 
   get quoteError(): string {
     if (!this.visaOptions.some(option => option.value === this.visaType)) return '请选择有效的签证类型。';
-    return this.quotePlan.error || this.courseLengthError || this.ageError || this.minorServiceError;
+    return this.quotePlan.error || this.courseLengthError || this.ageError || this.minorServiceError || this.companionError;
+  }
+
+  /** The school allows a parent to only accompany in the off-season. */
+  private get companionError(): string {
+    return this.courseWeekRows.some(week => week.courseId === IMS_COMPANION_COURSE_ID && !this.isOffSeason(week.start))
+      ? '家长只陪读不上课只在淡季（1、6、7、8月以外）可以，请调整日期或改报Parents ESL。' : '';
   }
 
   get minorNote(): string {
@@ -218,7 +226,7 @@ export class ImsPageStudent implements PhPageStudent {
   private get companionNote(): string {
     return this.companion === 'without-parent'
       ? '只收7–14岁的孩子，另付监护费，由学校安排监护。'
-      : '家长可以报Parents ESL一起上课（报价器里另加一位学生）；淡季（1、6、7、8月以外）也可以只陪读，只陪读时家长的住宿等费用待学校确认，报价器不计算。';
+      : '家长可以报Parents ESL一起上课（报价器里另加一位学生）；淡季（1、6、7、8月以外）也可以只陪读，课程选“家长陪读（不上课）”，只收住宿费和注册费。';
   }
 
   private get minorServiceNote(): string {
@@ -262,6 +270,7 @@ export class ImsPageStudent implements PhPageStudent {
     const firstCourse = plan.courses[0], firstRoom = plan.rooms[0];
     if (!firstCourse || !firstRoom || firstCourse.weeks < 4 || firstRoom.weeks < 4) return '前4周要读同一门课、住同一种房型。';
     if (this.isGuarantee(firstCourse.optionId)) return '保分班是整期价，不能参加。';
+    if (firstCourse.optionId === IMS_COMPANION_COURSE_ID) return '只陪读不上课的家长不能参加。';
     if (this.courseWeekStarts.slice(0, 4).some(start => !this.isOffSeason(start))) return '前4周有1、6、7、8月的课，不是淡季。';
     return '';
   }
@@ -298,13 +307,13 @@ export class ImsPageStudent implements PhPageStudent {
     return roundCents(Math.max(0, this.tuition + this.accommodation - this.twoPlusTwoBlock.gross) * rule.discountValue / 100);
   }
 
-  /** Off-season course weeks outside the 2+2 block; Junior weeks take the family offer instead. */
+  /** Off-season course weeks outside the 2+2 block; Junior weeks take the family offer, 家长陪读 weeks have no tuition. */
   get lowSeasonWeeks(): number {
     const rule = this.enabledRule(IMS_LOW_SEASON_RULE_ID);
     if (!rule || this.quotePlan.courseWeeks < rule.minimumCourseWeeks) return 0;
     const skip = this.twoPlusTwoApplies ? 4 : 0;
     return this.courseWeekRows.slice(skip)
-      .filter(week => !IMS_JUNIOR_COURSE_IDS.includes(week.courseId) && this.isOffSeason(week.start)).length;
+      .filter(week => !IMS_JUNIOR_COURSE_IDS.includes(week.courseId) && week.courseId !== IMS_COMPANION_COURSE_ID && this.isOffSeason(week.start)).length;
   }
 
   /** Junior course weeks in the family offer's class periods. */
@@ -325,8 +334,11 @@ export class ImsPageStudent implements PhPageStudent {
     return rule ? this.lowSeasonWeeks * rule.discountValue : 0;
   }
 
-  /** Course weeks paid for: the four 2+2 weeks count as two. */
-  get paidCourseWeeks(): number { return this.quotePlan.courseWeeks - (this.twoPlusTwoApplies ? 2 : 0); }
+  /** Course weeks paid for: the four 2+2 weeks count as two, 家长陪读 weeks as none. */
+  get paidCourseWeeks(): number {
+    const companion = this.courseWeekRows.filter(week => week.courseId === IMS_COMPANION_COURSE_ID).length;
+    return this.quotePlan.courseWeeks - companion - (this.twoPlusTwoApplies ? 2 : 0);
+  }
 
   get longStayDiscount(): number {
     const tiers = this.enabledRule(IMS_LONG_STAY_RULE_ID)?.discountTiers ?? {};
@@ -460,7 +472,7 @@ export class ImsPageStudent implements PhPageStudent {
     const visaNote = longTerm ? longTermNote
       : `${extensions ? `按${this.visaLabel}预估，本次${extensions}次` : `按${this.visaLabel}预估，本次无需续签`}；${visaRule?.note ?? ''}`;
     const bookRule = this.rule('books');
-    const bookSets = textbookGroups(this.quotePlan.courses).length;
+    const bookSets = textbookGroups(this.quotePlan.courses.filter(row => row.optionId !== IMS_COMPANION_COURSE_ID)).length;
     return [
       ...create('visa-extension', extensions, visaNote, visaTotal, `${formatPhp(sequence[0] ?? 0)}起／次`),
       ...create('ssp', longTerm ? 0 : 1, longTerm ? longTermNote : undefined),

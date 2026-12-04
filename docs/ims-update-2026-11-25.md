@@ -86,6 +86,7 @@ and the calculator.
 | Family-course poster | Class periods 2026/11/01–12/31 and 2027/02/01–06/04; children 4–15 with parents, parents' classes optional; children 300 dollars per 4 weeks |
 | Notice on the February 2027 family offer | With parents: child 4–15 (document age under 15), parents may choose not to take classes. Without parents: child 7–15 (under 15), guardian fee required, the school arranges the guardian |
 | School's answer (2026-12-03) | 亲子课程孩子只能-300 (never 2+2), a parent who also studies may join 2+2, counted per head. First read as "only the child gets 300"; the user corrected it the same day: offers are per head, so a studying parent takes the off-season 300 too, or 2+2 instead |
+| IMS Chinese manager Eva, 2026-12-04 chat | A parent studying 12 weeks: 2+2 in the first month, then 600 off; the long-stay offer counts 10 weeks (50 dollars). The calculator already does this |
 | IMS Chinese manager Eva, 2026-12-03 chat | A parent may only accompany without classes in the off-season; 4-year-olds with a parent and 6-year-olds are accepted; 2027/02/01 is off-season; a child of 15 or older takes adult courses only (no Junior) and may join 2+2; a parent uses 2+2 once. The user confirmed leftover weeks take the four-week average (75 dollars a week) |
 
 Decisions:
@@ -103,8 +104,10 @@ Decisions:
   unchanged.
 - The calculator adds the age 4–6 and a 家长是否同行 choice for children: 4–6 needs a parent; a child without a parent
   must take one of the minor services (Guardian Service 450 dollars per 4 weeks off-season, or School Management).
-- A parent who only accompanies: allowed only in the off-season (1、6、7、8月以外); the school has not given the price,
-  so the page says 待学校确认 and the calculator quotes a parent only on Parents ESL.
+- A parent who only accompanies (家长陪读（不上课）, course `parent-companion`, user relaying IMS on 2026-12-04): no
+  tuition, only room and registration, local fees as usual except textbooks (no classes); off-season only (an error in
+  January and June–August); adults only; no 2+2, no off-season or long-stay offer (both are on course weeks), the
+  思达启航 5% on the room. The course list shows 不收课程费. `IMS_POLICY_VERSION` 4 adds it to a saved document.
 - Not published: the notice's room availability (January family double and triple rooms full; from 2027/01/31 one
   double and two triple rooms), because it changes daily. The poster's photo is not used (it is not a photo of IMS).
 - `IMS_POLICY_VERSION` 2 adds the rule to a saved document and moves the 2+2, off-season and family-course lines onto

@@ -177,6 +177,24 @@ describe('IMS Academy page on the shared template', () => {
     expect(page.quote.quoteUsd).toBe(970);
   });
 
+  it('charges a parent who only accompanies room and registration, in the off-season only', () => {
+    page.quotePlan.courses[0].optionId = 'parent-companion';
+    page.quotePlan.rooms[0].optionId = 'double';
+    student().joinsTwoPlusTwo = true;
+    // 100 + 0 + 850 − 5% of 850; no 2+2, no off-season offer, no textbooks
+    expect(page.quote.quoteError).toBe('');
+    expect(page.quote.quoteUsd).toBe(907.5);
+    expect(payment('2+2达人活动')).toBeUndefined();
+    expect(payment('淡季优惠')).toBeUndefined();
+    expect(localFee('教材费')?.total ?? 0).toBe(0);
+    expect(page.coursePriceLabel(page.courseFees.find(course => course.id === 'parent-companion')!)).toBe('不收课程费');
+    page.selectedStartDate = '2027-06-06';
+    expect(page.quote.quoteError).toContain('只在淡季');
+    page.selectedStartDate = '2027-02-07';
+    student().selectedAgeGroup = 'minor';
+    expect(page.quote.quoteError).toContain('只收成年学生');
+  });
+
   it('needs a parent for children under 7 and the school guardian for children without one', () => {
     child('4-6');
     expect(page.quote.quoteError).toBe('');

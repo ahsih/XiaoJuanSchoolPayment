@@ -22,8 +22,9 @@ const copyJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
  * Version 1 (2026-11-25): moves a saved document onto the template page's names, notes, fees and offers once.
  * Version 2 (2026-12-03): adds the family off-season offer and the family-course texts.
  * Version 3 (2026-12-03): a studying parent takes the off-season offer again (offers per head).
+ * Version 4 (2026-12-04): adds the 家长陪读（不上课） choice for a parent who only accompanies.
  */
-export const IMS_POLICY_VERSION = 3;
+export const IMS_POLICY_VERSION = 4;
 type ImsQuoteSettings = CiaQuoteSettings & { imsPolicyVersion?: number };
 
 export const IMS_SIDA_RULE_ID = 'ims-sida-95';
@@ -37,6 +38,8 @@ export const IMS_FAMILY_RULE_ID = 'ims-family-off-season';
 export const IMS_GUARANTEE_COURSE_IDS: readonly string[] = ['ielts-guarantee', 'toeic-guarantee'];
 export const IMS_JUNIOR_COURSE_IDS: readonly string[] = ['junior-esl-6', 'junior-esl-8', 'junior-esl-9'];
 export const IMS_PARENTS_COURSE_ID = 'parents-esl';
+/** A parent who only accompanies a child: no tuition, only room and registration, off-season only (2026-12-04). */
+export const IMS_COMPANION_COURSE_ID = 'parent-companion';
 export const IMS_WALK_IN_ROOM_ID = 'walk-in';
 /** IMS charges registration to every student, returning students too (2026-10-16 notice). */
 export const IMS_REGISTRATION_NOTE = '每位学生一次性费用，老学员也收';
@@ -97,7 +100,7 @@ const COURSE_ORDER = [
   'parents-esl', 'junior-esl-6', 'junior-esl-8', 'junior-esl-9',
 ];
 
-const createCourses = (): CiaCourseContent[] => COURSE_ORDER.map((id, sortOrder) => {
+const createPricedCourses = (): CiaCourseContent[] => COURSE_ORDER.map((id, sortOrder) => {
   const source = IMS_COURSES.find(item => item.id === id)!;
   const text = COURSE_TEXT[id];
   const guarantee = IMS_GUARANTEE_COURSE_IDS.includes(id);
@@ -120,6 +123,30 @@ const createCourses = (): CiaCourseContent[] => COURSE_ORDER.map((id, sortOrder)
     sortOrder,
   };
 });
+
+/**
+ * A parent who comes with a child but takes no classes (IMS's answer of 2026-12-04, through the user): no tuition, only
+ * room and registration; local fees as usual. The school allows it only in the off-season.
+ */
+const createCompanionCourse = (): CiaCourseContent => ({
+  id: IMS_COMPANION_COURSE_ID,
+  name: '家长陪读（不上课）',
+  courseType: '亲子课程',
+  tuition: 0,
+  tuition2027: 0,
+  suitable: '陪孩子来、自己不上课的家长',
+  schedule: '不上课',
+  note: '只在淡季（1、6、7、8月以外）可选；不收课程费，只收住宿费和注册费，到校学杂费照常。',
+  enabled: true,
+  sortOrder: 0,
+});
+
+/** Priced courses in display order, with the companion choice right after Parents ESL. */
+const createCourses = (): CiaCourseContent[] => {
+  const courses = createPricedCourses();
+  courses.splice(courses.findIndex(course => course.id === IMS_PARENTS_COURSE_ID) + 1, 0, createCompanionCourse());
+  return courses.map((course, sortOrder) => ({ ...course, sortOrder }));
+};
 
 const ROOM_TEXT: Readonly<Record<string, { name: string; group: string; note: string }>> = {
   single: { name: '单人间', group: '单人间', note: '一人一间，数量少，需尽早确认。' },
@@ -424,6 +451,11 @@ function upgradeImsPolicy(clone: CiaContentConfig, defaults: CiaContentConfig): 
       const fresh = defaults.quoteSettings.promotions.find(item => item.id === id);
       if (rule && fresh && rule.description === old) rule.description = fresh.description;
     }
+  }
+  if (version < 4 && !clone.courses.some(course => course.id === IMS_COMPANION_COURSE_ID)) {
+    const after = clone.courses.findIndex(course => course.id === IMS_PARENTS_COURSE_ID);
+    clone.courses.splice(after < 0 ? clone.courses.length : after + 1, 0, createCompanionCourse());
+    clone.courses.forEach((course, index) => { course.sortOrder = index; });
   }
   settings.imsPolicyVersion = IMS_POLICY_VERSION;
 }
