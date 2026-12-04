@@ -1627,6 +1627,7 @@ dd {
 
 /* 续费 (2026-12-04): the chooser, the step bar in the editor header and the part being checked. */
 .editor-drawer > header { flex-wrap: wrap; }
+.editor-drawer > header > .editor-title { flex: 1 1 0; min-width: 0; }
 .renew-bar { flex: 1 1 100%; display: grid; gap: 8px; margin-top: 4px; padding: 10px 12px; border: 1px solid #c9d8f5; border-radius: 12px; background: #f3f7ff; }
 .renew-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .renew-steps button { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 4px; border: 1px solid #cfd9ea; border-radius: 999px; background: #fff; color: #51607a; font: inherit; font-size: 13px; cursor: pointer; }
