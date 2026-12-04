@@ -304,6 +304,31 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? Account { get; set; }
   }
 
+  /// <summary>One thing an order's 顾问 must confirm (owner request 2026-12-04), shown in 异常待办 as 待顾问确认.</summary>
+  public class ConsultantCheckDTO
+  {
+    public Guid ApplicationId { get; set; }
+    /// <summary>Short kind, such as 名字待确认 or 登记表和后台不一致.</summary>
+    public string IssueType { get; set; } = "";
+    /// <summary>What differs and what the 顾问 should check or fix.</summary>
+    public string Message { get; set; } = "";
+    /// <summary>Employees asked besides the order's 主顾问 and 助理顾问 (for example the consultant another list names).</summary>
+    public List<string> AlsoNotifyUserIds { get; set; } = new();
+  }
+
+  public class ConsultantCheckResultDTO
+  {
+    public Guid ApplicationId { get; set; }
+    public Guid? CheckId { get; set; }
+    public string? Skipped { get; set; }
+  }
+
+  public class ConsultantCheckConfirmDTO
+  {
+    /// <summary>The 顾问's answer, such as 以登记表为准，订单已改.</summary>
+    public string Note { get; set; } = "";
+  }
+
   public class BulkOrderResultDTO
   {
     public int Index { get; set; }

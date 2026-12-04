@@ -1969,6 +1969,86 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return Ok(result);
     }
 
+    /// <summary>The <see cref="ImportedIssue.Sheet"/> of 待顾问确认 items.</summary>
+    public const string OrderCheckSheet = "订单核对";
+
+    /// <summary>
+    /// Asks an order's 顾问 to confirm something (owner request 2026-12-04), such as a name or a date the registration list gives
+    /// differently. Each item is shown in 异常待办 as 待顾问确认 to the order's 主顾问 and 助理顾问 (and any employee named), who get a
+    /// reminder; it stays until one of them confirms it with a note. The same open question on the same order is not asked twice.
+    /// </summary>
+    [Authorize(Roles = "Admin,Manager")]
+    [HttpPost("order-checks")]
+    public async Task<ActionResult<IList<ConsultantCheckResultDTO>>> CreateOrderChecks([FromBody] List<ConsultantCheckDTO> items, CancellationToken cancellationToken)
+    {
+      if (items == null || items.Count == 0 || items.Count > 200) return BadRequest("请提供 1 到 200 条待确认。");
+      var now = DateTime.UtcNow;
+      var results = new List<ConsultantCheckResultDTO>();
+      var notices = new List<(StudentApplication Order, ImportedIssue Check, List<string> Also)>();
+      foreach (var item in items)
+      {
+        var type = Limit(TrimToNull(item.IssueType), 80);
+        var message = Limit(TrimToNull(item.Message), 1000);
+        var application = await _context.StudentApplications.FirstOrDefaultAsync(x => x.Id == item.ApplicationId, cancellationToken);
+        if (application == null || type == null || message == null)
+        {
+          results.Add(new ConsultantCheckResultDTO { ApplicationId = item.ApplicationId, Skipped = application == null ? "订单不存在" : "缺类型或说明" });
+          continue;
+        }
+        var open = await _context.ImportedIssues.AnyAsync(x => x.Sheet == OrderCheckSheet && !x.Resolved && x.StudentApplicationId == application.Id
+          && x.IssueType == type && x.Suggestion == message, cancellationToken);
+        if (open)
+        {
+          results.Add(new ConsultantCheckResultDTO { ApplicationId = application.Id, Skipped = "已有同样的待确认" });
+          continue;
+        }
+        var check = new ImportedIssue
+        {
+          Id = Guid.NewGuid(), Sheet = OrderCheckSheet, Reference = application.OrderNumber,
+          StudentName = Limit($"{application.StudentFirstName} {application.StudentLastName}".Trim(), 120),
+          IssueType = type, Suggestion = message, Status = "待顾问确认", StudentApplicationId = application.Id, ImportedAt = now,
+        };
+        _context.ImportedIssues.Add(check);
+        new ChangeLog(_context, User).Field(LogApplication, application.Id.ToString(), application.Id, "待顾问确认", null, $"{type}：{message}");
+        notices.Add((application, check, item.AlsoNotifyUserIds.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList()));
+        results.Add(new ConsultantCheckResultDTO { ApplicationId = application.Id, CheckId = check.Id });
+      }
+      await _context.SaveChangesAsync(cancellationToken);
+      foreach (var (order, check, also) in notices)
+      {
+        _notifier.Send(Recipients.Combine(Recipients.OrderTeam(order.ConsultantUserId, order.AssistantUserId), Recipients.Users(also.ToArray())),
+          new Notice(NoticeCategory.Order, "order-check", $"{NoticeText.Order(order)} 有信息请你确认", $"{check.IssueType}：{check.Suggestion}",
+            AdminLinks.OrderChecks, Topics.OrderCheck(check.Id)), User);
+      }
+      return Ok(results);
+    }
+
+    /// <summary>The order's 顾问 (or 管理) confirms a 待顾问确认 item with a short note; 老板 and 管理 are told what they said.</summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    [HttpPost("{applicationId:guid}/order-checks/{checkId:guid}/confirm")]
+    public async Task<IActionResult> ConfirmOrderCheck(Guid applicationId, Guid checkId, [FromBody] ConsultantCheckConfirmDTO request, CancellationToken cancellationToken)
+    {
+      var note = Limit(TrimToNull(request?.Note), 500);
+      if (note == null) return BadRequest("请写一句确认结果，例如：以登记表为准，订单已改。");
+      var application = await _context.StudentApplications.FirstOrDefaultAsync(x => x.Id == applicationId, cancellationToken);
+      if (application == null) return NotFound();
+      if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
+      var check = await _context.ImportedIssues.FirstOrDefaultAsync(x => x.Id == checkId && x.Sheet == OrderCheckSheet && x.StudentApplicationId == applicationId, cancellationToken);
+      if (check == null) return NotFound();
+      if (check.Resolved) return NoContent();
+      check.Resolved = true;
+      check.ResolvedAt = DateTime.UtcNow;
+      check.ResolvedByName = Limit(CurrentUserName(), 256);
+      check.Status = "顾问已确认";
+      check.Note = note;
+      new ChangeLog(_context, User).Field(LogApplication, application.Id.ToString(), application.Id, $"确认：{check.IssueType}", check.Suggestion, note);
+      await _context.SaveChangesAsync(cancellationToken);
+      _notifier.Resolve(Topics.OrderCheck(check.Id), User);
+      _notifier.Send(Recipients.Publishers, new Notice(NoticeCategory.Order, "order-check-done", $"{NoticeText.Order(application)} 的待确认已处理",
+        $"{check.IssueType}：{note}（{check.ResolvedByName}）", AdminLinks.Order(application.Id)), User);
+      return NoContent();
+    }
+
     /// <summary>
     /// Deletes an order made by mistake, such as a duplicate (owner decision 2026-12-04). Owner only, with a reason. An order that holds
     /// money, files, student submissions or a student account is refused: cancel it instead, so money and files keep their order. The

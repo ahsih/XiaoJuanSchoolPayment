@@ -3,7 +3,7 @@
     <div>
       <span class="eyebrow">财务</span>
       <h1>异常待办</h1>
-      <p>按问题类型计数，点开是具体订单。资料补齐或处理好以后，这一条会自动消失。财务总表导入的旧订单只提示影响钱款的问题。</p>
+      <p>按问题类型计数，点开是具体订单。资料补齐或处理好以后，这一条会自动消失。财务总表导入的旧订单只提示影响钱款的问题。「待顾问确认」请先点学生姓名打开订单改好，再点「确认」写一句结果。</p>
     </div>
     <div class="toolbar">
       <button type="button" class="secondary" [disabled]="!items.length" (click)="export()"><mat-icon>download</mat-icon>导出 Excel</button>
@@ -32,7 +32,13 @@
             <span class="order-no" *ngIf="item.orderNumber">{{ item.orderNumber }}</span>
           </span>
           <span>{{ item.message }}
-            <button *ngIf="item.importedIssueId" type="button" class="secondary small" (click)="resolve(item)">标记已处理</button></span>
+            <button *ngIf="item.importedIssueId" type="button" class="secondary small" (click)="resolve(item)">标记已处理</button>
+            <button *ngIf="item.orderCheckId && confirming !== item" type="button" class="secondary small" (click)="startConfirm(item)">确认</button>
+            <span class="confirm-row" *ngIf="item.orderCheckId && confirming === item">
+              <input type="text" [(ngModel)]="note" maxlength="500" placeholder="写一句结果，例如：以登记表为准，订单已改" aria-label="确认结果" (keydown.enter)="confirmCheck(item)" />
+              <button type="button" class="primary small" [disabled]="!note.trim() || saving" (click)="confirmCheck(item)">提交</button>
+              <button type="button" class="secondary small" (click)="confirming = null">取消</button>
+            </span></span>
         </li>
       </ul>
     </section>

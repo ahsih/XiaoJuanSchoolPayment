@@ -9,6 +9,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Notifications
     public const string Payroll = "/admin/payroll";
     public const string Invitations = "/admin/invitations";
     public const string StaffPermissions = "/admin/staff-permissions";
+    public const string OrderChecks = "/admin/anomalies?type=待顾问确认";
 
     /// <summary><paramref name="open"/>: edit, sync, money, service, files, follow-ups or school (the order window's parts).</summary>
     public static string Order(Guid applicationId, string? open = null) =>
@@ -49,6 +50,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Notifications
     public static string LibraryVersion(Guid versionId) => $"library-version:{versionId}";
     public static string Submission(Guid submissionId) => $"submission:{submissionId}";
     public static string Feedback(Guid feedbackId) => $"feedback:{feedbackId}";
+    public static string OrderCheck(Guid checkId) => $"order-check:{checkId}";
   }
 
   public static class NoticeText

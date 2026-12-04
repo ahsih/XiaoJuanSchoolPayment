@@ -11,3 +11,6 @@
 .who-cell .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 640px) { .items li { grid-template-columns: 1fr; gap: 3px; } .who-cell { display: flex; align-items: baseline; gap: 8px; } }
 button.small { margin-left: 8px; padding: 3px 9px; font-size: 12px; }
+.confirm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.confirm-row input { flex: 1 1 260px; padding: 6px 9px; font-size: 13px; }
+.confirm-row button.small { margin-left: 0; }

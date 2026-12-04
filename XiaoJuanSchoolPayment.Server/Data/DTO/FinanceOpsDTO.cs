@@ -107,6 +107,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public required string Message { get; set; }
     /// <summary>An imported 问题明细 item 管理 can mark handled.</summary>
     public Guid? ImportedIssueId { get; set; }
+    /// <summary>A 待顾问确认 item the order's 顾问 confirms with a note.</summary>
+    public Guid? OrderCheckId { get; set; }
   }
 
   public class OverviewAmountDTO

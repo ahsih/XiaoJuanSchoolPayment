@@ -4,7 +4,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
 {
   /// <summary>
   /// An open item from the finance spreadsheet's 问题明细 sheet, imported so nothing still to be filled in is lost (finance review
-  /// 2026-12-01). Shown in 异常待办 until 管理 marks it handled.
+  /// 2026-12-01). Shown in 异常待办 until 管理 marks it handled. Rows with <c>Sheet</c> 订单核对 are 待顾问确认 items instead (owner
+  /// request 2026-12-04): something the order's 顾问 must confirm, shown to them in 异常待办 until they confirm it with a note.
   /// </summary>
   public class ImportedIssue
   {

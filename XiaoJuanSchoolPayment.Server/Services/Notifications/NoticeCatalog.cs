@@ -80,6 +80,10 @@ namespace XiaoJuanSchoolPayment.Server.Services.Notifications
         ["order-assigned", "online-order-assigned"], true, NoticeAudience.Everyone),
       new("order-status", NoticeCategory.Order, "订单状态被改", "别人改了订单状态时，订单顾问收到",
         ["order-status"], false, NoticeAudience.Everyone),
+      new("order-check", NoticeCategory.Order, "订单信息待你确认", "老板或管理把订单标为待顾问确认（例如登记表和后台对不上）时，订单的主顾问和助理顾问收到",
+        ["order-check"], true, NoticeAudience.Everyone),
+      new("order-check-done", NoticeCategory.Order, "顾问已确认订单信息", "顾问确认了待核对的订单信息后，老板和管理收到，附确认说明",
+        ["order-check-done"], false, NoticeAudience.Owner | NoticeAudience.Manager),
 
       new("invitation-used", NoticeCategory.Staff, "邀请码被用来注册", "有人用你发的邀请码注册账号时，发码人收到",
         ["invitation-used"], false, NoticeAudience.Everyone),

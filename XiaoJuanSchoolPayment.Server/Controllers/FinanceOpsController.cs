@@ -385,9 +385,31 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         if (order.ExpiryDate == null) Add("线上缺有效期", order.Id, order.OrderNumber, name, "没有填开课日期或有效期", true);
       }
 
+      // 待顾问确认 (owner request 2026-12-04): what 老板 or 管理 asked an order's 顾问 to confirm, on every order the employee can see,
+      // cancelled ones included, until somebody confirms it with a note.
+      var checks = await _context.ImportedIssues.AsNoTracking()
+        .Where(x => x.Sheet == StudentApplicationsController.OrderCheckSheet && !x.Resolved && x.StudentApplicationId != null)
+        .OrderBy(x => x.ImportedAt).ToListAsync(cancellationToken);
+      if (checks.Count > 0)
+      {
+        var checkIds = checks.Select(x => x.StudentApplicationId!.Value).Distinct().ToList();
+        var checkOrders = await offline.Where(x => checkIds.Contains(x.Id))
+          .Select(x => new { x.Id, x.OrderNumber, x.StudentFirstName, x.StudentLastName }).ToDictionaryAsync(x => x.Id, cancellationToken);
+        foreach (var check in checks)
+        {
+          if (!checkOrders.TryGetValue(check.StudentApplicationId!.Value, out var order)) continue;
+          list.Add(new AnomalyDTO
+          {
+            Type = "待顾问确认", OrderId = order.Id, OrderNumber = order.OrderNumber, OrderCheckId = check.Id,
+            StudentName = $"{order.StudentFirstName} {order.StudentLastName}".Trim(), Message = $"{check.IssueType}：{check.Suggestion}",
+          });
+        }
+      }
+
       if (seesAll)
       {
-        var sheetIssues = await _context.ImportedIssues.AsNoTracking().Where(x => !x.Resolved).OrderBy(x => x.IssueType).ToListAsync(cancellationToken);
+        var sheetIssues = await _context.ImportedIssues.AsNoTracking().Where(x => !x.Resolved && x.Sheet != StudentApplicationsController.OrderCheckSheet)
+          .OrderBy(x => x.IssueType).ToListAsync(cancellationToken);
         foreach (var issue in sheetIssues.Where(AffectsCompanyMoney))
         {
           list.Add(new AnomalyDTO

@@ -203,6 +203,10 @@ export class FinanceService {
     return this.http.post<void>(`/finance/imported-issues/${id}/resolve`, {}, { headers: this.authHeaders() });
   }
 
+  confirmOrderCheck(applicationId: string, checkId: string, note: string): Observable<void> {
+    return this.http.post<void>(`/student-applications/${applicationId}/order-checks/${checkId}/confirm`, { note }, { headers: this.authHeaders() });
+  }
+
   anomalies(): Observable<AnomalyDTO[]> {
     return this.http.get<AnomalyDTO[]>('/finance/anomalies', { headers: this.authHeaders() });
   }

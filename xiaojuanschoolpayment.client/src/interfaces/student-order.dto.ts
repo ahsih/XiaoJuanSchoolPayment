@@ -463,6 +463,8 @@ export interface AnomalyDTO {
   online: boolean;
   message: string;
   importedIssueId?: string;
+  /** A 待顾问确认 item the order's 顾问 confirms with a note. */
+  orderCheckId?: string;
 }
 
 export interface FinanceOverviewDTO {
