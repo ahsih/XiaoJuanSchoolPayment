@@ -3253,6 +3253,7 @@ namespace XiaoJuanSchoolPayment.Server.Services
         new RegionalStartingPriceSeed("菲律宾宿务ELSA International Language School", 1850m, UsdCurrencyId, "USD 1,850 / 4周起（Super Basic ESL + 五人间 + 注册费）", Established(2004), new[] { "ELSA International Language School", "ELSA" }),
         new RegionalStartingPriceSeed("菲律宾宿务ETHOS Language School", 1438m, UsdCurrencyId, "USD 1,438 / 4周起", Established(2013), new[] { "ETHOS Language School", "ETHOS" }),
         new RegionalStartingPriceSeed(ImsSchoolName, 1382.5m, UsdCurrencyId, "USD 1,382.50 / 4周起（Essential ESL 4 + 四人房 + 95折 + 不可减注册费）", Established(2013), new[] { "IMS Academy", "IMS Academy Cebu" }),
+        new RegionalStartingPriceSeed("菲律宾宿务PJ Academy语言学校", 1670m, UsdCurrencyId, "1,670美元 / 4周起（2027 Basic ESL套餐，含双人间公寓）", Established(2014), new[] { "PJ Academy", "PJ Academy Cebu" }),
         new RegionalStartingPriceSeed("菲律宾宿务TARGET Global English Academy", 1430m, UsdCurrencyId, "USD 1,430 / 4周起", Established(2013), new[] { "TARGET Global English Academy", "TARGET" }),
         new RegionalStartingPriceSeed("菲律宾宿务CIJ Academy（Premium Campus）", 1300m, UsdCurrencyId, "USD 1,300 / 4周起", Established(2003), new[] { "CIJ Academy Premium Campus", "CIJ Premium Campus" }),
         new RegionalStartingPriceSeed("菲律宾宿务Curious World Academy", 1550m, UsdCurrencyId, "USD 1,550 / 4周起", Established(2022), new[] { "Curious World Academy", "CWA" }),

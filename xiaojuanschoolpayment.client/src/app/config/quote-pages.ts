@@ -31,6 +31,7 @@ export const QUOTE_PAGES: readonly QuotePageEntry[] = [
   { path: '/philippines-study/cebu/global-language-cebu', name: 'GLC', region: '宿务' },
   { path: '/philippines-study/cebu/ibreeze', name: 'I.BREEZE', region: '宿务' },
   { path: '/philippines-study/cebu/ims-academy', name: 'IMS', region: '宿务' },
+  { path: '/philippines-study/cebu/pj-academy', name: 'PJ', region: '宿务' },
   { path: '/philippines-study/cebu/iu-english-academy', name: 'IU', region: '宿务' },
   { path: '/philippines-study/cebu/philinter-academy', name: 'PHILINTER', region: '宿务' },
   { path: '/philippines-study/cebu/qqenglish-it-park-campus', name: 'QQEnglish IT Park 校区', region: '宿务' },

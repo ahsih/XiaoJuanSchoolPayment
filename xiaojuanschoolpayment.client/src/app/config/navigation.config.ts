@@ -359,6 +359,11 @@ export const mainNavigation: NavigationItem[] = [
             route: '/philippines-study/cebu/ims-academy',
           },
           {
+            id: 'pj-academy',
+            label: '菲律宾宿务PJ Academy',
+            route: '/philippines-study/cebu/pj-academy',
+          },
+          {
             id: 'target-global-english-academy',
             label: '菲律宾宿务TARGET Global English Academy',
             route: '/philippines-study/cebu/target-global-english-academy',

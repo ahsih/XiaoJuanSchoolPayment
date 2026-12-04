@@ -455,6 +455,11 @@ export class CebuStudyComponent {
       image: 'https://www.ausbiznet.com/wp/wp-content/uploads/2018/09/cebu_ims-banilad00.jpg', highlights: ['基础 / 强化综合英语', '雅思 / 托业', '商务英语', '打工度假英语', '青少年 / 家长英语'],
     },
     {
+      name: 'PJ Academy', route: '/philippines-study/cebu/pj-academy', tag: '麦克坦套餐校',
+      location: 'Mactan Newtown · Cebu', summary: '成人课程按3、4、8、12、16周整段套餐报名，含双人间公寓；也办亲子营和青少年营。',
+      image: '/assets/pj-academy/campus/building.jpg', highlights: ['每天5–7节一对一', '雅思 / 托福', '商务英语 / 托业', '亲子营', '青少年营'],
+    },
+    {
       name: 'TARGET', route: '/philippines-study/cebu/target-global-english-academy', tag: '日系小规模校',
       location: 'Talamban · Cebu City', summary: '小规模、课量灵活，适合成人口语、初学者和预算优先学生。',
       image: 'https://target-english.org/wp-content/uploads/Basketball.jpg', highlights: ['轻量一对一4节', '标准一对一4至6节', '高强度一对一8节', '雅思', '打工度假英语'],

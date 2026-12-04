@@ -228,6 +228,13 @@ const libraryPages: Record<string, LibraryPage> = {
       },
       {
         icon: 'family_restroom',
+        title: 'PJ Academy',
+        tag: '宿务 / 麦克坦套餐与亲子营',
+        text: '适合想住Mactan Newtown公寓或酒店、按3–16周套餐读一对一，或带孩子参加亲子营的学生和家庭。',
+        route: '/philippines-study/cebu/pj-academy',
+      },
+      {
+        icon: 'family_restroom',
         title: 'First English Global College',
         tag: '宿务 / 麦克坦亲子与一对一',
         text: '适合亲子游学、低龄儿童、成人高比例一对一，以及想住Mactan Newtown或Share House的学生。',

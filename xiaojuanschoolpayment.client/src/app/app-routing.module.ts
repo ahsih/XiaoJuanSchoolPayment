@@ -251,6 +251,11 @@ const routes: Routes = [
           import('./pages/philippines/ims-school/ims-school-page.component').then((m) => m.ImsSchoolPageComponent),
       },
       {
+        path: 'philippines-study/cebu/pj-academy',
+        loadComponent: () =>
+          import('./pages/philippines/pj-academy-school/pj-school-page.component').then((m) => m.PjSchoolPageComponent),
+      },
+      {
         path: 'philippines-study/cebu/target-global-english-academy',
         loadComponent: () =>
           import('./pages/philippines/target-school/target-school-page.component').then(

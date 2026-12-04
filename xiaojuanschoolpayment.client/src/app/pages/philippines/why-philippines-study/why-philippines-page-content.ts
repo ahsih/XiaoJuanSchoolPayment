@@ -120,6 +120,7 @@ export const WHY_PH_SCHOOL_PHOTO_SOURCES: Record<string, string> = {
   'cebu/ciec': '/assets/ciec/campus-entrance.webp',
   'cebu/elsa-international-language-school': '/assets/elsa/campus/aerial-01.webp',
   'cebu/ims-academy': '/assets/ims/campus/building.webp',
+  'cebu/pj-academy': '/assets/pj-academy/campus/building.jpg',
   'cebu/target-global-english-academy': '/assets/target/campus/courtyard-01.webp',
   'cebu/cij-academy-premium-campus': '/assets/philippines/cij-premium-campus-cover.webp',
   'cebu/global-language-cebu': '/assets/glc/campus-main.webp',

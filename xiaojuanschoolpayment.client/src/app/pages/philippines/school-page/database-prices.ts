@@ -31,6 +31,7 @@ export const CONTENT_ONLY_PRICE_SCHOOL_CODES: readonly string[] = [
   'MINT',
   'MONOL',
   'PINES',
+  'PJ',
   'SMEAG-ENCANTO',
   'TALK',
   'TARGET',

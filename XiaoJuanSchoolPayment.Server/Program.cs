@@ -335,6 +335,7 @@ var sitemapEntries = new (string Path, string ChangeFrequency, string Priority)[
   ("/philippines-study/cebu/elsa-international-language-school", "monthly", "0.8"),
   ("/philippines-study/cebu/ethos-language-school", "monthly", "0.8"),
   ("/philippines-study/cebu/ims-academy", "monthly", "0.8"),
+  ("/philippines-study/cebu/pj-academy", "monthly", "0.8"),
   ("/philippines-study/cebu/target-global-english-academy", "monthly", "0.8"),
   ("/philippines-study/cebu/iu-english-academy", "monthly", "0.8"),
   ("/philippines-study/cebu/cg-academy-banilad-campus", "monthly", "0.8"),
