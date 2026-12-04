@@ -10,6 +10,7 @@ using XiaoJuanSchoolPayment.Server.Data.DTO;
 using XiaoJuanSchoolPayment.Server.Data.Models;
 using XiaoJuanSchoolPayment.Server.Interface;
 using XiaoJuanSchoolPayment.Server.Services;
+using XiaoJuanSchoolPayment.Server.Services.Notifications;
 using XiaoJuanSchoolPayment.Server.Services.Security;
 
 namespace XiaoJuanSchoolPayment.Server.Controllers
@@ -143,6 +144,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     private readonly IStudentNotifications _notifications;
     private readonly SchoolLibraryService _library;
 
+    private readonly EmployeeNotifier _notifier;
+
     public StudentApplicationsController(
       AppDbContext context,
       UserManager<SchoolUser> userManager,
@@ -150,8 +153,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       IConfiguration configuration,
       IStaffPermissionService permissions,
       IStudentNotifications notifications,
-      SchoolLibraryService library)
+      SchoolLibraryService library,
+      EmployeeNotifier notifier)
     {
+      _notifier = notifier;
       _context = context;
       _userManager = userManager;
       _environment = environment;
@@ -435,6 +440,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
       var dto = ToSubmissionDto(submission);
       _notifications.SubmissionReceived(view, dto);
+      NotifySubmissionReceived(application, submission);
       return Ok(dto);
     }
 
@@ -497,6 +503,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       submission.ReviewedAt = DateTime.UtcNow;
       submission.ReviewNote = null;
       await _context.SaveChangesAsync(cancellationToken);
+      _notifier.Resolve(Topics.Submission(submission.Id), User);
       return Ok(ToSubmissionDto(submission));
     }
 
@@ -522,6 +529,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       submission.ReviewedAt = DateTime.UtcNow;
       submission.ReviewNote = Limit(reason, 500);
       await _context.SaveChangesAsync(cancellationToken);
+      _notifier.Resolve(Topics.Submission(submission.Id), User);
 
       var dto = ToSubmissionDto(submission);
       var view = StudentView(application);
@@ -631,6 +639,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       application.StudentProfile = application.StudentProfileId == null ? null
         : await _context.StudentProfiles.AsNoTracking().FirstOrDefaultAsync(x => x.Id == application.StudentProfileId, cancellationToken);
       if (contractConfirmed) await NotifyContractFilesAsync(application, cancellationToken);
+      NotifyAssigned(application, null, null);
       return CreatedAtAction(nameof(GetAll), ToDto(application, includeInternalNotes: true));
     }
 
@@ -722,6 +731,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       application.FeeItemsJson = SerializeDetails(feeItems);
       application.RequestedDocumentsJson = SerializeDetails(requestedDocuments);
       application.ConsultantName = Limit(TrimToNull(request.ConsultantName), 50);
+      var consultantBefore = application.ConsultantUserId;
+      var assistantBefore = application.AssistantUserId;
       application.ConsultantUserId = links.ConsultantUserId;
       application.AssistantUserId = links.AssistantUserId;
       application.LastUpdated = DateTime.UtcNow;
@@ -755,6 +766,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       application.StudentProfile = application.StudentProfileId == null ? null
         : await _context.StudentProfiles.AsNoTracking().FirstOrDefaultAsync(x => x.Id == application.StudentProfileId, cancellationToken);
       if (contractConfirmed) await NotifyContractFilesAsync(application, cancellationToken);
+      NotifyAssigned(application, consultantBefore, assistantBefore);
       return Ok(ToDto(application, includeInternalNotes: true));
     }
 
@@ -909,6 +921,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         throw;
       }
 
+      NotifyPaymentSubmitted(application, payment);
       return Ok(ToPaymentDto(payment));
     }
 
@@ -1020,6 +1033,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       {
         foreach (var path in savedPaths) DeletePrivateFile(path);
         throw;
+      }
+      foreach (var payment in created)
+      {
+        var owner = applications.FirstOrDefault(item => item.Id == payment.StudentApplicationId);
+        if (owner != null) NotifyPaymentSubmitted(owner, payment);
       }
       var result = created.Select(payment => ToPaymentDto(payment)).ToList();
       await FillPaymentGroupsAsync(result, cancellationToken);
@@ -1191,6 +1209,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         throw;
       }
       if (savedFile != null) DeletePrivateFile(previousPath);
+      NotifyPaymentSubmitted(application, payment);
       return Ok(ToPaymentDto(payment));
     }
 
@@ -1215,6 +1234,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var paymentDto = ToPaymentDto(payment);
       var view = StudentView(application);
       if (view != null) _notifications.PaymentConfirmed(view, paymentDto, application.StudentUser);
+      NotifyPaymentConfirmed(application, payment);
       return Ok(paymentDto);
     }
 
@@ -1252,6 +1272,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         result.Add(paymentDto);
         var view = StudentView(application);
         if (view != null) _notifications.PaymentConfirmed(view, paymentDto, application.StudentUser);
+        NotifyPaymentConfirmed(application, payment);
       }
       return Ok(result);
     }
@@ -1484,6 +1505,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       payment.LastUpdated = now;
       application.LastUpdated = now;
       await _context.SaveChangesAsync(cancellationToken);
+      _notifier.Resolve(Topics.Payment(payment.Id), User);
+      _notifier.Send(Recipients.Users(payment.SubmittedByUserId), new Notice(NoticeCategory.Money, "payment-returned",
+        $"{NoticeText.Order(application)} 的收款被退回修改：{NoticeText.Money(payment.Amount, payment.CurrencyCode)}",
+        NoticeText.Reason(reason), AdminLinks.OrderPayment(application.Id, payment.Id)), User);
       return Ok(ToPaymentDto(payment));
     }
 
@@ -1504,6 +1529,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       application.LastUpdated = DateTime.UtcNow;
       await _context.SaveChangesAsync(cancellationToken);
       DeletePrivateFile(path);
+      _notifier.Resolve(Topics.Payment(paymentId), User);
       return NoContent();
     }
 
@@ -1562,6 +1588,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       application.SubmittedByName = CurrentUserName();
       application.SubmittedAt = DateTime.UtcNow;
       await _context.SaveChangesAsync(cancellationToken);
+      NotifyReviewSubmitted(application);
       return Ok(ToDto(application, includeInternalNotes: true));
     }
 
@@ -1579,6 +1606,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       {
         return BadRequest("只有草稿或待审核档案可以发布。");
       }
+      var reviewedSubmitter = application.ReviewStatus == PendingReviewStatus ? application.SubmittedByUserId : null;
 
       if (application.ReviewStatus == DraftReviewStatus)
       {
@@ -1617,6 +1645,14 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       {
         _notifications.ApplicationPublished(previousVersion, publishedVersion, application.StudentUser);
       }
+      _notifier.Resolve(Topics.OrderReview(application.Id), User);
+      _notifier.Send(
+        Recipients.Combine(Recipients.Users(reviewedSubmitter), Recipients.Users(application.ConsultantUserId, application.AssistantUserId)),
+        new Notice(NoticeCategory.Review, "order-published",
+          reviewedSubmitter != null
+            ? $"{NoticeText.Order(application)} 的档案修改已审核通过" + (quiet ? "（没有通知学生）" : "，已同步给学生")
+            : $"{NoticeText.Order(application)} 的档案已同步给学生" + (quiet ? "（没有通知学生）" : ""),
+          application.ChangeSummary, AdminLinks.Order(application.Id)), User);
 
       return Ok(ToDto(application, includeInternalNotes: true));
     }
@@ -1642,6 +1678,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       }
       application.LastUpdated = DateTime.UtcNow;
       await _context.SaveChangesAsync(cancellationToken);
+      _notifier.Resolve(Topics.OrderReview(application.Id), User);
+      _notifier.Send(Recipients.Users(application.SubmittedByUserId), new Notice(NoticeCategory.Review, "order-returned",
+        $"{NoticeText.Order(application)} 的档案修改被退回", NoticeText.Reason(normalizedReason),
+        AdminLinks.Order(application.Id, "sync")), User);
       return Ok(ToDto(application, includeInternalNotes: true));
     }
 
@@ -1898,6 +1938,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var autoSummaryBefore = application.ReviewStatus == PendingReviewStatus
         ? StudentChangeList.Summary(ToDto(application, includeInternalNotes: true).PendingChanges.ToList()) : null;
       var statusBefore = application.Status;
+      var reviewBefore = application.ReviewStatus;
       if (status != null) application.Status = NormalizeStatus(status);
       if (visa != null) application.VisaStatus = NormalizeVisaStatus(visa);
       // The editor's rules for 已取消 and 保留 hold here too: a cancellation needs its reason (user request 2026-12-03), and 保留
@@ -1976,6 +2017,13 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       await _context.SaveChangesAsync(cancellationToken);
       if (contractConfirmed) await NotifyContractFilesAsync(application, cancellationToken);
       if (studentBefore != null && studentAfter != null) _notifications.ApplicationPublished(studentBefore, studentAfter, application.StudentUser);
+      if (reviewBefore != PendingReviewStatus && application.ReviewStatus == PendingReviewStatus) NotifyReviewSubmitted(application);
+      if (application.Status != statusBefore)
+      {
+        _notifier.Send(Recipients.Users(application.ConsultantUserId, application.AssistantUserId), new Notice(NoticeCategory.Order, "order-status",
+          $"{NoticeText.Order(application)} 的状态改为「{application.Status}」",
+          application.Status == "已取消" ? application.CancelReason : $"原来是「{statusBefore}」", AdminLinks.Order(application.Id)), User);
+      }
       return Ok(ToDto(application, includeInternalNotes: true));
     }
 
@@ -2900,6 +2948,49 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
     private string CurrentUserName() =>
       User.FindFirstValue(ClaimTypes.Name) ?? User.Identity?.Name ?? "员工";
+
+    // ================= employee reminders (user request 2026-12-04) =================
+
+    private void NotifyReviewSubmitted(StudentApplication application) =>
+      _notifier.Send(Recipients.OrderReviewers(application.ConsultantUserId), new Notice(NoticeCategory.Review, "order-submitted",
+        $"{CurrentUserName()} 提交了 {NoticeText.Order(application)} 的档案修改，等你审核", application.ChangeSummary,
+        AdminLinks.Order(application.Id, "sync"), Topics.OrderReview(application.Id)), User);
+
+    private void NotifyPaymentSubmitted(StudentApplication application, StudentPayment payment) =>
+      _notifier.Send(Recipients.MoneyHandlers(MoneyRights.Receipts, application.ConsultantUserId, application.AssistantUserId),
+        new Notice(NoticeCategory.Money, "payment-submitted",
+          $"新收款待确认：{NoticeText.Order(application)} {NoticeText.Money(payment.Amount, payment.CurrencyCode)}",
+          $"{payment.PaymentType} · {CurrentUserName()} 提交" + (string.IsNullOrWhiteSpace(payment.PayerName) ? "" : $" · 付款人 {payment.PayerName}"),
+          AdminLinks.OrderPayment(application.Id, payment.Id), Topics.Payment(payment.Id)), User);
+
+    private void NotifyPaymentConfirmed(StudentApplication application, StudentPayment payment)
+    {
+      _notifier.Resolve(Topics.Payment(payment.Id), User);
+      _notifier.Send(Recipients.Users(payment.SubmittedByUserId, application.ConsultantUserId), new Notice(NoticeCategory.Money, "payment-confirmed",
+        $"{NoticeText.Order(application)} 的收款已确认到账：{NoticeText.Money(payment.Amount, payment.CurrencyCode)}",
+        payment.PaymentType, AdminLinks.OrderPayment(application.Id, payment.Id)), User);
+    }
+
+    private void NotifySubmissionReceived(StudentApplication application, StudentSubmission submission) =>
+      _notifier.Send(Recipients.OrderTeam(application.ConsultantUserId, application.AssistantUserId), new Notice(NoticeCategory.Student,
+        "student-upload", $"{NoticeText.Order(application)} 上传了{submission.DocumentType}，等你查看",
+        string.IsNullOrWhiteSpace(submission.StudentNote) ? submission.OriginalFileName : $"{submission.OriginalFileName} · 学生说明：{submission.StudentNote}",
+        AdminLinks.OrderSubmission(application.Id, submission.Id), Topics.Submission(submission.Id)));
+
+    /// <summary>Tells an employee they were made the order's 主顾问 or 助理顾问 by somebody else.</summary>
+    private void NotifyAssigned(StudentApplication application, string? consultantBefore, string? assistantBefore)
+    {
+      if (application.ConsultantUserId != null && application.ConsultantUserId != consultantBefore)
+      {
+        _notifier.Send(Recipients.Users(application.ConsultantUserId), new Notice(NoticeCategory.Order, "order-assigned",
+          $"你成为 {NoticeText.Order(application)} 的主顾问", NoticeText.School(application), AdminLinks.Order(application.Id)), User);
+      }
+      if (application.AssistantUserId != null && application.AssistantUserId != assistantBefore)
+      {
+        _notifier.Send(Recipients.Users(application.AssistantUserId), new Notice(NoticeCategory.Order, "order-assigned",
+          $"你成为 {NoticeText.Order(application)} 的助理顾问", NoticeText.School(application), AdminLinks.Order(application.Id)), User);
+      }
+    }
 
     /// <summary>Every edit puts the order back in draft and records who made it (the 草稿 lists show whose draft it is).</summary>
     private void MarkDraft(StudentApplication application)

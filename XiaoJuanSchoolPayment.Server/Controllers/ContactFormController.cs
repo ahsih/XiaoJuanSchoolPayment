@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using XiaoJuanSchoolPayment.Server.Data.Config;
 using XiaoJuanSchoolPayment.Server.Data.DTO;
+using XiaoJuanSchoolPayment.Server.Services.Notifications;
 using XiaoJuanSchoolPayment.Server.Services.Security;
 
 namespace XiaoJuanSchoolPayment.Server.Controllers;
@@ -20,13 +21,16 @@ public class ContactFormController : ControllerBase
   private readonly OutboundMailThrottle _mailThrottle;
   private readonly ILogger<ContactFormController> _logger;
   private readonly XiaoJuanSchoolPayment.Server.Data.AppDbContext _context;
+  private readonly EmployeeNotifier _notifier;
 
   public ContactFormController(
     IOptions<ContactFormOptions> options,
     OutboundMailThrottle mailThrottle,
     ILogger<ContactFormController> logger,
-    XiaoJuanSchoolPayment.Server.Data.AppDbContext context)
+    XiaoJuanSchoolPayment.Server.Data.AppDbContext context,
+    EmployeeNotifier notifier)
   {
+    _notifier = notifier;
     _options = options.Value;
     _mailThrottle = mailThrottle;
     _logger = logger;
@@ -68,6 +72,12 @@ public class ContactFormController : ControllerBase
             _context.StudentProfiles.Where(x => x.ReferralCode == referralCode), ct);
       var referrerText = referrer == null ? null
         : $"{(string.IsNullOrWhiteSpace(referrer.ChineseName) ? referrer.PassportName : referrer.ChineseName)}（推荐码 {referralCode}）";
+      // Also a reminder for 老板 and 管理 in the employee backend (user request 2026-12-04), written before the email is sent so a
+      // mail-server failure never loses the enquiry.
+      var contact = string.Join(" · ", new[] { $"电话 {request.Phone.Trim()}", $"微信 {ToSingleLine(request.Wechat)}", request.Email.Trim(), referrerText == null ? null : $"推荐人 {referrerText}" }
+        .Where(part => !string.IsNullOrWhiteSpace(part)));
+      _notifier.Send(Recipients.Publishers, new Notice(NoticeCategory.Website, "contact-form",
+        $"官网新咨询：{ToSingleLine(request.Name)}", $"{contact}\n{request.Message.Trim()}"));
       using var mailMessage = CreateMailMessage(request, referrerText);
       using var smtpClient = new SmtpClient(_options.Smtp.Host, _options.Smtp.Port)
       {

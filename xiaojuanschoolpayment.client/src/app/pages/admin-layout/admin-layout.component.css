@@ -50,6 +50,10 @@
   font-weight: 800;
 }
 
+.notice-entry {
+  margin-top: 12px;
+}
+
 .sidebar-navigation {
   display: flex;
   flex-direction: column;
@@ -269,6 +273,13 @@
     display: none;
   }
 
+  .notice-entry {
+    position: absolute;
+    top: 12px;
+    right: 58px;
+    margin: 0;
+  }
+
   .content {
     padding: 24px 16px 40px;
   }
@@ -276,3 +287,8 @@
 
 /* Pending count on 审核与发布 (user request 2026-12-03). */
 .sidebar-navigation a .nav-count { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: #d92d20; color: #fff; font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
+
+/* The 提醒 panel opens inside the sticky sidebar, which is its own stacking layer: lift it above the page while open. */
+.sidebar.notice-open {
+  z-index: 1100;
+}

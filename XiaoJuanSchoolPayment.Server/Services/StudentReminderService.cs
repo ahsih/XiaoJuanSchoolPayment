@@ -32,12 +32,15 @@ namespace XiaoJuanSchoolPayment.Server.Services
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IStudentNotifications _notifications;
     private readonly ILogger<StudentReminderService> _logger;
+    private readonly Notifications.EmployeeNotifier _employees;
 
-    public StudentReminderService(IServiceScopeFactory scopeFactory, IStudentNotifications notifications, ILogger<StudentReminderService> logger)
+    public StudentReminderService(IServiceScopeFactory scopeFactory, IStudentNotifications notifications, ILogger<StudentReminderService> logger,
+      Notifications.EmployeeNotifier employees)
     {
       _scopeFactory = scopeFactory;
       _notifications = notifications;
       _logger = logger;
+      _employees = employees;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -93,6 +96,7 @@ namespace XiaoJuanSchoolPayment.Server.Services
 
       var outgoing = new List<Action>();
       var staff = new List<StaffFollowUp>();
+      var team = new List<(StudentApplication Application, StaffFollowUp FollowUp)>();
       foreach (var application in applications)
       {
         var student = application.StudentUser;
@@ -123,14 +127,16 @@ namespace XiaoJuanSchoolPayment.Server.Services
           });
         }
 
-        staff.Add(new StaffFollowUp(
+        var followUp = new StaffFollowUp(
           application.Id,
           string.IsNullOrWhiteSpace(view.StudentName) ? "未填姓名" : view.StudentName,
           view.SchoolName,
           view.ConsultantName ?? application.ConsultantName,
           fees,
           departure,
-          canRemindStudent ? null : student == null ? "学员还没有注册账号" : "档案还没有发布，学员看不到"));
+          canRemindStudent ? null : student == null ? "学员还没有注册账号" : "档案还没有发布，学员看不到");
+        staff.Add(followUp);
+        team.Add((application, followUp));
       }
 
       if (staff.Count == 0) return;
@@ -138,6 +144,28 @@ namespace XiaoJuanSchoolPayment.Server.Services
       await context.SaveChangesAsync(cancellationToken);
       foreach (var send in outgoing) send();
       _notifications.StaffFollowUps(staff);
+      foreach (var (application, followUp) in team) RemindTeam(application, followUp);
+    }
+
+    /// <summary>
+    /// The same follow-up as an in-app reminder for the order's 主顾问 and 助理顾问 (user request 2026-12-04), so the consultant
+    /// knows without reading the shared inbox; when the student could not be reminded, it says the consultant must contact them.
+    /// </summary>
+    private void RemindTeam(StudentApplication application, StaffFollowUp item)
+    {
+      var lines = new List<string>();
+      foreach (var fee in item.Fees.OrderBy(fee => fee.DaysLeft)) lines.Add($"付款：{StudentNotifications.FeeLine(fee)}");
+      if (item.Departure != null)
+      {
+        lines.Add($"出发：{item.Departure.StartDate:yyyy-MM-dd} 开课（{StudentNotifications.DaysLeftText(item.Departure.DaysLeft)}）"
+          + string.Concat(StudentNotifications.DepartureLines(item.Departure).Select(line => $"，{line}")));
+      }
+      lines.Add(item.NotRemindedReason == null ? "系统已提醒学生。" : $"{item.NotRemindedReason}，系统没有提醒，请直接联系学生。");
+      var what = item.Fees.Count > 0 && item.Departure != null ? "付款和开课" : item.Fees.Count > 0 ? "付款截止" : "开课";
+      _employees.Send(Notifications.Recipients.OrderTeam(application.ConsultantUserId, application.AssistantUserId),
+        new Notifications.Notice(Notifications.NoticeCategory.Student, "student-due",
+          $"{Notifications.NoticeText.Order(application)} 的{what}快到了" + (item.NotRemindedReason == null ? "" : "，需要你联系学生"),
+          string.Join("\n", lines), Notifications.AdminLinks.Order(application.Id, "money")));
     }
 
     /// <summary>

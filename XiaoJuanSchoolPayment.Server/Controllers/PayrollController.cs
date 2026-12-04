@@ -10,6 +10,7 @@ using XiaoJuanSchoolPayment.Server.Data.DTO;
 using XiaoJuanSchoolPayment.Server.Data.Models;
 using XiaoJuanSchoolPayment.Server.Services;
 using XiaoJuanSchoolPayment.Server.Services.Finance;
+using XiaoJuanSchoolPayment.Server.Services.Notifications;
 
 namespace XiaoJuanSchoolPayment.Server.Controllers
 {
@@ -42,8 +43,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     private readonly IConfiguration _configuration;
     private readonly IWebHostEnvironment _environment;
 
-    public PayrollController(AppDbContext context, UserManager<SchoolUser> userManager, IConfiguration configuration, IWebHostEnvironment environment)
+    private readonly EmployeeNotifier _notifier;
+
+    public PayrollController(AppDbContext context, UserManager<SchoolUser> userManager, IConfiguration configuration, IWebHostEnvironment environment,
+      EmployeeNotifier notifier)
     {
+      _notifier = notifier;
       _context = context;
       _userManager = userManager;
       _configuration = configuration;
@@ -310,6 +315,13 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         MoneyFiles.Delete(_configuration, _environment, savedProof?.RelativePath);
         throw;
       }
+      if (paidRequest != null)
+      {
+        _notifier.Resolve(Topics.SchoolRequest(paidRequest.Id), User);
+        _notifier.Send(Recipients.Users(paidRequest.SubmittedByUserId, order.ConsultantUserId), new Notice(NoticeCategory.Money, "school-request-paid",
+          $"学校款已付：{NoticeText.Order(order)} {paidRequest.Stage} {NoticeText.Money(paidRequest.Amount, paidRequest.CurrencyCode)}",
+          NoticeText.School(order), AdminLinks.Order(order.Id, "money")), User);
+      }
       return cash != null ? Ok(ToDto(cash, ledger!.Number, null)) : Ok(ToDto(rows[0].Payment, null, rows[0].Balance.Number));
     }
 
@@ -482,6 +494,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       new ChangeLog(_context, User).Field(LogPayroll, $"{userId}:{target}", null, $"工资已发 · {name} {target}", null,
         $"应发 ¥{summary.Total:#,0.##}，实发 ¥{Math.Max(0, summary.Total):#,0.##}");
       await _context.SaveChangesAsync(cancellationToken);
+      _notifier.Send(Recipients.Users(userId), new Notice(NoticeCategory.Staff, "payroll-paid",
+        $"你的 {target} 工资已发放：¥{Math.Max(0, summary.Total):#,0.##}", summary.Total < 0 ? "本月不足扣回的部分结转到下月。" : null,
+        AdminLinks.Payroll), User);
       return Ok(Summarize(await LoadAsync(cancellationToken), userId, name, target));
     }
 

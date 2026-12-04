@@ -13,11 +13,13 @@ namespace XiaoJuanSchoolPayment.Server.Services
     public const string ClaimType = "SchoolPermission";
     private readonly AppDbContext _context;
     private readonly UserManager<SchoolUser> _userManager;
+    private readonly Notifications.EmployeeNotifier _notifier;
 
-    public StaffPermissionService(AppDbContext context, UserManager<SchoolUser> userManager)
+    public StaffPermissionService(AppDbContext context, UserManager<SchoolUser> userManager, Notifications.EmployeeNotifier notifier)
     {
       _context = context;
       _userManager = userManager;
+      _notifier = notifier;
     }
 
     public async Task<bool> HasAsync(ClaimsPrincipal user, Guid schoolId, string scope, CancellationToken cancellationToken)
@@ -177,6 +179,11 @@ namespace XiaoJuanSchoolPayment.Server.Services
       var newType = isManager ? "Manager" : isAssistant ? "Assistant" : "Consultant";
       new ChangeLog(_context, actor).Field("Employee", user.Id, null, "员工类型", TypeLabel(previousType), TypeLabel(newType));
       await _context.SaveChangesAsync(cancellationToken);
+      if (previousType != newType)
+      {
+        _notifier.Send(Notifications.Recipients.Users(user.Id), new Notifications.Notice(Notifications.NoticeCategory.Staff, "employee-type",
+          $"你的员工类型改为「{TypeLabel(newType)}」", rolesChanged ? "请重新登录，新的菜单和权限才会出现。" : null), actor);
+      }
       return await BuildUserAsync(user, newType, cancellationToken);
     }
 
@@ -202,9 +209,13 @@ namespace XiaoJuanSchoolPayment.Server.Services
       if (isAssistant && request.CanPaySchools) throw new ArgumentException("助理顾问看不到付学校，不能开放付学校。");
 
       var log = new ChangeLog(_context, actor);
+      var opened = new List<string>();
+      var closed = new List<string>();
       void Set(string label, bool before, bool after)
       {
         if (before != after) log.Field("Employee", user.Id, null, label, before ? "开放" : "不开放", after ? "开放" : "不开放");
+        if (!before && after) opened.Add(label);
+        if (before && !after) closed.Add(label);
       }
       Set("确认学生收款", user.CanConfirmReceipts, request.CanConfirmReceipts);
       Set("付学校款", user.CanPaySchools, request.CanPaySchools);
@@ -214,6 +225,14 @@ namespace XiaoJuanSchoolPayment.Server.Services
       user.CanConfirmRefunds = request.CanConfirmRefunds;
       var result = await _userManager.UpdateAsync(user);
       if (!result.Succeeded) throw new InvalidOperationException(string.Join("; ", result.Errors.Select(error => error.Description)));
+      if (opened.Count > 0 || closed.Count > 0)
+      {
+        var parts = new List<string>();
+        if (opened.Count > 0) parts.Add($"开放了：{string.Join("、", opened)}");
+        if (closed.Count > 0) parts.Add($"收回了：{string.Join("、", closed)}");
+        _notifier.Send(Notifications.Recipients.Users(user.Id), new Notifications.Notice(Notifications.NoticeCategory.Staff, "money-rights",
+          $"老板{string.Join("，", parts)}", opened.Count > 0 ? "以后这些款项等你确认时，会在这里提醒你。" : null), actor);
+      }
       return await BuildUserAsync(user, TypeName(user, roles), cancellationToken);
     }
 

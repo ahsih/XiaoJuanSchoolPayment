@@ -1,8 +1,11 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using XiaoJuanSchoolPayment.Server.Data;
 using XiaoJuanSchoolPayment.Server.Data.DTO;
 using XiaoJuanSchoolPayment.Server.Interface;
+using XiaoJuanSchoolPayment.Server.Services.Notifications;
 
 namespace XiaoJuanSchoolPayment.Server.Controllers
 {
@@ -12,13 +15,19 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
   {
     private readonly ISchoolContentService _schoolContentService;
     private readonly IStaffPermissionService _permissions;
+    private readonly AppDbContext _context;
+    private readonly EmployeeNotifier _notifier;
 
     public SchoolContentController(
       ISchoolContentService schoolContentService,
-      IStaffPermissionService permissions)
+      IStaffPermissionService permissions,
+      AppDbContext context,
+      EmployeeNotifier notifier)
     {
       _schoolContentService = schoolContentService;
       _permissions = permissions;
+      _context = context;
+      _notifier = notifier;
     }
 
     [AllowAnonymous]
@@ -148,6 +157,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       CancellationToken cancellationToken)
     {
       if (!await _permissions.CanReviewSchoolContentAsync(User, cancellationToken)) return Forbid();
+      var pending = await PendingSubmissionAsync(schoolId, cancellationToken);
       try
       {
         var result = await _schoolContentService.Publish(
@@ -156,7 +166,14 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           CurrentUserId(),
           CurrentUserName(),
           cancellationToken);
-        return result == null ? NotFound("没有可发布的草稿或待审核版本。") : Ok(result);
+        if (result == null) return NotFound("没有可发布的草稿或待审核版本。");
+        _notifier.Resolve(Topics.SchoolContent(schoolId), User);
+        if (pending != null)
+        {
+          _notifier.Send(Recipients.Users(pending.UserId), new Notice(NoticeCategory.Review, "school-content-published",
+            $"{pending.SchoolName} 的页面修改已发布", pending.Summary, AdminLinks.SchoolWorkspace(schoolId)), User);
+        }
+        return Ok(result);
       }
       catch (ArgumentException ex)
       {
@@ -186,7 +203,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           CurrentUserId(),
           CurrentUserName(),
           cancellationToken);
-        return result == null ? NotFound("请先保存草稿。") : Ok(result);
+        if (result == null) return NotFound("请先保存草稿。");
+        var schoolName = await SchoolNameAsync(schoolId, cancellationToken);
+        _notifier.Send(Recipients.ContentReviewers, new Notice(NoticeCategory.Review, "school-content-submitted",
+          $"{CurrentUserName()} 提交了 {schoolName} 的页面修改，等你审核", result.ChangeSummary, AdminLinks.Reviews,
+          Topics.SchoolContent(schoolId)), User);
+        return Ok(result);
       }
       catch (ArgumentException ex)
       {
@@ -202,13 +224,21 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       CancellationToken cancellationToken)
     {
       if (!await _permissions.CanReviewSchoolContentAsync(User, cancellationToken)) return Forbid();
+      var pending = await PendingSubmissionAsync(schoolId, cancellationToken);
       var result = await _schoolContentService.ReturnToDraft(
         schoolId,
         reason,
         CurrentUserId(),
         CurrentUserName(),
         cancellationToken);
-      return result == null ? NotFound("没有待审核版本。") : Ok(result);
+      if (result == null) return NotFound("没有待审核版本。");
+      _notifier.Resolve(Topics.SchoolContent(schoolId), User);
+      if (pending != null)
+      {
+        _notifier.Send(Recipients.Users(pending.UserId), new Notice(NoticeCategory.Review, "school-content-returned",
+          $"{pending.SchoolName} 的页面修改被退回", NoticeText.Reason(reason) ?? pending.Summary, AdminLinks.SchoolWorkspace(schoolId)), User);
+      }
+      return Ok(result);
     }
 
     [Authorize(Roles = "Admin,Manager,Staff")]
@@ -234,6 +264,23 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       await _permissions.CanReviewSchoolContentAsync(User, cancellationToken)
         ? Ok(await _schoolContentService.GetPendingReviews(cancellationToken))
         : Forbid();
+
+    private sealed record PendingSubmission(string UserId, string SchoolName, string? Summary);
+
+    /// <summary>Who submitted the version waiting for review: publishing or returning overwrites the revision's author.</summary>
+    private async Task<PendingSubmission?> PendingSubmissionAsync(Guid schoolId, CancellationToken cancellationToken)
+    {
+      var pending = await _context.SchoolContentRevisions.AsNoTracking()
+        .Where(x => x.SchoolId == schoolId && x.Status == "PendingReview")
+        .OrderByDescending(x => x.Version)
+        .Select(x => new { x.UpdatedByUserId, x.ChangeSummary, SchoolName = x.School != null ? x.School.Name : null })
+        .FirstOrDefaultAsync(cancellationToken);
+      if (pending == null || string.IsNullOrWhiteSpace(pending.UpdatedByUserId)) return null;
+      return new PendingSubmission(pending.UpdatedByUserId, pending.SchoolName ?? await SchoolNameAsync(schoolId, cancellationToken), pending.ChangeSummary);
+    }
+
+    private async Task<string> SchoolNameAsync(Guid schoolId, CancellationToken cancellationToken) =>
+      await _context.Schools.AsNoTracking().Where(x => x.Id == schoolId).Select(x => x.Name).FirstOrDefaultAsync(cancellationToken) ?? "学校";
 
     private string CurrentUserId() =>
       User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.Identity?.Name ?? "unknown";

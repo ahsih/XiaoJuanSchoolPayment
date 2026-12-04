@@ -131,6 +131,10 @@ builder.Services.AddHttpClient("WeChat", client =>
   client.Timeout = TimeSpan.FromSeconds(10);
 });
 builder.Services.AddHostedService<StudentReminderService>();
+// Employee reminders (提醒 bell, user request 2026-12-04): one queue written by a background worker, plus timed checks.
+builder.Services.AddSingleton<XiaoJuanSchoolPayment.Server.Services.Notifications.EmployeeNotifier>();
+builder.Services.AddHostedService<XiaoJuanSchoolPayment.Server.Services.Notifications.EmployeeNotificationWorker>();
+builder.Services.AddHostedService<XiaoJuanSchoolPayment.Server.Services.Notifications.EmployeeReminderService>();
 builder.Services.AddAbuseRateLimits();
 builder.Services.AddSingleton<SchoolDataFreshness>();
 builder.Services.AddSingleton<SpaSeoHtmlRenderer>();

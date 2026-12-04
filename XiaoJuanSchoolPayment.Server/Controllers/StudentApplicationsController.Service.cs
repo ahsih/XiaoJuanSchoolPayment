@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using XiaoJuanSchoolPayment.Server.Data.DTO;
 using XiaoJuanSchoolPayment.Server.Data.Models;
 using XiaoJuanSchoolPayment.Server.Services;
+using XiaoJuanSchoolPayment.Server.Services.Notifications;
 using XiaoJuanSchoolPayment.Server.Services.Security;
 
 namespace XiaoJuanSchoolPayment.Server.Controllers
@@ -166,6 +167,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       dto.DownloadUrl = "";
       var view = StudentView(application) ?? WorkingView(application);
       _notifications.SubmissionReceived(view, dto);
+      NotifySubmissionReceived(application, submission);
       return Ok(dto);
     }
 
@@ -195,6 +197,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       };
       _context.StudentFeedbacks.Add(feedback);
       await _context.SaveChangesAsync(cancellationToken);
+      _notifier.Send(Recipients.OrderTeam(application.ConsultantUserId, application.AssistantUserId), new Notice(NoticeCategory.Student,
+        "student-feedback", $"{NoticeText.Order(application)} 反馈了问题：{category}", feedback.Message,
+        AdminLinks.Order(application.Id, "service"), Topics.Feedback(feedback.Id)));
       return Ok(FeedbackDto(feedback));
     }
 
@@ -206,8 +211,15 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var (_, application, denied) = await FindMyLinkAsync(token, cancellationToken);
       if (denied != null) return denied;
       if (application == null) return NotFound("链接已失效，请联系你的顾问重新发送。");
+      var firstTime = application.ArrivedAt == null;
       application.ArrivedAt ??= DateTime.UtcNow;
       await _context.SaveChangesAsync(cancellationToken);
+      if (firstTime)
+      {
+        _notifier.Send(Recipients.OrderTeam(application.ConsultantUserId, application.AssistantUserId), new Notice(NoticeCategory.Student,
+          "student-arrived", $"{NoticeText.Order(application)} 自己确认已安全到校", NoticeText.School(application),
+          AdminLinks.Order(application.Id, "service")));
+      }
       return NoContent();
     }
 
@@ -502,6 +514,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       feedback.ResolvedAt = DateTime.UtcNow;
       feedback.ResolvedByName = Limit(CurrentUserName(), 256);
       await _context.SaveChangesAsync(cancellationToken);
+      _notifier.Resolve(Topics.Feedback(feedback.Id), User);
       return NoContent();
     }
 

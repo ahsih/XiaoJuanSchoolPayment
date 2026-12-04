@@ -8,6 +8,7 @@ using XiaoJuanSchoolPayment.Server.Data.DTO;
 using XiaoJuanSchoolPayment.Server.Data.Models;
 using XiaoJuanSchoolPayment.Server.Services;
 using XiaoJuanSchoolPayment.Server.Services.Finance;
+using XiaoJuanSchoolPayment.Server.Services.Notifications;
 
 namespace XiaoJuanSchoolPayment.Server.Controllers
 {
@@ -43,8 +44,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     private readonly IConfiguration _configuration;
     private readonly IWebHostEnvironment _environment;
 
-    public MoneyRequestsController(AppDbContext context, UserManager<SchoolUser> userManager, IConfiguration configuration, IWebHostEnvironment environment)
+    private readonly EmployeeNotifier _notifier;
+
+    public MoneyRequestsController(AppDbContext context, UserManager<SchoolUser> userManager, IConfiguration configuration, IWebHostEnvironment environment,
+      EmployeeNotifier notifier)
     {
+      _notifier = notifier;
       _context = context;
       _userManager = userManager;
       _configuration = configuration;
@@ -145,6 +150,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       new ChangeLog(_context, User).Field(LogSchoolRequest, row.Id.ToString(), order.Id, "提交付学校申请", null, RequestText(row));
       await _context.SaveChangesAsync(cancellationToken);
       await SyncSchoolBillAsync(order, cancellationToken);
+      _notifier.Send(Recipients.MoneyHandlers(MoneyRights.SchoolPayments, order.ConsultantUserId, order.AssistantUserId),
+        new Notice(NoticeCategory.Money, "school-request-submitted",
+          $"付学校申请待付款：{NoticeText.Order(order)} {row.Stage} {NoticeText.Money(row.Amount, row.CurrencyCode)}",
+          string.Join(" · ", new[] { NoticeText.School(order), row.DueDate == null ? null : $"学校截止 {row.DueDate:yyyy-MM-dd}", $"{row.SubmittedByName} 提交" }
+            .Where(part => !string.IsNullOrWhiteSpace(part))),
+          AdminLinks.Order(order.Id, "money"), Topics.SchoolRequest(row.Id)), User);
       return Ok(ToDto(row));
     }
 
@@ -168,6 +179,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       new ChangeLog(_context, User) { Reason = reason }.Field(LogSchoolRequest, row.Id.ToString(), applicationId, "付学校申请", $"待付款 · {RequestText(row)}", "退回修改");
       await _context.SaveChangesAsync(cancellationToken);
       await SyncSchoolBillAsync(row.StudentApplication!, cancellationToken);
+      _notifier.Resolve(Topics.SchoolRequest(row.Id), User);
+      _notifier.Send(Recipients.Users(row.SubmittedByUserId), new Notice(NoticeCategory.Money, "school-request-returned",
+        $"付学校申请被退回：{NoticeText.Order(row.StudentApplication!)} {row.Stage} {NoticeText.Money(row.Amount, row.CurrencyCode)}",
+        NoticeText.Reason(reason), AdminLinks.Order(applicationId, "money")), User);
       return Ok(ToDto(row));
     }
 
@@ -184,6 +199,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       new ChangeLog(_context, User).Field(LogSchoolRequest, row.Id.ToString(), applicationId, "撤回付学校申请", RequestText(row), null);
       _context.SchoolPaymentRequests.Remove(row);
       await _context.SaveChangesAsync(cancellationToken);
+      _notifier.Resolve(Topics.SchoolRequest(requestId), User);
       await SyncSchoolBillAsync(row.StudentApplication!, cancellationToken);
       return NoContent();
     }
@@ -254,6 +270,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       _context.StudentRefunds.Add(row);
       new ChangeLog(_context, User).Field(LogRefund, row.Id.ToString(), order.Id, "提交退款申请", null, RefundText(row));
       await _context.SaveChangesAsync(cancellationToken);
+      // A 定金例外 refund is the owner's alone to confirm (DepositRule), so only the owner hears about it.
+      _notifier.Send(row.DepositException ? Recipients.Owners : Recipients.MoneyHandlers(MoneyRights.Refunds, order.ConsultantUserId, order.AssistantUserId),
+        new Notice(NoticeCategory.Money, "refund-submitted",
+          $"退款申请待确认：{NoticeText.Order(order)} {NoticeText.Money(row.Amount, row.CurrencyCode)}",
+          $"{row.Kind}{(row.DepositException ? "（定金例外）" : "")} · {row.Method} · {reason}",
+          AdminLinks.Order(order.Id, "money"), Topics.Refund(row.Id)), User);
       return Ok(ToDto(row));
     }
 
@@ -318,6 +340,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         MoneyFiles.Delete(_configuration, _environment, file.RelativePath);
         throw;
       }
+      _notifier.Resolve(Topics.Refund(row.Id), User);
+      _notifier.Send(Recipients.Users(row.SubmittedByUserId, row.StudentApplication?.ConsultantUserId), new Notice(NoticeCategory.Money, "refund-confirmed",
+        $"退款已退给学生：{NoticeText.Order(row.StudentApplication!)} {NoticeText.Money(row.Amount, row.CurrencyCode)}",
+        row.Kind, AdminLinks.Order(applicationId, "money")), User);
       return Ok(ToDto(row));
     }
 
@@ -339,6 +365,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       row.ReviewNote = reason;
       new ChangeLog(_context, User) { Reason = reason }.Field(LogRefund, row.Id.ToString(), applicationId, "退款状态", $"待确认 · {RefundText(row)}", "退回修改");
       await _context.SaveChangesAsync(cancellationToken);
+      _notifier.Resolve(Topics.Refund(row.Id), User);
+      _notifier.Send(Recipients.Users(row.SubmittedByUserId), new Notice(NoticeCategory.Money, "refund-returned",
+        $"退款申请被退回：{NoticeText.Order(row.StudentApplication!)} {NoticeText.Money(row.Amount, row.CurrencyCode)}",
+        NoticeText.Reason(reason), AdminLinks.Order(applicationId, "money")), User);
       return Ok(ToDto(row));
     }
 
@@ -355,6 +385,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       new ChangeLog(_context, User).Field(LogRefund, row.Id.ToString(), applicationId, "撤回退款申请", RefundText(row), null);
       _context.StudentRefunds.Remove(row);
       await _context.SaveChangesAsync(cancellationToken);
+      _notifier.Resolve(Topics.Refund(refundId), User);
       return NoContent();
     }
 

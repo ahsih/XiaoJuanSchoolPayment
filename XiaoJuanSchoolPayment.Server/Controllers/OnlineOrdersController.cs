@@ -8,6 +8,7 @@ using XiaoJuanSchoolPayment.Server.Data;
 using XiaoJuanSchoolPayment.Server.Data.DTO;
 using XiaoJuanSchoolPayment.Server.Data.Models;
 using XiaoJuanSchoolPayment.Server.Services;
+using XiaoJuanSchoolPayment.Server.Services.Notifications;
 
 namespace XiaoJuanSchoolPayment.Server.Controllers
 {
@@ -41,8 +42,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     private readonly IWebHostEnvironment _environment;
     private readonly IConfiguration _configuration;
 
-    public OnlineOrdersController(AppDbContext context, UserManager<SchoolUser> userManager, IWebHostEnvironment environment, IConfiguration configuration)
+    private readonly EmployeeNotifier _notifier;
+
+    public OnlineOrdersController(AppDbContext context, UserManager<SchoolUser> userManager, IWebHostEnvironment environment, IConfiguration configuration,
+      EmployeeNotifier notifier)
     {
+      _notifier = notifier;
       _context = context;
       _userManager = userManager;
       _environment = environment;
@@ -126,6 +131,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         order.OrderNumber = await OrderNumbers.NextAsync(_context.OnlineOrders.AsNoTracking().Select(x => (string?)x.OrderNumber), "OL-", 4, cancellationToken);
         await _context.SaveChangesAsync(cancellationToken);
       }
+      await NotifyAssignedAsync(order, null, null, cancellationToken);
       return Ok(await LoadDtoAsync(order.Id, cancellationToken));
     }
 
@@ -135,6 +141,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var order = await (await VisibleAsync()).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
       if (order == null) return NotFound();
       var before = await LoggedAsync(order);
+      var consultantBefore = order.ConsultantUserId;
+      var assistantBefore = order.AssistantUserId;
       if (!SeesAll() && string.IsNullOrWhiteSpace(request.ConsultantUserId)) request.ConsultantUserId = order.ConsultantUserId;
       var error = await ApplyAsync(order, request, cancellationToken);
       if (error != null) return BadRequest(error);
@@ -146,6 +154,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var log = new ChangeLog(_context, User) { Reason = reason };
       foreach (var (field, oldValue) in before) log.Field(LogOrder, order.Id.ToString(), null, field, oldValue, after[field]);
       await _context.SaveChangesAsync(cancellationToken);
+      await NotifyAssignedAsync(order, consultantBefore, assistantBefore, cancellationToken);
       return Ok(await LoadDtoAsync(order.Id, cancellationToken));
     }
 
@@ -237,6 +246,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         if (System.IO.File.Exists(target)) System.IO.File.Delete(target);
         throw;
       }
+      _notifier.Send(Recipients.MoneyHandlers(MoneyRights.Receipts, order.ConsultantUserId, order.AssistantUserId),
+        new Notice(NoticeCategory.Money, "online-payment-submitted",
+          $"线上订单新收款待确认：{OnlineLabel(order)} {NoticeText.Money(payment.Amount, payment.CurrencyCode)}",
+          $"{payment.Stage} · {payment.SubmittedByName} 提交", AdminLinks.OnlineOrder(order.Id, pendingPayments: true), Topics.OnlinePayment(payment.Id)), User);
       return Ok(ToPaymentDto(payment));
     }
 
@@ -261,6 +274,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       new ChangeLog(_context, User).Field("OnlineOrderPayment", payment.Id.ToString(), null, "删除收款", PaymentText(payment), null);
       _context.OnlineOrderPayments.Remove(payment);
       await _context.SaveChangesAsync(cancellationToken);
+      _notifier.Resolve(Topics.OnlinePayment(payment.Id), User);
       var path = ResolvePath(payment.FilePath);
       if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
       return NoContent();
@@ -315,6 +329,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       payment.ReviewedByName = userName;
       payment.ReviewedAt = now;
       await _context.SaveChangesAsync(cancellationToken);
+      _notifier.Resolve(Topics.OnlinePayment(payment.Id), User);
+      _notifier.Send(Recipients.Users(payment.SubmittedByUserId, payment.OnlineOrder?.ConsultantUserId), new Notice(NoticeCategory.Money, "online-payment-confirmed",
+        $"线上订单收款已确认到账：{OnlineLabel(payment.OnlineOrder)} {NoticeText.Money(payment.Amount, payment.CurrencyCode)}",
+        payment.Stage, AdminLinks.OnlineOrder(payment.OnlineOrderId)), User);
       return Ok(ToPaymentDto(payment));
     }
 
@@ -336,6 +354,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       payment.ReviewedByName = await CurrentUserNameAsync(await CurrentUserIdAsync());
       payment.ReviewedAt = DateTime.UtcNow;
       await _context.SaveChangesAsync(cancellationToken);
+      _notifier.Resolve(Topics.OnlinePayment(payment.Id), User);
+      _notifier.Send(Recipients.Users(payment.SubmittedByUserId), new Notice(NoticeCategory.Money, "online-payment-returned",
+        $"线上订单收款被退回修改：{OnlineLabel(payment.OnlineOrder)} {NoticeText.Money(payment.Amount, payment.CurrencyCode)}",
+        NoticeText.Reason(payment.ReviewNote), AdminLinks.OnlineOrder(payment.OnlineOrderId)), User);
       return Ok(ToPaymentDto(payment));
     }
 
@@ -628,6 +650,37 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var user = userId == null ? null : await _userManager.FindByIdAsync(userId);
       var name = user == null ? null : $"{user.FirstName} {user.LastName}".Trim();
       return string.IsNullOrWhiteSpace(name) ? User.Identity?.Name : name;
+    }
+
+    // ================= employee reminders (user request 2026-12-04) =================
+
+    private static string OnlineLabel(OnlineOrder? order)
+    {
+      if (order == null) return "线上订单";
+      var name = order.StudentProfile == null ? null : StudentProfilesController.DisplayName(order.StudentProfile);
+      return string.IsNullOrWhiteSpace(name) ? order.OrderNumber : $"{name}（{order.OrderNumber}）";
+    }
+
+    /// <summary>Tells an employee they were made the online order's 顾问 or 助理 by somebody else.</summary>
+    private async Task NotifyAssignedAsync(OnlineOrder order, string? consultantBefore, string? assistantBefore, CancellationToken cancellationToken)
+    {
+      var newConsultant = order.ConsultantUserId != null && order.ConsultantUserId != consultantBefore;
+      var newAssistant = order.AssistantUserId != null && order.AssistantUserId != assistantBefore;
+      if (!newConsultant && !newAssistant) return;
+      if (order.StudentProfile == null)
+      {
+        order.StudentProfile = await _context.StudentProfiles.AsNoTracking().FirstOrDefaultAsync(x => x.Id == order.StudentProfileId, cancellationToken);
+      }
+      if (newConsultant)
+      {
+        _notifier.Send(Recipients.Users(order.ConsultantUserId), new Notice(NoticeCategory.Order, "online-order-assigned",
+          $"你成为线上订单 {OnlineLabel(order)} 的负责顾问", order.PackageName, AdminLinks.OnlineOrder(order.Id)), User);
+      }
+      if (newAssistant)
+      {
+        _notifier.Send(Recipients.Users(order.AssistantUserId), new Notice(NoticeCategory.Order, "online-order-assigned",
+          $"你成为线上订单 {OnlineLabel(order)} 的助理顾问", order.PackageName, AdminLinks.OnlineOrder(order.Id)), User);
+      }
     }
   }
 }

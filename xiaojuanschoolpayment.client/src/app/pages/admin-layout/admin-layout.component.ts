@@ -18,6 +18,8 @@ export class AdminLayoutComponent implements OnDestroy {
   permissionsLoaded = false;
   /** The number on 审核与发布 (user request 2026-12-03): everything waiting there for this employee. */
   reviewCount = 0;
+  /** The sticky sidebar is its own stacking layer; while the 提醒 panel is open it goes above the page so the panel is not covered. */
+  noticeOpen = false;
   private readonly subscriptions = new Subscription();
 
   constructor(

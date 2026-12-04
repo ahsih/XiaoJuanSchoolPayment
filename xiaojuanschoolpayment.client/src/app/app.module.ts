@@ -48,6 +48,7 @@ import { IrelandInfoPageComponent } from './pages/ireland/info-page/ireland-info
 import { ScrollToDirective } from './directives/scroll-to.directive';
 import { IrelandPageContentComponent } from './pages/ireland/page-content/ireland-page-content.component';
 import { SidaWhySectionComponent } from './components/sida-why-section.component';
+import { AdminNotificationBellComponent } from './components/admin-notifications/admin-notification-bell.component';
 
 @NgModule({
   declarations: [
@@ -100,6 +101,7 @@ import { SidaWhySectionComponent } from './components/sida-why-section.component
     ScrollToDirective,
     IrelandPageContentComponent,
     SidaWhySectionComponent,
+    AdminNotificationBellComponent,
   ],
   providers: [
     { provide: HTTP_INTERCEPTORS, useClass: AuthSessionInterceptor, multi: true },

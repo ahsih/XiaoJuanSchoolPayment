@@ -21,6 +21,7 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<StudentPayment> StudentPayments { get; set; }
     public DbSet<StudentSubmission> StudentSubmissions { get; set; }
     public DbSet<StudentReminderLog> StudentReminderLogs { get; set; }
+    public DbSet<EmployeeNotification> EmployeeNotifications { get; set; }
     public DbSet<InvitationCode> InvitationCodes { get; set; }
     public DbSet<AccountVerificationCode> AccountVerificationCodes { get; set; }
     public DbSet<SchoolContentRevision> SchoolContentRevisions { get; set; }
@@ -297,6 +298,13 @@ namespace XiaoJuanSchoolPayment.Server.Data
         .WithMany(x => x.RoomBases)
         .HasForeignKey(x => x.SchoolCommissionPolicyId)
         .OnDelete(DeleteBehavior.Cascade);
+
+      builder.Entity<EmployeeNotification>()
+        .HasIndex(x => new { x.RecipientUserId, x.CreatedAt });
+      builder.Entity<EmployeeNotification>()
+        .HasIndex(x => new { x.RecipientUserId, x.ReadAt });
+      builder.Entity<EmployeeNotification>()
+        .HasIndex(x => x.TopicKey);
 
       // Last, so it sees every DateTime property configured above.
       UtcDateTimes.Apply(builder);

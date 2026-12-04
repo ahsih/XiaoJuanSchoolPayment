@@ -1,0 +1,85 @@
+<button
+  type="button"
+  class="bell-button"
+  [class.has-unread]="unread > 0"
+  [class.ringing]="ringing"
+  [attr.aria-expanded]="open"
+  [attr.aria-label]="unread ? unread + ' 条未读提醒' : '提醒'"
+  (click)="toggle()"
+>
+  <mat-icon>{{ unread ? 'notifications_active' : 'notifications_none' }}</mat-icon>
+  <span class="bell-label">提醒</span>
+  <b class="bell-count" *ngIf="unread">{{ unread > 99 ? '99+' : unread }}</b>
+</button>
+
+<section class="notice-panel" *ngIf="open" role="dialog" aria-label="提醒">
+  <header class="panel-head">
+    <h2>提醒</h2>
+    <div class="view-switch" role="tablist">
+      <button type="button" role="tab" [class.active]="view === 'unread'" [attr.aria-selected]="view === 'unread'" (click)="setView('unread')">
+        未读<span *ngIf="unread"> {{ unread > 99 ? '99+' : unread }}</span>
+      </button>
+      <button type="button" role="tab" [class.active]="view === 'all'" [attr.aria-selected]="view === 'all'" (click)="setView('all')">全部</button>
+    </div>
+    <button type="button" class="icon-button" (click)="close()" aria-label="关闭提醒"><mat-icon>close</mat-icon></button>
+  </header>
+
+  <div class="panel-tools">
+    <div class="chips">
+      <button
+        type="button"
+        *ngFor="let item of categories"
+        [class.active]="category === item.key"
+        (click)="setCategory(item.key)"
+      >{{ item.label }}</button>
+    </div>
+    <div class="tool-row">
+      <button type="button" class="link-button" [disabled]="!unread" (click)="readAll()">
+        <mat-icon>done_all</mat-icon>{{ category ? categoryLabel(category) + '全部已读' : '全部标为已读' }}
+      </button>
+      <button type="button" class="link-button" [class.on]="desktopOn" (click)="toggleDesktop()" [attr.aria-pressed]="desktopOn"
+        title="后台标签页不在前面时，新提醒在电脑右上角弹出">
+        <mat-icon>{{ desktopOn ? 'desktop_windows' : 'desktop_access_disabled' }}</mat-icon>桌面通知：{{ desktopOn ? '开' : '关' }}
+      </button>
+    </div>
+  </div>
+
+  <ol class="notice-list" *ngIf="items.length; else emptyState">
+    <li *ngFor="let item of items; trackBy: trackById" [class.unread]="!item.readAt" [class.done]="!!item.resolvedAt">
+      <button type="button" class="notice-row" (click)="follow(item)">
+        <span class="notice-icon" [attr.data-category]="item.category"><mat-icon>{{ icon(item.category) }}</mat-icon></span>
+        <span class="notice-text">
+          <strong>{{ item.title }}</strong>
+          <span class="notice-body" *ngIf="item.body">{{ item.body }}</span>
+          <span class="notice-meta">
+            <span>{{ timeOf(item) }}</span>
+            <span *ngIf="item.actorName">· {{ item.actorName }}</span>
+            <span class="handled" *ngIf="item.resolvedAt">· {{ item.resolvedByName ? '已由 ' + item.resolvedByName + ' 处理' : '已处理' }}</span>
+          </span>
+        </span>
+      </button>
+      <button
+        type="button"
+        class="read-toggle"
+        (click)="toggleRead(item, $event)"
+        [attr.aria-label]="item.readAt ? '标为未读' : '标为已读'"
+        [title]="item.readAt ? '标为未读' : '标为已读'"
+      >
+        <span class="dot"></span>
+      </button>
+    </li>
+  </ol>
+
+  <ng-template #emptyState>
+    <p class="empty" *ngIf="!loading && !failed">
+      <mat-icon>notifications_off</mat-icon>
+      {{ view === 'unread' ? '没有未读提醒' : '还没有提醒' }}
+    </p>
+    <p class="empty error" *ngIf="failed">提醒没有加载出来，<button type="button" class="link-button" (click)="load()">再试一次</button></p>
+  </ng-template>
+
+  <footer class="panel-foot" *ngIf="hasMore || loading">
+    <span *ngIf="loading">加载中…</span>
+    <button type="button" class="link-button" *ngIf="hasMore && !loading" (click)="load(true)">加载更早的提醒</button>
+  </footer>
+</section>

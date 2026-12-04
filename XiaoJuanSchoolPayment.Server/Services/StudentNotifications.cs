@@ -326,10 +326,10 @@ namespace XiaoJuanSchoolPayment.Server.Services
       _ => $"还有 {daysLeft} 天",
     };
 
-    private static string FeeLine(FeeReminder fee) =>
+    internal static string FeeLine(FeeReminder fee) =>
       $"{fee.Item.Name}：{Money(fee.Remaining, fee.Item.CurrencyCode)}，{fee.Item.DueDate:yyyy-MM-dd} 截止（{DaysLeftText(fee.DaysLeft)}）";
 
-    private static IEnumerable<string> DepartureLines(DepartureReminder departure)
+    internal static IEnumerable<string> DepartureLines(DepartureReminder departure)
     {
       if (departure.MissingDocuments.Count > 0) yield return $"还差资料：{string.Join("、", departure.MissingDocuments)}";
       foreach (var summary in departure.Unpaid) yield return $"还需支付：{Money(summary.Remaining, summary.CurrencyCode)}";

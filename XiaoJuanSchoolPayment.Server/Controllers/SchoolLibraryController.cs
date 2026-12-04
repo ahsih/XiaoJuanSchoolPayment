@@ -9,6 +9,7 @@ using XiaoJuanSchoolPayment.Server.Data.DTO;
 using XiaoJuanSchoolPayment.Server.Data.Models;
 using XiaoJuanSchoolPayment.Server.Interface;
 using XiaoJuanSchoolPayment.Server.Services;
+using XiaoJuanSchoolPayment.Server.Services.Notifications;
 
 namespace XiaoJuanSchoolPayment.Server.Controllers
 {
@@ -30,14 +31,18 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IStudentNotifications _notifications;
 
+    private readonly EmployeeNotifier _notifier;
+
     public SchoolLibraryController(
       AppDbContext context,
       UserManager<SchoolUser> userManager,
       IStaffPermissionService permissions,
       SchoolLibraryService library,
       IHttpClientFactory httpClientFactory,
-      IStudentNotifications notifications)
+      IStudentNotifications notifications,
+      EmployeeNotifier notifier)
     {
+      _notifier = notifier;
       _context = context;
       _userManager = userManager;
       _permissions = permissions;
@@ -135,6 +140,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         throw;
       }
       document.School = school;
+      NotifyUploaded(document, version);
       return Ok(ToDocumentDto(document, me, 0));
     }
 
@@ -170,6 +176,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         await _library.DeleteStoredAsync(version, CancellationToken.None);
         throw;
       }
+      NotifyUploaded(document, version);
       var counts = await StudentCountsAsync([document], cancellationToken);
       return Ok(ToDocumentDto(document, me, counts.GetValueOrDefault(document.Id)));
     }
@@ -235,6 +242,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       version.ReturnReason = null;
       new ChangeLog(_context, User).Field("SchoolLibrary", document.Id.ToString(), null, "审核资料", null, $"{document.Title} · 第 {version.VersionNumber} 版通过");
       await _context.SaveChangesAsync(cancellationToken);
+      _notifier.Resolve(Topics.LibraryVersion(version.Id), User);
+      _notifier.Send(Recipients.Users(version.UploadedByUserId), new Notice(NoticeCategory.Review, "library-approved",
+        $"资料已审核通过：{LibraryLabel(document)}", $"第 {version.VersionNumber} 版 · {version.OriginalFileName}",
+        AdminLinks.Library("all", document.SchoolId)), User);
       await NotifyDocumentAsync(document, hadApprovedVersion ? "有更新" : "新增", cancellationToken);
       var counts = await StudentCountsAsync([document], cancellationToken);
       return Ok(ToDocumentDto(document, me, counts.GetValueOrDefault(document.Id)));
@@ -259,6 +270,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var log = new ChangeLog(_context, User) { Reason = reason };
       log.Field("SchoolLibrary", document.Id.ToString(), null, "审核资料", null, $"{document.Title} · 第 {version.VersionNumber} 版退回");
       await _context.SaveChangesAsync(cancellationToken);
+      _notifier.Resolve(Topics.LibraryVersion(version.Id), User);
+      _notifier.Send(Recipients.Users(version.UploadedByUserId), new Notice(NoticeCategory.Review, "library-returned",
+        $"资料被退回：{LibraryLabel(document)}", NoticeText.Reason(reason), AdminLinks.Library("returned", document.SchoolId)), User);
       var counts = await StudentCountsAsync([document], cancellationToken);
       return Ok(ToDocumentDto(document, me, counts.GetValueOrDefault(document.Id)));
     }
@@ -280,6 +294,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       new ChangeLog(_context, User).Field("SchoolLibrary", document.Id.ToString(), null, "撤回资料", $"{document.Title} · 第 {version.VersionNumber} 版", null);
       await _context.SaveChangesAsync(cancellationToken);
       await _library.DeleteStoredAsync(version, cancellationToken);
+      _notifier.Resolve(Topics.LibraryVersion(version.Id), User);
       return NoContent();
     }
 
@@ -619,6 +634,17 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     /// </summary>
     private bool IsOwner => User.IsInRole("Admin");
     private const string InternalOwnerOnly = "仅内部资料（佣金、代理规则、NET 价等）只有老板账号可以上传和查看；给学生看的资料请选“学生可见”。";
+
+    private static string LibraryLabel(SchoolLibraryDocument document) =>
+      document.School == null ? document.Title : $"{document.School.Name} · {document.Title}";
+
+    /// <summary>A new file or version waits for review (user request 2026-12-04); a 仅老板可见 file only ever reaches the owner.</summary>
+    private void NotifyUploaded(SchoolLibraryDocument document, SchoolLibraryFileVersion version) =>
+      _notifier.Send(document.Visibility == SchoolLibraryService.Internal ? Recipients.Owners : Recipients.ContentReviewers,
+        new Notice(NoticeCategory.Review, "library-submitted",
+          $"{version.UploadedByName} 上传了资料，等你审核：{LibraryLabel(document)}",
+          $"第 {version.VersionNumber} 版 · {version.OriginalFileName}" + (string.IsNullOrWhiteSpace(version.Note) ? "" : $" · {version.Note}"),
+          AdminLinks.Library("pending", document.SchoolId), Topics.LibraryVersion(version.Id)), User);
 
     private sealed record Me(string? UserId, string Name, bool IsPublisher, bool CanReview);
 

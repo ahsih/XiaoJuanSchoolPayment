@@ -13,6 +13,7 @@ using XiaoJuanSchoolPayment.Server.Data;
 using XiaoJuanSchoolPayment.Server.Data.DTO;
 using XiaoJuanSchoolPayment.Server.Data.Models;
 using XiaoJuanSchoolPayment.Server.Services;
+using XiaoJuanSchoolPayment.Server.Services.Notifications;
 using XiaoJuanSchoolPayment.Server.Services.Security;
 
 namespace MyProject.Controllers
@@ -34,6 +35,8 @@ namespace MyProject.Controllers
     /// <summary>Upper bound on token lifetime regardless of configuration; revocation also relies on the security stamp.</summary>
     private const double MaxTokenLifetimeMinutes = 30 * 24 * 60;
 
+    private readonly EmployeeNotifier _notifier;
+
     public AuthController(
       UserManager<SchoolUser> userManager,
       SignInManager<SchoolUser> signInManager,
@@ -43,8 +46,10 @@ namespace MyProject.Controllers
       IAccountEmailService accountEmailService,
       JwtSigningKey jwtSigningKey,
       IWebHostEnvironment environment,
-      ILogger<AuthController> logger)
+      ILogger<AuthController> logger,
+      EmployeeNotifier notifier)
     {
+      _notifier = notifier;
       _userManager = userManager;
       _signInManager = signInManager;
       _context = context;
@@ -191,6 +196,21 @@ namespace MyProject.Controllers
             }
 
             await transaction.CommitAsync(cancellationToken);
+            // Employee reminders (user request 2026-12-04): the inviter hears that the code was used; a new owner account made with
+            // the access code is told to every other owner, because that code is an administrator credential.
+            var roleName = role switch { "Admin" => "老板", "Manager" => "管理", "Staff" => "顾问", "Student" => "学生", _ => role };
+            if (invitation != null)
+            {
+                _notifier.Send(Recipients.Users(invitation.CreatedByUserId), new Notice(NoticeCategory.Staff, "invitation-used",
+                  $"{user.FirstName} 用你的邀请码注册了{roleName}账号", user.Email,
+                  string.Equals(role, "Student", StringComparison.OrdinalIgnoreCase) ? null : AdminLinks.StaffPermissions), user.Id, user.FirstName);
+            }
+            else if (string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase))
+            {
+                _notifier.Send(Recipients.Owners, new Notice(NoticeCategory.Staff, "owner-registered",
+                  $"新的老板账号已注册：{user.FirstName}", $"{user.Email} 用老板注册码注册。如果不是你们安排的，请马上更换注册码。",
+                  AdminLinks.StaffPermissions), user.Id, user.FirstName);
+            }
             return Ok();
         }
 

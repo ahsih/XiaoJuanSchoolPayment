@@ -1,5 +1,5 @@
 <div class="admin-shell">
-  <aside class="sidebar">
+  <aside class="sidebar" [class.notice-open]="noticeOpen">
     <a class="brand" routerLink="/admin" aria-label="返回员工后台首页">
       <img
         src="/assets/sida-qihang-navbar-logo.jpg"
@@ -7,6 +7,9 @@
       />
       <span class="admin-badge">员工后台</span>
     </a>
+
+    <!-- 提醒 (user request 2026-12-04): reviews, money, student actions and assignments that concern this employee. -->
+    <app-admin-notification-bell class="notice-entry" (openChange)="noticeOpen = $event"></app-admin-notification-bell>
 
     <nav class="sidebar-navigation" aria-label="员工后台导航">
       <section class="nav-section">
