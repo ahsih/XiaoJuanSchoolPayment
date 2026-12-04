@@ -4,6 +4,7 @@ import {
   MINT_2027H1_OFFER,
   MINT_2027H1_TWIN_TIERS,
   MINT_COURSES,
+  MINT_SIDA_DISCOUNT,
   MINT_FAMILY_COMBINATIONS,
   MINT_FAMILY_PRICES,
   MINT_LOCAL_FEES,
@@ -23,9 +24,18 @@ const offerRule = (id: string, name: string, description: string, tiers: Record<
   arrivalStart: MINT_2027H1_OFFER.arrivalStart, arrivalEnd: MINT_2027H1_OFFER.arrivalEnd, coverageTarget: 'none',
 });
 
+const sidaRule = (): CiaPromotionRule => ({
+  id: MINT_SIDA_DISCOUNT.id, name: '思达启航折扣', description: '2026年12月31日前报名，课程费和住宿费9折',
+  enabled: true, sortOrder: 0, priority: 0, stackable: true, newStudentsOnly: false,
+  discountType: 'percentage', discountValue: MINT_SIDA_DISCOUNT.percent, appliesTo: 'tuition-and-accommodation',
+  waiveRegistration: false, minimumCourseWeeks: 0, minimumAccommodationWeeks: 0, ruleKind: 'mint-sida',
+  eligibleCourseIds: [...MINT_SIDA_DISCOUNT.courseIds], registrationEnd: MINT_SIDA_DISCOUNT.registrationEnd, coverageTarget: 'none',
+});
+
 const defaultPromotions = (): CiaPromotionRule[] => [
-  offerRule(MINT_2027H1_OFFER.baseId, '2027上半年优惠', '2027/01/04–06/18入学的Adult ESL、Speaking Master、Lite ESL按报名周数减免学费和住宿费', MINT_2027H1_BASE_TIERS, 0),
-  offerRule(MINT_2027H1_OFFER.twinId, '标准双人间额外减免', '同一优惠下按住标准双人间（Deluxe Twin）的周数再减；混住时只算双人间的周数', MINT_2027H1_TWIN_TIERS, 1, [MINT_2027H1_OFFER.roomId]),
+  sidaRule(),
+  offerRule(MINT_2027H1_OFFER.baseId, '2027上半年优惠', '2027/01/04–06/18入学的Adult ESL、Speaking Master、Lite ESL按报名周数减免学费和住宿费', MINT_2027H1_BASE_TIERS, 1),
+  offerRule(MINT_2027H1_OFFER.twinId, '标准双人间额外减免', '同一优惠下按住标准双人间（Deluxe Twin）的周数再减；混住时只算双人间的周数', MINT_2027H1_TWIN_TIERS, 2, [MINT_2027H1_OFFER.roomId]),
 ];
 
 const imageSettings = (): CiaQuoteImageSettings => ({
@@ -125,7 +135,7 @@ export const cloneMintContentConfig = (value: CiaContentConfig): CiaContentConfi
   result.quoteSettings = { ...defaults.quoteSettings, ...(result.quoteSettings ?? {}) };
   result.quoteSettings.promotions = (result.quoteSettings.promotions ?? structuredClone(defaults.quoteSettings.promotions))
     .filter(item => !MINT_RETIRED_PROMOTIONS.includes(item.id));
-  // Documents saved before the 2027 first-half offer (2026-12-04) get its rules appended.
+  // Documents saved before the 2027 first-half offer and the 思达启航 discount (2026-12-04) get those rules appended.
   for (const rule of defaults.quoteSettings.promotions) {
     if (!result.quoteSettings.promotions.some(item => item.id === rule.id)) result.quoteSettings.promotions.push(structuredClone(rule));
   }

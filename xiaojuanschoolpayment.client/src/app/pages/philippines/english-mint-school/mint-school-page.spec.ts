@@ -10,6 +10,7 @@ import { SchoolService } from '../../../../services/school.service';
 import { cloneMintContentConfig, createDefaultMintContentConfig } from './mint-content-config';
 import { MINT_FAMILY_ROOM_ID } from './mint-page-quote';
 import { MintSchoolPageComponent } from './mint-school-page.component';
+import { mintClock } from './mint-pricing';
 import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // English MINT on the shared Philippine school template (2026-11-30). Amounts are worked out by hand from the school's
@@ -17,6 +18,10 @@ import { SchoolQuoteAccessService } from '../../../../services/school-quote-acce
 // (docs/mint-family-source-2026-11-26.md).
 describe('English MINT page on the shared template', () => {
   let page: MintSchoolPageComponent;
+  const realToday = mintClock.today;
+  // Registered on or after 2027-01-01 unless a test says otherwise, so the 思达启航 9折 (to 2026-12-31) is off.
+  beforeEach(() => { mintClock.today = () => '2027-01-05'; });
+  afterEach(() => { mintClock.today = realToday; });
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [
@@ -198,8 +203,42 @@ describe('English MINT page on the shared template', () => {
     old.quoteSettings.promotions = [];
     old.quoteImageSettings.paymentNotes.promotion = '学校当前没有另行公布的优惠。';
     const upgraded = cloneMintContentConfig(old);
-    expect(upgraded.quoteSettings.promotions.map(rule => rule.id)).toEqual(['mint-2027h1-base', 'mint-2027h1-deluxe-twin']);
+    expect(upgraded.quoteSettings.promotions.map(rule => rule.id)).toEqual(['mint-sida-90', 'mint-2027h1-base', 'mint-2027h1-deluxe-twin']);
     expect(upgraded.quoteImageSettings.paymentNotes.promotion).toBe('');
+  });
+
+  // 思达启航 9折 on course and room fees for registrations by 2026-12-31 (user 2026-12-04), before the school offers.
+  it('Sida 9折: registered 2026-12-10, Lite ESL in a Deluxe Twin, 4 weeks outside the 2027 offer', () => {
+    mintClock.today = () => '2026-12-10';
+    // 100 + 850 + 950 − 10% × 1,800
+    expect(page.quote.quoteUsd).toBe(1720);
+    expect(student().paymentLines.map(line => line.label)).toEqual(['思达启航折扣']);
+    expect(JSON.stringify(page.quote.quoteImageData)).toContain('思达启航折扣');
+  });
+
+  it('Sida 9折 stacks with the 2027 offer: 10% of the full price first, then 300 + 100', () => {
+    mintClock.today = () => '2026-12-31';
+    page.selectedStartDate = '2027-01-03';
+    // 100 + 1,800 − 180 − 300 − 100
+    expect(page.quote.quoteUsd).toBe(1320);
+    expect(student().paymentLines.map(line => line.value)).toEqual([-180, -300, -100]);
+  });
+
+  it('Sida 9折: Adult ESL in a Premium Single 12 weeks, registered in December', () => {
+    mintClock.today = () => '2026-12-20';
+    page.selectedCourseId = 'adult-esl';
+    page.selectedRoomId = 'premium-single';
+    page.selectedWeeks = 12;
+    // 100 + 2,850 + 4,050 − 690
+    expect(page.quote.quoteUsd).toBe(6310);
+  });
+
+  it('Sida 9折: none from 2027-01-01 and none on a family package', () => {
+    mintClock.today = () => '2027-01-01';
+    expect(page.quote.quoteUsd).toBe(1900);
+    mintClock.today = () => '2026-12-10';
+    pickFamily('family-one-one', '2026-12-06', 2);
+    expect(page.quote.quoteUsd).toBe(3000);
   });
 
   it('older saved documents get the family groups', () => {

@@ -43,7 +43,7 @@ Decisions taken while updating (2026-12-04):
 - The offer is two editable content-document rules (`mint-2027h1-base`, `mint-2027h1-deluxe-twin`, `ruleKind: 'mint-2027h1'`): switching the base rule off also hides the card.
 - The poster and the school's message are kept in `~/Documents/学校资料/菲律宾/薄荷岛/English MINT/`; the poster is a promotional composite and is not shown on the page.
 
-- 思达启航 discount (user, 2026-12-04): students who register before 2027-01-01 may still get one; from 2027-01-01 none. Its amount and conditions are not recorded yet, so nothing is shown; ask the user before adding it.
+- 思达启航 discount (user, 2026-12-04): 9折 on course and room fees for students who register by 2026-12-31; none from 2027-01-01. Taken off the full price before the school's offers (user rule 2026-11-24) and stacks with the 2027 offer. Regular courses only: family packages include local fees, so they are left out, as are the registration fee and local fees. Rule `mint-sida-90` (`registrationEnd` 2026-12-31, read against today's date); its offer card hides from 2027-01-01.
 
 ## What changed on 2026-11-30
 

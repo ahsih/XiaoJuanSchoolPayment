@@ -83,6 +83,28 @@ export const MINT_2027H1_OFFER = {
   /** The card and FAQ hide the day after the last entry date. */
   until: '2027-06-19',
 } as const;
+/**
+ * 思达启航 discount (user decisions 2026-12-04): 10% off course and room fees for students who register by 2026-12-31;
+ * the school forbids agency discounts from 2027-01-01. Taken off the full price before the school's offers (user rule
+ * 2026-11-24). Family packages (which include local fees) and the registration fee are left out.
+ */
+export const MINT_SIDA_DISCOUNT = {
+  id: 'mint-sida-90',
+  percent: 10,
+  registrationEnd: '2026-12-31',
+  courseIds: ['adult-esl', 'junior-esl', 'speaking-master', 'lite-esl'],
+  /** The offer card hides from this day. */
+  until: '2027-01-01',
+} as const;
+
+/** Today's local date (YYYY-MM-DD), the registration date of a quote; tests replace `today`. */
+export const mintClock = {
+  today: (): string => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  },
+};
+
 /** Tier start week → dollars; 4–7, 8–11, 12–15, 16–19, 20–23 and 24+ weeks. */
 export const MINT_2027H1_BASE_TIERS: Record<string, number> = { 4: 300, 8: 600, 12: 900, 16: 1200, 20: 1500, 24: 1800 };
 export const MINT_2027H1_TWIN_TIERS: Record<string, number> = { 4: 100, 8: 200, 12: 300, 16: 400, 20: 500, 24: 600 };

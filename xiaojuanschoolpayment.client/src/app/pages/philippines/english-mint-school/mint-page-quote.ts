@@ -20,6 +20,8 @@ import {
   mintFamilyNoCourseDeduction,
   mintFamilyOfCourse,
   MINT_2027H1_OFFER,
+  MINT_SIDA_DISCOUNT,
+  mintClock,
   mintTierAmount,
 } from './mint-pricing';
 
@@ -216,18 +218,37 @@ export class MintPageStudent implements PhPageStudent {
     });
   }
 
+  /**
+   * 思达启航 discount: its rate on the full course and room fees, before the school's offers, while today is not after
+   * its registration end. Regular courses only; a family package never gets it.
+   */
+  get sidaDiscount(): number {
+    const rule = this.pricing.promotions.find(item => item.id === MINT_SIDA_DISCOUNT.id && item.enabled);
+    const plan = this.quotePlan;
+    if (!rule || this.isFamily || !plan.courses.length) return 0;
+    if (rule.registrationEnd && mintClock.today() > rule.registrationEnd) return 0;
+    if (rule.eligibleCourseIds?.length && plan.courses.some(row => !rule.eligibleCourseIds!.includes(row.optionId))) return 0;
+    return Math.round((this.tuition + this.accommodation) * rule.discountValue) / 100;
+  }
+
+  private sidaLines(): SchoolPaymentLine[] {
+    const amount = this.sidaDiscount;
+    const rule = this.pricing.promotions.find(item => item.id === MINT_SIDA_DISCOUNT.id);
+    return amount > 0 && rule ? [{ icon: '折', label: rule.name, value: -amount, note: rule.description, promotionKey: rule.id }] : [];
+  }
+
   /** Dollars off from the 2027 first-half offer (base and Deluxe Twin together). */
   get offerDiscount(): number { return this.offerLines().reduce((sum, line) => sum - line.value, 0); }
 
-  get promotionDiscountTotal(): number { return this.parentDeduction + this.offerDiscount; }
+  get promotionDiscountTotal(): number { return this.parentDeduction + this.sidaDiscount + this.offerDiscount; }
   get discountNames(): string {
-    return [...(this.parentDeduction ? ['家长不上课减免'] : []), ...this.offerLines().map(line => line.label)].join('、');
+    return [...(this.parentDeduction ? ['家长不上课减免'] : []), ...this.sidaLines().map(line => line.label), ...this.offerLines().map(line => line.label)].join('、');
   }
 
   get quoteUsd(): number { return Math.max(0, this.registration + this.tuition + this.accommodation - this.promotionDiscountTotal); }
 
   get paymentLines(): SchoolPaymentLine[] {
-    const lines = this.offerLines();
+    const lines = [...this.sidaLines(), ...this.offerLines()];
     if (!this.parentDeduction) return lines;
     const each = mintFamilyNoCourseDeduction(this.quotePlan.courseWeeks);
     return [{

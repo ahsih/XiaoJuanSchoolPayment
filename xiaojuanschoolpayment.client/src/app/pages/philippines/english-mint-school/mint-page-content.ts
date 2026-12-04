@@ -14,7 +14,7 @@ import type {
 } from '../cia-school/cia-page-content';
 import type { PhOfferCard, PhRoomProfile, PhVideoItem } from '../school-page/ph-school-profile';
 import { SCHOOL_REFERENCE_NOTE } from '../school-page/school-reference-note';
-import { MINT_2027H1_OFFER, MINT_FAMILY_COMBINATIONS, MINT_FAMILY_PRICES, MINT_FAMILY_WEEKS, mintFamilyCourseId } from './mint-pricing';
+import { MINT_2027H1_OFFER, MINT_SIDA_DISCOUNT, MINT_FAMILY_COMBINATIONS, MINT_FAMILY_PRICES, MINT_FAMILY_WEEKS, mintFamilyCourseId } from './mint-pricing';
 
 export const MINT_REFERENCE_NOTE = SCHOOL_REFERENCE_NOTE;
 
@@ -283,6 +283,13 @@ export const MINT_FINAL_CTA_BADGES = ['免费选校建议', '确认空房和家�
 
 /** Offer cards above the quote; each dated card hides from the day after its last entry date. */
 export const MINT_OFFERS: PhOfferCard[] = [
+  {
+    icon: 'percent', title: '思达启航折扣', amount: '课程费和住宿费9折',
+    text: '2026年12月31日前通过思达启航报名English MINT常规课程（Adult ESL、Speaking Master、Lite ESL、Junior ESL），课程费和住宿费打9折。',
+    detail: '注册费、到校学杂费和家庭项目套餐不打折；可以和2027上半年成人课程优惠同时享受，先按原价打9折，再减学校优惠。',
+    until: MINT_SIDA_DISCOUNT.until,
+    promotionIds: [MINT_SIDA_DISCOUNT.id],
+  },
   {
     icon: 'sell', title: '2027上半年成人课程优惠', amount: '按周数减300–1,800美元',
     text: '2027/01/04–06/18入学的Adult ESL、Speaking Master、Lite ESL，学费和住宿费减免：4–7周300、8–11周600、12–15周900、16–19周1,200、20–23周1,500、24周起1,800美元。',
