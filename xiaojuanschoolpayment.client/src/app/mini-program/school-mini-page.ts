@@ -41,7 +41,7 @@ export interface MiniCard {
 
 /** A room type shown with its photos; the mini program adds the live price of every code in `codes`. */
 export interface MiniRoomProfile extends MiniCard {
-  /** Booking codes in `pricing` rooms, such as ["P-1"] or ["SR-1", "SR-2"]. */
+  /** Booking codes in `pricing` rooms, such as ["P-1"] or ["SR-1", "SR-2"]; the room id for a room without a code. */
   codes: string[];
 }
 
@@ -140,6 +140,11 @@ export interface MiniPricing {
     peakSeasonIntro: string;
     peakSeasonNote: string;
     localFeesTitle: string;
+    /**
+     * Lines that replace the 1–3-week price ratios under the room prices, as the website page shows them
+     * (profile.shortStayRows: QQ English prices by class days and nights). Mini program 1.0.9 and later.
+     */
+    shortStayRows?: Array<{ label: string; text: string }>;
   };
   /** Published-content years the peak-season block lists, such as ["2027"]. */
   peakSeasonYears: string[];

@@ -13,3 +13,7 @@ Local fees follow the school's 30/59-day tables (default visa 59 days): SSP 7,80
 ## Chinese subtitles on student videos (2026-11-30)
 
 Chinese subtitles are burned into `help-clark/student-day-2024` (same file names, no code change), above the school's own captions where it has them. The `.srt` files are in `docs/agents/subtitles/<folder>/`; the method is in `docs/agents/subtitles/README.md`. To fix a line, edit the `.srt` and re-burn from the pre-2026-11-30 video in git history, never from the subtitled file. Whisper mishearings were corrected and unclear passages left out, so the subtitles are not a word-for-word transcript.
+
+## Mini program page (2026-12-04)
+
+HELP Clark has a native mini program page, `help-clark.json` (`help-mini-program.ts`), quoted with the `help-clark` engine in `mini-program/template-quote-schools.ts`; its published revision is looked up under `HELP_SCHOOL_NAMES[0]`, now exported from `help-page-profile.ts` and shared with the page component. It has no 日历 section, as on the website (no 2027 calendar yet). The mini program opens it from mini program 1.0.9 on. Tests: `npx ng test --watch=false --browsers=ChromeHeadlessNoSandbox --ts-config=tsconfig.mini-program.spec.json --include=src/app/mini-program/template-quote-schools.spec.ts --progress=false`.

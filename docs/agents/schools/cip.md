@@ -13,3 +13,7 @@ Chinese subtitles are burned into `cip/review-intensive-esl`, `cip/review-junior
 ## Chinese subtitles on the school's other videos (2026-12-01)
 
 Chinese subtitles are now also burned into `cip/videos/campus-tour.mp4`, `cip/videos/native-teacher-david.mp4`, `cip/videos/native-teachers.mp4` (same file names). Videos with only music, song lyrics or unusable speech, and videos that already carry Chinese subtitles, were left as they are. The `.srt` files are in `docs/agents/subtitles/`; method and rules in its `README.md`. Promises, superlatives, prices and counts heard in the audio were softened or left out, so the subtitles are not a word-for-word transcript.
+
+## Mini program page (2026-12-04)
+
+CIP has a native mini program page, `cip.json` (`cip-mini-program.ts`), quoted with the `cip` engine in `mini-program/template-quote-schools.ts`. Its price list mirrors the page's `listPrice`: IELTS Guarantee shows the 12-week rate per 4 weeks with 起 (`priceFrom`). The mini program opens it from mini program 1.0.9 on. Tests: `npx ng test --watch=false --browsers=ChromeHeadlessNoSandbox --ts-config=tsconfig.mini-program.spec.json --include=src/app/mini-program/template-quote-schools.spec.ts --progress=false`.

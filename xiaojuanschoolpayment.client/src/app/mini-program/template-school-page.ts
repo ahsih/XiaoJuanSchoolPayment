@@ -1,6 +1,7 @@
 // Builds /content/schools/<id>.json for a school on the shared Philippine page template (school-page/) from
 // the same profile its website page renders, so the mini program shows the same text, photos, videos and
-// prices. Written for EV, CPILS and the two CELLA campuses; CIA and CPI keep their own builders
+// prices. Written for EV, CPILS and the two CELLA campuses, and used for English Fella, QQ English, HELP Clark
+// and CIP; CIA and CPI keep their own builders
 // (cia-mini-program.ts, cpi-mini-program.ts) so their exported files stay unchanged. Sections carry the
 // standard template part (`kind`); the mini program decides order, titles and folding. A part the school
 // has no content for is left out. Pure data code, bundled and run in Node at build time.
@@ -135,10 +136,14 @@ function coursesSection(profile: PhSchoolProfile): MiniSection {
 /** 住宿与价格：每类房型的照片、配置和实时价格放在一起 */
 function roomsSection(profile: PhSchoolProfile, content: CiaContentConfig, roomNotes: Readonly<Record<string, string>>): MiniSection {
   const copy = profile.copy;
-  // Booking codes (CIA, CPI) or, for schools without them, the content rooms' codes behind the profile's room ids.
+  // Booking codes (CIA, CPI) or, for schools without them, the content rooms' codes behind the profile's room ids;
+  // a content room without a code (QQ English) is named by its id, which mini program 1.0.9 and later also match.
   const codes = (room: PhSchoolProfile['roomProfiles'][number]): string[] => room.bookingCode
     ? room.bookingCode.split('/').map(code => code.trim()).filter(Boolean)
-    : (room.rateIds ?? []).map(id => content.rooms.find(item => item.id === id)?.code ?? '').filter(Boolean);
+    : (room.rateIds ?? []).map(id => {
+      const rate = content.rooms.find(item => item.id === id);
+      return rate ? rate.code || rate.id : '';
+    }).filter(Boolean);
   return {
     kind: 'rooms',
     blocks: [
@@ -231,6 +236,12 @@ function holidayDatesBlock(calendar: HolidayCalendar, provisionalLabel: string):
   };
 }
 
+/** Whole weeks from start to end, both included (PhSchoolPageComponent.peakSeasonWeekCount). */
+function peakWeeks(start: string, end: string): number {
+  const day = (value: string) => Date.parse(`${value}T00:00:00Z`);
+  return Math.max(0, Math.round((day(end) - day(start) + 86400000) / (7 * 86400000)));
+}
+
 /**
  * 旺季附加费 when the school has an enabled peak range in 2027, then the school's holiday table (2027 first, as on
  * the website) with the shared holiday note and the school's own footnote.
@@ -241,8 +252,20 @@ function calendarSection(profile: PhSchoolProfile, content: CiaContentConfig): M
   const has2027 = content.quoteSettings.peakSeasonRanges.some(range => range.enabled !== false && range.start.startsWith('2027-'));
   const holidays = profile.holidayCalendars.find(item => item.year === 2027) ?? profile.holidayCalendars[0];
   const peak: MiniBlock = { type: 'pricing', part: 'peakSeason' };
+  // Peak seasons without a surcharge (QQ English, HANA), as the website's calendar lists them.
+  const freePeak = profile.peakSeasonsWithoutSurcharge;
+  const freeRanges = (freePeak?.ranges ?? []).filter(range => range.end >= '2027-01-01' && range.start <= '2027-12-31');
+  const freePeakBlocks: MiniBlock[] = freePeak && freeRanges.length
+    ? [{
+      type: 'list',
+      title: freePeak.title,
+      style: 'dot',
+      items: freeRanges.map(range => `${range.label}：${range.start.replace(/-/g, '/')}–${range.end.replace(/-/g, '/')}（${peakWeeks(range.start, range.end)}周）`),
+    }]
+    : [];
   const blocks: MiniBlock[] = [
     ...(has2027 ? [peak] : []),
+    ...freePeakBlocks,
     ...(holidays
       ? [holidayDatesBlock(holidays, calendar.provisionalLabel ?? '待定'), note(HOLIDAY_CALENDAR_NOTE), ...noteBlocks(calendar.footnote)]
       : []),
@@ -335,6 +358,7 @@ export function buildTemplateSchoolMiniPage(profile: PhSchoolProfile, options: T
         peakSeasonIntro: copy.calendar?.peakIntro ?? '',
         peakSeasonNote: copy.calendar?.peakNote ?? '',
         localFeesTitle: '到校后学杂费明细',
+        ...(profile.shortStayRows?.length ? { shortStayRows: profile.shortStayRows.map(row => ({ label: row.label, text: row.text })) } : {}),
       },
       peakSeasonYears: ['2027'],
       quoteEngine: options.quoteEngine,

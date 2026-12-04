@@ -12,6 +12,12 @@ import { CellaPremiumSchoolComponent } from '../pages/philippines/cella-premium-
 import { CellaUniSpartaSchoolComponent } from '../pages/philippines/cella-uni-sparta-school/cella-uni-sparta-school.component';
 import { CpilsSchoolPageComponent } from '../pages/philippines/cpils-school/cpils-school-page.component';
 import { EvSchoolPageComponent } from '../pages/philippines/ev-school/ev-school-page.component';
+import { CipSchoolPageComponent } from '../pages/philippines/cip-school/cip-school-page.component';
+import { FellaFirstCampusSchoolComponent } from '../pages/philippines/fella-school/fella-first-campus-school.component';
+import { FellaSecondCampusSchoolComponent } from '../pages/philippines/fella-school/fella-second-campus-school.component';
+import { HelpSchoolPageComponent } from '../pages/philippines/help-school/help-school-page.component';
+import { QqBeachfrontSchoolComponent } from '../pages/philippines/qq-school/qq-beachfront-school.component';
+import { QqItParkSchoolComponent } from '../pages/philippines/qq-school/qq-it-park-school.component';
 import type { PhSchoolPageComponent } from '../pages/philippines/school-page/ph-school-page.component';
 import type { PhSchoolQuote } from '../pages/philippines/school-page/ph-school-quote';
 import type { PhPageStudent } from '../pages/philippines/school-page/ph-school-profile';
@@ -19,7 +25,7 @@ import { MINI_PROGRAM_SCHOOL_PAGES } from './school-pages';
 import { MINI_TEMPLATE_QUOTE_SCHOOLS, MiniTemplateQuoteEngine } from './template-quote-schools';
 import { SchoolQuoteAccessService } from '../../services/school-quote-access.service';
 
-// The mini program quotes EV, CPILS and the two CELLA campuses with template-quote-schools.ts on the
+// The mini program quotes the template schools (EV, CPILS, CELLA, English Fella, QQ English, HELP Clark, CIP) with template-quote-schools.ts on the
 // exported default document (or a published revision). Both must equal the school's own website page.
 interface Plan { course: string; room: string; start: string; weeks: number; minor?: boolean; returning?: boolean }
 type Page = PhSchoolPageComponent<PhPageStudent>;
@@ -58,6 +64,56 @@ const SCHOOLS: Array<{ engine: MiniTemplateQuoteEngine; create: () => Page; plan
       { course: 'premium-light-esl', room: 'premium-six', start: '2027-03-07', weeks: 4 },
       { course: 'premium-family-twin', room: 'premium-twin', start: '2027-03-07', weeks: 4 },
       { course: 'premium-business-intensive', room: 'premium-alicia-single', start: '2026-12-13', weeks: 6, returning: true },
+    ],
+  },
+  {
+    engine: 'fella-first',
+    create: () => new FellaFirstCampusSchoolComponent() as unknown as Page,
+    plans: [
+      { course: 'pic-4', room: 'twin-2a', start: '2027-03-07', weeks: 8 },
+      { course: 'toeic-guarantee', room: 'single-1a', start: '2027-01-10', weeks: 12 },
+      { course: 'pic-6', room: 'premium-1p', start: '2026-12-13', weeks: 3, returning: true },
+    ],
+  },
+  {
+    engine: 'fella-second',
+    create: () => new FellaSecondCampusSchoolComponent() as unknown as Page,
+    plans: [
+      { course: 'pic-5', room: 'triple-3a', start: '2027-02-07', weeks: 4 },
+      { course: 'jec', room: 'twin-2a', start: '2027-07-04', weeks: 6, minor: true },
+    ],
+  },
+  {
+    engine: 'qq-it-park',
+    create: () => new QqItParkSchoolComponent() as unknown as Page,
+    plans: [
+      { course: 'one4', room: 'capsule', start: '2027-03-07', weeks: 8 },
+      { course: 'one6-group2', room: 'treewood', start: '2026-12-20', weeks: 3 },
+    ],
+  },
+  {
+    engine: 'qq-beachfront',
+    create: () => new QqBeachfrontSchoolComponent() as unknown as Page,
+    plans: [
+      { course: 'one8', room: 'savoy-standard', start: '2027-07-25', weeks: 4 },
+      { course: 'one4', room: 'savoy-suite', start: '2027-01-03', weeks: 12, returning: true },
+    ],
+  },
+  {
+    engine: 'help-clark',
+    create: () => new HelpSchoolPageComponent() as unknown as Page,
+    plans: [
+      { course: 'esl', room: 'room-4', start: '2027-01-03', weeks: 8 },
+      { course: 'ielts-advanced', room: 'room-1', start: '2026-12-20', weeks: 12, returning: true },
+    ],
+  },
+  {
+    engine: 'cip',
+    create: () => new CipSchoolPageComponent() as unknown as Page,
+    plans: [
+      { course: 'regular-esl', room: 'double', start: '2027-01-03', weeks: 8 },
+      { course: 'ielts-guarantee', room: 'single-a', start: '2027-03-07', weeks: 12 },
+      { course: 'junior-esl', room: 'quad', start: '2027-07-04', weeks: 4, minor: true },
     ],
   },
 ];

@@ -148,9 +148,9 @@ export class FellaPageStudent implements PhPageStudent {
   /** Christmas windows whose class days (Monday to Friday) fall in a course week; 100 dollars each, at most 200. */
   get christmasWindows(): number {
     const weekStarts = this.quotePlan.weekStarts();
-    return FELLA_CHRISTMAS_WEEKS.filter(window => {
-      const from = Date.parse(`${window.start}T00:00:00Z`);
-      const to = Date.parse(`${window.end}T00:00:00Z`);
+    return FELLA_CHRISTMAS_WEEKS.filter(week => {
+      const from = Date.parse(`${week.start}T00:00:00Z`);
+      const to = Date.parse(`${week.end}T00:00:00Z`);
       return weekStarts.some(start => start + DAY <= to && start + 5 * DAY >= from);
     }).length;
   }

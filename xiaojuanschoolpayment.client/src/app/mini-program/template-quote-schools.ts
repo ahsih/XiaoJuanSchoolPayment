@@ -1,5 +1,5 @@
-// Quote calculators of the schools on the shared Philippine page template (EV, CPILS and the two CELLA
-// campuses) for the WeChat mini program, which bundles them through quote-engine.ts. Each entry builds the
+// Quote calculators of the schools on the shared Philippine page template (EV, CPILS, the two CELLA campuses,
+// the two English Fella and QQ English campuses, HELP Clark and CIP) for the WeChat mini program, which bundles them through quote-engine.ts. Each entry builds the
 // same pricing object the school's page component holds after a content document is applied
 // (PhSchoolPageComponent.applyContentConfig: applyCiaQuoteContent, then the page's afterContentApplied), so the
 // mini program quotes exactly like the website (one-price schools also get syncSingleCoursePrices, as the page does).
@@ -15,12 +15,23 @@ import { CpilsQuote, type CpilsQuotePricing } from '../pages/philippines/cpils-s
 import { cpilsRooms2027, cpilsShortStayRatios, cpilsVisibleCourses } from '../pages/philippines/cpils-school/cpils-pricing';
 import { cloneEvContentConfig } from '../pages/philippines/ev-school/ev-content-config';
 import { EvQuote, type EvQuotePricing } from '../pages/philippines/ev-school/ev-page-quote';
+import { cipCourseRate, CipQuote, type CipQuotePricing } from '../pages/philippines/cip-school/cip-page-quote';
+import { CIP_SCHOOL_CODE, cloneCipContentConfig } from '../pages/philippines/cip-school/cip-content-config';
+import { fellaCampusContent } from '../pages/philippines/fella-school/fella-content-config';
+import { FellaQuote, type FellaQuotePricing } from '../pages/philippines/fella-school/fella-page-quote';
+import { FELLA_CAMPUS_NAMES, type FellaCampus } from '../pages/philippines/fella-school/fella-pricing';
+import { cloneHelpContentConfig, HELP_SCHOOL_CODE } from '../pages/philippines/help-school/help-content-config';
+import { HelpQuote, type HelpQuotePricing } from '../pages/philippines/help-school/help-page-quote';
+import { QQ_SCHOOL_CODE, qqCampusContent } from '../pages/philippines/qq-school/qq-content-config';
+import { QqQuote, type QqQuotePricing } from '../pages/philippines/qq-school/qq-page-quote';
+import type { QqCampus } from '../pages/philippines/qq-school/qq-pricing';
 import { syncSingleCoursePrices } from '../pages/philippines/school-page/course-price-years';
 import type { PhSchoolQuote } from '../pages/philippines/school-page/ph-school-quote';
 import type { PhPageStudent } from '../pages/philippines/school-page/ph-school-profile';
 
 /** `pricing.quoteEngine` values of these schools in /content/schools/<id>.json. */
-export type MiniTemplateQuoteEngine = 'ev' | 'cpils' | 'cella-uni' | 'cella-premium';
+export type MiniTemplateQuoteEngine = 'ev' | 'cpils' | 'cella-uni' | 'cella-premium'
+  | 'fella-first' | 'fella-second' | 'qq-it-park' | 'qq-beachfront' | 'help-clark' | 'cip';
 
 export interface MiniQuoteSchool {
   /** Short name in the quote heading and the share title, e.g. 'EV'. */
@@ -172,9 +183,80 @@ function cellaSchool(campus: CellaCampus): MiniQuoteSchool {
   };
 }
 
+// ---------- Schools whose page only applies the content document ----------
+
+/**
+ * A school page that applies its document with applyCiaQuoteContent alone (no afterContentApplied that changes
+ * prices) and lists the document's own prices: English Fella, QQ English, HELP Clark and CIP. `clone` is the
+ * page profile's cloneContent; the two-campus schools keep only that campus's courses, rooms and image copy.
+ */
+function plainSchool(
+  school: string,
+  schoolCode: string,
+  cloneContent: (value: CiaContentConfig) => CiaContentConfig,
+  createQuote: (pricing: CiaQuotePricing) => PhSchoolQuote<PhPageStudent>,
+  priceList: (content: CiaContentConfig) => CiaContentConfig = content => with2027PeakRate(schoolCode, copy(content)),
+): MiniQuoteSchool {
+  return {
+    school,
+    schoolCode,
+    isContent: isContentFor(schoolCode),
+    clone: value => syncSingleCoursePrices(cloneContent(value)),
+    createPricing: createCiaQuotePricing,
+    applyContent: applyCiaQuoteContent,
+    createQuote,
+    priceList,
+  };
+}
+
+const fellaSchool = (campus: FellaCampus): MiniQuoteSchool => plainSchool(
+  FELLA_CAMPUS_NAMES[campus], 'FELLA', value => fellaCampusContent(value, campus),
+  pricing => new FellaQuote(pricing as CiaQuotePricing & FellaQuotePricing, campus),
+);
+
+/** QqCampusPage's short names (qq-page-content.ts). */
+const QQ_NAMES: Record<QqCampus, string> = { itp: 'QQ English IT Park校区', bfc: 'QQ English Beach Front校区' };
+
+const qqSchool = (campus: QqCampus): MiniQuoteSchool => plainSchool(
+  QQ_NAMES[campus], QQ_SCHOOL_CODE, value => qqCampusContent(value, campus),
+  pricing => new QqQuote(pricing as CiaQuotePricing & QqQuotePricing, campus),
+);
+
+const HELP: MiniQuoteSchool = plainSchool(
+  'HELP 克拉克', HELP_SCHOOL_CODE, cloneHelpContentConfig,
+  pricing => new HelpQuote(pricing as CiaQuotePricing & HelpQuotePricing),
+);
+
+/**
+ * CipSchoolPageComponent.listPrice / coursePriceUnit: a course with a cheaper rate for a longer length (IELTS
+ * Guarantee 12 weeks) lists that rate per 4 weeks with 起; `priceFrom` asks the mini program for the 起.
+ */
+const CIP: MiniQuoteSchool = plainSchool(
+  'CIP', CIP_SCHOOL_CODE, cloneCipContentConfig,
+  pricing => new CipQuote(pricing as CiaQuotePricing & CipQuotePricing),
+  content => {
+    const list = copy(content);
+    for (const course of list.courses) {
+      const lengths = Object.keys(course.feeByWeeks ?? {}).map(Number);
+      const lowest = Math.min(course.tuition2027, ...lengths.map(weeks => cipCourseRate(course, weeks)));
+      if (lowest < course.tuition2027) {
+        course.tuition = lowest;
+        (course as typeof course & { priceFrom?: boolean }).priceFrom = true;
+      }
+    }
+    return with2027PeakRate(CIP_SCHOOL_CODE, list);
+  },
+);
+
 export const MINI_TEMPLATE_QUOTE_SCHOOLS: Record<MiniTemplateQuoteEngine, MiniQuoteSchool> = {
   ev: EV,
   cpils: CPILS,
   'cella-uni': cellaSchool('uni'),
   'cella-premium': cellaSchool('premium'),
+  'fella-first': fellaSchool('campus1'),
+  'fella-second': fellaSchool('campus2'),
+  'qq-it-park': qqSchool('itp'),
+  'qq-beachfront': qqSchool('bfc'),
+  'help-clark': HELP,
+  cip: CIP,
 };

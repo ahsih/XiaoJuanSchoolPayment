@@ -11,3 +11,7 @@ Chinese subtitles are burned into `fella-1/ielts-65-interview`, `fella-1/ielts-8
 ## Chinese subtitles on the school's other videos (2026-12-01)
 
 Chinese subtitles are now also burned into `fella-1/videos/campus-tour-2026.mp4`, `fella-2/videos/campus-tour-2026.mp4` (same file names). Videos with only music, song lyrics or unusable speech, and videos that already carry Chinese subtitles, were left as they are. The `.srt` files are in `docs/agents/subtitles/`; method and rules in its `README.md`. Promises, superlatives, prices and counts heard in the audio were softened or left out, so the subtitles are not a word-for-word transcript.
+
+## Mini program page (2026-12-04)
+
+Both campuses have native mini program pages, `fella-first.json` and `fella-second.json` (`fella-mini-program.ts`), quoted with the `fella-first` / `fella-second` engines in `mini-program/template-quote-schools.ts`, which clone only that campus's part of the shared document as the page does. The mini program opens them from mini program 1.0.9 on (see `docs/agents/mini-program.md`). The Christmas-offer filter in `fella-page-quote.ts` no longer names its variable `window`, which the mini program bundle check rejects. A change to the page's quote must keep that spec passing. Tests: `npx ng test --watch=false --browsers=ChromeHeadlessNoSandbox --ts-config=tsconfig.mini-program.spec.json --include=src/app/mini-program/template-quote-schools.spec.ts --progress=false`.

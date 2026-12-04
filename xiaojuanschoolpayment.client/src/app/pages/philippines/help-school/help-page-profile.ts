@@ -144,6 +144,9 @@ const HELP_INITIAL_ROOM_RATE_GROUPS: RoomRateGroup[] = [...new Set(defaults.room
     .map(room => ({ id: room.id, label: room.label, code: room.code, location: room.location })),
 }));
 
+/** Database school names, newest first; the search “HELP” also finds HELP's Baguio campuses. */
+export const HELP_SCHOOL_NAMES: readonly string[] = ['菲律宾克拉克HELP English语言学校', 'HELP English Clark', 'HELP Clark Campus', 'HELP Clark'];
+
 export const HELP_PAGE_PROFILE: PhSchoolProfile = {
   code: HELP_SCHOOL_CODE,
   name: 'HELP 克拉克',

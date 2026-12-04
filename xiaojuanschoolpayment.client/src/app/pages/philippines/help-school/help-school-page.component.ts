@@ -4,10 +4,7 @@ import { SchoolDTO } from '../../../../interfaces/school.dto';
 import { PH_SCHOOL_PAGE_IMPORTS, PhSchoolPageComponent } from '../school-page/ph-school-page.component';
 import type { PhSchoolProfile } from '../school-page/ph-school-profile';
 import { HelpPageStudent, HelpPlanComparison, HelpQuote } from './help-page-quote';
-import { HELP_PAGE_PROFILE } from './help-page-profile';
-
-/** Database school names, newest first; the search “HELP” also finds HELP's Baguio campuses. */
-const HELP_SCHOOL_NAMES = ['菲律宾克拉克HELP English语言学校', 'HELP English Clark', 'HELP Clark Campus', 'HELP Clark'];
+import { HELP_PAGE_PROFILE, HELP_SCHOOL_NAMES } from './help-page-profile';
 
 @Component({
   selector: 'app-cia-school',

@@ -4,6 +4,7 @@
 // and the mini program's school list shows every Philippine school by city.
 // Pure data code: no Angular, DOM, storage or regex lookbehind.
 import { mainNavigation, NavigationItem } from '../config/navigation.config';
+import { MINI_PROGRAM_SCHOOL_PAGES } from './school-pages';
 import {
   buildNavigationSearchIndex,
   NAVIGATION_SEARCH_ALIASES,
@@ -29,6 +30,16 @@ export interface MiniSearchCity {
   schools: Array<{ name: string; path: string }>;
 }
 
+/** A website school page the mini program can show natively (school-pages.ts). */
+export interface MiniSchoolPageEntry {
+  /** Website path, for example /philippines-study/clark/cip-english-kepos. */
+  path: string;
+  /** The page's JSON, for example /content/schools/cip.json. */
+  detail: string;
+  /** Its quote calculator (pricing.quoteEngine); a mini program without it opens the website page instead. */
+  engine?: string;
+}
+
 export interface MiniSearchIndex {
   schemaVersion: 1;
   /** Spelling pairs the query is normalized with before matching, for example 宿雾 → 宿务. */
@@ -36,6 +47,16 @@ export interface MiniSearchIndex {
   entries: MiniSearchEntry[];
   /** Philippine cities in menu order, each with all its school pages. */
   phCities: MiniSearchCity[];
+  /** Every school page exported for the mini program (read by mini program 1.0.9 and later). */
+  schoolPages: MiniSchoolPageEntry[];
+}
+
+function miniSchoolPages(): MiniSchoolPageEntry[] {
+  return Object.entries(MINI_PROGRAM_SCHOOL_PAGES).map(([id, build]) => {
+    const page = build();
+    const engine = page.pricing?.quoteEngine;
+    return { path: page.sitePath, detail: `/content/schools/${id}.json`, ...(engine ? { engine } : {}) };
+  });
 }
 
 /** "菲律宾宿务 CIA 语言学校" → "CIA 语言学校": the city is already the group heading. */
@@ -70,5 +91,6 @@ export function buildMiniProgramSearchIndex(): MiniSearchIndex {
       .filter((entry) => !entry.external)
       .map((entry) => ({ t: entry.label, p: entry.route, g: entry.path, l: entry.labelKey, k: entry.searchKey })),
     phCities: philippineCities(mainNavigation),
+    schoolPages: miniSchoolPages(),
   };
 }
