@@ -343,7 +343,7 @@ export const TARGET_PRACTICAL_GUIDES: CampusPracticalGuide[] = [
  */
 export const TARGET_REFUND_COPY = {
   summaryTitle: 'TARGET 定金、改期与退款',
-  summaryHint: '报名定金、开课前取消和到校后退款',
+  summaryHint: '报名定金、改期和到校后退款',
   eyebrow: 'CANCELLATION & REFUND',
   title: 'TARGET 定金与退款',
   intro: '报名定金由思达启航收取；已交给学校的费用按学校的退款规定办理，注册费在任何情况下都不退，银行手续费由学生承担。',
@@ -355,17 +355,6 @@ export const TARGET_REFUND_COPY = {
       rules: [
         { when: '报名定金', text: '通过思达启航报名时预收定金2,000元人民币，为学生向学校订位；定金交了以后不退。' },
         { when: '改期与保留', text: '入学4周前告诉顾问，可以免费改入学日期，或申请把定金保留1年。' },
-      ],
-      footnote: '',
-    },
-    {
-      title: '开课前取消（已交学校的课程和住宿费）',
-      note: '开课日按入住日和入学日中较早的一天算。',
-      rules: [
-        { when: '开课15天以前', text: '退还100%。' },
-        { when: '开课8–14天前', text: '退还70%。' },
-        { when: '开课前7天到前一天', text: '课程8周及以内退还50%；9周及以上退还70%。' },
-        { when: '开课14天以内改行程', text: '学校收改期手续费；只延长学习期间的不收。' },
       ],
       footnote: '',
     },

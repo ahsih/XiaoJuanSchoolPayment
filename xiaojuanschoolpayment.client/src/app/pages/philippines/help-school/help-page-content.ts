@@ -346,21 +346,18 @@ export const HELP_PRACTICAL_GUIDES: CampusPracticalGuide[] = [
 /** Cancellation and refund rules from HELP's Clark student handbook, plus 思达启航's own deposit rule. */
 export const HELP_REFUND_COPY = {
   summaryTitle: 'HELP 取消、改期与退款规定',
-  summaryHint: '报名定金、出发前取消、到校后退款、保留和延长课程',
+  summaryHint: '报名定金、改期、到校后退款、保留和延长课程',
   eyebrow: 'CANCELLATION & REFUND',
   title: 'HELP 取消与退款规定',
   intro: '注册费不退；到校后已经开始的课程不退，剩下的课程每4周为一期按比例退。',
   alert: '报名前请确认',
   groups: [
     {
-      title: '报名与出发前',
+      title: '报名与入学前',
       note: '',
       rules: [
         { when: '报名定金', text: '通过思达启航报名时预收定金2,000元人民币，为学生向学校订位；定金交了以后不退。' },
-        { when: '改期', text: '入学4周前告诉顾问，可以改入学日期，或把定金保留1年；不足4周改期可能要扣违约金，以学校确认为准。' },
-        { when: '报名后取消', text: '违约金100美元（即注册费）。' },
-        { when: '出发前取消', text: '淡季违约金300美元；旺季须出发1个月前申请，违约金500美元。' },
-        { when: '出发当天取消', text: '扣除4周课程费。' },
+        { when: '改期与保留', text: '入学4周前告诉顾问，可以免费改入学日期，或申请把定金保留1年。' },
       ],
       footnote: '',
     },

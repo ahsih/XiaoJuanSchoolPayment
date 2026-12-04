@@ -583,7 +583,7 @@ export const CIEC_REVIEWS_COPY = {
  */
 export const CIEC_REFUND_COPY = {
   summaryTitle: 'CIEC 取消、改期与退款规定',
-  summaryHint: '报名定金、入学前取消或改期、到校后退款',
+  summaryHint: '报名定金、改期、到校后退款',
   eyebrow: 'CANCELLATION & REFUND',
   title: 'CIEC 取消与退款规定',
   intro: '到校后的退款按剩余的完整4周计算；退款时扣除注册费和已经享受的优惠。',
@@ -594,11 +594,7 @@ export const CIEC_REFUND_COPY = {
       note: '',
       rules: [
         { when: '报名定金', text: '通过思达启航报名时预收定金2,000元人民币，为学生向学校订位；定金交了以后不退。' },
-        { when: '付清费用', text: '入学4周前付清学费和食宿费。' },
-        { when: '入学4周前取消', text: '扣注册费，其余已付学费和食宿费退还。' },
-        { when: '入学前不足4周取消', text: '扣注册费、2周学费和2周食宿费，其余退还。' },
-        { when: '改期', text: '入学4周前告诉顾问，可以改入学日期，或把定金保留1年；不足4周改期可能要扣违约金，以学校确认为准。' },
-        { when: '旺季订位', text: '6–8月、12–2月每户500美元押金，取消不退，也不能延期。' },
+        { when: '改期与保留', text: '入学4周前告诉顾问，可以免费改入学日期，或申请把定金保留1年。' },
       ],
       footnote: '',
     },

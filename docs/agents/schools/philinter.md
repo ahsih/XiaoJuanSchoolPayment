@@ -11,3 +11,7 @@ Chinese subtitles are burned into `philinter/review-amy`, `philinter/review-oliv
 ## Chinese subtitles on the school's other videos (2026-12-01)
 
 Chinese subtitles are now also burned into `philinter/videos/azon-condo.mp4`, `philinter/videos/campus-tour-2026.mp4`, `philinter/videos/ielts-course.mp4`, `philinter/videos/international-staff.mp4`, `philinter/videos/junior-pe-class.mp4`, `philinter/videos/school-overview-2026.mp4` (same file names). Videos with only music, song lyrics or unusable speech, and videos that already carry Chinese subtitles, were left as they are. The `.srt` files are in `docs/agents/subtitles/`; method and rules in its `README.md`. Promises, superlatives, prices and counts heard in the audio were softened or left out, so the subtitles are not a word-for-word transcript.
+
+## 2027 price questions (user decision 2026-12-04)
+
+Every price question or gap follows the school's 2027 price list. TOEIC Guarantee, which neither 2027 list prices, uses the 2027 TOEIC price of 1,100 dollars per 4 weeks (`PHILINTER_POLICY_VERSION` 3 upgrades saved documents from 1,260). The refund section no longer shows the school's payment deadline or its pre-arrival cancellation fees (every-school rule in AGENTS.md); 报名定金 and 改期与保留 use the standard wording.

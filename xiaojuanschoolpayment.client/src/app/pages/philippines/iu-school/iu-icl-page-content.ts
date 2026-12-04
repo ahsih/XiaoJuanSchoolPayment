@@ -93,7 +93,7 @@ const SHARED_RULES = [
 /** The schools' 2026 cancellation and refund policy, plus 思达启航's own deposit rule (all schools). */
 export const IU_ICL_REFUND_COPY = (campus: IuIclCampus) => ({
   summaryTitle: `${campus} 取消、改期与退款规定`,
-  summaryHint: '报名定金、入学前取消、到校后按已读比例退款',
+  summaryHint: '报名定金、改期、到校后按已读比例退款',
   eyebrow: 'CANCELLATION & REFUND',
   title: `${campus} 取消与退款规定`,
   intro: '到校后按申请当天已读的比例，退剩余未读周数的学费和住宿费；注册费和已读周数不退。',
@@ -104,9 +104,7 @@ export const IU_ICL_REFUND_COPY = (campus: IuIclCampus) => ({
       note: '',
       rules: [
         { when: '报名定金', text: '通过思达启航报名时预收定金2,000元人民币，为学生向学校订位；定金交了以后不退。' },
-        { when: '改期', text: '入学4周前告诉顾问，可以改入学日期，或把定金保留1年；不足4周改期可能要扣违约金，以学校确认为准。' },
-        { when: '入学前取消', text: '学校扣注册费，其余已付的学费和住宿费退还（思达启航定金除外）。' },
-        { when: '申请时间', text: '取消或缩短课程至少提前1周申请；紧急情况学校会尽量灵活处理。' },
+        { when: '改期与保留', text: '入学4周前告诉顾问，可以免费改入学日期，或申请把定金保留1年。' },
       ],
       footnote: '',
     },
@@ -114,6 +112,7 @@ export const IU_ICL_REFUND_COPY = (campus: IuIclCampus) => ({
       title: '到校以后',
       note: '按申请当天已读周数占全部周数的比例：',
       rules: [
+        { when: '申请时间', text: '缩短课程至少提前1周申请；紧急情况学校会尽量灵活处理。' },
         { when: '已读不到25%', text: '退剩余未读周数学费和住宿费的50%。' },
         { when: '已读25%–50%', text: '退剩余未读周数学费和住宿费的20%。' },
         { when: '已读50%以上', text: '不退款。' },

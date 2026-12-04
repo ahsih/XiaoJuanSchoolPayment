@@ -594,7 +594,7 @@ export const PHILINTER_LICENSE = {
 
 export const PHILINTER_REFUND_COPY = {
   summaryTitle: 'Philinter 取消、改期与退款规定',
-  summaryHint: '报名定金、入学前取消或改期、到校后退款和保留',
+  summaryHint: '报名定金、改期、到校后退款和保留',
   eyebrow: 'CANCELLATION & REFUND',
   title: 'Philinter 取消与退款规定',
   intro: '到校后按剩余的完整周计算；提出申请的那一周算已使用。退款时扣除注册费和已经享受的优惠。',
@@ -605,10 +605,7 @@ export const PHILINTER_REFUND_COPY = {
       note: '',
       rules: [
         { when: '报名定金', text: '通过思达启航报名时预收定金2,000元人民币，为学生向学校订位；定金交了以后不退。' },
-        { when: '付清费用', text: '入学14天前付清学费和住宿费。' },
-        { when: '入学14天前取消', text: '收120美元取消费（与注册费等额，免注册费的学生也收），其余退还。' },
-        { when: '入学前1–14天取消', text: '收120美元和2周住宿费。' },
-        { when: '改期', text: '入学4周前告诉顾问，可以改入学日期，或把定金保留1年；学校只接受当年内改期一次，入学前1–14天改期收1周住宿费。' },
+        { when: '改期与保留', text: '入学4周前告诉顾问，可以免费改入学日期，或申请把定金保留1年。' },
         { when: '换课程或房型', text: '入学前可免费换一次，之后每次100美元；名额不能转让给别人。' },
       ],
       footnote: '',

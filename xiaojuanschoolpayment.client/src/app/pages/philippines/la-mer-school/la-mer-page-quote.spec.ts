@@ -180,7 +180,8 @@ describe('La Mer page quote', () => {
     expect(sum(student, '签证续签')).toBe(10860);
     expect(student.tuition).toBe(8400);
     expect(student.quoteUsd).toBe(8400);
-    expect(student.registrationNote).toContain('余款在出发前4周付清');
+    expect(student.registrationNote).toContain('含在总价内');
+    expect(student.registrationNote).not.toContain('余款');
     expect(student.localFees.some(fee => fee.note.includes('。；'))).toBeFalse();
   });
 

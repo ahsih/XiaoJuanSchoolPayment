@@ -82,4 +82,4 @@ Hand checks (General ESL, campus triple, 思达启航 10%): a registration on 20
 
 Left out: PTE's “预计可提升10–25分” (a promised result), the Booster teachers' IELTS scores, the Teacher Training Program and the Premium Junior IELTS Camp (no price on the sheet).
 
-Open: TOEIC Guarantee has no 2027 price (kept at 1,260 because the school says tuition is unchanged), and the 120-dollar cancellation fee may become 150. Both are for the school to confirm.
+TOEIC Guarantee has no price on either 2027 list. User decision 2026-12-04: it uses the 2027 TOEIC price, 1,100 per 4 weeks (policy version 3 moves saved documents from 1,260), and every price question follows the 2027 price list. The school's 120-dollar pre-arrival cancellation fee is no longer shown on the page (user rule 2026-12-04 for every school, see AGENTS.md).

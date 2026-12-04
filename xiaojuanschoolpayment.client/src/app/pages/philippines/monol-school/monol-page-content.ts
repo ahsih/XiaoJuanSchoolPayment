@@ -447,7 +447,7 @@ export const MONOL_OFFERS: PhOfferCard[] = [
 /** Refunds after arrival follow the handbook; agency-facing lines are left out, and 思达启航's own deposit rule comes first. */
 export const MONOL_REFUND_COPY: NonNullable<PhPageCopy['refund']> = {
   summaryTitle: 'MONOL 主校区取消与退款规定',
-  summaryHint: '报名定金、入学前取消、到校后退款',
+  summaryHint: '报名定金、改期、到校后退款',
   eyebrow: 'CANCELLATION & REFUND',
   title: 'MONOL 主校区取消与退款规定',
   intro: '到校后的退款按4周一期计算；每周从周日算到周六，延长课程后退费也按同样规定。',
@@ -459,8 +459,6 @@ export const MONOL_REFUND_COPY: NonNullable<PhPageCopy['refund']> = {
       rules: [
         { when: '报名定金', text: '通过思达启航报名时预收定金2,000元人民币，为学生向学校订位；定金交了以后不退。' },
         { when: '改期与保留', text: '入学4周前告诉顾问，可以免费改入学日期，或申请把定金保留1年。' },
-        { when: '入学14天以前取消', text: '学校退还已付的学费和住宿费。' },
-        { when: '入学前14天内取消', text: '扣100美元营运损失费，其余退还。' },
       ],
       footnote: '',
     },

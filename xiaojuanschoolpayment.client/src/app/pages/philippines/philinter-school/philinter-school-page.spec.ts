@@ -9,6 +9,7 @@ import { SchoolContentService } from '../../../../services/school-content.servic
 import { SchoolService } from '../../../../services/school.service';
 import type { CiaContentConfig } from '../cia-school/cia-content-config';
 import { clonePhilinterContentConfig, createDefaultPhilinterContentConfig } from './philinter-content-config';
+import { PHILINTER_REFUND_COPY } from './philinter-page-content';
 import { PHILINTER_PAGE_PROFILE } from './philinter-page-profile';
 import { PhilinterSchoolPageComponent } from './philinter-school-page.component';
 import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
@@ -101,6 +102,17 @@ describe('Philinter page on the shared template', () => {
     for (const each of page.quote.activeStudents) each.quotePlan.setStayStart('2027-01-03');
     expect(page.quote.activeStudents.map(each => each.quoteUsd)).toEqual([1707, 1707]);
     expect(page.quote.activeStudents.map(each => each.registration)).toEqual([150, 150]);
+  });
+
+  it('prices TOEIC Guarantee at the 2027 list TOEIC price and shows no pre-arrival cancellation charges', () => {
+    page.selectedStartDate = '2027-01-03';
+    page.selectedCourseId = 'toeic-guarantee-12-weeks';
+    page.selectedWeeks = 12;
+    // 120 + 3,300 + 2,430 − 573 (registered in 2026)
+    expect(page.quote.quoteUsd).toBe(5277);
+    const beforeArrival = PHILINTER_REFUND_COPY.groups[0].rules.map(rule => `${rule.when}${rule.text}`).join('');
+    expect(beforeArrival).not.toMatch(/取消|取消费/);
+    expect(PHILINTER_REFUND_COPY.groups[0].rules.map(rule => rule.when)).toContain('改期与保留');
   });
 
   it('lets PTE run 4 to 8 weeks and lists the optional Weekend Special Program', () => {
@@ -233,12 +245,14 @@ describe('Philinter page on the shared template', () => {
     const light = v1.courses.find(item => item.id === 'light-esl')!;
     light.schedule = '2节一对一 + 1节小组课 + 2节大班课';
     v1.courses.find(item => item.id === 'pte')!.note = '自定义PTE说明';
+    Object.assign(v1.courses.find(item => item.id === 'toeic-guarantee-12-weeks')!, { tuition: 1260, tuition2027: 1260 });
     v1.localFees = v1.localFees.filter(rule => rule.id !== 'weekend-program');
     v1.quoteImageSettings.promotionNotes = { custom: '保留' } as typeof v1.quoteImageSettings.promotionNotes;
     const upgraded = clonePhilinterContentConfig(v1);
     const settings = upgraded.quoteSettings as typeof upgraded.quoteSettings & { philinterPolicyVersion?: number };
     expect(settings.futurePriceRegistrationStart).toBe('2027-01-01');
-    expect(settings.philinterPolicyVersion).toBe(2);
+    expect(settings.philinterPolicyVersion).toBe(3);
+    expect(upgraded.courses.find(item => item.id === 'toeic-guarantee-12-weeks')).toEqual(jasmine.objectContaining({ tuition: 1100, tuition2027: 1100 }));
     expect(settings.roomTableNote).toBe('以上为2027年价格；2026年12月31日前已完成注册的学生仍按2026年价格。');
     expect(settings.courseTableNote).toBe('自定义课程说明');
     expect(upgraded.courses.find(item => item.id === 'light-esl')!.schedule).toBe('2节一对一 + 2节小组课 + 1节大班课');

@@ -562,7 +562,6 @@ export function buildGecSheet(input: GecQuoteInput, quoteDate: string, rate: Gec
   const notes = [
     '以上按学校现行价格以美元计算，价格、课程、活动和住宿以学校最终确认为准；不含机票、个人医疗保险和个人花费。',
     '所有费用要在到校前付清；接受录取通知书后学校调价不影响本次报名，政府新增的税费除外。',
-    '取消退款：开课前超过14天书面取消，学费全退；4–14天退学费的50%；3天内退25%；开课当天及以后不退。注册费、住宿费、签证费和保险费不退。',
     '马来西亚公共假日和沙巴州假日停课；停课、迟开课和缺课的课时不补，也不退费。',
   ];
   // Texts that explain no fee row (no stay booked, so no transfer either) become one note.

@@ -26,8 +26,10 @@ const copyJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
  * 2 = the school's 2027 price notice (received 2026-12-04): students registered from 2027-01-01 pay the 2027
  *     registration fee and room prices, earlier registrations the 2026 ones; Light ESL's new class mix, the
  *     Booster Speaking and PTE class lines, PTE for 4–8 weeks and the optional Weekend Special Program.
+ * 3 = 2026-12-04 (user decision: every price question follows the 2027 price list): TOEIC Guarantee, which has no
+ *     row on the 2027 list, takes the list's TOEIC price, 1,100 dollars, instead of 1,260.
  */
-export const PHILINTER_POLICY_VERSION = 2;
+export const PHILINTER_POLICY_VERSION = 3;
 
 /** Registrations from this date pay the 2027 price list (rooms `fee2027`, registrationFee2027); earlier ones 2026. */
 export const PHILINTER_2027_PRICE_REGISTRATION_START = '2027-01-01';
@@ -134,7 +136,7 @@ const createCourses = (): CiaCourseContent[] => [
     { feeByWeeks: { '16': 4260 } }),
   course('pte', 'PTE 备考 Pearson Test of English', 1170, PTE_LINE,
     '准备参加PTE学术类考试的学生', PTE_NOTE, 11),
-  course('toeic-guarantee-12-weeks', '托业12周保分班 TOEIC Guarantee', 1260, TOEIC_LINE,
+  course('toeic-guarantee-12-weeks', '托业12周保分班 TOEIC Guarantee', 1100, TOEIC_LINE,
     '托业550／670／800分起、想12周达到700／800／900分的学生', '至少12周，入学日期按官方托业考试日期倒推安排；条件见课程说明。', 12, { minimumWeeks: 12 }),
   course('toeic-regular', '托业常规 TOEIC Regular', 1100, TOEIC_LINE,
     '托业225分起、想提高托业分数的学生', '半斯巴达课程；最多3节托业课可改为商务课。', 13),
@@ -330,6 +332,10 @@ function upgradePhilinterPolicy(clone: CiaContentConfig, defaults: CiaContentCon
       const weekend = defaults.localFees.find(rule => rule.id === 'weekend-program');
       if (weekend) clone.localFees.push(copyJson(weekend));
     }
+  }
+  if (savedVersion < 3) {
+    const toeic = clone.courses.find(item => item.id === 'toeic-guarantee-12-weeks');
+    if (toeic && toeic.tuition === 1260) Object.assign(toeic, { tuition: 1100, tuition2027: 1100 });
   }
   settings.philinterPolicyVersion = PHILINTER_POLICY_VERSION;
   return savedVersion;

@@ -371,7 +371,7 @@ describe('GEC quote engine', () => {
     expect(stayDetail).toContain('100美元（也可以付400林吉特）');
     expect(sheet.requiredRows.find(row => row.label.startsWith('课程学费'))?.detail).toContain('旺季可能最多约18人');
     expect(sheet.notes.some(note => note.startsWith('所有费用要在到校前付清'))).toBeTrue();
-    expect(sheet.notes.some(note => note.includes('开课前超过14天书面取消，学费全退') && note.includes('注册费、住宿费、签证费和保险费不退'))).toBeTrue();
+    expect(sheet.notes.some(note => note.includes('开课前超过14天'))).toBeFalse();
     expect(sheet.requiredRows.find(row => row.label.startsWith('机场接送'))?.note ?? '').toContain('提前24小时');
     // One set of books; the next set is paid for again (user, 2026-12-02).
     expect(sheet.requiredRows.find(row => row.label === '教材和学习材料')?.note ?? '').toContain('学完换新一套时另付');
