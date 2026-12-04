@@ -2,14 +2,13 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
-import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
+import { finalize } from 'rxjs';
 import { AuthService } from '../../../services/auth.service';
 import { SchoolContentReviewDTO } from '../../../interfaces/school-content.dto';
 import { StudentApplicationDTO, StudentPaymentDTO } from '../../../interfaces/student-application.dto';
-import { SchoolContentService } from '../../../services/school-content.service';
-import { StudentApplicationService } from '../../../services/student-application.service';
-import { MoneyService } from '../../../services/money.service';
-import { MoneyQueueDTO, SchoolHeldCommissionDTO, SchoolPaymentRequestDTO, StudentRefundDTO, moneyTime, schoolDueLabel } from '../../../interfaces/money.dto';
+import { AdminReviewQueueService } from '../../../services/admin-review-queue.service';
+import { OnlineOrderPaymentDTO } from '../../../interfaces/student-order.dto';
+import { SchoolHeldCommissionDTO, SchoolPaymentRequestDTO, StudentRefundDTO, moneyTime, schoolDueLabel } from '../../../interfaces/money.dto';
 import { studentMoney } from '../../../interfaces/student-application.dto';
 
 @Component({
@@ -27,6 +26,10 @@ export class AdminContentReviewsComponent implements OnInit {
   schoolPaymentRequests: SchoolPaymentRequestDTO[] = [];
   refunds: StudentRefundDTO[] = [];
   heldCommissions: SchoolHeldCommissionDTO[] = [];
+  /** 线上收款 waiting for confirmation; confirmed on 线上订单 (2026-12-03: every approval is listed here). */
+  onlinePaymentReviews: OnlineOrderPaymentDTO[] = [];
+  /** Lists that did not load; the rest still show. */
+  failedParts: string[] = [];
   readonly money = studentMoney;
   readonly time = moneyTime;
   readonly due = schoolDueLabel;
@@ -37,9 +40,7 @@ export class AdminContentReviewsComponent implements OnInit {
   readonly isPublisher: boolean;
 
   constructor(
-    private readonly schoolContent: SchoolContentService,
-    private readonly studentApplications: StudentApplicationService,
-    private readonly moneyApi: MoneyService,
+    private readonly queue: AdminReviewQueueService,
     auth: AuthService,
   ) {
     this.isPublisher = auth.getRoles().some(role => ['admin', 'manager'].includes(role.toLowerCase()));
@@ -61,31 +62,28 @@ export class AdminContentReviewsComponent implements OnInit {
   load(): void {
     this.isLoading = true;
     this.errorMessage = '';
-    // Money waits for the owner, or for an employee the owner opened that kind to (user decision 2026-12-03).
-    this.moneyApi.rights().pipe(
-      switchMap((rights) => forkJoin({
-        schoolReviews: this.schoolContent.getPendingReviews(),
-        studentReviews: this.studentApplications.getPendingReviews().pipe(catchError(() => of([] as StudentApplicationDTO[]))),
-        paymentReviews: rights.receipts ? this.studentApplications.getPendingPaymentReviews() : of([] as StudentPaymentDTO[]),
-        moneyQueue: rights.schoolPayments || rights.refunds
-          ? this.moneyApi.queue()
-          : of<MoneyQueueDTO>({ schoolPaymentRequests: [], refunds: [] }),
-      })),
-      finalize(() => this.isLoading = false),
-    )
-      .subscribe({
-        next: ({ schoolReviews, studentReviews, paymentReviews, moneyQueue }) => {
-          this.reviews = schoolReviews;
-          this.studentReviews = studentReviews;
-          this.paymentReviews = paymentReviews;
-          // Nearest school deadline first; requests without one last.
-          this.schoolPaymentRequests = [...moneyQueue.schoolPaymentRequests].sort((a, b) =>
-            (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || a.submittedAt.localeCompare(b.submittedAt));
-          this.refunds = moneyQueue.refunds;
-          this.heldCommissions = moneyQueue.heldCommissions ?? [];
-        },
-        error: () => this.errorMessage = '审核列表加载失败，请稍后重试。',
-      });
+    // The same lists as the number on the 审核与发布 menu item, which this load also refreshes.
+    this.queue.load().pipe(finalize(() => this.isLoading = false)).subscribe({
+      next: (queue) => {
+        this.reviews = queue.schoolReviews;
+        this.studentReviews = queue.studentReviews;
+        this.paymentReviews = queue.paymentReviews;
+        this.onlinePaymentReviews = queue.onlinePaymentReviews;
+        // Nearest school deadline first; requests without one last.
+        this.schoolPaymentRequests = [...queue.moneyQueue.schoolPaymentRequests].sort((a, b) =>
+          (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || a.submittedAt.localeCompare(b.submittedAt));
+        this.refunds = queue.moneyQueue.refunds;
+        this.heldCommissions = queue.moneyQueue.heldCommissions ?? [];
+        this.failedParts = queue.failed;
+        if (queue.failed.length) this.errorMessage = `${queue.failed.join('、')}没有读到，下面可能不全，请稍后点“刷新列表”。`;
+      },
+      error: () => this.errorMessage = '审核列表加载失败，请稍后重试。',
+    });
+  }
+
+  get isEmpty(): boolean {
+    return !this.reviews.length && !this.studentReviews.length && !this.paymentReviews.length && !this.onlinePaymentReviews.length
+      && !this.schoolPaymentRequests.length && !this.refunds.length && !this.heldCommissions.length;
   }
 
   /** The submitter's own words; hidden when the summary is just the automatic change list shown below it. */

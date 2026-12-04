@@ -5,13 +5,17 @@ import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
-import { Subject, debounceTime } from 'rxjs';
+import { Subject, catchError, debounceTime, forkJoin, of } from 'rxjs';
 import {
   SaveStudentProfileDTO,
   StudentProfileConflict,
   StudentProfileDTO,
+  StudentProfileOrderDTO,
+  UnlinkedStudentOrderDTO,
   profileDisplayName,
 } from '../../../interfaces/student-order.dto';
+import { StaffPermissionService } from '../../../services/staff-permission.service';
+import { EmployeeDirectoryEntryDTO } from '../../../interfaces/staff-permission.dto';
 import { FinanceService } from '../../../services/finance.service';
 import { StudentProfilePickerComponent } from '../../components/student-profile-picker.component';
 import { parseStudentPaste, passportPinyin, samePassportName } from '../../../services/student-intake';
@@ -30,6 +34,13 @@ import { parseStudentPaste, passportPinyin, samePassportName } from '../../../se
 export class AdminStudentsComponent implements OnInit {
   private readonly finance = inject(FinanceService);
   private readonly referrals = inject(ReferralService);
+  private readonly staffPermissions = inject(StaffPermissionService);
+  /** Employee names for the 顾问 line. */
+  private directory: EmployeeDirectoryEntryDTO[] = [];
+  /** Offline orders with no 档案 yet, so every student shows here (user request 2026-12-03). */
+  unlinked: UnlinkedStudentOrderDTO[] = [];
+  /** The server returns at most this many of each list; a full list asks to search. */
+  readonly listLimit = 200;
   copyingLink = false;
   referralMessage = '';
 
@@ -90,7 +101,42 @@ export class AdminStudentsComponent implements OnInit {
 
   ngOnInit(): void {
     this.search$.pipe(debounceTime(250)).subscribe(() => this.load());
+    this.staffPermissions.getDirectory().subscribe({ next: (entries) => (this.directory = entries) });
     this.load();
+  }
+
+  get listFull(): boolean {
+    return this.profiles.length >= this.listLimit || this.unlinked.length >= this.listLimit;
+  }
+
+  /** The order a student is about now: the next or current one not cancelled, otherwise the latest. */
+  currentOrder(profile: StudentProfileDTO): StudentProfileOrderDTO | undefined {
+    const orders = profile.orders.filter((order) => !order.online);
+    const live = orders.filter((order) => order.status !== '已取消' && order.status !== '已完成');
+    const byStart = (a: StudentProfileOrderDTO, b: StudentProfileOrderDTO) => (a.startDate ?? '9999').localeCompare(b.startDate ?? '9999');
+    if (live.length) return [...live].sort(byStart)[0];
+    return [...orders].sort(byStart).reverse()[0] ?? profile.orders[0];
+  }
+
+  /** 学校 · 状态 · 入学日期 · 周数 · 签证 (user request 2026-12-03: 学校、学习周期、入学时间 at a glance). */
+  orderLine(order: Pick<StudentProfileOrderDTO, 'schoolName' | 'status' | 'startDate' | 'endDate' | 'visaStatus'>): string {
+    const start = order.startDate?.slice(0, 10);
+    const weeks = studyWeeks(order.startDate, order.endDate);
+    return [
+      order.schoolName,
+      order.status,
+      start ? `${start} 入学` : '入学日期待定',
+      weeks ? `${weeks} 周` : '',
+      order.visaStatus && order.visaStatus !== '未确认' ? `签证${order.visaStatus}` : '',
+    ].filter(Boolean).join(' · ');
+  }
+
+  staffLine(order: { consultantUserId?: string; assistantUserId?: string } | undefined): string {
+    if (!order?.consultantUserId && !order?.assistantUserId) return '';
+    const name = (id?: string) => (id ? this.directory.find((entry) => entry.userId === id)?.name ?? '' : '');
+    const main = name(order.consultantUserId);
+    const assistant = name(order.assistantUserId);
+    return [main ? `顾问：${main}` : '', assistant ? `助理：${assistant}` : ''].filter(Boolean).join(' · ');
   }
 
   onSearch(value: string): void {
@@ -101,9 +147,14 @@ export class AdminStudentsComponent implements OnInit {
   load(): void {
     this.loading = true;
     this.error = '';
-    this.finance.searchProfiles(this.search.trim()).subscribe({
-      next: (profiles) => {
+    const search = this.search.trim();
+    forkJoin({
+      profiles: this.finance.searchProfiles(search),
+      unlinked: this.finance.unlinkedOrders(search).pipe(catchError(() => of([] as UnlinkedStudentOrderDTO[]))),
+    }).subscribe({
+      next: ({ profiles, unlinked }) => {
         this.profiles = profiles;
+        this.unlinked = unlinked;
         this.loading = false;
       },
       error: () => {
@@ -198,4 +249,11 @@ export class AdminStudentsComponent implements OnInit {
       },
     });
   }
+}
+
+/** Weeks from the arrival day to the last day (Sunday to Saturday is whole weeks). */
+export function studyWeeks(start?: string, end?: string): number | null {
+  if (!start || !end) return null;
+  const days = (Date.parse(end.slice(0, 10)) - Date.parse(start.slice(0, 10))) / 86_400_000 + 1;
+  return days > 0 ? Math.round(days / 7) : null;
 }

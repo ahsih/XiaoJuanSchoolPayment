@@ -79,6 +79,9 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? Status { get; set; }
     [MaxLength(30)]
     public string? VisaStatus { get; set; }
+    /// <summary>Required when the status becomes 已取消 (user request 2026-12-03), as in the editor.</summary>
+    [MaxLength(500)]
+    public string? CancelReason { get; set; }
   }
 
   public class MarkOrderReminderDTO
@@ -125,9 +128,30 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? OrderNumber { get; set; }
     public required string SchoolName { get; set; }
     public DateTime? StartDate { get; set; }
+    public DateTime? EndDate { get; set; }
     public required string Status { get; set; }
+    /// <summary>Offline orders: 签证 and the 主顾问 / 助理顾问 (user request 2026-12-03: see every student's situation on 学生档案).</summary>
+    public string? VisaStatus { get; set; }
+    public string? ConsultantUserId { get; set; }
+    public string? AssistantUserId { get; set; }
     /// <summary>true for an online (OL) order, which opens on the online orders page.</summary>
     public bool Online { get; set; }
+  }
+
+  /// <summary>An offline order with no 学生档案 yet, listed on 学生档案 so every student can be found (user request 2026-12-03).</summary>
+  public class UnlinkedStudentOrderDTO
+  {
+    public Guid Id { get; set; }
+    public required string StudentName { get; set; }
+    public string? Phone { get; set; }
+    public string? OrderNumber { get; set; }
+    public required string SchoolName { get; set; }
+    public DateTime? StartDate { get; set; }
+    public DateTime? EndDate { get; set; }
+    public required string Status { get; set; }
+    public string? VisaStatus { get; set; }
+    public string? ConsultantUserId { get; set; }
+    public string? AssistantUserId { get; set; }
   }
 
   public class SaveStudentProfileDTO

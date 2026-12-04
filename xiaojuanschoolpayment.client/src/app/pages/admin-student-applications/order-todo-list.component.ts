@@ -5,6 +5,7 @@ import type { StudentApplicationDTO } from '../../../interfaces/student-applicat
 import type { OrderReminderKind } from '../../../interfaces/student-order.dto';
 import type { FollowUpItem } from './order-follow-ups';
 import { AdminAskService } from '../../components/admin-ask.service';
+import { cancelPrompt, type QuickStatusChange } from './quick-status';
 
 /** One student in the 提醒 to-do list: the order, today's reminder and what the row shows. */
 export interface OrderTodoRow {
@@ -76,7 +77,7 @@ export class OrderTodoListComponent {
   @Output() readonly open = new EventEmitter<{ application: StudentApplicationDTO; section: OrderTodoSection }>();
   @Output() readonly copy = new EventEmitter<OrderTodoRow>();
   @Output() readonly mark = new EventEmitter<OrderTodoRow>();
-  @Output() readonly quick = new EventEmitter<{ application: StudentApplicationDTO; field: 'status' | 'visaStatus'; value: string }>();
+  @Output() readonly quick = new EventEmitter<QuickStatusChange>();
 
   trackRow(_: number, row: OrderTodoRow): string {
     return row.application.id;
@@ -89,13 +90,14 @@ export class OrderTodoListComponent {
     // The select shows the saved value again until the server answers (or when 已取消 is not confirmed).
     select.value = current;
     if (value === current) return;
-    if (field === 'status' && value === '已取消' && !await this.ask.confirm({
-      title: `把 ${row.application.studentName} 的订单改成“已取消”？`,
-      message: '订单会从提醒里去掉，之后还能在订单里改回来。',
-      okText: '改成已取消',
-      danger: true,
-    })) return;
-    this.quick.emit({ application: row.application, field, value });
+    // A cancellation always carries its reason (user request 2026-12-03); the server refuses one without it.
+    let cancelReason: string | undefined;
+    if (field === 'status' && value === '已取消') {
+      const reason = await this.ask.prompt(cancelPrompt(row.application.studentName));
+      if (!reason?.trim()) return;
+      cancelReason = reason.trim();
+    }
+    this.quick.emit({ application: row.application, field, value, cancelReason });
   }
 
   markText(value: string): string {

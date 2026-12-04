@@ -59,7 +59,7 @@ export class StudentApplicationService {
   }
 
   /** 提醒 to-do list: change 学生状态 and/or 签证状态 in place (管理's change reaches the student at once, a 顾问's waits for 发布). */
-  quickStatus(id: string, change: { status?: string; visaStatus?: string }): Observable<StudentApplicationDTO> {
+  quickStatus(id: string, change: { status?: string; visaStatus?: string; cancelReason?: string }): Observable<StudentApplicationDTO> {
     return this.http.post<StudentApplicationDTO>(`${this.apiUrl}/${id}/quick-status`, change, { headers: this.authHeaders() });
   }
 

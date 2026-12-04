@@ -3,10 +3,10 @@
     <div>
       <span class="eyebrow">学生与订单</span>
       <h1>学生档案</h1>
-      <p>一人一份档案，续报时在报名订单里直接选用。护照姓名和手机号相同的学生不能重复建档。电话、生日等个人信息只有负责顾问和管理能看到。</p>
+      <p>一人一份档案，续报时在报名订单里直接选用。护照姓名和手机号相同的学生不能重复建档。电话、生日等个人信息只有负责顾问和管理能看到。还没建档的订单学生也列在下面，点开订单就能补建档案。</p>
     </div>
     <div class="toolbar">
-      <input type="search" [ngModel]="search" (ngModelChange)="onSearch($event)" placeholder="搜索姓名或手机号" aria-label="搜索学生档案" />
+      <input type="search" [ngModel]="search" (ngModelChange)="onSearch($event)" placeholder="搜索姓名、手机、微信、订单号或学校" aria-label="搜索学生" />
       <button type="button" class="primary" (click)="creating = !creating; selected = null"><mat-icon>person_add</mat-icon>新建学生档案</button>
     </div>
   </header>
@@ -21,11 +21,24 @@
 
   <div class="students-layout" *ngIf="!loading && !error">
     <section class="card student-list">
-      <p class="empty" *ngIf="!profiles.length">{{ search ? '没有找到这个学生。' : '还没有学生档案。新建报名订单时也可以顺手建档。' }}</p>
+      <p class="list-note" *ngIf="listFull">只显示最近更新的 {{ listLimit }} 位，其他学生请搜索。</p>
+      <p class="empty" *ngIf="!profiles.length && !unlinked.length">{{ search ? '没有找到这个学生。' : '还没有学生档案。新建报名订单时也可以顺手建档。' }}</p>
+      <p class="group-label" *ngIf="profiles.length && unlinked.length">已建档 {{ profiles.length }} 位</p>
       <button type="button" *ngFor="let profile of profiles" [class.active]="selected?.id === profile.id" (click)="open(profile)">
         <strong>{{ name(profile) }}</strong>
         <span>{{ profile.phone || '未填手机' }}<ng-container *ngIf="profile.age != null"> · {{ profile.age }} 岁</ng-container> · {{ profile.orders.length }} 张订单</span>
+        <span class="order-line" *ngIf="currentOrder(profile) as order">{{ orderLine(order) }}</span>
+        <span class="staff-line" *ngIf="staffLine(currentOrder(profile)) as staff">{{ staff }}</span>
       </button>
+      <ng-container *ngIf="unlinked.length">
+        <p class="group-label">还没建档的订单学生 {{ unlinked.length }} 位<small>点开订单，在“学生档案”一栏选择或新建</small></p>
+        <a class="unlinked" *ngFor="let order of unlinked" routerLink="/admin/student-applications" [queryParams]="{ applicationId: order.id, open: 'edit' }">
+          <strong>{{ order.studentName }}<small>{{ order.orderNumber || '未编号' }}</small></strong>
+          <span>{{ order.phone || '未填手机' }}</span>
+          <span class="order-line">{{ orderLine(order) }}</span>
+          <span class="staff-line" *ngIf="staffLine(order) as staff">{{ staff }}</span>
+        </a>
+      </ng-container>
     </section>
 
     <section class="card student-detail" *ngIf="selected; else pick">
@@ -81,7 +94,7 @@
         <li *ngFor="let order of selected.orders">
           <a *ngIf="!order.online" routerLink="/admin/student-applications" [queryParams]="{ applicationId: order.id }">{{ order.orderNumber || '未编号' }}</a>
           <a *ngIf="order.online" routerLink="/admin/online-orders" [queryParams]="{ orderId: order.id }">{{ order.orderNumber }}</a>
-          <span>{{ order.schoolName }} · {{ order.startDate ? (order.startDate | date: 'yyyy-MM-dd') + ' 入学' : '日期待定' }}</span>
+          <span>{{ order.online ? order.schoolName + ' · ' + (order.startDate ? (order.startDate | date: 'yyyy-MM-dd') + ' 开始' : '日期待定') : orderLine(order) }}<small *ngIf="staffLine(order) as staff">{{ staff }}</small></span>
           <b>{{ order.status }}</b>
         </li>
       </ul>

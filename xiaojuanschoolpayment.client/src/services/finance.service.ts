@@ -18,6 +18,7 @@ import {
   PerformanceBoardDTO,
   SaveStudentProfileDTO,
   StudentProfileDTO,
+  UnlinkedStudentOrderDTO,
 } from '../interfaces/student-order.dto';
 
 /** Yuan per unit of each currency, from the same Frankfurter/ECB rates the quotes use (user decision 2026-11-30). */
@@ -34,6 +35,11 @@ export class FinanceService {
 
   searchProfiles(search = ''): Observable<StudentProfileDTO[]> {
     return this.http.get<StudentProfileDTO[]>('/student-profiles', { headers: this.authHeaders(), params: search ? { search } : {} });
+  }
+
+  /** Offline orders without a 学生档案, for the 学生档案 list (2026-12-03). */
+  unlinkedOrders(search = ''): Observable<UnlinkedStudentOrderDTO[]> {
+    return this.http.get<UnlinkedStudentOrderDTO[]>('/student-profiles/unlinked-orders', { headers: this.authHeaders(), params: search ? { search } : {} });
   }
 
   getProfile(id: string): Observable<StudentProfileDTO> {

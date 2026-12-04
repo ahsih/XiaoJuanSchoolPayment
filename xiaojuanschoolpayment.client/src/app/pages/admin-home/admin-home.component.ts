@@ -24,7 +24,11 @@ import {
   returnedPayments,
   unsubmittedDrafts,
 } from './admin-todo';
-import { StudentTodoRow, studentTodoRows } from './student-todo-rows';
+import { StudentTodoRow, rowsForConsultant, studentTodoRows, studyPeriodText } from './student-todo-rows';
+import { STUDENT_APPLICATION_STATUSES, STUDENT_VISA_STATUSES } from '../../../interfaces/student-application.dto';
+import { StaffPermissionService } from '../../../services/staff-permission.service';
+import { EmployeeDirectoryEntryDTO } from '../../../interfaces/staff-permission.dto';
+import { cancelPrompt } from '../admin-student-applications/quick-status';
 import { FollowUpTodo, OrderAlertKey, OrderAlertTile, followUpTodos, localMonth, orderAlertTiles } from '../admin-student-applications/order-follow-ups';
 import { OrderAlertBoardComponent } from '../admin-student-applications/order-alert-board.component';
 import { OrderMonthSummaryDTO } from '../../../interfaces/student-order.dto';
@@ -35,6 +39,7 @@ import { OrderMonthSummaryDTO } from '../../../interfaces/student-order.dto';
  */
 import { StudentServiceService, StudentServiceTodoDTO, serviceErrorText } from '../../../services/student-service.service';
 import { AdminAskService } from '../../components/admin-ask.service';
+const CONSULTANT_FILTER_KEY = 'sida-admin-home-consultant';
 /** Service to-dos the reminder board covers (快递手机卡, 本周入境二维码). */
 const BOARD_SERVICE_KINDS = ['手机卡', '入境二维码'];
 
@@ -67,6 +72,16 @@ export class AdminHomeComponent implements OnInit {
   /** Tasks shown before 展开全部 on a long list. */
   readonly rowLimit = 12;
   showAllRows = false;
+  readonly statuses = STUDENT_APPLICATION_STATUSES;
+  readonly visaStatuses = STUDENT_VISA_STATUSES;
+  readonly studyPeriod = studyPeriodText;
+  private readonly staffPermissions = inject(StaffPermissionService);
+  /** Employee names for the 顾问 line (管理 and the owner only). */
+  private directory: EmployeeDirectoryEntryDTO[] = [];
+  /** 按顾问筛选 (user request 2026-12-03): '' everyone, 'none' no 主顾问, or a user id. Kept for the tab, so returning from an order keeps it. */
+  consultantFilter = '';
+  /** The note after an in-row 学生状态 or 签证 change. */
+  actionNotice = '';
   private readonly router = inject(Router);
 
   readonly isPublisher: boolean;
@@ -96,6 +111,7 @@ export class AdminHomeComponent implements OnInit {
   constructor() {
     const roles = this.auth.getRoles().map(role => role.toLowerCase());
     this.isPublisher = roles.includes('admin') || roles.includes('manager');
+    if (this.isPublisher) this.consultantFilter = sessionStorage.getItem(CONSULTANT_FILTER_KEY) ?? '';
   }
 
   get overdueCount(): number {
@@ -118,6 +134,7 @@ export class AdminHomeComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    if (this.isPublisher) this.staffPermissions.getDirectory().subscribe({ next: (entries) => (this.directory = entries) });
     this.schoolLibrary.todo().subscribe({ next: (todo) => (this.libraryTodo = todo) });
     this.referrals.todo().subscribe({ next: (due) => (this.referralDue = due) });
     // 手机卡 and 入境二维码 are on the reminder board above (user rules 2026-12-03), so the 学生服务 list leaves them out.
@@ -143,21 +160,27 @@ export class AdminHomeComponent implements OnInit {
     }))).subscribe(result => {
       this.moneyQueue = result.moneyQueue;
       this.applications = result.applications;
-      this.buildTiles();
-      this.balance = balanceTodos(result.applications, this.today);
-      this.departures = departureTodos(result.applications, this.today);
-      this.holds = holdTodos(result.applications, this.today);
-      const inBalance = new Set(this.balance.map((item) => item.application.id));
-      this.followUps = followUpTodos(result.applications, this.today).filter((todo) => todo.item.kind !== 'payment' || !inBalance.has(todo.application.id));
-      this.returned = returnedPayments(result.applications);
-      this.drafts = this.isPublisher ? [] : unsubmittedDrafts(result.applications);
-      this.buildRows();
+      this.buildFromApplications();
       this.schoolReviews = result.schoolReviews;
       this.studentReviews = result.studentReviews;
       this.paymentReviews = result.paymentReviews;
       this.onlinePaymentReviews = result.onlinePaymentReviews;
       this.isLoading = false;
     });
+  }
+
+  /** Everything worked out from the orders: tiles, 尾款, 出发, 保留, follow-ups, drafts and the student rows. */
+  private buildFromApplications(): void {
+    const applications = this.applications;
+    this.buildTiles();
+    this.balance = balanceTodos(applications, this.today);
+    this.departures = departureTodos(applications, this.today);
+    this.holds = holdTodos(applications, this.today);
+    const inBalance = new Set(this.balance.map((item) => item.application.id));
+    this.followUps = followUpTodos(applications, this.today).filter((todo) => todo.item.kind !== 'payment' || !inBalance.has(todo.application.id));
+    this.returned = returnedPayments(applications);
+    this.drafts = this.isPublisher ? [] : unsubmittedDrafts(applications);
+    this.buildRows();
   }
 
   private loadServiceTodo(): void {
@@ -203,8 +226,89 @@ export class AdminHomeComponent implements OnInit {
     });
   }
 
+  /** The rows after 按顾问筛选 (管理 and the owner); a 顾问 always sees their own rows. */
+  get filteredRows(): StudentTodoRow[] {
+    return this.isPublisher ? rowsForConsultant(this.studentRows, this.consultantFilter) : this.studentRows;
+  }
+
+  trackRow(_: number, row: StudentTodoRow): string {
+    return row.applicationId;
+  }
+
   get visibleRows(): StudentTodoRow[] {
-    return this.showAllRows ? this.studentRows : this.studentRows.slice(0, this.rowLimit);
+    const rows = this.filteredRows;
+    return this.showAllRows ? rows : rows.slice(0, this.rowLimit);
+  }
+
+  /** The dropdown: every employee who has a row today, with how many students, then 未分配顾问 when some rows have none. */
+  get consultantOptions(): { value: string; label: string }[] {
+    const counts = new Map<string, number>();
+    let unassigned = 0;
+    for (const row of this.studentRows) {
+      if (!row.consultantUserId) unassigned++;
+      for (const id of new Set([row.consultantUserId, row.assistantUserId])) if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    const options = [...counts.entries()]
+      .map(([id, count]) => ({ value: id, label: `${this.employeeName(id) || '已停用的员工'}（${count}）` }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'zh-CN'));
+    if (unassigned) options.push({ value: 'none', label: `未分配顾问（${unassigned}）` });
+    return options;
+  }
+
+  setConsultantFilter(value: string): void {
+    this.consultantFilter = value;
+    this.showAllRows = false;
+    if (value) sessionStorage.setItem(CONSULTANT_FILTER_KEY, value);
+    else sessionStorage.removeItem(CONSULTANT_FILTER_KEY);
+  }
+
+  employeeName(userId: string | undefined): string {
+    return userId ? this.directory.find((entry) => entry.userId === userId)?.name ?? '' : '';
+  }
+
+  /** 顾问：XX · 助理：YY on a row 管理 and the owner see. */
+  consultantLine(row: StudentTodoRow): string {
+    const main = row.consultantUserId ? this.employeeName(row.consultantUserId) || '已停用的员工' : '未分配';
+    const assistant = row.assistantUserId ? this.employeeName(row.assistantUserId) || '已停用的员工' : '';
+    return `顾问：${main}${assistant ? ' · 助理：' + assistant : ''}`;
+  }
+
+  /**
+   * 学生状态 or 签证 changed in a row (user request 2026-12-03: update the student right here after following up). Saved at once, the
+   * same way as on the order list: a reviewer's change reaches the student, a 助理顾问's goes to review. 已取消 needs its reason.
+   */
+  async quickChange(row: StudentTodoRow, field: 'status' | 'visaStatus', event: Event): Promise<void> {
+    const select = event.target as HTMLSelectElement;
+    const application = row.application;
+    if (!application) return;
+    const current = field === 'status' ? application.status : application.visaStatus || '未确认';
+    const value = select.value;
+    select.value = current;
+    if (value === current || this.actionBusy) return;
+    let cancelReason: string | undefined;
+    if (field === 'status' && value === '已取消') {
+      const reason = await this.ask.prompt(cancelPrompt(row.name));
+      if (!reason?.trim()) return;
+      cancelReason = reason.trim();
+    }
+    this.actionBusy = row.applicationId;
+    this.actionError = '';
+    this.actionNotice = '';
+    this.students.quickStatus(application.id, { [field]: value, cancelReason }).subscribe({
+      next: (saved) => {
+        this.actionBusy = null;
+        this.applications = this.applications.map((item) => (item.id === saved.id ? saved : item));
+        this.buildFromApplications();
+        const label = field === 'status' ? '学生状态' : '签证';
+        const review = saved.reviewStatus === 'PendingReview' ? '，已提交审核，审核通过后学生那边更新'
+          : saved.reviewStatus === 'Draft' ? '，还没提交审核：打开订单处理标红项后再提交' : '';
+        this.actionNotice = `${row.name}：${label}改为 ${value}${review}`;
+      },
+      error: (error) => {
+        this.actionBusy = null;
+        this.actionError = `${row.name}：${serviceErrorText(error, '没有保存成功，请稍后再试。')}`;
+      },
+    });
   }
 
   private buildTiles(): void {

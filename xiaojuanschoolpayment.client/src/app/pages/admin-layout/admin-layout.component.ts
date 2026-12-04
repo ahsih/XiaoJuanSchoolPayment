@@ -1,4 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, OnDestroy } from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
+import { Subscription, filter, interval } from 'rxjs';
+import { AdminReviewQueueService } from '../../../services/admin-review-queue.service';
 import { AuthService } from '../../../services/auth.service';
 import { StaffPermissionScope } from '../../../interfaces/staff-permission.dto';
 import { StaffPermissionService } from '../../../services/staff-permission.service';
@@ -9,26 +12,44 @@ import { StaffPermissionService } from '../../../services/staff-permission.servi
   templateUrl: './admin-layout.component.html',
   styleUrl: './admin-layout.component.css',
 })
-export class AdminLayoutComponent {
+export class AdminLayoutComponent implements OnDestroy {
   readonly isAdmin: boolean;
   readonly isPublisher: boolean;
   permissionsLoaded = false;
+  /** The number on 审核与发布 (user request 2026-12-03): everything waiting there for this employee. */
+  reviewCount = 0;
+  private readonly subscriptions = new Subscription();
 
   constructor(
     private authService: AuthService,
     private staffPermissions: StaffPermissionService,
+    private reviewQueue: AdminReviewQueueService,
+    router: Router,
   ) {
     const roles = this.authService.getRoles().map(role => role.toLowerCase());
     this.isAdmin = roles.includes('admin');
     this.isPublisher = this.isAdmin || roles.includes('manager');
     if (this.isPublisher) {
       this.permissionsLoaded = true;
+      this.refreshReviews(true);
     } else {
       this.staffPermissions.loadMine().subscribe({
-        next: () => this.permissionsLoaded = true,
+        next: () => { this.permissionsLoaded = true; this.refreshReviews(true); },
         error: () => this.permissionsLoaded = true,
       });
     }
+    this.subscriptions.add(this.reviewQueue.count$.subscribe((count) => (this.reviewCount = count)));
+    // After a review elsewhere (order window, school workspace) the number follows on the next page change, and every 3 minutes.
+    this.subscriptions.add(router.events.pipe(filter((event) => event instanceof NavigationEnd)).subscribe(() => this.refreshReviews()));
+    this.subscriptions.add(interval(180_000).subscribe(() => this.refreshReviews(true)));
+  }
+
+  private refreshReviews(force = false): void {
+    if (this.canReviewSchools) this.reviewQueue.refresh(force);
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
   }
 
   /** 审核与发布: 管理, the owner and 主顾问 (school page changes); 助理顾问 only submit. */

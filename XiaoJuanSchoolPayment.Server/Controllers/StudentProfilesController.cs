@@ -38,11 +38,57 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (!string.IsNullOrEmpty(term))
       {
         var key = NameKey(term);
+        // Name, phone, 微信, email and passport number, or one of the student's orders by number or school (2026-12-03).
+        var orders = _context.StudentApplications.Where(a => a.StudentProfileId != null &&
+          ((a.OrderNumber != null && a.OrderNumber.Contains(term)) || a.School!.Name.Contains(term)));
         query = query.Where(x => x.NameKey.Contains(key) || (x.ChineseName != null && x.ChineseName.Contains(term))
-          || (x.Phone != null && x.Phone.Contains(term)));
+          || (x.Phone != null && x.Phone.Contains(term)) || (x.WeChat != null && x.WeChat.Contains(term))
+          || (x.Email != null && x.Email.Contains(term)) || (x.PassportNumber != null && x.PassportNumber.Contains(term))
+          || orders.Any(a => a.StudentProfileId == x.Id));
       }
-      var profiles = await query.OrderByDescending(x => x.LastUpdated).Take(200).AsNoTracking().ToListAsync(cancellationToken);
+      var profiles = await query.OrderByDescending(x => x.LastUpdated).Take(ListLimit).AsNoTracking().ToListAsync(cancellationToken);
       return Ok(await ToDtosAsync(profiles, cancellationToken));
+    }
+
+    /// <summary>The most a list returns; the page asks to search when a list is full.</summary>
+    private const int ListLimit = 200;
+
+    /// <summary>
+    /// Offline orders that have no 学生档案 yet (orders from before 档案 existed, or created without picking one), so 学生档案 lists
+    /// every student (user request 2026-12-03). 管理 and the owner see all; a 顾问 their own, like the order list.
+    /// </summary>
+    [HttpGet("unlinked-orders")]
+    public async Task<ActionResult<IList<UnlinkedStudentOrderDTO>>> GetUnlinkedOrders([FromQuery] string? search, CancellationToken cancellationToken)
+    {
+      var query = _context.StudentApplications.AsNoTracking().Where(x => x.StudentProfileId == null);
+      if (!User.IsInRole("Admin") && !User.IsInRole("Manager")) query = query.Where(StudentOwnership.VisibleTo(await CurrentUserIdAsync() ?? ""));
+      var term = search?.Trim();
+      if (!string.IsNullOrEmpty(term))
+      {
+        var compact = term.Replace(" ", "");
+        query = query.Where(x => (x.StudentFirstName != null && x.StudentFirstName.Contains(term)) || (x.StudentLastName != null && x.StudentLastName.Contains(term))
+          || ((x.StudentLastName ?? "") + (x.StudentFirstName ?? "")).Contains(compact) || ((x.StudentFirstName ?? "") + (x.StudentLastName ?? "")).Contains(compact)
+          || (x.StudentPhone != null && x.StudentPhone.Contains(term)) || (x.StudentEmail != null && x.StudentEmail.Contains(term))
+          || (x.OrderNumber != null && x.OrderNumber.Contains(term)) || x.School!.Name.Contains(term));
+      }
+      var rows = await query.OrderByDescending(x => x.LastUpdated).Take(ListLimit)
+        .Select(x => new { x.Id, x.StudentFirstName, x.StudentLastName, x.StudentPhone, x.OrderNumber, SchoolName = x.School!.Name, x.StartDate, x.EndDate,
+          x.Status, x.VisaStatus, x.ConsultantUserId, x.AssistantUserId })
+        .ToListAsync(cancellationToken);
+      return Ok(rows.Select(x => new UnlinkedStudentOrderDTO
+      {
+        Id = x.Id,
+        StudentName = string.Join(" ", new[] { x.StudentFirstName, x.StudentLastName }.Where(part => !string.IsNullOrWhiteSpace(part))) is { Length: > 0 } name ? name : "未填姓名",
+        Phone = x.StudentPhone,
+        OrderNumber = x.OrderNumber,
+        SchoolName = x.SchoolName,
+        StartDate = x.StartDate,
+        EndDate = x.EndDate,
+        Status = x.Status,
+        VisaStatus = x.VisaStatus,
+        ConsultantUserId = x.ConsultantUserId,
+        AssistantUserId = x.AssistantUserId,
+      }).ToList());
     }
 
     [HttpGet("{id:guid}")]
@@ -204,9 +250,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var orderQuery = _context.StudentApplications.AsNoTracking().Where(x => x.StudentProfileId != null && ids.Contains(x.StudentProfileId.Value));
       if (!User.IsInRole("Admin") && !User.IsInRole("Manager")) orderQuery = orderQuery.Where(StudentOwnership.VisibleTo(await CurrentUserIdAsync() ?? ""));
       var orders = (await orderQuery
-        .Select(x => new { x.Id, x.StudentProfileId, x.OrderNumber, SchoolName = x.School!.Name, x.StartDate, x.Status, x.CreatedAt })
+        .Select(x => new { x.Id, x.StudentProfileId, x.OrderNumber, SchoolName = x.School!.Name, x.StartDate, x.EndDate, x.Status, x.VisaStatus,
+          x.ConsultantUserId, x.AssistantUserId, x.CreatedAt })
         .ToListAsync(cancellationToken))
-        .Select(x => new { x.Id, x.StudentProfileId, x.OrderNumber, x.SchoolName, x.StartDate, x.Status, x.CreatedAt, Online = false })
+        .Select(x => new { x.Id, x.StudentProfileId, x.OrderNumber, x.SchoolName, x.StartDate, x.EndDate, x.Status, VisaStatus = (string?)x.VisaStatus,
+          x.ConsultantUserId, x.AssistantUserId, x.CreatedAt, Online = false })
         .ToList();
       var onlineQuery = _context.OnlineOrders.AsNoTracking().Where(x => ids.Contains(x.StudentProfileId));
       if (!User.IsInRole("Admin") && !User.IsInRole("Manager")) onlineQuery = onlineQuery.Where(StudentOwnership.OnlineVisibleTo(await CurrentUserIdAsync() ?? ""));
@@ -214,7 +262,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         .Select(x => new { x.Id, x.StudentProfileId, x.OrderNumber, x.Partner, x.PackageName, x.StartDate, x.Status, x.CreatedAt })
         .ToListAsync(cancellationToken))
         .Select(x => new { x.Id, StudentProfileId = (Guid?)x.StudentProfileId, OrderNumber = (string?)x.OrderNumber,
-          SchoolName = $"线上 · {x.Partner} · {x.PackageName}", x.StartDate, x.Status, x.CreatedAt, Online = true }));
+          SchoolName = $"线上 · {x.Partner} · {x.PackageName}", x.StartDate, EndDate = (DateTime?)null, x.Status, VisaStatus = (string?)null,
+          ConsultantUserId = (string?)null, AssistantUserId = (string?)null, x.CreatedAt, Online = true }));
       var today = DateTime.UtcNow.AddHours(8).Date;
 
       return list.Select(profile => new StudentProfileDTO
@@ -250,7 +299,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
             OrderNumber = order.OrderNumber,
             SchoolName = order.SchoolName,
             StartDate = order.StartDate,
+            EndDate = order.EndDate,
             Status = order.Status,
+            VisaStatus = order.VisaStatus,
+            ConsultantUserId = order.ConsultantUserId,
+            AssistantUserId = order.AssistantUserId,
             Online = order.Online,
           }).ToList(),
       }).ToList();
