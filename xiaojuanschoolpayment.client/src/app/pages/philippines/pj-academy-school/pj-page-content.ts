@@ -14,9 +14,9 @@ import type {
   GalleryImage,
   HolidayCalendar,
 } from '../cia-school/cia-page-content';
-import type { PhCampCard, PhOfferCard, PhRoomProfile } from '../school-page/ph-school-profile';
+import type { PhCampCard, PhOfferCard, PhRoomProfile, PhVideoItem, PhVideoTab } from '../school-page/ph-school-profile';
 import { SCHOOL_REFERENCE_NOTE } from '../school-page/school-reference-note';
-import { PJ_HOTEL_ROOM_ID, PJ_SINGLE_ROOM_ID, PJ_TWIN_ROOM_ID } from './pj-content-config';
+import { PJ_DECEMBER_OFFER_ID, PJ_HOTEL_ROOM_ID, PJ_SINGLE_ROOM_ID, PJ_TWIN_ROOM_ID } from './pj-content-config';
 
 /** Closes every content section once; the same line as on every Philippine school page. */
 export const PJ_REFERENCE_NOTE = SCHOOL_REFERENCE_NOTE;
@@ -303,12 +303,43 @@ export const PJ_HOLIDAY_CALENDARS: HolidayCalendar[] = [
 
 export const PJ_HOLIDAY_FOOTNOTE = '开斋节和宰牲节学校标注为待定，以政府公布为准；学校说明假日可能按政府公告或学校决定调整。学校的旺季从7月5日（暑期）和12月20日（寒假）开始。';
 
+/**
+ * The school's own videos from its Drive folder (2026-12-04), kept whole with their sound: Chinese subtitles under the
+ * school's English captions, shop phone numbers and QR codes along the Newtown walk mosaicked, iPhone HDR clips
+ * converted to standard colour. Sources and checks: docs/agents/schools/pj.md.
+ */
+const pjVideo = (slug: string, shape: PhVideoItem['shape'], duration: string, title: string, text: string): PhVideoItem => ({
+  title, text, duration, shape,
+  src: `/assets/pj-academy/videos/${slug}.mp4`,
+  poster: `/assets/pj-academy/videos/poster-${slug}.jpg`,
+});
+
+export const PJ_VIDEO_TABS: PhVideoTab[] = [
+  {
+    label: '校园视频', icon: 'videocam',
+    items: [
+      pjVideo('campus-tour', 'tall', '3:26', 'PJ宿务校区参观', '学校老师带你看大厅、We-Kids幼儿英语中心、一对一和小组教室，英语讲解，中文字幕，以学校实际安排为准。'),
+      pjVideo('newtown-walk', 'wide', '7:25', 'Mactan Newtown周边步行', '从Newtown正门走到学校、餐厅和学员公寓，沿路有超市、药店、换汇处和海滩，英语讲解，中文字幕，以学校实际安排为准。'),
+    ],
+  },
+  {
+    label: '住宿视频', icon: 'videocam',
+    items: [pjVideo('residence-tour', 'wide', '3:48', '学员公寓与周边设施', '学员公寓（含La Victoria）、咖啡馆、餐厅、楼内诊所和Newtown海滩，英语讲解，中文字幕，以学校实际安排为准。')],
+  },
+  {
+    label: '幼儿课堂', icon: 'videocam',
+    items: [
+      pjVideo('kinder-class-1', 'tall', '0:30', 'We-Kids幼儿课堂（一）', 'We-Kids幼儿英语中心的手工、烘焙和字母课，背景音乐，无讲解，以学校实际安排为准。'),
+      pjVideo('kinder-class-2', 'tall', '0:51', 'We-Kids幼儿课堂（二）', 'We-Kids幼儿英语中心的上课、练习和美术活动，背景音乐，无讲解，以学校实际安排为准。'),
+    ],
+  },
+];
+
 export const PJ_FAQS: FaqItem[] = [
   { question: '网页报价按哪份价格？', answer: '按学校2027年成人ESL套餐价：只有3、4、8、12、16周，每个周数是整段价格，已含注册费和双人间公寓住宿；单人间每人每周加70美元，Mercure酒店单人入住每人每周加195美元。' },
   { question: '为什么不能选5周或10周？', answer: '学校的成人套餐只公布了3、4、8、12、16周的价格。想读其他周数的，请先联系顾问向学校确认。' },
   { question: '到校要交哪些费用？', answer: 'SSP学习许可和E-Card 11,800比索；住公寓的交水电费每人每周1,500比索（超出另收）和押金5,000比索；按签证需要续签和办ACR I-Card。学校的4周例子：11,800 + 6,000 + 5,000 = 22,800比索。班车自愿，每周500比索。' },
   { question: '亲子营和青少年营怎么报价？', answer: '营期是整包价，见报价下方的营期卡片；网页报价器只算成人课程。请把孩子年龄、同行大人人数、周数和想住的房型告诉顾问，由顾问向学校确认营期和空位。' },
-  { question: '12月7日开课的学费5折怎么用？', answer: '2026年12月7日开课的成人和亲子学员都可以参加，条件是在学校指定的平台写2次评价，并拍至少1个采访视频。只减学费；套餐里学费占多少、折后金额，请让顾问向学校确认，网页报价器不自动计算。' },
   { question: '页面上的报价包含全部费用吗？', answer: '学校费用（套餐价和住宿加价）与到校学杂费分开列出，不相加。机票、保险、考试报名费、额外课程、活动和个人花费另付。' },
   { question: '思达启航会协助签证和入境吗？', answer: '会。通过思达启航报名，顾问会免费协助菲律宾入境和签证相关手续，你只需要按顾问指引准备个人资料。' },
 ];
@@ -322,10 +353,11 @@ export const PJ_FINAL_CTA_BADGES = ['免费选校建议', '确认空位和价格
  */
 export const PJ_OFFERS: PhOfferCard[] = [
   {
-    icon: 'percent', title: '2026年12月7日开课', amount: '学费5折',
-    text: '12月7日开课的成人学员和亲子营学员都可以参加；需在学校指定平台写2次评价，并拍至少1个采访视频。',
-    detail: '只减学费，住宿和到校费用不打折；套餐里的学费部分和折后金额以学校确认为准，网页报价器不自动计算。',
+    icon: 'percent', title: '2026年12月7日开课', amount: '套餐价5折',
+    text: '12月6日（周日）到校、7日开课的成人学员和亲子营学员都可以参加；需在学校指定平台写2次评价，并拍至少1个采访视频。',
+    detail: '成人按套餐价（课程和住宿）5折，报价器选12月6日到校会自动减去；亲子营按营费5折。到校学杂费不打折。',
     until: '2026-12-07',
+    promotionIds: [PJ_DECEMBER_OFFER_ID],
   },
 ];
 
@@ -385,7 +417,6 @@ export const PJ_CAMPS: PhCampCard[] = [
       { label: '住宿', value: 'Newtown公寓；换La Victoria新公寓每周加75美元' },
       { label: '孩子的课', value: '每天5–7小时一对一 + 1–2小时小组课 + 1节词汇自习' },
       { label: '另付', value: '到校学杂费、家长上课、机票和保险' },
-      { label: '12月7日开课', value: '学费5折（见学校优惠），折后金额以学校确认为准' },
     ],
     image: asset('kids/play-area-02'),
     imageAlt: 'PJ儿童活动区',

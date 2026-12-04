@@ -5,7 +5,7 @@
 // access, so the WeChat mini program can bundle it later.
 import { SCHOOL_VISA_OPTIONS, SchoolLocalFee, SchoolPaymentLine } from '../../../components/school-group-quote';
 import { nextQuoteSunday, QuotePlanKind, QuotePlanRow, SchoolQuotePlan } from '../../../components/school-quote-plan';
-import type { CiaLocalFeeRule } from '../cia-school/cia-content-config';
+import type { CiaLocalFeeRule, CiaPromotionRule } from '../cia-school/cia-content-config';
 import type { CiaQuoteCourse, CiaQuoteRoom } from '../cia-school/cia-quote-engine';
 import { PhComparePricing, PhPlanComparison } from '../school-page/ph-plan-compare';
 import { PhSchoolQuote } from '../school-page/ph-school-quote';
@@ -84,12 +84,12 @@ export class PjPageStudent implements PhPageStudent {
     return '';
   }
 
-  /** Extensions the school's 2027 list gives no amount for: the quote waits for the school. */
+  /** Extensions beyond the listed amounts (none within 16 weeks): the quote waits for the school. */
   private get visaStepError(): string {
     if (this.longTermVisa) return '';
     const steps = this.visaSteps.length;
     return this.visaExtensionCount > steps
-      ? '这个停留时间要续签的次数超过了学校2027资料列出的金额（只列出前两次），待学校确认后再报价，请先联系顾问。'
+      ? '这个停留时间要续签的次数超出了已列出的续签费用，请先联系顾问确认后再报价。'
       : '';
   }
 
@@ -105,11 +105,31 @@ export class PjPageStudent implements PhPageStudent {
   get accommodation(): number { return money(this.quotePlan.total('room')); }
   readonly peakWeeks = 0;
   readonly seasonalSurcharge = 0;
-  get quoteUsd(): number { return Math.max(0, money(this.tuition + this.accommodation)); }
-  /** The December offer is confirmed by the school per student, so the quote has no discount lines. */
-  readonly promotionDiscountTotal = 0;
-  readonly discountNames = '';
-  readonly paymentLines: SchoolPaymentLine[] = [];
+  get quoteUsd(): number { return Math.max(0, money(this.tuition + this.accommodation - this.promotionDiscountTotal)); }
+
+  /** A dated percentage offer (the December 2026 one) for this arrival Sunday; never applied to the local fees. */
+  private get appliedOffer(): CiaPromotionRule | undefined {
+    const start = this.quotePlan.startDate;
+    return this.pricing.promotions.find(rule => rule.enabled && rule.discountType === 'percentage'
+      && !!rule.arrivalStart && !!rule.arrivalEnd && rule.arrivalStart <= start && start <= rule.arrivalEnd);
+  }
+
+  get promotionDiscountTotal(): number {
+    const rule = this.appliedOffer;
+    if (!rule) return 0;
+    const base = rule.appliesTo === 'tuition' ? this.tuition
+      : rule.appliesTo === 'accommodation' ? this.accommodation : this.tuition + this.accommodation;
+    return money(base * rule.discountValue / 100);
+  }
+
+  get discountNames(): string { return this.appliedOffer?.name ?? ''; }
+
+  get paymentLines(): SchoolPaymentLine[] {
+    const rule = this.appliedOffer;
+    return rule
+      ? [{ icon: '惠', label: rule.name, value: -this.promotionDiscountTotal, note: rule.description, promotionKey: rule.id }]
+      : [];
+  }
 
   // ---- conditions -------------------------------------------------------------------------------
 

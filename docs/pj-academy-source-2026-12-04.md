@@ -18,8 +18,8 @@ page. The downloaded files are in `~/Documents/学校资料/菲律宾/宿务/PJ 
 
 Not used: `SY2027 PJ Academy Walk-in Program Fees.pdf` (walk-in, no stay; matches the brochure's walk-in page),
 the Alabang (Manila) brochure and photos, the study-abroad and online brochures, the two refund policies (written for
-agencies; the registration policy carries bank details), the introductory videos and the Newtown clips (not yet
-checked frame by frame or subtitled), camp photos showing children.
+agencies; the registration policy carries bank details), the 12 KakaoTalk Newtown clips, camp photos showing
+children. The five introductory videos are used (see `docs/agents/schools/pj.md`).
 
 ## What the page takes
 
@@ -36,10 +36,11 @@ checked frame by frame or subtitled), camp photos showing children.
 ## Conflicts and open questions (for the user / the school)
 
 1. **Visa steps after the second extension.** The 2027 adult sheet lists only the first two extensions ("later
-   extensions depend on dates"). A 16-week stay on a tourist visa needs a third one, so that quote is blocked with
-   待学校确认. The SY2026 agency file gives 2nd 6,800, 3rd–5th 4,250 and ACR 3,500, which do not match the 2027 sheet.
-2. **December 50% offer amount.** The sheet says 50% on tuition but gives no tuition share of the packages or camps;
-   the card says the amount is confirmed by the school, and the calculator does not apply it. Whether the junior camp
+   extensions depend on dates"). A 16-week stay on a tourist visa needs a third one; the user decided on 2026-12-04 to
+   use the other Cebu schools' amount, 4,440 pesos, shown as an estimate (约4,440比索（预估）). The SY2026 agency file gives 2nd 6,800, 3rd–5th 4,250 and ACR 3,500, which do not match the 2027 sheet.
+2. **December 50% offer amount.** The sheet says 50% on tuition but no file gives a tuition share of the packages
+   or camps (the agency file's 1,500/700 per 4 weeks is a refund deduction). The user decided on 2026-12-04 that the
+   whole package price is halved; the calculator applies it to arrivals on 2026-12-06. Whether the junior camp
    qualifies is not stated.
 3. **Family camp prices.** The 2027 Family Camp brochure (hotel-only regular ESL 1+1 4 weeks 4,400, with KET/PET/IELTS
    variants) differs from the newer winter sheet (residence 1+1 4 weeks 4,900; hotel 2/3/4 weeks). The page uses the
@@ -51,4 +52,4 @@ checked frame by frame or subtitled), camp photos showing children.
    adult packages; the page uses the 2027 adult sheet and brochure.
 6. **Eid days** are marked (C) on the calendar; shown as 待官方确认.
 7. **Alabang campus page**: not built (only Cebu).
-8. **Videos**: none on the page yet.
+8. **Videos**: the five introductory videos are on the page since 2026-12-04 (see `docs/agents/schools/pj.md`).

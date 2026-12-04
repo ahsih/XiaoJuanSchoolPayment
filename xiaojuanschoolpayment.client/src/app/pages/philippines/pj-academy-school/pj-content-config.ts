@@ -9,6 +9,7 @@ import {
   CiaContentConfig,
   CiaCourseContent,
   CiaLocalFeeRule,
+  CiaPromotionRule,
   CiaRoomContent,
 } from '../cia-school/cia-content-config';
 
@@ -82,19 +83,30 @@ const createRooms = (): CiaRoomContent[] => [
   room(PJ_HOTEL_ROOM_ID, 'Mercure 酒店单人入住', 780, '一人一间酒店客房，每周加195美元。', 2, PJ_HOTEL_GROUP),
 ];
 
-const VISA_NOTE = '学校2027资料：第一次续签4,900比索，第二次7,800比索；之后的续签费用按停留日期另算，学校没有列出金额。59天签证入境从第二次续签的金额算起。';
+const VISA_NOTE = '第一次续签4,900比索，第二次7,800比索，第三次约4,440比索（预估）；59天签证入境从第二次续签的金额算起，以学校到校实际收取为准。';
 
 const createLocalFees = (): CiaLocalFeeRule[] => [
   fee({ id: 'ssp-ecard', name: 'SSP学习许可 + E-Card', amount: 11800, billingRule: 'once', waiveForLongTermVisa: true, includeInTotal: true, note: '每位学生一次。', sortOrder: 0 }),
   fee({ id: 'acr-i-card', name: 'ACR I-CARD 外国人身份证', amount: 4000, billingRule: 'first-visa-extension', waiveForLongTermVisa: true, includeInTotal: true, note: '第一次续签时办理，只收一次。', sortOrder: 1 }),
   fee({
-    id: 'visa-extension', name: '签证续签', amount: 4900, rates: [4900, 7800], tourist59Rates: [7800],
+    id: 'visa-extension', name: '签证续签', amount: 4900, rates: [4900, 7800, 4440], tourist59Rates: [7800, 4440],
     billingRule: 'visa-extension-schedule', waiveForLongTermVisa: true, includeInTotal: true, note: VISA_NOTE, sortOrder: 2,
   }),
   fee({ id: 'utilities', name: '公寓水电费', amount: 1500, billingRule: 'per-accommodation-period', periodWeeks: 1, includeInTotal: true, note: '住公寓每人每周1,500比索，超出部分另收；酒店已含水电。', sortOrder: 3 }),
   fee({ id: 'deposit', name: '公寓押金', amount: 5000, billingRule: 'once', includeInTotal: true, note: '住公寓的学生交，扣除损耗后退还；酒店押金按酒店规定。', sortOrder: 4 }),
   fee({ id: 'shuttle', name: '班车（可选）', amount: 500, billingRule: 'optional', includeInTotal: false, note: '每人每周500比索，自愿选择。', sortOrder: 5 }),
 ];
+
+/** The 2027 winter sheet's December offer; the user decided on 2026-12-04 that it halves the whole package price. */
+export const PJ_DECEMBER_OFFER_ID = 'december-2026-half';
+const PJ_DECEMBER_OFFER: CiaPromotionRule = {
+  id: PJ_DECEMBER_OFFER_ID, name: '12月7日开课套餐5折',
+  description: '2026年12月6日（周日）到校、7日开课，套餐价（课程和住宿）5折；需在学校指定平台写2次评价，并拍至少1个采访视频。到校学杂费不打折。',
+  enabled: true, sortOrder: 0, priority: 0, stackable: false, newStudentsOnly: false,
+  discountType: 'percentage', discountValue: 50, appliesTo: 'tuition-and-accommodation', waiveRegistration: false,
+  minimumCourseWeeks: 0, minimumAccommodationWeeks: 0,
+  arrivalStart: '2026-12-06', arrivalEnd: '2026-12-06', coverageTarget: 'none',
+};
 
 const LOCAL_FEE_INTRO = '以下费用到校后用比索缴纳，仅供准备现金参考。签证费用按每位学生的签证类型和停留时间预估；公寓水电费和押金只向住公寓的学生收取，酒店已含水电。班车自愿选择，不计入合计。';
 
@@ -118,7 +130,7 @@ export const createDefaultPjContentConfig = (): CiaContentConfig => ({
     shortStayRatios: {},
     peakSeasonFeePerWeek: 0,
     peakSeasonRanges: [],
-    promotions: [],
+    promotions: [PJ_DECEMBER_OFFER],
     localFeeIntro: LOCAL_FEE_INTRO,
     courseTableTitle: 'PJ 成人ESL套餐价（2027年）',
     courseTableNote: '每位学生的套餐价，已含双人间公寓住宿和学校餐厅用餐（以学校安排为准）。最少3周，只有3、4、8、12、16周的价格。',

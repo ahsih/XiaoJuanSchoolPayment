@@ -49,7 +49,7 @@ describe('PJ Academy Cebu page on the shared template', () => {
   const localFee = (item: string) => page.estimatedLocalFees.find(fee => fee.item.startsWith(item))?.total ?? 0;
 
   it('reproduces every package cell of the 2027 fee sheet', () => {
-    // A long-term visa, so the 16-week packages are not blocked by the unpriced third extension.
+    // A long-term visa keeps the visa steps out of the package check.
     student().visaType = 'student';
     for (const [course, row] of COURSE_ROWS) {
       page.selectedCourseId = course;
@@ -101,7 +101,7 @@ describe('PJ Academy Cebu page on the shared template', () => {
     expect(page.quote.estimatedLocalFeeTotal).toBe(11800 + 4000 + 12700 + 18000 + 5000);
   });
 
-  it('starts a 59-day entry at the second extension and blocks steps the school has not priced', () => {
+  it('starts a 59-day entry at the second extension and prices the third one at 4,440', () => {
     student().visaType = 'tourist59';
     page.selectedWeeks = 8;
     expect(localFee('签证续签')).toBe(0);
@@ -110,12 +110,28 @@ describe('PJ Academy Cebu page on the shared template', () => {
     expect(localFee('签证续签')).toBe(7800);
     expect(localFee('ACR I-CARD')).toBe(4000);
     page.selectedWeeks = 16;
-    expect(student().quoteError).toContain('待学校确认');
+    expect(student().quoteError).toBe('');
+    expect(localFee('签证续签')).toBe(7800 + 4440);
     student().visaType = 'tourist30';
-    expect(student().quoteError).toContain('待学校确认');
+    expect(student().quoteError).toBe('');
+    expect(localFee('签证续签')).toBe(4900 + 7800 + 4440);
     student().visaType = 'student';
     expect(student().quoteError).toBe('');
     expect(localFee('签证续签')).toBe(0);
+  });
+
+  it('halves the package price for the 2026-12-06 arrival only, never the local fees', () => {
+    page.selectedStartDate = '2026-12-06';
+    expect(student().quoteError).toBe('');
+    expect(page.quote.quoteUsd).toBe(835);
+    expect(student().discountNames).toBe('12月7日开课套餐5折');
+    expect(student().paymentLines.map(line => line.value)).toEqual([-835]);
+    expect(page.quote.estimatedLocalFeeTotal).toBe(22800);
+    page.selectedRoomId = PJ_SINGLE_ROOM_ID;
+    expect(page.quote.quoteUsd).toBe(975);
+    page.selectedStartDate = '2026-12-13';
+    expect(page.quote.quoteUsd).toBe(1950);
+    expect(student().paymentLines).toEqual([]);
   });
 
   it('adds a group quote by hand without registration fees', () => {
@@ -131,9 +147,20 @@ describe('PJ Academy Cebu page on the shared template', () => {
     expect(page.quote.registrationNote).toBe('套餐价已含注册费');
   });
 
+  it('lists the five school videos with posters and subtitle notes, campus tour first', () => {
+    const items = (PJ_PAGE_PROFILE.videoTabs ?? []).flatMap(tab => tab.items);
+    expect(items.length).toBe(5);
+    expect(items[0].src).toBe('/assets/pj-academy/videos/campus-tour.mp4');
+    for (const item of items) {
+      expect(item.src).toMatch(/^\/assets\/pj-academy\/videos\/[a-z0-9-]+\.mp4$/);
+      expect(item.poster).toBe(item.src.replace(/([a-z0-9-]+)\.mp4$/, 'poster-$1.jpg'));
+      expect(item.text).withContext(item.title).toMatch(/中文字幕|无讲解/);
+    }
+  });
+
   it('keeps the page free of contact details and absolute wording', () => {
     const text = JSON.stringify(PJ_PAGE_PROFILE.copy) + JSON.stringify(PJ_PAGE_PROFILE.faqs())
-      + JSON.stringify(PJ_PAGE_PROFILE.camps) + JSON.stringify(PJ_PAGE_PROFILE.offers);
+      + JSON.stringify(PJ_PAGE_PROFILE.camps) + JSON.stringify(PJ_PAGE_PROFILE.offers) + JSON.stringify(PJ_PAGE_PROFILE.videoTabs);
     for (const word of ['第一', '唯一', '首选', '最好', '最便宜', '保证', '100%', '台湾', 'http', '@', '微信号']) {
       expect(text).withContext(word).not.toContain(word);
     }
