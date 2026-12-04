@@ -11,8 +11,10 @@ export interface EncantoCourse {
   id: string;
   kind: EncantoCourseKind;
   name: string;
-  /** Adult courses: four-week tuition in dollars. */
+  /** Adult courses: four-week tuition in dollars for registrations up to 2026-12-31 (the 2025 Encanto chart)… */
   tuition?: number;
+  /** …and from 2027-01-01 (2027 SMEAG ENCANTO China price list, the school's 2027 notice). */
+  tuition2027?: number;
   /** Family courses: people in the family, guardians and children. */
   members?: number;
   guardians?: number;
@@ -44,6 +46,11 @@ export const ENCANTO_SCHOOL_NAME = 'SMEAG Encanto';
 
 /** One-time adult registration; family prices already hold it. */
 export const ENCANTO_REGISTRATION_FEE = 100;
+/**
+ * The school's 2027 notice (2026-12-04): adult ESL/ESL2 tuition follows the date the student is registered in the
+ * school's system (2027 list from 2027-01-01); local fees follow the entry date; family programs all use 2027 prices.
+ */
+export const ENCANTO_2027_PRICE_REGISTRATION_START = '2027-01-01';
 /** 思达启航折扣 on adult course and room (the school's agent rate: (住宿费＋课程费)×0.9, resort fee excluded). */
 export const ENCANTO_SIDA_RATE = 0.9;
 /** 思达启航优惠 in the peak family camp: 25 dollars per person per peak week. */
@@ -95,13 +102,13 @@ const ADULT_SCHEDULE = '4节一对一（听说读写）＋2节1:4小组讨论＋
 
 export const ENCANTO_COURSES: readonly EncantoCourse[] = [
   {
-    id: 'esl', kind: 'adult', name: '成人ESL', tuition: 840,
+    id: 'esl', kind: 'adult', name: '成人ESL', tuition: 840, tuition2027: 920,
     schedule: ADULT_SCHEDULE,
     suitable: '想在海边校园轻松学英语、晚上自由安排的成年人',
     note: '只在淡季开课（3–6月、9–12月），仅限成年人。没有早晚自习（斯巴达）；每周四晚上有模拟考试。',
   },
   {
-    id: 'esl2', kind: 'adult', name: '成人ESL2', tuition: 1140,
+    id: 'esl2', kind: 'adult', name: '成人ESL2', tuition: 1140, tuition2027: 1220,
     schedule: `${ADULT_SCHEDULE}＋周一至周三晚上2节一对一口语`,
     suitable: '想多一些一对一口语练习的成年人',
     note: '比ESL每天晚上多1.5小时一对一口语（19:00–20:35；周四模拟考试、周五毕业典礼，这两晚没有）。只在淡季开课，仅限成年人。',

@@ -32,6 +32,10 @@ Internal record for `/philippines-study/cebu/smeag-encanto`. Not published.
 
 ## Open questions for the school
 
-- Speaking Master: whether Encanto runs it at all (only ESL and ESL2 have prices).
+- Speaking Master and Working Holiday: the 2027 Encanto list prices them at the ESL2 price, but no Encanto file gives their daily classes, so they stay off the page.
 - A 2027 H2 off-season offer: wait for the school's notice (user answer 2026-11-24).
 - Visa and SSP handling for a stay that crosses peak and off-season beyond the school's example.
+
+## 2027 price notice (2026-12-04)
+
+Sources: `2027 SMEAG ENCANTO (CHINA).pdf` (adult ESL 920 and ESL2 1,220 dollars per 4 weeks for registrations from 2027-01-01; 2026 list 840/1,140 until 2026-12-31; rooms, resort fee and registration unchanged), `[2027] ENCANTO FAMILY CAMP.pdf` and `27年海滨淡季亲子family support.pdf` (family programs, all at 2027 prices, matching the page), `2027 local fee.pdf` (entries from 2027-01-01), the pasted price notice and extra-class rules. Decisions: adult tuition by registration date (报名注册日 shown for adults only), family programs always 2027, extra-class rules written into the course guide without evening clock times. The Family Camp poster's flag row includes the Taiwan authorities' flag: it is never shown and was mosaicked before the 学校资料库 upload.

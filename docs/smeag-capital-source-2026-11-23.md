@@ -87,3 +87,15 @@ combined rows (TOEFL / IELTS, ESL / Speaking Master) onto the separate course id
 ## Tests
 
 `npx ng test --watch=false --browsers=ChromeHeadlessNoSandbox --ts-config=tsconfig.smeag.spec.json --include=src/app/pages/philippines/smeag-capital-school/smeag-capital-school-page.spec.ts --include=src/app/pages/philippines/smeag-holidays-2027.spec.ts --progress=false`
+
+## 2027 price notice (2026-12-04)
+
+Sources (WeChat 2026-12-04 and the school's Drive folder 03 费用信息, saved under `~/Documents/学校资料/菲律宾/宿务/SMEAG/`):
+
+- `CHINA_2027 SMEAG CAPITAL .pdf`: 2027 China course prices (every course 80 dollars above 2026; rooms, partner hotels and registration unchanged). Applies to students registered in the school's system from 2027-01-01.
+- `2026 SMEAG CAPITAL (CHINA).pdf`: the 2026 list, still valid for students registered by 2026-12-31 (also for a 2027 arrival).
+- `2027 local fee.pdf` / `2027 local fee.png`: the 2027 local-fee sheet (SSP I-Card and VISA I-Card 4,500, utilities 3,000 per 4 weeks, deposit 2,000), for entries from 2027-01-01. `local fee.png` / `25_local fee.jpg` (July 2025 sheet: I-Cards 4,300, 管理费 2,000, deposit 3,000) stays valid for entries before then.
+- The pasted 2027年新价格政策通知 and CAPITAL & ENCANTO 校区加课规则 (extra classes).
+- `SMEAG_CAPITAL市区校区和ENCANTO海滨校区报价规则.pdf`: agents-only quote rules with commission; used only to check the published rules, never shown.
+
+Decisions: tuition by registration date (报名注册日 in the quote), local fees by entry date, extra classes as a 一对一加课 card without evening clock times. Open: the school's extra-class rules give two evening times (18:00–19:35 and 19:00–20:35 in the peak example).

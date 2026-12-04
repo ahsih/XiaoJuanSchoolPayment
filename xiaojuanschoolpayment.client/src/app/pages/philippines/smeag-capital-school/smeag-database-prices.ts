@@ -45,8 +45,8 @@ export function applySmeagDatabasePrices(
     for (const id of smeagCourseIds(lesson.name)) {
       const course = pricing.courseFees.find(item => item.id === id);
       if (course) {
+        // The database holds the 2026 list; the 2027 list (registrations from 2027-01-01) stays in tuition2027.
         course.tuition = lesson.price;
-        course.tuition2027 = lesson.price;
       }
     }
   }

@@ -57,6 +57,7 @@ export function createSmeagEncantoCompareSource(): CompareSchoolSource {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;
       student.returningStudent = false;
+      student.selectedRegistrationDate = conditions.registrationDate;
     },
     goals: {
       general: { ids: ['esl', 'esl2'] },

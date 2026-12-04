@@ -12,7 +12,8 @@ import {
   type RoomRateGroup,
 } from '../cia-school/cia-page-content';
 import type { PhPageCopy, PhSchoolProfile, PhVideoItem, PhVideoTab } from '../school-page/ph-school-profile';
-import { cloneSmeagContentConfig, createDefaultSmeagContentConfig } from './smeag-content-config';
+import { chinaToday } from '../../../../services/exchange-rate-rules';
+import { cloneSmeagContentConfig, createDefaultSmeagContentConfig, SMEAG_2027_PRICE_REGISTRATION_START } from './smeag-content-config';
 import {
   SMEAG_ALBUM_DESCRIPTIONS,
   SMEAG_BASIC_INFO,
@@ -82,6 +83,7 @@ const SMEAG_COPY: PhPageCopy = {
     intro: SMEAG_PAGE_TEXT.coursesIntro,
     priceUnit: '/4周',
     fitLabel: '适合人群',
+    oldPriceLabel: '2027/01/01起注册',
     noteLabel: '课程说明',
     detailSummaryTitle: '查看课程细节与每日作息',
     detailSummaryHint: '送考与保分班、托业、亲子课程、斯巴达课和出勤规定',
@@ -186,6 +188,9 @@ const SMEAG_VIDEO_TABS: PhVideoTab[] = SMEAG_VIDEO_TOPICS.map(topic => ({
   items: SMEAG_VIDEOS.filter(item => item.topic === topic).map(item => albumVideo(item.name)),
 }));
 
+/** Until 2027-01-01 a new registration still pays the 2026 tuition, which the course list then shows first. */
+export const smeagShows2026Prices = (today = chinaToday()): boolean => today < SMEAG_2027_PRICE_REGISTRATION_START;
+
 export const SMEAG_PAGE_PROFILE: PhSchoolProfile = {
   code: 'SMEAG',
   name: 'SMEAG Capital',
@@ -274,7 +279,7 @@ export const SMEAG_PAGE_PROFILE: PhSchoolProfile = {
     { label: 'FAQ', target: 'faq', icon: 'help' },
   ],
   faqs: () => SMEAG_FAQS.map(item => ({ ...item })),
-  shows2026Prices: () => false,
+  shows2026Prices: () => smeagShows2026Prices(),
   defaultContent: createDefaultSmeagContentConfig,
   schoolCompareId: 'smeag-capital',
   cloneContent: cloneSmeagContentConfig,

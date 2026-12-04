@@ -11,6 +11,7 @@ import type {
 } from '../cia-school/cia-content-config';
 import { copyContentData } from '../copy-content-data';
 import {
+  ENCANTO_2027_PRICE_REGISTRATION_START,
   ENCANTO_CHRISTMAS_OFFER,
   ENCANTO_COURSES,
   ENCANTO_FAMILY_CAMP_SIDA_PER_PERSON_WEEK,
@@ -30,6 +31,8 @@ export const ENCANTO_SCHOOL_CODE = 'SMEAG-ENCANTO' as string as CiaContentConfig
 /** Room price group of the adult rooms; the family room is quoted only with a family course. */
 export const ENCANTO_ADULT_ROOM_GROUP = '成人宿舍（淡季成人课程）';
 export const ENCANTO_FAMILY_ROOM_ID = 'family-room';
+/** Course-list note while 2026 adult prices still apply (the template shows it only until 2027-01-01). */
+const ADULT_PRICE_NOTE = '成人ESL／ESL2课程费按在学校完成报名注册的日期计价：2026/12/31前注册按2026年价格，2027/01/01起注册按2027年价格（ESL 920美元、ESL2 1,220美元／4周）；住宿费和度假村设施费不变。亲子课程统一按2027年价格。';
 
 const LOCAL_FEE_INTRO = '以下费用以比索计价，到校后在学校缴纳；接机、押金和教材另列。旺季亲子营的学杂费已含在整家价格里。';
 /** The company's own lines on the quote image, the same for every school (CIA's wording). */
@@ -39,14 +42,15 @@ const FOOTER_NOTES = ['到校学杂费、签证与教材按实际发生和学校
 /**
  * Courses. Family courses keep two whole-family four-week prices: tuition is the off-season price and tuition2027
  * the Family Camp (peak) price; Family Support (parents not studying) runs off-season only, so both are equal.
- * Adult courses have one price in both fields.
+ * Adult courses: tuition is the 2026 price (registrations up to 2026-12-31) and tuition2027 the 2027 price
+ * (registrations from 2027-01-01, the school's 2027 notice).
  */
 const courses = (): CiaCourseContent[] => ENCANTO_COURSES.map((course, index) => ({
   id: course.id,
   name: course.name,
   family: course.kind === 'family',
   tuition: course.kind === 'adult' ? course.tuition! : course.offPrice!,
-  tuition2027: course.kind === 'adult' ? course.tuition! : course.peakPrice ?? course.offPrice!,
+  tuition2027: course.kind === 'adult' ? course.tuition2027 ?? course.tuition! : course.peakPrice ?? course.offPrice!,
   suitable: course.suitable,
   schedule: course.schedule,
   note: course.note,
@@ -132,7 +136,7 @@ export function createDefaultEncantoContentConfig(): CiaContentConfig {
     localFees: localFees(),
     quoteSettings: {
       registrationFee: ENCANTO_REGISTRATION_FEE,
-      futurePriceRegistrationStart: '',
+      futurePriceRegistrationStart: ENCANTO_2027_PRICE_REGISTRATION_START,
       futurePriceArrivalStart: '',
       shortStayRatios: { ...ENCANTO_SHORT_STAY_RATIOS },
       // Encanto charges no peak surcharge: January–February and July–August are the Family Camp instead.
@@ -141,7 +145,7 @@ export function createDefaultEncantoContentConfig(): CiaContentConfig {
       promotions: promotions(),
       localFeeIntro: LOCAL_FEE_INTRO,
       courseTableTitle: '课程价格（每4周）',
-      courseTableNote: '',
+      courseTableNote: ADULT_PRICE_NOTE,
       groupClassNote: '',
       roomTableTitle: '成人课程住宿费（每4周）',
       roomTableNote: '淡季成人课程的住宿按每人4周计价，含三餐；1–3周按4周价格的45%／65%／85%计算。亲子课程的家庭房已含在整家价格里。',
@@ -182,10 +186,20 @@ export function cloneEncantoContentConfig(value: CiaContentConfig): CiaContentCo
   if (value?.schemaVersion !== 1 || value.schoolCode !== ENCANTO_SCHOOL_CODE) return createDefaultEncantoContentConfig();
   const defaults = createDefaultEncantoContentConfig();
   const copy = copyContentData(value);
-  return {
+  const clone = {
     ...defaults,
     ...copy,
     quoteSettings: { ...defaults.quoteSettings, ...copy.quoteSettings },
     quoteImageSettings: { ...defaults.quoteImageSettings, ...copy.quoteImageSettings },
   };
+  // A document saved before the 2027 notice held one adult price in both fields: the 2027 list now goes in tuition2027.
+  if (!clone.quoteSettings.futurePriceRegistrationStart) {
+    clone.quoteSettings.futurePriceRegistrationStart = ENCANTO_2027_PRICE_REGISTRATION_START;
+    if (!clone.quoteSettings.courseTableNote) clone.quoteSettings.courseTableNote = ADULT_PRICE_NOTE;
+    for (const course of clone.courses ?? []) {
+      const fresh = ENCANTO_COURSES.find(item => item.id === course.id && item.kind === 'adult');
+      if (fresh?.tuition2027 && course.tuition2027 === course.tuition) course.tuition2027 = fresh.tuition2027;
+    }
+  }
+  return clone;
 }

@@ -5,6 +5,7 @@
 // smeag-encanto-pricing.ts and the page's content document. Keep this file free of Angular, DOM and storage.
 import type { SchoolLocalFee, SchoolPaymentLine } from '../../../components/school-group-quote';
 import { nextQuoteSunday, SchoolQuotePlan, type QuotePlanKind, type QuotePlanOption, type QuotePlanRow } from '../../../components/school-quote-plan';
+import { chinaToday } from '../../../../services/exchange-rate-rules';
 import { quoteCurrencyText } from '../../../../services/quote-currency-text';
 import type { CiaQuoteCourse, CiaQuoteRoom } from '../cia-school/cia-quote-engine';
 import { PhCompareFocus, PhComparePricing, PhPlanComparison } from '../school-page/ph-plan-compare';
@@ -32,7 +33,12 @@ import {
 export interface EncantoQuotePricing extends PhComparePricing {
   courseFees: CiaQuoteCourse[];
   roomFees: CiaQuoteRoom[];
+  /** The school's 2027 notice: adult registrations from this date pay `tuition2027`, earlier ones `tuition`. */
+  futurePriceRegistrationStart?: string;
 }
+
+/** Shown with an adult's registration fee while the quote still uses the 2026 price list. */
+export const ENCANTO_2026_PRICE_NOTE = '课程费按2026年价格，须2026年12月31日前在学校完成报名注册；2027年起注册按2027年价格';
 
 /** 思达启航折扣 rule of the content document; switching it off leaves the school price. */
 export const ENCANTO_SIDA_RULE_ID = 'encanto-sida';
@@ -141,6 +147,8 @@ export class EncantoPageStudent implements PhPageStudent {
   private ageGroup: 'adult' | 'minor' = 'adult';
   private returning = false;
   private returningMembers = 0;
+  /** The date the adult is registered in the school's system (today in China); it picks the tuition list. */
+  private registrationDate = chinaToday();
 
   constructor(private readonly catalog: EncantoCatalogView, private readonly pricing: EncantoQuotePricing) {
     this.quotePlan = new SchoolQuotePlan(
@@ -205,7 +213,9 @@ export class EncantoPageStudent implements PhPageStudent {
     if (kind === 'room') return round(this.catalog.roomFee(row.optionId) * share * row.weeks);
     const course = this.catalog.course(row.optionId);
     if (!course) return 0;
-    if (course.info.kind === 'adult' || this.offSeasonWeeks === 0) return round(course.peak * share * row.weeks);
+    // Adults: `off` holds the 2026 list and `peak` the 2027 list (registration date, the school's 2027 notice).
+    if (course.info.kind === 'adult') return round((this.uses2027Prices ? course.peak : course.off) * share * row.weeks);
+    if (this.offSeasonWeeks === 0) return round(course.peak * share * row.weeks);
     const weeks = this.seasonWeeks([row]);
     return round(course.peak / 4 * weeks.peak + course.off / 4 * weeks.off);
   }
@@ -224,6 +234,21 @@ export class EncantoPageStudent implements PhPageStudent {
   // ---- conditions -------------------------------------------------------------------------------
 
   get visaLabel(): string { return VISA_OPTIONS.find(option => option.value === this.visaType)?.label ?? ''; }
+
+  /** 报名注册日, shown for adults only: family programs all use 2027 prices (the school's notice). */
+  get selectedRegistrationDate(): string | undefined { return this.isFamily ? undefined : this.registrationDate; }
+  set selectedRegistrationDate(value: string | undefined) { if (value !== undefined) this.registrationDate = value; }
+
+  get uses2027Prices(): boolean {
+    const start = this.pricing.futurePriceRegistrationStart;
+    return this.isFamily || !start || this.registrationDate >= start;
+  }
+
+  /** First arrival of the stay. */
+  private get entryDate(): string {
+    const plan = this.quotePlan;
+    return [...plan.courses, ...plan.rooms].map(row => row.startDate).sort()[0] ?? plan.startDate;
+  }
   private get entryDays(): 30 | 59 { return this.visaType === 'tourist30' ? 30 : 59; }
 
   get selectedAgeGroup(): 'adult' | 'minor' { return this.ageGroup; }
@@ -265,6 +290,8 @@ export class EncantoPageStudent implements PhPageStudent {
       if (this.offSeasonWeeks > 0 && plan.courseWeeks < 4) return '淡季的亲子课程至少报4周（只有寒暑假亲子营可以读1–3周）。';
     } else {
       if (this.ageGroup === 'minor') return '成人ESL／ESL2只收18岁及以上学生；未成年学生请和家长一起报亲子课程。';
+      if (plan.date(this.registrationDate) === null) return '请选择有效的报名注册日期。';
+      if (this.registrationDate > this.entryDate) return '报名注册日不能晚于入学日期，请核对日期。';
       if (this.seasonWeeks([...plan.courses, ...plan.rooms]).peak > 0) {
         return '成人ESL／ESL2只在淡季开课（3–6月、9–12月）；1–2月和7–8月学校只开亲子营，请调整入学日期或周数。';
       }
@@ -279,7 +306,8 @@ export class EncantoPageStudent implements PhPageStudent {
   /** Family prices already hold each member's registration. */
   get registration(): number { return this.isFamily || this.returning ? 0 : this.pricing.registrationFee; }
   get registrationNote(): string | undefined {
-    return this.isFamily ? '亲子课程整家价格已含每人注册费' : undefined;
+    if (this.isFamily) return '亲子课程整家价格已含每人注册费';
+    return this.uses2027Prices ? undefined : ENCANTO_2026_PRICE_NOTE;
   }
   get tuition(): number { return round(this.quotePlan.total('course')); }
   get accommodation(): number { return round(this.quotePlan.total('room')); }
@@ -489,6 +517,13 @@ export class EncantoQuote extends PhSchoolQuote<EncantoPageStudent> {
   }
 
   /** A family is one whole-family price, so families are quoted one at a time. */
+  /** A group of adults still on the 2026 list: the note says it needs a registration by 2026-12-31. */
+  override get registrationNote(): string {
+    const note = super.registrationNote;
+    return this.quoteMode === 'group' && this.activeStudents.some(student => !student.uses2027Prices)
+      ? `${note}；${ENCANTO_2026_PRICE_NOTE}` : note;
+  }
+
   override get quoteError(): string {
     if (this.quoteMode === 'group' && this.activeStudents.some(student => student.isFamily)) {
       return '亲子课程按整家报价，请用单人报价，每个家庭单独报一份。';
@@ -565,6 +600,7 @@ export class EncantoPlanComparison extends PhPlanComparison<EncantoPageStudent> 
         // A family's conditions do not describe one adult; the plans then compare a new adult student.
         to.selectedAgeGroup = from.isFamily ? 'adult' : from.selectedAgeGroup;
         to.returningStudent = from.isFamily ? false : from.returningStudent;
+        if (!from.isFamily) to.selectedRegistrationDate = from.selectedRegistrationDate;
       },
       heading: 'SMEAG Encanto 方案对比报价',
       courseGroups: [{ id: 'esl', label: 'ESL和ESL2', courseIds: ['esl', 'esl2'] }],

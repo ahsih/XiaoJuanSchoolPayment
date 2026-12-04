@@ -25,6 +25,7 @@ export function createSmeagCapitalCompareSource(): CompareSchoolSource {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;
       student.returningStudent = false;
+      student.selectedRegistrationDate = conditions.registrationDate;
     },
     goals: {
       general: { ids: ['esl-regular-ket-pet-fce', 'esl-2', 'esl-cae'] },

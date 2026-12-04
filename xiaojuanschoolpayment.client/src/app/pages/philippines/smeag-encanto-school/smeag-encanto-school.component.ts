@@ -46,6 +46,11 @@ export class SmeagEncantoSchoolComponent extends PhSchoolPageComponent<EncantoPa
     return isEncantoFamilyCourse(fee.id) ? '/4周·整家' : this.copy.courses.priceUnit;
   }
 
+  /** Adult courses follow the registration date: the 2026 price until 2026/12/31, then the 2027 price. */
+  override listPrice(fee: CourseFee): number {
+    return !isEncantoFamilyCourse(fee.id) && this.show2026Prices ? fee.tuition : fee.tuition2027;
+  }
+
   /** Family courses that run all year show their off-season whole-family price inside the opened course. */
   override oldListPrice(fee: CourseFee): number | null {
     return isEncantoFamilyCourse(fee.id) && fee.tuition !== fee.tuition2027 ? fee.tuition : null;

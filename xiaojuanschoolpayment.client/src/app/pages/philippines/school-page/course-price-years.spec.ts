@@ -144,7 +144,6 @@ describe('one or two course prices on the shared Philippine template', () => {
     ['BTES', BtesSchoolComponent],
     ['WALES', WalesSchoolPageComponent],
     ['English MINT', MintSchoolPageComponent],
-    ['SMEAG Capital', SmeagCapitalSchoolPageComponent],
   ];
 
   for (const [school, type, setUp] of ONE_PRICE_PAGES) {
@@ -180,6 +179,8 @@ describe('one or two course prices on the shared Philippine template', () => {
     ['PINES', PinesSchoolPageComponent],
     ['SMEAG Encanto', SmeagEncantoSchoolComponent],
     ['GITC Iloilo', GitcIloiloSchoolComponent],
+    // The school's 2027 notice (2026-12-04): 2026 list for registrations up to 2026-12-31, 2027 list from then.
+    ['SMEAG Capital', SmeagCapitalSchoolPageComponent],
   ];
 
   for (const [school, type] of TWO_PRICE_PAGES) {
