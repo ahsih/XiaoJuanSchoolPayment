@@ -12,7 +12,9 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
     string EmployeeUserId, string Key, string Month, decimal Amount, string Category, string Label,
     Guid? OrderId, string? OrderNumber, bool Online, string? Detail);
 
-  public sealed record CommissionIssue(Guid? OrderId, string? OrderNumber, bool Online, string Message);
+  /// <param name="Month">The order's latest activity month (start, receipt or school payment); before the payroll start month the pay
+  /// sheets settled the order, so the payroll page leaves the issue out.</param>
+  public sealed record CommissionIssue(Guid? OrderId, string? OrderNumber, bool Online, string Message, string? Month = null);
 
   /// <summary>Looks up the rule in force on a date: the latest row of the kind, employee and key effective on or before it.</summary>
   public sealed class RuleBook
@@ -86,7 +88,12 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
       foreach (var order in orders)
       {
         var name = $"{order.StudentFirstName} {order.StudentLastName}".Trim();
-        void Issue(string message) => issues.Add(new CommissionIssue(order.Id, order.OrderNumber, false, $"{name}：{message}"));
+        var payments = schoolPayments.GetValueOrDefault(order.Id) ?? new List<SchoolPayment>();
+        var activity = new[] { order.StartDate }
+          .Concat(order.Payments.Where(x => x.ReviewStatus == Confirmed).Select(x => (DateTime?)x.PaidAt))
+          .Concat(payments.Select(x => (DateTime?)x.Date)).Max();
+        var activityMonth = activity == null ? null : RuleBook.Month(activity.Value);
+        void Issue(string message) => issues.Add(new CommissionIssue(order.Id, order.OrderNumber, false, $"{name}：{message}", activityMonth));
         var cancelled = order.Status == "已取消";
         var cancelMonth = RuleBook.Month(order.CancelledAt ?? order.LastUpdated);
         var confirmed = order.Payments.Where(x => x.ReviewStatus == Confirmed).OrderBy(x => x.PaidAt).ToList();
@@ -110,6 +117,9 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
         }
 
         if (confirmed.Count == 0) continue;
+        // The backend stamps CancelledAt whenever staff cancel; an order without it was cancelled in the finance spreadsheet before the
+        // import, and the pay sheets already settled it (owner decision 2026-12-04, 方倩: 定金没退，不扣回): nothing more to pay or take back.
+        if (cancelled && order.CancelledAt == null) continue;
         var consultant = order.ConsultantUserId;
         if (consultant == null) { Issue("没有关联主顾问，不能算提成"); continue; }
         var dealDate = confirmed[0].PaidAt;
@@ -133,14 +143,11 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
           }
         }
 
-        var payments = schoolPayments.GetValueOrDefault(order.Id) ?? new List<SchoolPayment>();
         var direct = confirmed.Where(x => x.PaidToSchool).ToList();
         var schoolFinal = SchoolPaidInFull(payments);
         if (cancelled)
         {
-          // The backend stamps CancelledAt whenever staff cancel; an order without it was cancelled in the finance spreadsheet before
-          // the import, and the pay sheets already settled it (owner decision 2026-12-04, 方倩: 定金没退，不扣回).
-          if (prepaid != 0 && order.CancelledAt != null)
+          if (prepaid != 0)
           {
             items.Add(new Entitlement(consultant, $"offline-final:{order.Id}", cancelMonth, -prepaid, "线下主顾问提成",
               $"{order.OrderNumber ?? "未编号"} {name} 取消冲回", order.Id, order.OrderNumber, false, "订单已取消，冲回已预发的提成"));
@@ -155,8 +162,12 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
         // School cost is what was paid to the school for this student: by transfer, from 在校佣金 (any student's), or the 中介金额 part
         // of a student's direct payment (user decision 2026-12-03). The student's direct payment counts as received in full.
         var schoolCost = payments.Sum(x => x.CnyActual ?? x.CnyEstimate);
+        // A school payment of ¥0 (some imported 全款 rows had no amount) is a missing cost, not a free course: wait for the real amount.
+        if (schoolCost <= 0) { Issue("付学校款金额是 0，补上学校实际成本后才算尾款提成"); continue; }
         var referral = order.ReferralFee ?? 0;
         var net = received - schoolCost - referral - assistantAmount;
+        // Usually a receipt is missing (owner review 2026-12-04, 赵丽秀): hold the final amount rather than take the deposit commission back.
+        if (net < 0) { Issue("可分配净利润是负数（多半是学生收款没录全），尾款提成先不算"); continue; }
         var whole = Math.Max(0, Math.Round(net * rate.Value, 2));
         var month = string.CompareOrdinal(RuleBook.Month(order.StartDate.Value), RuleBook.Month(schoolFinal.Value)) >= 0
           ? RuleBook.Month(order.StartDate.Value) : RuleBook.Month(schoolFinal.Value);
@@ -166,7 +177,6 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
           $"{order.OrderNumber ?? "未编号"} {name} {(staged ? "尾款补发" : "整单提成")}", order.Id, order.OrderNumber, false,
           $"（实收 ¥{received:#,0.##} − 学校 ¥{schoolCost:#,0.##} − 推荐费 ¥{referral:#,0.##} − 助理 ¥{assistantAmount:#,0.##}）× {rate.Value:0.##%} = ¥{whole:#,0.##}"
           + (staged ? $"，已预发 ¥{prepaid:#,0.##}" : "") + estimate));
-        if (net < 0) Issue("可分配净利润是负数，提成按 0 计");
       }
     }
 
@@ -192,7 +202,9 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
       foreach (var order in orders)
       {
         var name = order.StudentProfile == null ? "" : StudentProfilesController.DisplayName(order.StudentProfile);
-        void Issue(string message) => issues.Add(new CommissionIssue(order.Id, order.OrderNumber, true, $"{name}：{message}"));
+        var lastPaid = order.Payments.Where(x => x.ReviewStatus == Confirmed).Select(x => (DateTime?)x.PaidAt).Max();
+        var activityMonth = lastPaid == null ? null : RuleBook.Month(lastPaid.Value);
+        void Issue(string message) => issues.Add(new CommissionIssue(order.Id, order.OrderNumber, true, $"{name}：{message}", activityMonth));
         var label = $"{order.OrderNumber} {name}";
 
         decimal received = 0;
@@ -246,6 +258,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
 
         var main = order.ConsultantUserId;
         if (main == null) { Issue("没有负责顾问，不能算提成"); continue; }
+        if (rules.IsSet(FinanceRuleKinds.NoCommission, main, date)) continue;
         var rate = rules.Get(FinanceRuleKinds.OnlinePartnerRate, main, null, date);
         if (rate == null) { Issue("负责顾问缺“线上合作课提成比例”规则"); continue; }
         var net = received - cost - assistantAmount;
@@ -265,11 +278,13 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
         if (requireShares || order.ConsultantUserId == null) { issue("没填提成比例，不进工资单"); return; }
         shares = new List<CommissionSplitDTO> { new() { UserId = order.ConsultantUserId, Percent = 100 } };
       }
-      if (shares.Any(x => rules.IsSet(FinanceRuleKinds.NoCommission, x.UserId, date))) issue("提成比例里有不参与分配的员工");
+      // Someone without commission (Jenny) keeps no share: that part stays with the company.
+      if (shares.Any(x => rules.IsSet(FinanceRuleKinds.NoCommission, x.UserId, date))) issue("提成比例里有不参与提成的员工，她那一份不发");
       var amounts = shares.Select(x => Math.Round(whole * x.Percent / 100m, 2, MidpointRounding.ToZero)).ToList();
       amounts[0] += whole - amounts.Sum();
       for (var i = 0; i < shares.Count; i++)
       {
+        if (rules.IsSet(FinanceRuleKinds.NoCommission, shares[i].UserId, date)) continue;
         items.Add(new Entitlement(shares[i].UserId, $"online:{order.Id}:{shares[i].UserId}", month, cancelled ? 0 : amounts[i], "线上课程提成",
           label, order.Id, order.OrderNumber, true, shares.Count > 1 ? $"{detail}，分 {shares[i].Percent:0.##}%" : detail));
       }

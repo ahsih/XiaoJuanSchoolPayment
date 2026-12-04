@@ -39,6 +39,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     /// <summary>PaidByName of a month loaded from an employee's own pay sheet (owner request 2026-12-04).</summary>
     public const string SheetImporter = "工资表导入";
+    /// <summary>Key prefix of a sheet line that paid an order's deposit commission.</summary>
+    private const string SheetPrepaidPrefix = "sheet-prepay:";
 
     private readonly AppDbContext _context;
     private readonly UserManager<SchoolUser> _userManager;
@@ -443,7 +445,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       }
       if (seesAll)
       {
-        result.Issues = state.Issues.Select(x => new CommissionIssueDTO { OrderId = x.OrderId, OrderNumber = x.OrderNumber, Online = x.Online, Message = x.Message }).ToList();
+        // An order whose latest activity is before the start month was settled in the pay sheets; its old gaps no longer matter.
+        result.Issues = state.Issues.Where(x => x.Month == null || string.CompareOrdinal(x.Month, state.StartMonth) >= 0).Select(x => new CommissionIssueDTO { OrderId = x.OrderId, OrderNumber = x.OrderNumber, Online = x.Online, Message = x.Message }).ToList();
         result.ReferralFees = await ReferralFeesAsync(target, cancellationToken);
       }
       return Ok(result);
@@ -580,10 +583,15 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         var order = sameStart.Count == 1 ? sameStart[0] : byName.Count == 1 ? byName[0] : null;
         var key = $"sheet:{month}:{index + 1}";
         // Only a line matched by name and start date settles the order's commission.
-        if (order != null && line.Settles && sameStart.Count == 1)
+        if (order != null && sameStart.Count == 1)
         {
-          key = order.ConsultantUserId == userId ? $"offline-final:{order.Id}" : $"offline-assistant:{order.Id}";
-          settles++;
+          if (line.Settles)
+          {
+            key = order.ConsultantUserId == userId ? $"offline-final:{order.Id}" : $"offline-assistant:{order.Id}";
+            settles++;
+          }
+          // A deposit commission the sheet paid: the order's final amount later deducts it (SheetPrepaidPrefix).
+          else if (order.ConsultantUserId == userId) key = $"{SheetPrepaidPrefix}{order.Id}:{month}:{index + 1}";
         }
         if (order != null) linked++;
         lines.Add(new PayrollLineDTO
@@ -722,12 +730,30 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           }
         }
         bool InRange(string m) => string.CompareOrdinal(m, from) >= 0 && string.CompareOrdinal(m, month) <= 0;
+        // The final amount is the whole commission less what was prepaid. Before the start month the pay sheets paid the deposit
+        // commission, sometimes a different amount than the engine's (a 全款 receipt, a capped or rounded prepayment), so the final
+        // deducts what the sheet actually paid instead of the engine's own pre-start prepayment.
+        var sheetPrepaid = state.Runs.Where(x => x.EmployeeUserId == userId && x.PaidByName == SheetImporter)
+          .SelectMany(x => JsonSerializer.Deserialize<List<PayrollLineDTO>>(x.ItemsJson, Json) ?? new())
+          .Where(x => x.OrderId != null && x.Key.StartsWith(SheetPrepaidPrefix, StringComparison.Ordinal))
+          .GroupBy(x => x.OrderId!.Value).ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
+        var enginePrepaidBefore = state.Items
+          .Where(x => x.EmployeeUserId == userId && x.OrderId != null && x.Key.StartsWith("offline-prepay:", StringComparison.Ordinal)
+            && string.CompareOrdinal(x.Month, state.StartMonth) < 0)
+          .GroupBy(x => x.OrderId!.Value).ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
         var candidates = new List<PayrollLineDTO>();
         foreach (var item in state.Items.Where(x => x.EmployeeUserId == userId && InRange(x.Month)))
         {
+          var amount = item.Amount;
+          var detail = item.Detail;
+          if (item.OrderId is Guid orderId && item.Key == $"offline-final:{orderId}" && sheetPrepaid.TryGetValue(orderId, out var sheet))
+          {
+            amount -= sheet - enginePrepaidBefore.GetValueOrDefault(orderId);
+            detail += $"；工资表已预发 ¥{sheet:#,0.##}";
+          }
           candidates.Add(new PayrollLineDTO
           {
-            Key = item.Key, Category = item.Category, Label = item.Label, Detail = item.Detail, Month = item.Month, Amount = item.Amount,
+            Key = item.Key, Category = item.Category, Label = item.Label, Detail = detail, Month = item.Month, Amount = amount,
             OrderId = item.OrderId, OrderNumber = item.OrderNumber, Online = item.Online,
           });
         }
