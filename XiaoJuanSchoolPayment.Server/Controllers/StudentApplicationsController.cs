@@ -2571,7 +2571,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         CreatedAt = DateTime.UtcNow,
       };
       _context.StudentApplicationChanges.Add(change);
-      application.Changes.Add(change);
+      // Adding the row to the context already puts it in the loaded Changes list; adding it again showed it twice in the reply.
+      if (!application.Changes.Contains(change)) application.Changes.Add(change);
 
       var label = changeType == ChangeReschedule ? "改期" : changeType == ChangeHold ? "保留" : "取消";
       var after = await LoggedFieldsAsync(application);
