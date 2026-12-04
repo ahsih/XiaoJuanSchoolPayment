@@ -46,7 +46,7 @@ component template are gone. Sources and open questions: `docs/btes-source-2026-
   `public/assets/philippines/btes/*.webp` stay because the quote-image editor and city pages may use them.
 - User decisions 2026-11-30: 2027 stays use the 2026 prices; both packages stay four weeks only; 思达启航95折 stays on
   top of the low-season discount and the packages get none; Business has no maximum; the summer camp includes the SSP.
-- Not yet synced to the mini program (waiting for the user's layout and content review).
+- Mini program (user request 2026-12-04): native page `btes` (`btes-school/btes-mini-program.ts`, shared template builder) and quote engine `'btes'` in `mini-program/template-quote-schools.ts`, which mirrors `afterContentApplied` (the document's `quoteSettings.btes`, ended packages off the course list by today's date; the price list hides walk-in). The camps section is exported as a `packages` section through the builder's `extraSections`; a camp leaves it from the first website build on or after its first day. `template-quote-schools.spec.ts` compares four BTES plans, a published revision and a three-student group with the page. A mini program version opens it natively only once it bundles the `'btes'` engine (search-index `schoolPages`).
 
 Tests: `npx ng test --watch=false --browsers=ChromeHeadlessNoSandbox --ts-config=tsconfig.btes.spec.json --include=src/app/pages/philippines/btes-school/btes-school-page.spec.ts --progress=false`.
 Never publish BTES phone, e-mail, social handle, address, bank account or QR code on the page.

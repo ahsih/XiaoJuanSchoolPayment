@@ -1,5 +1,5 @@
 // Quote calculators of the schools on the shared Philippine page template (EV, CPILS, the two CELLA campuses,
-// the two English Fella and QQ English campuses, HELP Clark and CIP) for the WeChat mini program, which bundles them through quote-engine.ts. Each entry builds the
+// the two English Fella and QQ English campuses, HELP Clark, CIP and BTES) for the WeChat mini program, which bundles them through quote-engine.ts. Each entry builds the
 // same pricing object the school's page component holds after a content document is applied
 // (PhSchoolPageComponent.applyContentConfig: applyCiaQuoteContent, then the page's afterContentApplied), so the
 // mini program quotes exactly like the website (one-price schools also get syncSingleCoursePrices, as the page does).
@@ -7,6 +7,14 @@
 import { associationPeakRateForWeek } from '../pages/philippines/association-peak-surcharge';
 import type { CiaContentConfig } from '../pages/philippines/cia-school/cia-content-config';
 import { applyCiaQuoteContent, createCiaQuotePricing, type CiaQuotePricing } from '../pages/philippines/cia-school/cia-quote-engine';
+import {
+  BTES_SCHOOL_CODE,
+  BTES_WALK_IN_ROOM_ID,
+  btesQuoteExtension,
+  cloneBtesContentConfig,
+} from '../pages/philippines/btes-school/btes-content-config';
+import { BtesQuote, type BtesQuotePricing } from '../pages/philippines/btes-school/btes-page-quote';
+import { btesCourseOffered } from '../pages/philippines/btes-school/btes-page-profile';
 import { cloneCellaContentConfig } from '../pages/philippines/cella-quote/cella-content-config';
 import { CellaQuote, isCellaFamilyPackage, type CellaQuotePricing } from '../pages/philippines/cella-quote/cella-page-quote';
 import type { CellaCampus } from '../pages/philippines/cella-quote/cella-pricing';
@@ -31,7 +39,7 @@ import type { PhPageStudent } from '../pages/philippines/school-page/ph-school-p
 
 /** `pricing.quoteEngine` values of these schools in /content/schools/<id>.json. */
 export type MiniTemplateQuoteEngine = 'ev' | 'cpils' | 'cella-uni' | 'cella-premium'
-  | 'fella-first' | 'fella-second' | 'qq-it-park' | 'qq-beachfront' | 'help-clark' | 'cip';
+  | 'fella-first' | 'fella-second' | 'qq-it-park' | 'qq-beachfront' | 'help-clark' | 'cip' | 'btes';
 
 export interface MiniQuoteSchool {
   /** Short name in the quote heading and the share title, e.g. 'EV'. */
@@ -248,6 +256,41 @@ const CIP: MiniQuoteSchool = plainSchool(
   },
 );
 
+// ---------- BTES ----------
+
+type BtesPricing = CiaQuotePricing & { btes: BtesQuotePricing['btes'] };
+
+/**
+ * BtesSchoolComponent.afterContentApplied: the document's BTES settings (walk-in prices, offer and package periods)
+ * and the course list without the packages whose last arrival has passed (by today's date, as on the page).
+ */
+function applyBtesContent(pricing: CiaQuotePricing, content: CiaContentConfig): void {
+  applyCiaQuoteContent(pricing, content);
+  (pricing as BtesPricing).btes = btesQuoteExtension(content);
+  pricing.courseFees = pricing.courseFees.filter(course => btesCourseOffered(course.id));
+}
+
+const BTES: MiniQuoteSchool = {
+  school: 'BTES',
+  schoolCode: BTES_SCHOOL_CODE,
+  isContent: isContentFor(BTES_SCHOOL_CODE),
+  clone: value => syncSingleCoursePrices(cloneBtesContentConfig(value)),
+  createPricing: content => {
+    const pricing = createCiaQuotePricing(content);
+    applyBtesContent(pricing, content);
+    return pricing;
+  },
+  applyContent: applyBtesContent,
+  createQuote: pricing => new BtesQuote(pricing as unknown as BtesQuotePricing),
+  // The page lists the four campus rooms (walk-in is chosen in the quote) and only the packages still offered.
+  priceList: content => {
+    const list = copy(content);
+    for (const course of list.courses) if (!btesCourseOffered(course.id)) course.enabled = false;
+    for (const room of list.rooms) if (room.id === BTES_WALK_IN_ROOM_ID) room.enabled = false;
+    return with2027PeakRate(BTES_SCHOOL_CODE, list);
+  },
+};
+
 export const MINI_TEMPLATE_QUOTE_SCHOOLS: Record<MiniTemplateQuoteEngine, MiniQuoteSchool> = {
   ev: EV,
   cpils: CPILS,
@@ -259,4 +302,5 @@ export const MINI_TEMPLATE_QUOTE_SCHOOLS: Record<MiniTemplateQuoteEngine, MiniQu
   'qq-beachfront': qqSchool('bfc'),
   'help-clark': HELP,
   cip: CIP,
+  btes: BTES,
 };

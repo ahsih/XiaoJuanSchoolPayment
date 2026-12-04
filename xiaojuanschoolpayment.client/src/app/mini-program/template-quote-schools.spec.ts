@@ -16,6 +16,7 @@ import { CipSchoolPageComponent } from '../pages/philippines/cip-school/cip-scho
 import { FellaFirstCampusSchoolComponent } from '../pages/philippines/fella-school/fella-first-campus-school.component';
 import { FellaSecondCampusSchoolComponent } from '../pages/philippines/fella-school/fella-second-campus-school.component';
 import { HelpSchoolPageComponent } from '../pages/philippines/help-school/help-school-page.component';
+import { BtesSchoolComponent } from '../pages/philippines/btes-school/btes-school.component';
 import { QqBeachfrontSchoolComponent } from '../pages/philippines/qq-school/qq-beachfront-school.component';
 import { QqItParkSchoolComponent } from '../pages/philippines/qq-school/qq-it-park-school.component';
 import type { PhSchoolPageComponent } from '../pages/philippines/school-page/ph-school-page.component';
@@ -25,7 +26,7 @@ import { MINI_PROGRAM_SCHOOL_PAGES } from './school-pages';
 import { MINI_TEMPLATE_QUOTE_SCHOOLS, MiniTemplateQuoteEngine } from './template-quote-schools';
 import { SchoolQuoteAccessService } from '../../services/school-quote-access.service';
 
-// The mini program quotes the template schools (EV, CPILS, CELLA, English Fella, QQ English, HELP Clark, CIP) with template-quote-schools.ts on the
+// The mini program quotes the template schools (EV, CPILS, CELLA, English Fella, QQ English, HELP Clark, CIP, BTES) with template-quote-schools.ts on the
 // exported default document (or a published revision). Both must equal the school's own website page.
 interface Plan { course: string; room: string; start: string; weeks: number; minor?: boolean; returning?: boolean }
 type Page = PhSchoolPageComponent<PhPageStudent>;
@@ -114,6 +115,17 @@ const SCHOOLS: Array<{ engine: MiniTemplateQuoteEngine; create: () => Page; plan
       { course: 'regular-esl', room: 'double', start: '2027-01-03', weeks: 8 },
       { course: 'ielts-guarantee', room: 'single-a', start: '2027-03-07', weeks: 12 },
       { course: 'junior-esl', room: 'quad', start: '2027-07-04', weeks: 4, minor: true },
+    ],
+  },
+  {
+    engine: 'btes',
+    create: () => new BtesSchoolComponent() as unknown as Page,
+    plans: [
+      // low season (30% and the 95折), the 2027 peak, the 2027 package with a room upgrade, walk-in for a minor
+      { course: 'speak-up', room: 'quad', start: '2026-12-06', weeks: 4 },
+      { course: 'talkative', room: 'single', start: '2027-07-04', weeks: 12 },
+      { course: 'esl-2027', room: 'double', start: '2027-03-07', weeks: 4 },
+      { course: 'junior-10-14', room: 'walk-in', start: '2027-01-03', weeks: 3, minor: true },
     ],
   },
 ];

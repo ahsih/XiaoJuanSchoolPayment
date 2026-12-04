@@ -1,7 +1,7 @@
 // Builds /content/schools/<id>.json for a school on the shared Philippine page template (school-page/) from
 // the same profile its website page renders, so the mini program shows the same text, photos, videos and
-// prices. Written for EV, CPILS and the two CELLA campuses, and used for English Fella, QQ English, HELP Clark
-// and CIP; CIA and CPI keep their own builders
+// prices. Written for EV, CPILS and the two CELLA campuses, and used for English Fella, QQ English, HELP Clark,
+// CIP and BTES; CIA and CPI keep their own builders
 // (cia-mini-program.ts, cpi-mini-program.ts) so their exported files stay unchanged. Sections carry the
 // standard template part (`kind`); the mini program decides order, titles and folding. A part the school
 // has no content for is left out. Pure data code, bundled and run in Node at build time.
@@ -32,6 +32,8 @@ export interface TemplateSchoolMiniPageOptions {
   tuitionLabel: string;
   /** Extra line appended to one room type's note, keyed by room profile id. */
   roomNotes?: Readonly<Record<string, string>>;
+  /** School-only sections placed after the fees, e.g. BTES's camps as a 'packages' section; other schools pass none. */
+  extraSections?: readonly MiniSection[];
 }
 
 const notEmpty = (value: string | undefined): value is string => !!value && value.trim().length > 0;
@@ -321,6 +323,7 @@ export function buildTemplateSchoolMiniPage(profile: PhSchoolProfile, options: T
         { type: 'pricing', part: 'localFees' },
       ],
     },
+    ...(options.extraSections ?? []),
     campusSection(profile),
     ...[videosSection(profile), calendarSection(profile, content)].filter((section): section is MiniSection => !!section),
     ...policySections(profile),
