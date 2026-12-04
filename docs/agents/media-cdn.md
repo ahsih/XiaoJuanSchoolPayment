@@ -4,7 +4,9 @@ User decision 2026-12-04: move the site's videos (685 mp4 files, 8.3 GB in `xiao
 
 ## Status
 
-- 2026-12-04: prepared and **switched off**. The server code, the upload tool and the deploy check are in the repository; nothing is uploaded yet. Waiting for the user to set up Tencent Cloud (steps below).
+- 2026-12-04: prepared and **switched off**. The server code, the upload tool and the deploy check are in the repository.
+- 2026-12-04: bucket `sida-site-media-1484675548` created (广州, 单 AZ, 私有读写); CAM sub-user `sida-media-upload` holds only the custom policy `sida-site-media-upload` (step 8), and its key is in `~/.sida/media-cdn.env` on the user's Mac. All 685 videos of this branch (8.3 GB) were uploaded and `media-cdn.json` written; a second `upload` run found all 685 in the bucket with matching sizes. After rebasing onto main (same day) `upload --prune` added main's one new video, so the manifest lists main's 684 videos; videos added to main later are served by the site itself until the next `upload`. 全球加速 is on for the bucket (step 10): from the user's Mac in the UK the plain Guangzhou endpoint gave about 0.04 MB/s and `--accelerate` about 12 MB/s, so always upload with `--accelerate` from there. `sida-cos-server` (the server's school-media key) has no access to this bucket and must not get it.
+- **CDN not activated** (user decision 2026-12-04: 先别开通). The redirect stays off and the site serves its own videos. When the user wants it: CDN must first be 开通 (按量后付费, the user accepts the terms), then setup steps 2–7, then merge `origin/main`, run `upload` again for videos added since, and follow Switch-on.
 
 ## How it works
 
@@ -43,7 +45,7 @@ Rollback: empty `MediaCdn.BaseUrl`, run `dockerignore`, commit and deploy; the v
 
 ## Tencent Cloud setup (for the user, in the console)
 
-1. **对象存储 COS → 创建存储桶**：名称 `sida-site-media`（系统自动加 `-1484675548`），地域 **广州**，访问权限 **私有读写**，其余默认。
+1. **对象存储 COS → 创建存储桶**：名称 `sida-site-media`（系统自动加 `-1484675548`），地域 **广州**，访问权限 **私有读写**，数据冗余选 **单 AZ**（控制台默认多 AZ，存储更贵且开启后无法关闭），其余默认。（2026-12-04 已建）
 2. **内容分发网络 CDN → 域名管理 → 添加域名**：加速域名 `media.sidaqihang.com`，加速区域 **中国境内**，源站类型 **COS 源**，选上面的存储桶，打开 **私有存储桶访问**（按提示授权）。如提示验证域名归属，按提示加一条 TXT 记录。
 3. **域名解析**（sidaqihang.com 所在的 DNS，如 DNSPod）：添加 CNAME，主机记录 `media`，记录值填 CDN 给出的 CNAME 地址。
 4. **CDN → 该域名 → HTTPS 配置**：申请免费证书并开启 HTTPS，开启 HTTP 跳转 HTTPS。
