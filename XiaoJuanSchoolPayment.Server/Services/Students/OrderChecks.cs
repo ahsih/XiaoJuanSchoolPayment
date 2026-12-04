@@ -70,7 +70,9 @@ namespace XiaoJuanSchoolPayment.Server.Services
       if (a.QuoteDifferenceReason != null) Add("quote-diff", Info, $"学生报价和系统报价不同：{a.QuoteDifferenceReason}");
       var hasPassport = a.Documents.Any(d => d.DocumentType == "护照首页" && !d.IsPendingDeletion) ||
         a.Submissions.Any(s => s.DocumentType == "护照首页" && s.ReviewStatus != "Returned");
-      if (!hasPassport) Add("passport-file", Red, "还没有护照首页（顾问上传，或学生用专属链接上传）。");
+      // A renewal uses the passport of the order it follows (user decision 2026-12-04); a new passport still has to be uploaded.
+      if (!hasPassport && a.PreviousApplicationId != null) Add("passport-file", Info, "护照首页在上一张订单里；学生换了护照的，请上传新护照。");
+      else if (!hasPassport) Add("passport-file", Red, "还没有护照首页（顾问上传，或学生用专属链接上传）。");
       if (returning) Add("returning", Info, "老生：学校规定老生免注册费的，报价里请选老生。");
       return list;
     }

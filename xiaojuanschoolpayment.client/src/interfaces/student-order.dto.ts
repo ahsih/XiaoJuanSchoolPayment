@@ -8,6 +8,8 @@ export interface StudentOrderFieldsDTO {
   studentProfileName?: string;
   country?: string;
   previousApplicationId?: string;
+  /** 续费类型 (2026-12-04): 在校续费 / 再次报名, or empty for a first order. */
+  orderKind?: string | null;
   quoteAmount?: number;
   quoteCurrencyCode?: string;
   quoteCnyAmount?: number;

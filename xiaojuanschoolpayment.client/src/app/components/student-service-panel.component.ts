@@ -95,7 +95,9 @@ interface ClaimDraft { on: boolean; again: boolean; amount: number | null; platf
         </div>
 
         <h4 [id]="'ss-travel-' + applicationId">出行</h4>
+        <p class="ss-renewal" *ngIf="v.renewalNote"><mat-icon>autorenew</mat-icon>{{ v.renewalNote }}</p>
         <div class="ss-grid">
+          <ng-container *ngIf="!v.inSchool">
           <label>手机卡快递公司<input [(ngModel)]="travel.simCarrier" maxlength="50" /></label>
           <label>快递单号
             <span class="ss-track">
@@ -120,6 +122,7 @@ interface ClaimDraft { on: boolean; again: boolean; amount: number | null; platf
               </span>
             </ng-container>
           </div>
+          </ng-container>
           <label>航班号<input [(ngModel)]="travel.arrivalFlight" maxlength="30" placeholder="如 PR337" /></label>
           <label>起飞时间（北京时间）<input type="datetime-local" [(ngModel)]="departureLocal" /><small>当天会出现在“今日待办”</small></label>
           <label>到达时间（当地）<input type="datetime-local" [(ngModel)]="arrivalLocal" /></label>
@@ -130,14 +133,14 @@ interface ClaimDraft { on: boolean; again: boolean; amount: number | null; platf
           <button type="button" (click)="saveTravel()" [disabled]="busy">保存出行信息</button>
           <span class="ss-ok" *ngIf="v.travel.arrived; else arriveButton">已到校{{ v.travel.arrivedAt ? ' ' + (v.travel.arrivedAt | date: 'MM-dd HH:mm') : '' }}</span>
           <ng-template #arriveButton><button type="button" class="ss-primary" (click)="markArrived()" [disabled]="busy">确认学生已到校</button></ng-template>
-          <label class="ss-file ss-drop" appFileDrop="self" fileDropAccept=".png,.jpg,.jpeg,.webp,.pdf" [fileDropMaxBytes]="maxQrBytes" [fileDropDisabled]="busy"
+          <label class="ss-file ss-drop" *ngIf="!v.inSchool" appFileDrop="self" fileDropAccept=".png,.jpg,.jpeg,.webp,.pdf" [fileDropMaxBytes]="maxQrBytes" [fileDropDisabled]="busy"
                  (filesSelected)="uploadQr($event)" (fileDropError)="message = $event">
             {{ v.travel.entryQrUrl ? '换一张入境二维码' : '上传入境二维码' }}<small>选文件、拖进来，或点这里后粘贴截图</small>
             <input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" [disabled]="busy" />
           </label>
           <button type="button" *ngIf="v.travel.entryQrUrl" (click)="openQr()">查看二维码</button>
         </div>
-        <div class="ss-claim">
+        <div class="ss-claim" *ngIf="!v.inSchool">
           <ng-container *ngIf="claimOf('入境二维码') as claim">
             <small>入境二维码代填费报销 {{ claim.number }} ¥{{ claim.amount }} · {{ claim.status }}（{{ claim.employeeName }}）</small>
             <button *ngIf="!qr.again" type="button" class="ss-link" (click)="qr.again = true; qr.on = true">再报一次</button>
@@ -253,6 +256,8 @@ interface ClaimDraft { on: boolean; again: boolean; amount: number | null; platf
     .ss-drop small { color: #667085; font-size: 11px; }
     .ss-drop input { font-size: 12px; }
     .ss-warn { color: #b54708; font-size: 13px; margin: 4px 0; }
+    .ss-renewal { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; background: #eef4ff; color: #1d3f8f; font-size: 13px; }
+    .ss-renewal mat-icon { font-size: 18px; width: 18px; height: 18px; flex: none; }
     .ss-ocr { background: #f9fafb; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
     .ss-ocr p { margin: 3px 0; }
     .ss-ocr b { margin-left: 6px; color: #067647; }

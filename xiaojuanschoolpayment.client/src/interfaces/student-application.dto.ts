@@ -172,6 +172,9 @@ export interface StudentApplicationPlanDTO {
 
 export interface StudentApplicationDTO {
   id: string;
+  /** 续费订单 (2026-12-04): 在校续费 / 再次报名 or empty, and the order it follows; also sent to the student. */
+  orderKind?: string | null;
+  previousApplicationId?: string | null;
   studentFirstName: string;
   studentLastName: string;
   studentName: string;

@@ -2,7 +2,7 @@
   <header class="sl-head">
     <p class="sl-brand">思达启航 · 我的报名</p>
     <h1>{{ application ? (application.studentName + '，你好') : '你好' }}</h1>
-    <p *ngIf="view">{{ view.schoolPending ? '学校和入学日期待定，定下来以后这里会显示学校资料。' : view.schoolName }}</p>
+    <p *ngIf="view">{{ view.schoolPending ? '学校和入学日期待定，定下来以后这里会显示学校资料。' : view.schoolName }}<span class="sl-renew" *ngIf="application?.orderKind as kind">{{ kind === '在校续费' ? '续费订单' : '再次报名' }}</span></p>
   </header>
 
   <p class="sl-error" *ngIf="error">{{ error }}</p>

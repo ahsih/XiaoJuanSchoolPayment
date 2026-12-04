@@ -221,6 +221,8 @@ namespace XiaoJuanSchoolPayment.Server.Services
     public static DepartureReminder? DepartureDue(StudentApplicationDTO view, DateTime today)
     {
       if (view.StartDate is not DateTime start || AlreadyThereStatuses.Contains(view.Status)) return null;
+      // 在校续费 (user decision 2026-12-04): the student is already at school, so there is no 出发 reminder; fees are still reminded.
+      if (view.OrderKind == StudentApplicationsController.InSchoolRenewal) return null;
       var daysLeft = (start.Date - today).Days;
       if (daysLeft < 1 || daysLeft > DepartureDays) return null;
       var missing = MissingDocuments(view);

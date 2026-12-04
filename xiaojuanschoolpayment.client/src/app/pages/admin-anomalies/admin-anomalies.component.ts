@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AnomalyDTO } from '../../../interfaces/student-order.dto';
 import { FinanceService } from '../../../services/finance.service';
+import { AuthService } from '../../../services/auth.service';
 import { downloadCsv } from '../admin-export';
 
 /**
@@ -24,6 +25,8 @@ import { downloadCsv } from '../admin-export';
 export class AdminAnomaliesComponent implements OnInit {
   private readonly finance = inject(FinanceService);
   private readonly route = inject(ActivatedRoute);
+  /** 老板 and 管理 can take back (撤回) a 待顾问确认 item, e.g. when the student has finished (2026-12-04). */
+  readonly canWithdraw = inject(AuthService).getRoles().some((role) => role === 'Admin' || role === 'Manager');
   items: AnomalyDTO[] = [];
   confirming: AnomalyDTO | null = null;
   note = '';
@@ -59,6 +62,23 @@ export class AdminAnomaliesComponent implements OnInit {
       error: () => {
         this.saving = false;
         window.alert('确认失败，请稍后重试。');
+      },
+    });
+  }
+
+  withdraw(item: AnomalyDTO): void {
+    if (!item.orderCheckId || this.saving) return;
+    const note = window.prompt('撤回这条待顾问确认（顾问那边的提醒会消失）。写一句原因：', '学生已结课，不用顾问补');
+    if (note === null) return;
+    this.saving = true;
+    this.finance.withdrawOrderCheck(item.orderCheckId, note.trim()).subscribe({
+      next: () => {
+        this.saving = false;
+        this.drop(item);
+      },
+      error: () => {
+        this.saving = false;
+        window.alert('撤回失败，请稍后重试。');
       },
     });
   }

@@ -1624,3 +1624,41 @@ dd {
 
 .completion-row.settled { display: flex; align-items: center; gap: 6px; color: #2f7a55; font-size: 13px; }
 .completion-row.settled mat-icon { width: 18px; height: 18px; font-size: 18px; }
+
+/* 续费 (2026-12-04): the chooser, the step bar in the editor header and the part being checked. */
+.editor-drawer > header { flex-wrap: wrap; }
+.renew-bar { flex: 1 1 100%; display: grid; gap: 8px; margin-top: 4px; padding: 10px 12px; border: 1px solid #c9d8f5; border-radius: 12px; background: #f3f7ff; }
+.renew-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.renew-steps button { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 4px; border: 1px solid #cfd9ea; border-radius: 999px; background: #fff; color: #51607a; font: inherit; font-size: 13px; cursor: pointer; }
+.renew-steps b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #e4e9f2; font-size: 12px; }
+.renew-steps .done button { border-color: #b7dcc8; color: #1f6b46; }
+.renew-steps .done b { background: #2e8b57; color: #fff; }
+.renew-steps .shown button { border-color: #3d63c9; box-shadow: 0 0 0 2px rgba(61, 99, 201, .18); color: #1d3f8f; font-weight: 600; }
+.renew-now { display: grid; gap: 4px; margin: 0; font-size: 14px; }
+.renew-now p { margin: 0; line-height: 1.55; }
+.renew-now p strong { margin-right: 8px; color: #1d3f8f; }
+.renew-now small { color: #4b5b66; line-height: 1.5; }
+.renew-problem { display: flex; align-items: center; gap: 4px; color: #b42318 !important; font-weight: 600; }
+.renew-problem mat-icon { font-size: 16px; width: 16px; height: 16px; }
+.renew-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.renew-actions button { padding: 6px 14px; border: 1px solid #c3cee3; border-radius: 8px; background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+.renew-actions .renew-ok { border-color: #2e5cc8; background: #2e5cc8; color: #fff; font-weight: 600; }
+.renew-actions .renew-ok:disabled { border-color: #c3cee3; background: #e8edf5; color: #7a879a; cursor: not-allowed; }
+.renew-finished { display: flex; align-items: center; gap: 6px; color: #1f6b46; }
+.renew-focus { outline: 2px solid #3d63c9; outline-offset: 3px; border-radius: 10px; }
+.renew-tag { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #e8efff; color: #2e4fa8; font-family: inherit; font-size: 11px; font-weight: 600; }
+.contract-tag.renew-card-tag { background: #e8efff; color: #2e4fa8; }
+.renew-dialog { width: min(480px, 100%); }
+.renew-warn { display: flex; gap: 6px; padding: 8px 10px; border-radius: 8px; background: #fff6e5; color: #8a5300 !important; }
+.renew-warn mat-icon { flex: none; font-size: 18px; width: 18px; height: 18px; }
+.renew-choices { display: grid; gap: 8px; margin-bottom: 12px; }
+.renew-choices button { display: grid; gap: 3px; padding: 12px 14px; border: 1px solid #cfd9ea; border-radius: 10px; background: #f8faff; text-align: left; font: inherit; cursor: pointer; }
+.renew-choices button:hover { border-color: #3d63c9; background: #eef3ff; }
+.renew-choices strong { color: #1d3f8f; font-size: 15px; }
+.renew-choices small { color: #4b5b66; line-height: 1.5; }
+@media (max-width: 640px) {
+  .renew-bar { padding: 8px; }
+  .renew-steps button { font-size: 12px; padding-right: 8px; }
+  .renew-actions { justify-content: stretch; }
+  .renew-actions button { flex: 1 1 auto; }
+}

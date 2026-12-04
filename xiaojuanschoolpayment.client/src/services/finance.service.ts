@@ -211,6 +211,11 @@ export class FinanceService {
     return this.http.post<void>(`/student-applications/order-checks/${checkId}/confirm`, { note }, { headers: this.authHeaders() });
   }
 
+  /** 老板 or 管理 takes back a 待顾问确认 item that no longer needs the consultant (2026-12-04). */
+  withdrawOrderCheck(checkId: string, note: string): Observable<void> {
+    return this.http.post<void>(`/student-applications/order-checks/${checkId}/withdraw`, { note }, { headers: this.authHeaders() });
+  }
+
   /** The employee checks their lines; with asMain, a main consultant checks an assistant's lines. */
   checkPayroll(month: string, items: PayrollCheckItemDTO[], employeeUserId?: string, asMain = false): Observable<PayrollSummaryDTO> {
     return this.http.post<PayrollSummaryDTO>('/finance/payroll/checks', { month, items, employeeUserId, asMain }, { headers: this.authHeaders() });

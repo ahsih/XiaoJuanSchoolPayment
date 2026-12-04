@@ -57,6 +57,12 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? AssistantUserId { get; set; }
     /// <summary>Order fields (finance phase 1). Sent only to employees.</summary>
     public StudentOrderFieldsDTO? Order { get; set; }
+    /// <summary>
+    /// 续费订单 for the student's own page (user decision 2026-12-04): 在校续费 / 再次报名 or null, and the order it follows. Always the
+    /// live values, also for an older published snapshot.
+    /// </summary>
+    public string? OrderKind { get; set; }
+    public Guid? PreviousApplicationId { get; set; }
     /// <summary>Files the student uploaded; live data, never part of the published snapshot.</summary>
     public IList<StudentSubmissionDTO> Submissions { get; set; } = new List<StudentSubmissionDTO>();
     /// <summary>Employees only, while not published: what the student will see change (StudentChangeList).</summary>

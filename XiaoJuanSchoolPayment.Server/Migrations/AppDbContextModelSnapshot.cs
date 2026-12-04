@@ -2964,6 +2964,10 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.Property<string>("MembersJson")
                         .HasColumnType("longtext");
 
+                    b.Property<string>("OrderKind")
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
                     b.Property<string>("OrderNumber")
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");

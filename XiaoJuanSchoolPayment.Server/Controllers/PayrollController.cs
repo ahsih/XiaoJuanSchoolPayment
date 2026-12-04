@@ -621,6 +621,16 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     public async Task<IActionResult> AskCheck(string month, CancellationToken cancellationToken)
     {
       if (!TryMonth(month, out var target)) return BadRequest("月份格式应为 2026-12。");
+      return Ok(new { asked = await AskCheckAsync(target, null, cancellationToken) });
+    }
+
+    /// <summary>
+    /// 通知员工核对: each employee with lines to check, and each 主顾问 with assistant lines to confirm, gets one reminder. Also run by
+    /// EmployeeReminderService on the 1st of every month for the month before (user decision 2026-12-04), with a topic key so it runs once.
+    /// </summary>
+    [NonAction]
+    public async Task<int> AskCheckAsync(string target, string? topicKey, CancellationToken cancellationToken)
+    {
       var state = await LoadAsync(cancellationToken);
       var asked = 0;
       var mainAsks = new Dictionary<string, List<string>>();
@@ -632,7 +642,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         if (own > 0)
         {
           _notifier.Send(Recipients.Users(userId), new Notice(NoticeCategory.Staff, "payroll-check", $"请核对 {target} 工资明细",
-            $"有 {own} 项提成等你核对：每项都写了计算方式，对就点已核对，不对就提交异常，写明原因和你认为正确的金额。", AdminLinks.PayrollMonth(target)), User);
+            $"有 {own} 项提成等你核对：每项都写了计算方式，对就点已核对，不对就提交异常，写明原因和你认为正确的金额。", AdminLinks.PayrollMonth(target), topicKey), User);
           asked++;
         }
         foreach (var line in summary.Lines.Where(x => x.MainUserId != null && x.MainStatus == "待核对" && x.Resolution == null))
@@ -644,10 +654,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       foreach (var (main, labels) in mainAsks)
       {
         _notifier.Send(Recipients.Users(main), new Notice(NoticeCategory.Staff, "payroll-check", $"有 {labels.Count} 项助理提成待你核对",
-          string.Join("；", labels.Take(10)), AdminLinks.PayrollMonth(target)), User);
+          string.Join("；", labels.Take(10)), AdminLinks.PayrollMonth(target), topicKey), User);
         asked++;
       }
-      return Ok(new { asked });
+      return asked;
     }
 
     // Salaries: the owner sees and pays everyone; 管理, 顾问 and 助理顾问 see only their own (user decision 2026-12-02).

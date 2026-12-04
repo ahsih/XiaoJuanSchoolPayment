@@ -292,6 +292,72 @@ export class AdminPayrollComponent implements OnInit {
     this.adjustment = { kind: '报销', amount: null, note: '' };
   }
 
+  // ---------- 工资条 (user decision 2026-12-04) ----------
+  /** The payslip shown: the employee's own month (the owner can open anyone's to send it). */
+  slip: PayrollSummaryDTO | null = null;
+
+  openSlip(row: PayrollSummaryDTO): void {
+    this.slip = row;
+  }
+
+  /** 打印 / 存为 PDF: the slip alone in a hidden frame, so the page around it is not printed; its title names the PDF. */
+  printSlip(): void {
+    const slip = this.slip;
+    const month = this.data?.month ?? '';
+    if (!slip) return;
+    const esc = (text: string) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+    const yuan = this.money;
+    const totals = this.slipTotals(slip).map((item) => `<tr${item.strong ? ' class="total"' : ''}><td>${esc(item.label)}</td><td>${yuan(item.value)}</td></tr>`).join('');
+    const groups = this.categories(slip).map((group) => `<h3>${esc(group.name)}<span>${yuan(group.total)}</span></h3><ul>${group.lines
+      .map((line) => `<li><span>${esc(line.label)}<small>${esc(line.month)}${line.detail ? ' · ' + esc(line.detail) : ''}</small></span><b>${yuan(line.amount)}</b></li>`).join('')}</ul>`).join('');
+    const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>工资条 ${esc(month)} ${esc(slip.name)}</title><style>
+      body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;color:#1f2a33;margin:24px;font-size:13px}
+      header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #0d6b62;padding-bottom:8px}
+      header strong{font-size:18px} p{margin:8px 0;color:#4b5b66}
+      table{width:100%;border-collapse:collapse;margin:10px 0 14px} td{padding:5px 8px;border-bottom:1px solid #e4ecec} td:last-child{text-align:right}
+      tr.total td{font-weight:700;font-size:15px;border-top:2px solid #1f2a33}
+      h3{display:flex;justify-content:space-between;margin:14px 0 4px;font-size:14px;border-bottom:1px solid #cfdcdc;padding-bottom:3px}
+      ul{list-style:none;margin:0;padding:0} li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px dashed #e4ecec}
+      li small{display:block;color:#697782;font-size:11px} li b{white-space:nowrap}
+      footer{margin-top:18px;color:#697782;font-size:11px}</style></head><body>
+      <header><strong>思达启航 · 工资条</strong><span>${esc(month)}</span></header>
+      <p>${esc(slip.name)} · ${esc(this.slipStatus(slip))}</p><table>${totals}</table>${groups}
+      <footer>每一项都写了计算方式。本工资条仅供本人核对，请勿外传。生成于 ${new Date().toLocaleString('zh-CN')}</footer></body></html>`;
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+    document.body.appendChild(frame);
+    const doc = frame.contentDocument;
+    if (!doc || !frame.contentWindow) {
+      frame.remove();
+      window.print();
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+    setTimeout(() => {
+      frame.contentWindow?.focus();
+      frame.contentWindow?.print();
+      setTimeout(() => frame.remove(), 2000);
+    }, 150);
+  }
+
+  slipStatus(slip: PayrollSummaryDTO): string {
+    if (slip.status !== '已发') return '待发（以实际发放为准）';
+    const day = slip.paidAt ? new Date(slip.paidAt).toLocaleDateString('zh-CN') : '';
+    return slip.paidByName === PAYROLL_SHEET_IMPORTER ? '已发（按工资表）' : `已发 ${day}`;
+  }
+
+  slipTotals(slip: PayrollSummaryDTO): { label: string; value: number; strong?: boolean }[] {
+    const rows = [
+      { label: '底薪', value: slip.baseSalary }, { label: '线下提成', value: slip.offlineMain }, { label: '助理提成', value: slip.offlineAssistant },
+      { label: '线上提成', value: slip.online }, { label: '调整 / 代扣', value: slip.adjustments }, { label: '报销', value: slip.reimbursements },
+    ].filter((row) => Math.abs(row.value) > 0.004);
+    rows.push({ label: '应发合计', value: slip.total, strong: true } as { label: string; value: number; strong?: boolean });
+    if (slip.status === '已发' && slip.paidAmount != null) rows.push({ label: '实发', value: slip.paidAmount, strong: true } as { label: string; value: number; strong?: boolean });
+    return rows;
+  }
+
   categories(row: PayrollSummaryDTO): { name: string; lines: PayrollLineDTO[]; total: number }[] {
     const names = ['底薪', '线下主顾问提成', '线下助理提成', '线上课程提成', '报销', '代扣', '调整'];
     return names

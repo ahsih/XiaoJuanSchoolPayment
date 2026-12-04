@@ -117,6 +117,7 @@
                     <button *ngIf="!canManage && row.status === '待发' && ownWaiting(row).length" type="button" class="primary" [disabled]="busy" (click)="checkAll(row)">剩下 {{ ownWaiting(row).length }} 项全部核对无误</button>
                     <button *ngIf="canManage && row.status === '待发' && row.lines.length" type="button" class="primary" [disabled]="busy" (click)="pay(row)">记为已发</button>
                     <button *ngIf="isAdmin && row.status === '已发'" type="button" class="secondary" [disabled]="busy" (click)="unlock(row)">解锁</button>
+                    <button type="button" class="secondary" (click)="$event.stopPropagation(); openSlip(row)" title="看这个月的工资条，可以打印或存成 PDF">工资条</button>
                   </span>
                 </div>
                 <div class="group" *ngFor="let group of categories(row)">
@@ -237,4 +238,26 @@
       <p class="hint">付了以后在订单里勾“推荐费已付”。</p>
     </section>
   </ng-container>
+
+  <!-- 工资条 (2026-12-04): one month on one page; 打印 / 存为 PDF prints only the slip. -->
+  <div class="slip-backdrop" *ngIf="slip as s" (click)="slip = null">
+    <article class="payslip" role="dialog" aria-modal="true" aria-label="工资条" (click)="$event.stopPropagation()">
+      <header><strong>思达启航 · 工资条</strong><span>{{ data?.month }}</span></header>
+      <p class="slip-who">{{ s.name }} · {{ slipStatus(s) }}</p>
+      <table class="slip-totals">
+        <tr *ngFor="let item of slipTotals(s)" [class.total]="item.strong"><td>{{ item.label }}</td><td class="num">{{ money(item.value) }}</td></tr>
+      </table>
+      <div class="slip-group" *ngFor="let group of categories(s)">
+        <h3>{{ group.name }}<span>{{ money(group.total) }}</span></h3>
+        <ul>
+          <li *ngFor="let line of group.lines"><span>{{ line.label }}<small>{{ line.month }}{{ line.detail ? ' · ' + line.detail : '' }}</small></span><b>{{ money(line.amount) }}</b></li>
+        </ul>
+      </div>
+      <p class="slip-note">每一项都写了计算方式。本工资条仅供本人核对，请勿外传。手机上可以截图保存。</p>
+      <div class="slip-actions">
+        <button type="button" class="primary" (click)="printSlip()">打印 / 存为 PDF</button>
+        <button type="button" class="secondary" (click)="slip = null">关闭</button>
+      </div>
+    </article>
+  </div>
 </div>

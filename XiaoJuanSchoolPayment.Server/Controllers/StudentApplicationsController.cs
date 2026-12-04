@@ -290,6 +290,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var shownNow = application.Documents.Where(x => x.IsVisibleToStudent && !x.IsPendingDeletion).Select(x => x.Id).ToHashSet();
       view.Documents = view.Documents.Where(x => shownNow.Contains(x.Id)).ToList();
       view.StudentGender = TrimToNull(application.StudentProfile?.Gender);
+      view.OrderKind = application.OrderKind;
+      view.PreviousApplicationId = application.PreviousApplicationId;
       view.StudentPassportNumber = TrimToNull(application.StudentProfile?.PassportNumber);
       view.Payments = ConfirmedPayments(application);
       view.Submissions = StudentSubmissions(application);
@@ -2129,6 +2131,27 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return NoContent();
     }
 
+    /// <summary>
+    /// 撤回 (owner request 2026-12-04): 老板 or 管理 takes back a 待顾问确认 item that no longer needs the consultant, for example a
+    /// student who has finished; the consultant's reminder is cleared. The note says why.
+    /// </summary>
+    [Authorize(Roles = "Admin,Manager")]
+    [HttpPost("order-checks/{checkId:guid}/withdraw")]
+    public async Task<IActionResult> WithdrawOrderCheck(Guid checkId, [FromBody] ConsultantCheckConfirmDTO? request, CancellationToken cancellationToken)
+    {
+      var check = await _context.ImportedIssues.FirstOrDefaultAsync(x => x.Id == checkId && x.Sheet == OrderCheckSheet, cancellationToken);
+      if (check == null) return NotFound();
+      if (check.Resolved) return NoContent();
+      check.Resolved = true;
+      check.ResolvedAt = DateTime.UtcNow;
+      check.ResolvedByName = Limit(CurrentUserName(), 256);
+      check.Status = "已撤回";
+      check.Note = Limit(TrimToNull(request?.Note), 500) ?? "老板撤回，不用顾问处理";
+      await _context.SaveChangesAsync(cancellationToken);
+      _notifier.Resolve(Topics.OrderCheck(check.Id), User);
+      return NoContent();
+    }
+
     /// <summary>The order's 顾问 (or 管理) confirms a 待顾问确认 item with a short note; 老板 and 管理 are told what they said.</summary>
     [Authorize(Roles = "Admin,Manager,Staff")]
     [HttpPost("{applicationId:guid}/order-checks/{checkId:guid}/confirm")]
@@ -2779,6 +2802,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         ["报名国家"] = application.Country,
         ["续费上一单"] = application.PreviousApplicationId == null ? null : await _context.StudentApplications.AsNoTracking()
           .Where(x => x.Id == application.PreviousApplicationId).Select(x => x.OrderNumber ?? x.StudentFirstName).FirstOrDefaultAsync(),
+        ["续费类型"] = application.OrderKind,
         ["学生报价"] = application.QuoteAmount == null ? null
           : ChangeLog.Money(application.QuoteAmount.Value, application.QuoteCurrencyCode ?? "CNY")
             + (application.QuoteCnyAmount == null || application.QuoteCurrencyCode == "CNY" ? "" : $"（约 {ChangeLog.Money(application.QuoteCnyAmount.Value, "CNY")}）"),
@@ -2789,6 +2813,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         ["保留到期"] = ChangeLog.Date(application.HoldUntil),
       };
     }
+
+    /// <summary>续费类型 (user decision 2026-12-04).</summary>
+    internal const string InSchoolRenewal = "在校续费";
+    internal const string ReturningOrder = "再次报名";
+    private static readonly HashSet<string> OrderKinds = new(StringComparer.Ordinal) { InSchoolRenewal, ReturningOrder };
 
     private static readonly HashSet<string> AllowedCountries = new(StringComparer.Ordinal)
     {
@@ -2838,9 +2867,25 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         if (previousId == application.Id) return "续费订单不能关联它自己。";
         var previous = _context.StudentApplications.Where(x => x.Id == previousId);
         if (!SeesAllStudents()) previous = previous.Where(StudentOwnership.VisibleTo(userId));
-        if (!await previous.AnyAsync(cancellationToken)) return "找不到要续费的上一张订单。";
+        var previousProfile = await previous.Select(x => new { x.StudentProfileId }).FirstOrDefaultAsync(cancellationToken);
+        if (previousProfile == null) return "找不到要续费的上一张订单。";
+        if (previousProfile.StudentProfileId != null && order.StudentProfileId != null && previousProfile.StudentProfileId != order.StudentProfileId)
+        {
+          return "上一张订单是另一个学生档案的，续费要关联同一个学生的订单。";
+        }
       }
       application.PreviousApplicationId = order.PreviousApplicationId;
+      // 续费类型 (user decision 2026-12-04): a renewal always names the order it follows.
+      var orderKind = TrimToNull(order.OrderKind);
+      if (orderKind != null && !OrderKinds.Contains(orderKind)) return "续费类型无效。";
+      if (orderKind != null && application.PreviousApplicationId == null) return "续费订单要先选上一张订单。";
+      application.OrderKind = orderKind;
+      // A new renewal reaches the student's own account even when the order has no email or the account uses another one.
+      if (creating && application.StudentUserId == null && application.PreviousApplicationId is Guid followsId)
+      {
+        application.StudentUserId = await _context.StudentApplications.Where(x => x.Id == followsId)
+          .Select(x => x.StudentUserId).FirstOrDefaultAsync(cancellationToken);
+      }
 
       if (order.QuoteAmount.HasValue)
       {
@@ -3099,6 +3144,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         ConsultantUserId = includeInternalNotes ? application.ConsultantUserId : null,
         AssistantUserId = includeInternalNotes ? application.AssistantUserId : null,
         Order = includeInternalNotes ? OrderDto(application) : null,
+        OrderKind = application.OrderKind,
+        PreviousApplicationId = application.PreviousApplicationId,
         Submissions = StudentSubmissions(application),
         StudentFirstName = application.StudentFirstName ?? application.StudentUser?.FirstName ?? "",
         StudentLastName = application.StudentLastName ?? application.StudentUser?.LastName ?? "",
@@ -3232,6 +3279,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         : $"{application.StudentProfile.ChineseName} {application.StudentProfile.PassportName}".Trim(),
       Country = application.Country,
       PreviousApplicationId = application.PreviousApplicationId,
+      OrderKind = application.OrderKind,
       QuoteAmount = application.QuoteAmount,
       SchoolBillAmount = application.SchoolInvoiceAmount,
       SchoolBillCurrency = application.SchoolInvoiceCurrency,

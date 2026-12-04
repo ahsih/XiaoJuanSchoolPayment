@@ -71,6 +71,18 @@ export interface OrderMoneyStatus { lines: OrderMoneyLine[]; settled: boolean; w
 
 /** Parts of the 资料、付款与提醒 window that links can open directly (?open=…). */
 export type OrderWindowSection = 'sync' | 'notice' | 'follow-ups' | 'money' | 'service' | 'files' | 'school';
+
+/** 续费 (2026-12-04): 在校续费 continues at school (same or another school); 再次报名 is a returning student's new trip. */
+export type RenewalKind = '在校续费' | '再次报名';
+export type RenewStepKey = 'school' | 'people' | 'course' | 'room' | 'fees' | 'visa' | 'referral';
+export interface RenewStep {
+  key: RenewStepKey; label: string; summary: string; hint: string;
+  /** What must be fixed before the step can be ticked. */
+  problem: string;
+  /** The step's values when ticked; a later change makes it unticked again. */
+  signature: string;
+  done?: boolean;
+}
 import { OrderTodoListComponent, OrderTodoRow, OrderTodoSection } from './order-todo-list.component';
 import { formatDay, parseDay, reminderWeek } from '../admin-home/admin-todo';
 import {
@@ -288,6 +300,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       studentProfileId: [''],
       country: [''],
       previousApplicationId: [''],
+      orderKind: [''],
       quoteAmount: [null as number | null, Validators.min(0)],
       quoteCurrencyCode: ['USD'],
       quoteCnyAmount: [null as number | null, Validators.min(0)],
@@ -761,6 +774,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       studentProfileId: order.studentProfileId || undefined,
       country: order.country || undefined,
       previousApplicationId: order.previousApplicationId || undefined,
+      orderKind: order.previousApplicationId ? order.orderKind || undefined : undefined,
       quoteAmount: hasQuote ? Number(order.quoteAmount) : undefined,
       quoteCurrencyCode: hasQuote ? order.quoteCurrencyCode || 'USD' : undefined,
       quoteCnyAmount: hasQuote && order.quoteCnyAmount != null && `${order.quoteCnyAmount}` !== '' ? Number(order.quoteCnyAmount) : undefined,
@@ -2487,6 +2501,299 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.markQuoteBaseline();
   }
 
+  // ---------- 续费 (user decision 2026-12-04) ----------
+  // 一键续费 fills a new order from the one it follows (same student, team and people; course and room as a starting point), then
+  // the consultant checks it one step at a time: each step points at its part of the form and must be ticked, a tick falls off when
+  // that part changes afterwards, and the order cannot be saved until every step is ticked.
+
+  /** The order whose 续费 chooser is open, and its renewals that already exist (to avoid a second one by mistake). */
+  renewChooser: StudentApplicationDTO | null = null;
+  renewExisting: StudentApplicationDTO[] = [];
+  /** The renewal being created. */
+  renewal: { source: StudentApplicationDTO; kind: RenewalKind; checked: Partial<Record<RenewStepKey, string>>; open: RenewStepKey | null } | null = null;
+
+  previousOrderNumber(application: StudentApplicationDTO): string {
+    const id = application.order?.previousApplicationId;
+    return this.applications.find((item) => item.id === id)?.order?.orderNumber ?? '上一张订单';
+  }
+
+  canRenew(application: StudentApplicationDTO): boolean {
+    return !['已取消', '保留'].includes(application.status) && !!application.schoolId;
+  }
+
+  renewKindLabel(application: StudentApplicationDTO): string {
+    const kind = application.order?.orderKind ?? application.orderKind;
+    return kind === '在校续费' ? '在校续费' : kind === '再次报名' ? '再次报名' : application.order?.previousApplicationId ? '续费' : '';
+  }
+
+  openRenewChooser(application: StudentApplicationDTO): void {
+    this.renewExisting = this.applications.filter((item) => item.order?.previousApplicationId === application.id && item.status !== '已取消');
+    this.renewChooser = application;
+  }
+
+  startRenewal(kind: RenewalKind): void {
+    const source = this.renewChooser;
+    this.renewChooser = null;
+    if (!source) return;
+    this.resetForm();
+    const order = source.order ?? {};
+    this.applicationForm.patchValue({
+      enrollmentType: source.enrollmentType,
+      email: source.studentEmail ?? '',
+      phoneNumber: source.studentPhone ?? '',
+      firstName: source.studentFirstName,
+      lastName: source.studentLastName,
+      enrollmentDate: this.todayInput(),
+      schoolId: source.schoolId,
+      status: '已注册',
+      visaStatus: '未确认',
+      studentHiddenSections: source.studentHiddenSections ?? [],
+      internalNotes: `${kind}，接 ${order.orderNumber ?? '上一张订单'}`,
+      consultantName: source.consultantName ?? '',
+      consultantUserId: source.consultantUserId ?? '',
+      assistantUserId: source.assistantUserId ?? '',
+    });
+    this.orderGroup.patchValue({
+      studentProfileId: order.studentProfileId ?? '',
+      country: order.country ?? '',
+      previousApplicationId: source.id,
+      orderKind: kind,
+      quoteCurrencyCode: order.quoteCurrencyCode || 'USD',
+    }, { emitEvent: false });
+    this.profileLabel = order.studentProfileName ?? '';
+    this.setRequired('lastName', !!source.studentLastName?.trim());
+    this.setRequired('phoneNumber', !!source.studentPhone?.trim());
+    this.membersArray.clear();
+    source.members.forEach((member) => this.addMember(member));
+    this.applicationForm.controls.enrollmentType.setValue(source.enrollmentType);
+    // The last course and room of each person, as a starting point; 在校续费 starts the Sunday after the previous end, and the weeks
+    // are left empty so the consultant types what the student renews.
+    const start = kind === '在校续费' ? this.sundayAfter(source.endDate) : '';
+    const lastPer = (plans: StudentApplicationPlanDTO[]) => [...new Map([...plans]
+      .sort((a, b) => (a.startDate ?? '').localeCompare(b.startDate ?? ''))
+      .map((plan) => [plan.participantKey || 'primary', plan] as const)).values()];
+    this.coursePlansArray.clear();
+    this.accommodationPlansArray.clear();
+    const courses = lastPer(source.coursePlans);
+    const rooms = lastPer(source.accommodationPlans);
+    (courses.length ? courses : [undefined]).forEach((plan) => this.addRenewalPlan('course', plan, start));
+    rooms.forEach((plan) => this.addRenewalPlan('accommodation', plan, start));
+    this.applicationForm.markAsDirty();
+    this.renewal = { source, kind, checked: {}, open: null };
+    this.editorOpen = true;
+    this.loadQuoteSource(source.schoolId);
+    this.markQuoteBaseline();
+    if (order.studentProfileId) {
+      this.finance.getProfile(order.studentProfileId).subscribe({
+        next: (profile) => {
+          if (this.renewal?.source === source && profile.birthDate) this.setProfileBirthDate(profile.birthDate.slice(0, 10));
+        },
+        error: () => undefined,
+      });
+    }
+    setTimeout(() => this.goToRenewStep(this.renewCurrent?.key ?? 'school'));
+  }
+
+  private addRenewalPlan(kind: 'course' | 'accommodation', plan: StudentApplicationPlanDTO | undefined, start: string): void {
+    this.addPlan(kind, { key: this.newKey(kind), participantKey: plan?.participantKey || 'primary', name: plan?.name ?? '', startDate: start || undefined } as StudentApplicationPlanDTO);
+    const added = (kind === 'course' ? this.coursePlansArray : this.accommodationPlansArray).at(-1);
+    added.controls.weeks.setValue(null as unknown as number);
+    this.syncPlanEnd(added);
+    if (kind === 'course') this.courseDates.set(added.controls.key.value, { start: added.controls.startDate.value, weeks: 0 });
+  }
+
+  /** The first Sunday after a stay ends (it ends on a Saturday, so usually the next day). */
+  private sundayAfter(end?: string | null): string {
+    if (!end) return '';
+    const day = new Date(`${end.slice(0, 10)}T00:00:00`);
+    do day.setDate(day.getDate() + 1); while (day.getDay() !== 0);
+    return this.localDate(day);
+  }
+
+  private daysBetween(from: string, to: string): number {
+    return Math.round((new Date(`${to}T00:00:00`).getTime() - new Date(`${from}T00:00:00`).getTime()) / 86400000);
+  }
+
+  private planLines(plans: StudentPlanFormGroup[], kind: 'course' | 'accommodation'): { lines: string[]; missing: string[]; unlisted: string[] } {
+    const what = kind === 'course' ? '课程' : '房型';
+    const lines: string[] = [];
+    const missing = new Set<string>();
+    const unlisted: string[] = [];
+    const many = this.membersArray.length > 0;
+    const library: { name: string }[] = kind === 'course' ? this.libraryCourses : this.libraryRooms;
+    for (const plan of plans) {
+      const c = plan.controls;
+      const person = this.participantOptions.find((item) => item.key === (c.participantKey.value || 'primary'))?.name ?? '';
+      const weeks = Number(c.weeks.value) || 0;
+      const name = c.name.value?.trim() ?? '';
+      if (!name) missing.add(what);
+      // A name from the previous school that this school does not list (after 换学校): must be picked again where prices apply.
+      else if (library.length && !library.some((item) => item.name === name)) {
+        unlisted.push(name);
+        if (this.legacyPlanName(plan, kind)) missing.add(`按这所学校重新选${what}`);
+      }
+      if (!c.startDate.value) missing.add('开始日期');
+      if (weeks < 1) missing.add('周数');
+      lines.push(`${many && person ? person + '：' : ''}${c.name.value?.trim() || `未选${what}`}，${c.startDate.value ? chineseDate(c.startDate.value) + ' 开始' : '未填开始日期'}，${weeks ? weeks + ' 周' : '未填周数'}${c.endDate.value ? '，到 ' + chineseDate(c.endDate.value) : ''}`);
+    }
+    return { lines, missing: [...missing], unlisted };
+  }
+
+  /** Worked out once per change, not once per template binding. */
+  private renewCache: { key: unknown[]; steps: RenewStep[] } | null = null;
+  private renewVersion = 0;
+
+  /** The steps of a new renewal, in order, with what to look at and what still blocks the tick. */
+  get renewSteps(): RenewStep[] {
+    if (!this.renewal) return [];
+    const key = [this.applicationForm.value, this.systemQuote, this.renewVersion, this.schools.length, this.referralAgents.length, this.renewal];
+    if (this.renewCache && key.every((part, i) => part === this.renewCache!.key[i])) return this.renewCache.steps;
+    const steps = this.computeRenewSteps();
+    this.renewCache = { key, steps };
+    return steps;
+  }
+
+  private computeRenewSteps(): RenewStep[] {
+    const renewal = this.renewal;
+    if (!renewal) return [];
+    const { source, kind } = renewal;
+    const value = this.applicationForm.getRawValue();
+    const order = this.orderGroup.getRawValue();
+    const schoolName = this.schools.find((school) => school.id === value.schoolId)?.name ?? '';
+    const moved = !!value.schoolId && value.schoolId !== source.schoolId;
+    const steps: RenewStep[] = [];
+    steps.push({
+      key: 'school', label: '学校',
+      summary: schoolName ? `${schoolName}${moved ? `（上一段在 ${source.schoolName}，这次换学校）` : '（和上一段同一所学校）'}` : '还没选学校',
+      hint: moved && kind === '在校续费' ? '换学校：新学校通常要重新办 SSP，学生怎么过去也要安排（以学校要求为准）。' : '续到别的学校，就在“报名学校”里换。',
+      problem: schoolName ? '' : '请先选学校',
+      signature: value.schoolId ?? '',
+    });
+    const people = this.participantOptions.map((person) => person.name || '未填姓名');
+    steps.push({
+      key: 'people', label: '人员',
+      summary: `这次续费的人：${people.join('、')}`,
+      hint: '个人信息沿用学生档案。同行人有人不续就删掉，新加的人在“报名人员”里加。',
+      problem: '',
+      signature: JSON.stringify(people),
+    });
+    const course = this.planLines(this.coursePlansArray.controls, 'course');
+    const firstStart = this.earliestCourseStart();
+    const previousEnd = source.endDate?.slice(0, 10) ?? '';
+    let dateProblem = '';
+    let dateHint = kind === '在校续费' ? '开始日期默认接上一段（上一段结束后的周日），学生要换课程就在这里换。' : '老学员再来：按学生这次的日期填。';
+    if (firstStart && previousEnd) {
+      const gap = this.daysBetween(previousEnd, firstStart);
+      if (gap <= 0) dateProblem = `开始日期和上一段重叠了（上一段 ${chineseDate(previousEnd)} 结束）`;
+      else if (kind === '在校续费' && gap > 1) dateHint = `和上一段（${chineseDate(previousEnd)} 结束）之间空了 ${gap - 1} 天，请确认这几天学生住哪里、学校是否知道。`;
+    }
+    if (firstStart && !isSunday(firstStart)) dateHint += ' 开始日期不是周日，请确认学校同意。';
+    if (course.unlisted.length) dateHint += ` 「${course.unlisted.join('、')}」不在这所学校的课程表里，请确认。`;
+    steps.push({
+      key: 'course', label: '课程和日期',
+      summary: course.lines.join('；') || '还没有课程',
+      hint: dateHint,
+      problem: course.missing.length ? `还没填：${course.missing.join('、')}` : dateProblem,
+      signature: JSON.stringify(this.coursePlansArray.getRawValue().map((plan) => [plan.participantKey, plan.name, plan.startDate, plan.weeks])),
+    });
+    const room = this.planLines(this.accommodationPlansArray.controls, 'accommodation');
+    const sameRoom = kind === '在校续费' && !moved && this.accommodationPlansArray.controls.some((plan) =>
+      source.accommodationPlans.some((before) => before.name === plan.controls.name.value));
+    const weeksDiffer = this.accommodationPlansArray.controls.some((plan) => {
+      const courseOfPerson = this.firstCourseOf(plan.controls.participantKey.value);
+      return !!courseOfPerson && Number(plan.controls.weeks.value) > 0 && Number(courseOfPerson.controls.weeks.value) > 0 &&
+        Number(plan.controls.weeks.value) !== Number(courseOfPerson.controls.weeks.value);
+    });
+    steps.push({
+      key: 'room', label: '住宿',
+      summary: room.lines.join('；') || '这次不订学校住宿',
+      hint: [room.unlisted.length ? `「${room.unlisted.join('、')}」不在这所学校的房型表里，请确认。` : '', weeksDiffer ? '住宿周数和课程周数不一样，请确认。' : '', sameRoom ? '和上一段同一房型；学校不一定能保留原来的房间。' : '',
+        '换房型就在这里改；不住学校就删掉住宿。'].filter(Boolean).join(' '),
+      problem: room.missing.length ? `还没填：${room.missing.join('、')}` : '',
+      signature: JSON.stringify(this.accommodationPlansArray.getRawValue().map((plan) => [plan.participantKey, plan.name, plan.startDate, plan.weeks])),
+    });
+    const quote = order.quoteAmount == null || `${order.quoteAmount}` === '' ? null : Number(order.quoteAmount);
+    const currency = this.currencyName(order.quoteCurrencyCode || 'USD');
+    const plan = this.applicationForm.controls.feePlan.getRawValue();
+    const deposit = Number(plan.deposit) || 0;
+    const due = plan.balanceDue || this.defaultBalanceDue;
+    steps.push({
+      key: 'fees', label: '费用',
+      summary: quote == null ? '还没填学生报价' : `学生报价 ${quote.toLocaleString()} ${currency}${deposit ? `，定金 ${deposit.toLocaleString()}，尾款 ${(this.balanceAmount ?? 0).toLocaleString()}` : '，一次付清'}${due ? `，截止 ${chineseDate(due)}` : ''}`,
+      hint: this.systemQuote?.total != null ? `系统按学校网页价格算的是 ${this.systemQuote.total.toLocaleString()}，老学员已按免注册费算（学校另有规定的以学校为准）。` : '系统算不了价，请按学校报价单填写。',
+      problem: quote == null ? '请填学生报价' : this.quoteDiffers && !order.quoteDifferenceReason?.trim() ? '和系统报价不一样，请写原因' : '',
+      signature: JSON.stringify([order.quoteAmount, order.quoteCurrencyCode, plan.deposit, plan.depositCurrency, plan.depositDue, plan.balanceDue, this.feeItemsArray.length]),
+    });
+    steps.push({
+      key: 'visa', label: '签证',
+      summary: `签证状态：${value.visaStatus || '未确认'}`,
+      hint: kind === '再次报名' ? '重新入境：按这次的停留时间准备签证。' : moved
+        ? '换学校通常要在新学校重新办 SSP，签证延期按停留时间办，以学校和移民局要求为准。'
+        : '在学校续读：签证延期和 SSP 一般由学校代办、到校交费，以学校要求为准。',
+      problem: '',
+      signature: value.visaStatus ?? '',
+    });
+    const before = source.order ?? {};
+    if (before.referrerName || before.referrerProfileId || before.referralAgentId) {
+      const who = before.referralAgentId ? `代理 ${this.referralAgents.find((agent) => agent.id === before.referralAgentId)?.name ?? before.referrerName ?? ''}` : `推荐人 ${before.referrerName ?? ''}`;
+      steps.push({
+        key: 'referral', label: '推荐费',
+        summary: `上一单：${who}${before.referralFee != null ? `，推荐费 ¥${before.referralFee}` : ''}；这次：${order.referralAgentId || order.referrerProfileId || order.referrerName ? '已填推荐人' : '不填'}${order.referralFee != null && `${order.referralFee}` !== '' ? `，推荐费 ¥${order.referralFee}` : ''}`,
+        hint: '续费一般不再付推荐费；这次也要算给推荐人或代理的，在“推荐人与推荐费”里填。',
+        problem: '',
+        signature: JSON.stringify([order.referralAgentId, order.referrerProfileId, order.referrerName, order.referralFee]),
+      });
+    }
+    return steps.map((step) => ({ ...step, done: renewal.checked[step.key] === step.signature }));
+  }
+
+  /** The step to check now: the first one not ticked. */
+  get renewCurrent(): RenewStep | null {
+    return this.renewSteps.find((step) => !step.done) ?? null;
+  }
+
+  /** The step shown open: the one picked, else the current one. */
+  get renewShown(): RenewStep | null {
+    const steps = this.renewSteps;
+    return steps.find((step) => step.key === this.renewal?.open) ?? steps.find((step) => !step.done) ?? null;
+  }
+
+  renewFocus(key: RenewStepKey): boolean {
+    return !!this.renewal && this.renewShown?.key === key;
+  }
+
+  goToRenewStep(key: RenewStepKey): void {
+    if (!this.renewal) return;
+    this.renewal.open = key;
+    const drawer = document.querySelector('.editor-drawer') as HTMLElement | null;
+    const target = document.querySelector(`.editor-drawer [data-renew="${key}"]`) as HTMLElement | null;
+    if (!drawer || !target) return;
+    const header = drawer.querySelector(':scope > header') as HTMLElement | null;
+    const top = target.getBoundingClientRect().top - drawer.getBoundingClientRect().top + drawer.scrollTop - (header?.offsetHeight ?? 0) - 12;
+    drawer.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  }
+
+  tickRenewStep(step: RenewStep): void {
+    if (!this.renewal || step.problem) return;
+    this.renewal.checked[step.key] = step.signature;
+    this.renewal.open = null;
+    this.renewVersion++;
+    const next = this.renewCurrent;
+    if (next) setTimeout(() => this.goToRenewStep(next.key));
+  }
+
+  untickRenewStep(key: RenewStepKey): void {
+    if (!this.renewal) return;
+    delete this.renewal.checked[key];
+    this.renewVersion++;
+    this.goToRenewStep(key);
+  }
+
+  /** Steps not ticked yet; saving a new renewal waits for all of them. */
+  get renewRemaining(): RenewStep[] {
+    return this.renewSteps.filter((step) => !step.done);
+  }
+
   /** 保存草稿 / 不保存 / 继续编辑 (user decision 2026-12-03), asked in the page: closing the editor, the 资料与付款 window or leaving. */
   leavePrompt: { kind: 'editor' | 'modal'; nextUrl?: string } | null = null;
   /** Where to go once the draft asked for in leavePrompt is saved. */
@@ -2640,6 +2947,13 @@ export class AdminStudentApplicationsComponent implements OnInit {
 
     if (this.depositTooLarge) {
       this.notify('定金不能大于学生报价。');
+      return;
+    }
+    // A new renewal is saved only after every step was checked (user decision 2026-12-04).
+    const unchecked = this.renewal && !this.editingId ? this.renewRemaining : [];
+    if (unchecked.length) {
+      this.notify(`续费还有 ${unchecked.length} 项没核对：${unchecked.map((step) => step.label).join('、')}。请按上面的步骤逐项核对。`);
+      this.goToRenewStep(unchecked[0].key);
       return;
     }
     const reasonFor = this.changeReasonNeeded;
@@ -2801,6 +3115,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       studentProfileId: order.studentProfileId ?? '',
       country: order.country ?? '',
       previousApplicationId: order.previousApplicationId ?? '',
+      orderKind: order.orderKind ?? '',
       quoteAmount: order.quoteAmount ?? null,
       quoteCurrencyCode: order.quoteCurrencyCode ?? 'USD',
       quoteCnyAmount: order.quoteCnyAmount ?? null,
@@ -2866,6 +3181,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   resetForm(): void {
+    this.renewal = null;
     this.loadedFeePlan = null;
     this.loadedQuoteKey = null;
     this.quoteBaselineKey = null;

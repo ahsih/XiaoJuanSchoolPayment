@@ -64,6 +64,32 @@ namespace XiaoJuanSchoolPayment.Server.Services.Notifications
       var chinaNow = StudentNotifications.ChinaNow();
       if (chinaNow.Hour < 9 || chinaNow.Hour >= 21) return;
       await RemindSchoolPaymentDeadlinesAsync(context, chinaNow.Date, cancellationToken);
+      if (chinaNow.Day <= 3) await AskPayrollCheckAsync(scope.ServiceProvider, context, chinaNow.Date, cancellationToken);
+    }
+
+    /// <summary>The month whose 核对 reminder already went out from this process.</summary>
+    private string? _payrollAskedMonth;
+
+    /// <summary>
+    /// On the 1st (or the next two days, if the server was down), once per month: everyone checks last month's pay lines, as the
+    /// owner's 通知员工核对 button does, and the owner hears that the month is ready (user decision 2026-12-04).
+    /// </summary>
+    private async Task AskPayrollCheckAsync(IServiceProvider services, AppDbContext context, DateTime today, CancellationToken cancellationToken)
+    {
+      var month = today.AddMonths(-1).ToString("yyyy-MM");
+      if (_payrollAskedMonth == month) return;
+      var key = Topics.PayrollMonth(month);
+      if (await context.EmployeeNotifications.AnyAsync(item => item.TopicKey == key, cancellationToken))
+      {
+        _payrollAskedMonth = month;
+        return;
+      }
+      var payroll = ActivatorUtilities.CreateInstance<Controllers.PayrollController>(services);
+      var asked = await payroll.AskCheckAsync(month, key, cancellationToken);
+      _payrollAskedMonth = month;
+      _notifier.Send(Recipients.Owners, new Notice(NoticeCategory.Staff, "payroll-check", $"{month} 工资明细已生成",
+        asked > 0 ? $"已自动通知 {asked} 人核对提成；都核对完会再提醒你。" : "这个月没有要员工核对的提成，可以直接看工资明细。",
+        AdminLinks.PayrollMonth(month), key));
     }
 
     private async Task RemindSchoolPaymentDeadlinesAsync(AppDbContext context, DateTime today, CancellationToken cancellationToken)

@@ -91,6 +91,9 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
 
   public class StudentServiceDTO
   {
+    /// <summary>在校续费 (2026-12-04): the student is already in the country, so the panel leaves out 手机卡 and 入境二维码.</summary>
+    public bool InSchool { get; set; }
+    public string? RenewalNote { get; set; }
     public List<OrderCheckDTO> Checks { get; set; } = [];
     public DateTime? CheckedAt { get; set; }
     public string? CheckedByName { get; set; }
@@ -139,6 +142,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public DateTime? ArrivalAt { get; set; }
     public string? PickupNote { get; set; }
     public string? ConsultantName { get; set; }
+    /// <summary>在校续费 to another school or campus: where the student comes from (转校, not a flight arrival).</summary>
+    public string? TransferFrom { get; set; }
   }
 
   public class StudentServiceTodoDTO

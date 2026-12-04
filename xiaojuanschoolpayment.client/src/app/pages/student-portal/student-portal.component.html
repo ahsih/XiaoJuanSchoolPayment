@@ -28,15 +28,18 @@
     </mat-card-content>
   </mat-card>
 
-  <article class="application" *ngFor="let application of applications">
+  <article class="application" *ngFor="let application of shownApplications" [class.renewal]="renewalLabel(application)">
     <div class="application-heading">
       <div>
         <span class="status" [class.cancelled]="application.status === '已取消'">{{ application.status }}</span>
+        <span class="renewal-badge" *ngIf="renewalLabel(application) as label">{{ label }}</span>
+        <button type="button" class="fold-past" *ngIf="openedPast.has(application.id)" (click)="openedPast.delete(application.id)">收起</button>
         <h2>{{ application.schoolName }}</h2>
+        <p class="previous-stay" *ngIf="previousStay(application) as stay">接上一段：{{ stay }}</p>
         <p>最后更新：{{ application.lastUpdated | date:'yyyy-MM-dd HH:mm' }}</p>
       </div>
       <div class="date-box">
-        <span>预计入学</span>
+        <span>{{ application.orderKind === '在校续费' ? '续读开始' : '预计入学' }}</span>
         <strong>{{ application.startDate ? (application.startDate | date:'yyyy-MM-dd') : '待确认' }}</strong>
       </div>
     </div>
@@ -194,6 +197,22 @@
       </button>
     </section>
   </article>
+
+  <section class="past-orders" *ngIf="olderApplications.length">
+    <button type="button" class="past-toggle" (click)="showPast = !showPast" [attr.aria-expanded]="showPast">
+      以往的订单（{{ olderApplications.length }}）<span>{{ showPast ? '收起' : '展开' }}</span>
+    </button>
+    <ul *ngIf="showPast">
+      <li *ngFor="let application of olderApplications">
+        <button type="button" (click)="openedPast.add(application.id)" title="展开这张订单">
+          <strong>{{ application.schoolName }}</strong>
+          <small>{{ application.startDate ? (application.startDate | date:'yyyy-MM-dd') : '待定' }} 至 {{ application.endDate ? (application.endDate | date:'yyyy-MM-dd') : '待定' }}</small>
+          <span class="status" [class.cancelled]="application.status === '已取消'">{{ application.status }}</span>
+          <span class="renewal-badge" *ngIf="renewalLabel(application) as label">{{ label }}</span>
+        </button>
+      </li>
+    </ul>
+  </section>
 
   <section class="school-library" *ngIf="libraryGroups.length">
     <h2>学校资料</h2>

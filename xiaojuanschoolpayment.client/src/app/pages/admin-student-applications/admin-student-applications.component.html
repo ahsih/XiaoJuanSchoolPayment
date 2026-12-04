@@ -157,7 +157,7 @@
                 [class.review-target]="targetApplicationId === application.id">
               <td>
                 <button type="button" class="name-link" (click)="edit(application)" title="编辑这张订单">{{ application.studentName }}<mat-icon>edit</mat-icon></button>
-                <small class="mono">{{ application.order?.orderNumber || '无订单号' }}<ng-container *ngIf="employeeName(application.assistantUserId) as assistant"> · 助理 {{ assistant }}</ng-container></small>
+                <small class="mono">{{ application.order?.orderNumber || '无订单号' }}<b class="renew-tag" *ngIf="renewKindLabel(application) as renewKind" [title]="'接 ' + previousOrderNumber(application)">{{ renewKind }}</b><ng-container *ngIf="employeeName(application.assistantUserId) as assistant"> · 助理 {{ assistant }}</ng-container></small>
               </td>
               <td [title]="application.schoolName"><span class="school">{{ schoolShort(application.schoolName) }}</span><small class="course" [class.missing]="!application.courseName">{{ application.courseName || '课程待补' }}</small></td>
               <td class="dates">
@@ -238,7 +238,7 @@
               </span>
               <span class="account-status" [class.active]="application.hasStudentAccount">{{ application.hasStudentAccount ? '学生账号已开通' : '学生账号未开通' }}</span>
             </div>
-            <h3>{{ application.studentName }}<small class="order-no" *ngIf="application.order?.orderNumber">{{ application.order?.orderNumber }}</small><small class="contract-tag" *ngIf="application.order?.contractSignedAt">合同已签</small><small class="contract-tag resched-tag" *ngIf="wasRescheduled(application)">改期过</small><small class="contract-tag hold-tag" *ngIf="application.status === '保留'">{{ application.order?.holdUntil ? '保留至 ' + (application.order?.holdUntil | date: 'yyyy-MM-dd') : '保留缺到期日' }}</small></h3>
+            <h3>{{ application.studentName }}<small class="order-no" *ngIf="application.order?.orderNumber">{{ application.order?.orderNumber }}</small><small class="contract-tag" *ngIf="application.order?.contractSignedAt">合同已签</small><small class="contract-tag resched-tag" *ngIf="wasRescheduled(application)">改期过</small><small class="contract-tag renew-card-tag" *ngIf="renewKindLabel(application) as renewKind">{{ renewKind }}</small><small class="contract-tag hold-tag" *ngIf="application.status === '保留'">{{ application.order?.holdUntil ? '保留至 ' + (application.order?.holdUntil | date: 'yyyy-MM-dd') : '保留缺到期日' }}</small></h3>
             <p>{{ application.studentEmail || application.studentPhone || '联系方式待补充' }}</p>
           </div>
         </div>
@@ -246,6 +246,7 @@
           <button mat-stroked-button type="button" (click)="edit(application)"><mat-icon>edit</mat-icon>编辑资料</button>
           <button mat-stroked-button type="button" (click)="selectApplication(application)"><mat-icon>folder</mat-icon>资料与付款</button>
           <button *ngIf="canRecordChange(application)" mat-stroked-button type="button" (click)="openChange(application)"><mat-icon>event</mat-icon>改期·保留·取消</button>
+          <button *ngIf="canRenew(application)" mat-stroked-button type="button" (click)="openRenewChooser(application)"><mat-icon>autorenew</mat-icon>续费</button>
         </div>
       </div>
 
@@ -392,13 +393,33 @@
   <aside class="editor-drawer" (click)="$event.stopPropagation()">
     <header>
       <div class="editor-title">
-        <p class="section-label">{{ editingId ? '线下订单 · 所有内容都可以修改' : '线下订单 · 先建档，其他以后补' }}</p>
-        <h2>{{ editingId ? '编辑订单' : '新建订单' }}<small class="order-no" *ngIf="editingOrderNumber">{{ editingOrderNumber }}</small><span class="editor-student" *ngIf="editingApplication as app">{{ app.studentName }}</span></h2>
+        <p class="section-label">{{ editingId ? '线下订单 · 所有内容都可以修改' : renewal ? renewal.kind + ' · 接 ' + (renewal.source.order?.orderNumber || '上一张订单') + ' ' + renewal.source.schoolName : '线下订单 · 先建档，其他以后补' }}</p>
+        <h2>{{ editingId ? '编辑订单' : renewal ? '新建续费订单' : '新建订单' }}<span class="editor-student" *ngIf="renewal && !editingId">{{ renewal.source.studentName }}</span><small class="order-no" *ngIf="editingOrderNumber">{{ editingOrderNumber }}</small><span class="editor-student" *ngIf="editingApplication as app">{{ app.studentName }}</span></h2>
       </div>
       <span class="editor-close">
         <button type="button" class="back-home" *ngIf="returnHome" (click)="closeEditor()"><mat-icon>arrow_back</mat-icon>回我的待办</button>
         <button type="button" class="icon-button" [attr.aria-label]="returnHome ? '关闭并回到我的待办' : '关闭'" [title]="returnHome ? '关闭并回到我的待办' : '关闭'" (click)="closeEditor()"><mat-icon>close</mat-icon></button>
       </span>
+      <!-- 续费逐项核对 (user decision 2026-12-04): one step at a time, each must be ticked; a tick falls off when that part changes. -->
+      <div class="renew-bar" *ngIf="renewal && !editingId">
+        <ol class="renew-steps">
+          <li *ngFor="let step of renewSteps; let i = index" [class.done]="step.done" [class.shown]="renewShown?.key === step.key">
+            <button type="button" (click)="goToRenewStep(step.key)" [title]="step.summary"><b>{{ step.done ? '✓' : i + 1 }}</b>{{ step.label }}</button>
+          </li>
+        </ol>
+        <div class="renew-now" *ngIf="renewShown as step; else renewAllDone">
+          <p><strong>{{ step.label }}</strong>{{ step.summary }}</p>
+          <small *ngIf="step.hint">{{ step.hint }}</small>
+          <small class="renew-problem" *ngIf="step.problem"><mat-icon>error</mat-icon>{{ step.problem }}</small>
+          <span class="renew-actions">
+            <button type="button" class="renew-look" (click)="goToRenewStep(step.key)">去看</button>
+            <button type="button" class="renew-undo" *ngIf="step.done" (click)="untickRenewStep(step.key)">重新核对</button>
+            <button type="button" class="renew-ok" *ngIf="!step.done" [disabled]="!!step.problem || renewCurrent?.key !== step.key" (click)="tickRenewStep(step)"
+                    [title]="renewCurrent?.key !== step.key ? '请按顺序核对，先核对 ' + renewCurrent?.label : ''">{{ step.problem ? '先改好再核对' : '已核对，下一步' }}</button>
+          </span>
+        </div>
+        <ng-template #renewAllDone><p class="renew-now renew-finished"><mat-icon>verified</mat-icon>全部核对完了，可以保存。改了哪一项，那一项要重新核对。</p></ng-template>
+      </div>
     </header>
 
     <!-- The saved order at a glance, as in the order window (user report 2026-12-04: "点开订单…还要往下翻才能看到这个学生细节情况");
@@ -431,7 +452,7 @@
     </div>
 
     <form [formGroup]="applicationForm" (ngSubmit)="submitApplication()">
-      <section class="form-section">
+      <section class="form-section" data-renew="people" [class.renew-focus]="renewFocus('people')">
         <div class="form-section-title"><b>1</b><span><strong>报名人员</strong><small>先选学生档案（一人一份，续报直接选用），再填这次报名的学生和同行人</small></span></div>
         <div class="order-profile">
           <span class="field-caption">学生档案</span>
@@ -506,7 +527,7 @@
       <section class="form-section">
         <div class="form-section-title"><b>2</b><span><strong>报名与分段学习方案</strong><small>每个人可以有多段课程和多段住宿，选好学校后从学校课程和房型里选；一般周日到校、最后一周周六离校，结束日期自动计算</small></span></div>
         <div class="form-grid">
-          <app-search-select class="wide" formControlName="schoolId" label="报名学校" [required]="true" [options]="schoolOptions"
+          <app-search-select class="wide" data-renew="school" [class.renew-focus]="renewFocus('school')" formControlName="schoolId" label="报名学校" [required]="true" [options]="schoolOptions"
             placeholder="输入学校名搜索，例如 CPILS、碧瑶" hint="可输入中文或英文名搜索"></app-search-select>
           <mat-form-field appearance="outline">
             <mat-label>报名日期</mat-label>
@@ -523,7 +544,7 @@
             <app-search-select formControlName="country" label="报名国家" [options]="countryOptions" [allowEmpty]="true"
               placeholder="输入国家搜索" hint="选学校后自动填写"></app-search-select>
           </ng-container>
-          <mat-form-field appearance="outline">
+          <mat-form-field appearance="outline" data-renew="visa" [class.renew-focus]="renewFocus('visa')">
             <mat-label>签证办理状态</mat-label>
             <mat-select formControlName="visaStatus">
               <mat-option *ngFor="let status of visaStatuses" [value]="status">{{ status }}</mat-option>
@@ -537,6 +558,15 @@
                 <mat-option value="">不是续费</mat-option>
                 <mat-option *ngFor="let option of previousOrderOptions" [value]="option.id">{{ orderLabel(option) }}</mat-option>
               </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" *ngIf="orderGroup.controls.previousApplicationId.value">
+              <mat-label>续费类型</mat-label>
+              <mat-select formControlName="orderKind">
+                <mat-option value="">没分（旧订单）</mat-option>
+                <mat-option value="在校续费">在校续费（接着读，不用出行提醒）</mat-option>
+                <mat-option value="再次报名">再次报名（回国后再来）</mat-option>
+              </mat-select>
+              <mat-hint>在校续费不提醒手机卡、入境二维码和航班</mat-hint>
             </mat-form-field>
             <label class="check-field wide" *ngIf="!editingId || orderGroup.controls.schoolPending.value">
               <input type="checkbox" formControlName="schoolPending" (change)="onSchoolPendingChange(orderGroup.controls.schoolPending.value === true)" />
@@ -554,7 +584,7 @@
           </ng-container>
         </div>
 
-        <div class="plan-block">
+        <div class="plan-block" data-renew="course" [class.renew-focus]="renewFocus('course')">
           <div class="subsection-heading compact">
             <div><strong>课程安排</strong><small>转课程或连续报读不同课程时，分开添加</small></div>
             <button mat-stroked-button type="button" (click)="addPlan('course')"><mat-icon>add</mat-icon>添加课程</button>
@@ -620,7 +650,7 @@
           </div>
         </div>
 
-        <div class="plan-block">
+        <div class="plan-block" data-renew="room" [class.renew-focus]="renewFocus('room')">
           <div class="subsection-heading compact">
             <div><strong>住宿安排</strong><small>换房型、校内外住宿或日期不同时，分开添加</small></div>
             <button mat-stroked-button type="button" (click)="addPlan('accommodation')"><mat-icon>add</mat-icon>添加住宿</button>
@@ -712,7 +742,7 @@
           </mat-form-field>
         </div>
 
-        <div class="plan-block">
+        <div class="plan-block" data-renew="fees" [class.renew-focus]="renewFocus('fees')">
           <div class="subsection-heading compact">
             <div><strong>学生报价和应付费用</strong><small>上传报价单，填报价总额，再拆成定金和尾款；学员中心按这两笔显示应付、已付和还需支付。到校学杂费在学校当地交，不填在这里</small></div>
           </div>
@@ -845,7 +875,7 @@
         </div>
       </section>
 
-      <section class="form-section order-money" formGroupName="order">
+      <section class="form-section order-money" formGroupName="order" data-renew="referral" [class.renew-focus]="renewFocus('referral')">
         <div class="form-section-title"><b>4</b><span><strong>推荐人与推荐费</strong><small>推荐费按学生入学月份计，下个月结算；在“推荐费”页面按月查看待付和已付</small></span></div>
         <div class="agency-locked" *ngIf="savedAgentSettled && orderGroup.controls.referralAgentId.value as agentId; else agencyPicker">
           <mat-form-field appearance="outline" class="block-field">
@@ -1031,6 +1061,7 @@
       </nav>
       <div class="dh-actions">
         <button mat-stroked-button type="button" class="edit-order" (click)="edit(selectedApplication)" title="编辑订单"><mat-icon>edit</mat-icon><span>编辑订单</span></button>
+        <button mat-stroked-button type="button" class="edit-order" *ngIf="canRenew(selectedApplication)" (click)="openRenewChooser(selectedApplication)" title="学生续读或再次报名：新建一张续费订单，逐项核对"><mat-icon>autorenew</mat-icon><span>续费</span></button>
         <button type="button" class="back-home" *ngIf="returnHome" (click)="closeWindow()"><mat-icon>arrow_back</mat-icon>回我的待办</button>
         <button class="icon-button" type="button" [attr.aria-label]="returnHome ? '关闭并回到我的待办' : '关闭'" [title]="returnHome ? '关闭并回到我的待办（Esc）' : '关闭（Esc）'" (click)="closeWindow()"><mat-icon>close</mat-icon></button>
       </div>
@@ -1255,6 +1286,19 @@
       </form>
     </mat-card-content>
   </mat-card>
+</div>
+
+<div class="leave-backdrop" *ngIf="renewChooser as source" (click)="renewChooser = null">
+  <div class="leave-dialog renew-dialog" role="dialog" aria-modal="true" aria-labelledby="renew-title" (click)="$event.stopPropagation()">
+    <h3 id="renew-title">{{ source.studentName }} 续费</h3>
+    <p>新建一张续费订单，接 {{ source.order?.orderNumber || '这张订单' }}（{{ source.schoolName }}{{ source.endDate ? '，' + shortDate(source.endDate) + ' 结束' : '' }}）。学生档案、顾问和同行人沿用，课程、住宿、日期、学校和费用都可以改，保存前要逐项核对。</p>
+    <p class="renew-warn" *ngIf="renewExisting.length"><mat-icon>warning</mat-icon>这张订单已经有续费订单：<ng-container *ngFor="let item of renewExisting; let last = last">{{ item.order?.orderNumber || '未编号' }}（{{ item.startDate ? shortDate(item.startDate) : '日期待定' }} 入学）{{ last ? '' : '、' }}</ng-container>。确定还要再建一张吗？</p>
+    <div class="renew-choices">
+      <button type="button" (click)="startRenewal('在校续费')"><strong>在校续费</strong><small>学生还在学校，接着读；可以换课程、房型或换学校。不提醒手机卡、入境二维码和航班。</small></button>
+      <button type="button" (click)="startRenewal('再次报名')"><strong>老学员再次报名</strong><small>学生回国后再来，重新出行：日期重新填，出行提醒照常。</small></button>
+    </div>
+    <div class="leave-buttons"><button mat-button type="button" (click)="renewChooser = null">取消</button></div>
+  </div>
 </div>
 
 <div class="leave-backdrop" *ngIf="leavePrompt">

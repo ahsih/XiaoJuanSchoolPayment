@@ -9,3 +9,14 @@
 .save-error { margin: 8px 0 0; color: #b42318; }
 button.small { padding: 5px 10px; font-size: 13px; }
 @media (max-width: 760px) { .rule-form label.note { grid-column: auto; } }
+
+.pay-template .no-rules { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; color: #8a5300; font-size: 13px; font-weight: 700; }
+.pay-template .chip { padding: 3px 10px; border: 1px solid #f0c98a; border-radius: 999px; background: #fff6e5; color: #8a5300; font: inherit; cursor: pointer; }
+.plan-rows { margin-top: 12px; }
+.plan-rows td small { display: block; color: #697782; font-size: 12px; }
+.plan-rows tr.off td:not(:first-child) { opacity: .5; }
+.plan-rows .plan-value { display: inline-flex; align-items: center; gap: 4px; }
+.plan-rows .plan-value input { width: 110px; }
+.plan-rows .check { display: inline-flex; align-items: center; gap: 6px; }
+.plan-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
+.save-error.ok { color: #1f6b46; }

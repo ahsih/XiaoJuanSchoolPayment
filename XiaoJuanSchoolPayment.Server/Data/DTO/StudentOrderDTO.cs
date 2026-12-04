@@ -13,6 +13,9 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     [MaxLength(30)]
     public string? Country { get; set; }
     public Guid? PreviousApplicationId { get; set; }
+    /// <summary>在校续费 / 再次报名, or null; needs PreviousApplicationId.</summary>
+    [MaxLength(10)]
+    public string? OrderKind { get; set; }
     [Range(0, 100000000)]
     public decimal? QuoteAmount { get; set; }
     /// <summary>Read only: the school's bill for this order (学校账单应付), to prefill the 中介金额 of a 学生直付学校 receipt.</summary>

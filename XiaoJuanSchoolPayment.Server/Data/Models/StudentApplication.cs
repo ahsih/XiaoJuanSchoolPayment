@@ -133,6 +133,13 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     /// <summary>The earlier order this one renews (续费关联上一单).</summary>
     public Guid? PreviousApplicationId { get; set; }
 
+    /// <summary>
+    /// 续费类型 (user decision 2026-12-04): null = a first order (or an older linked order); 在校续费 = the student stays on after
+    /// PreviousApplicationId, at the same school or another one, so no travel to-dos; 再次报名 = a returning student's new trip.
+    /// </summary>
+    [MaxLength(10)]
+    public string? OrderKind { get; set; }
+
     /// <summary>The price quoted to the student, in the school's currency and in yuan at the rate of QuoteRateDate.</summary>
     [Column(TypeName = "decimal(18,2)")]
     public decimal? QuoteAmount { get; set; }

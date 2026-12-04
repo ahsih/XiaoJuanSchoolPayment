@@ -7,6 +7,45 @@
     </div>
   </header>
 
+  <!-- 工资方案模板 (2026-12-04): a new employee's pay in one go. -->
+  <section class="card pay-template" id="pay-template" *ngIf="isAdmin && !loading">
+    <h2><mat-icon>badge</mat-icon>新员工工资方案</h2>
+    <p class="hint">员工注册账号后，在这里选员工和岗位，一次设好提成比例、底薪等。可以“参照”一位同岗位员工的现行数字再改。以后调整仍然在下面新增一条更晚生效的规则。</p>
+    <p class="no-rules" *ngIf="withoutRules.length">还没设工资规则：
+      <button type="button" class="chip" *ngFor="let employee of withoutRules" (click)="pickPlanEmployee(employee.userId)">{{ employee.name || '未填姓名' }}</button>
+    </p>
+    <div class="rule-form">
+      <label>员工
+        <select [(ngModel)]="plan.employeeUserId" (ngModelChange)="buildPlan()"><option value="">请选择</option><option *ngFor="let employee of employees" [value]="employee.userId">{{ employee.name || '未填姓名' }}</option></select>
+      </label>
+      <label>岗位
+        <select [(ngModel)]="plan.template" (ngModelChange)="buildPlan()"><option *ngFor="let template of templates" [value]="template.key">{{ template.label }}</option></select>
+      </label>
+      <label>参照员工（可不选）
+        <select [(ngModel)]="plan.referenceUserId" (ngModelChange)="buildPlan()"><option value="">不参照，自己填</option><option *ngFor="let employee of employees" [value]="employee.userId">{{ employee.name || '未填姓名' }}</option></select>
+      </label>
+      <label>生效日期<input type="date" [(ngModel)]="plan.effectiveFrom" /></label>
+    </div>
+    <table class="plan-rows" *ngIf="plan.employeeUserId && plan.rows.length">
+      <thead><tr><th></th><th>规则</th><th>数值</th><th>备注</th></tr></thead>
+      <tbody>
+        <tr *ngFor="let row of plan.rows" [class.off]="!row.on">
+          <td><input type="checkbox" [(ngModel)]="row.on" [attr.aria-label]="'设置' + row.info.label" /></td>
+          <td>{{ row.info.label }}<small>{{ row.info.hint }}</small></td>
+          <td>
+            <label class="check" *ngIf="row.info.unit === 'switch'"><input type="checkbox" [(ngModel)]="row.switchOn" [disabled]="!row.on" />是</label>
+            <span class="plan-value" *ngIf="row.info.unit !== 'switch'"><input type="number" min="0" [(ngModel)]="row.value" [disabled]="!row.on" />{{ row.info.unit === 'percent' ? '%' : row.info.unit === 'yuan' ? '元' : '' }}</span>
+          </td>
+          <td><input [(ngModel)]="row.note" maxlength="300" [disabled]="!row.on" placeholder="可不填" /></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="plan-actions" *ngIf="plan.employeeUserId">
+      <button type="button" class="primary" [disabled]="planSaving" (click)="savePlan()">{{ planSaving ? '正在保存…' : '保存工资方案' }}</button>
+    </div>
+    <p class="save-error" [class.ok]="planMessage.startsWith('已保存')" *ngIf="planMessage" role="status">{{ planMessage }}</p>
+  </section>
+
   <section class="card add-rule">
     <h2><mat-icon>add</mat-icon>新增规则</h2>
     <div class="rule-form">

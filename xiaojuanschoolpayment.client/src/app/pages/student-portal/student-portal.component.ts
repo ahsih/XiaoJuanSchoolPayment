@@ -73,6 +73,47 @@ export class StudentPortalComponent implements OnInit {
   readonly currencyName = studentCurrencyName;
   readonly money = studentMoney;
   applications: StudentApplicationDTO[] = [];
+  /**
+   * Several orders stay tidy (user decision 2026-12-04, "学生看着不要太乱"): current and upcoming orders in date order, a renewal
+   * marked 续费订单 with the stay it follows; finished and cancelled ones fold into 以往的订单 (with nothing current, the latest stays).
+   */
+  showPast = false;
+  readonly openedPast = new Set<string>();
+
+  private isPast(application: StudentApplicationDTO): boolean {
+    return application.status === '已完成' || application.status === '已取消';
+  }
+
+  private get pastSplit(): { shown: StudentApplicationDTO[]; older: StudentApplicationDTO[] } {
+    const byStart = (a: StudentApplicationDTO, b: StudentApplicationDTO) => (a.startDate ?? '9999').localeCompare(b.startDate ?? '9999');
+    const current = this.applications.filter((item) => !this.isPast(item)).sort(byStart);
+    const past = this.applications.filter((item) => this.isPast(item)).sort((a, b) => byStart(b, a));
+    if (this.applications.length < 2) return { shown: this.applications, older: [] };
+    const shown = current.length ? current : past.slice(0, 1);
+    const older = past.filter((item) => !shown.includes(item));
+    return { shown: [...shown, ...older.filter((item) => this.openedPast.has(item.id))], older: older.filter((item) => !this.openedPast.has(item.id)) };
+  }
+
+  get shownApplications(): StudentApplicationDTO[] {
+    return this.pastSplit.shown;
+  }
+
+  get olderApplications(): StudentApplicationDTO[] {
+    return this.pastSplit.older;
+  }
+
+  renewalLabel(application: StudentApplicationDTO): string {
+    return application.orderKind === '在校续费' ? '续费订单' : application.orderKind === '再次报名' ? '再次报名' : '';
+  }
+
+  /** The stay this renewal follows, when the student can see it: 接上一段：学校 · 日期. */
+  previousStay(application: StudentApplicationDTO): string {
+    const previous = this.applications.find((item) => item.id === application.previousApplicationId);
+    if (!previous) return '';
+    const day = (value?: string) => (value ? value.slice(0, 10) : '待定');
+    return `${previous.schoolName} · ${day(previous.startDate)} 至 ${day(previous.endDate)}`;
+  }
+
   /** 学校资料: approved library files of the student's orders (合同已签 or added by a consultant). */
   libraryGroups: StudentLibraryGroupDTO[] = [];
   readonly libraryFileSize = libraryFileSize;

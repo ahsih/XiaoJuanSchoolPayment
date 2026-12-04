@@ -37,10 +37,10 @@ import { StudentArrivalDTO, StudentServiceService, serviceErrorText } from '../.
             <thead><tr><th>学生</th><th>到校</th><th>课程 / 住宿</th><th>航班</th><th>顾问</th></tr></thead>
             <tbody>
               <tr *ngFor="let item of group.items">
-                <td><strong class="who">{{ item.studentName || '未填姓名' }}</strong><small *ngIf="otherName(item) as other">{{ other }}</small></td>
+                <td><strong class="who">{{ item.studentName || '未填姓名' }}</strong><small *ngIf="otherName(item) as other">{{ other }}</small><small *ngIf="item.transferFrom">转校：从 {{ item.transferFrom }} 过来</small></td>
                 <td class="nowrap">{{ item.startDate | date: 'MM-dd' }}</td>
                 <td>{{ item.courseName || '课程待补' }}<small>{{ item.accommodationName }}</small></td>
-                <td class="nowrap" [class.ar-miss]="!item.arrivalFlight">{{ item.arrivalFlight || '航班未填' }}<small>{{ item.arrivalAt | date: 'MM-dd HH:mm' }}</small></td>
+                <td class="nowrap" [class.ar-miss]="!item.arrivalFlight && !item.transferFrom">{{ item.arrivalFlight || (item.transferFrom ? '转校，看接送说明' : '航班未填') }}<small>{{ item.arrivalAt | date: 'MM-dd HH:mm' }}</small></td>
                 <td>{{ item.consultantName }}</td>
               </tr>
             </tbody>
@@ -147,7 +147,7 @@ export class AdminArrivalsComponent implements OnInit {
         item.people > 1 ? `${item.people} persons` : '',
         item.courseName,
         item.accommodationName,
-        item.arrivalFlight ? `${item.arrivalFlight} ${item.arrivalAt?.slice(0, 16).replace('T', ' ') ?? ''}` : 'flight TBC',
+        item.arrivalFlight ? `${item.arrivalFlight} ${item.arrivalAt?.slice(0, 16).replace('T', ' ') ?? ''}` : item.transferFrom ? 'transfer from another school' : 'flight TBC',
       ].filter(Boolean).join(' | '));
     const text = `Sida Qihang students arriving at ${group.school}:\n${lines.join('\n')}`;
     navigator.clipboard?.writeText(text).then(() => (this.message = '已复制'), () => (this.message = '复制失败'));

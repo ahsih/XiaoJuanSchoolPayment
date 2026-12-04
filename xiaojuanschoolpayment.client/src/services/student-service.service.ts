@@ -28,6 +28,9 @@ export interface StudentFeedbackDTO {
   resolution?: string | null; resolvedAt?: string | null; resolvedByName?: string | null;
 }
 export interface StudentServiceDTO {
+  /** 在校续费 (2026-12-04): no 手机卡 or 入境二维码 for this order. */
+  inSchool?: boolean;
+  renewalNote?: string | null;
   checks: OrderCheckDTO[];
   checkedAt?: string | null;
   checkedByName?: string | null;
@@ -65,6 +68,8 @@ export interface StudentArrivalDTO {
   applicationId: string; orderNumber?: string; schoolName: string; campus?: string; studentName: string;
   passportName?: string; gender?: string; people: number; courseName?: string; accommodationName?: string;
   startDate?: string; endDate?: string; arrivalFlight?: string; arrivalAt?: string; pickupNote?: string; consultantName?: string;
+  /** 在校续费 to another school or campus: where the student moves from (转校). */
+  transferFrom?: string | null;
 }
 export interface StudentServiceTodoDTO {
   applicationId: string; orderNumber?: string; studentName: string; kind: string; text: string; due?: string | null;

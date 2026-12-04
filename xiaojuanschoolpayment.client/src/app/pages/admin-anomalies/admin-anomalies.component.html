@@ -34,6 +34,7 @@
           <span>{{ item.message }}
             <button *ngIf="item.importedIssueId" type="button" class="secondary small" (click)="resolve(item)">标记已处理</button>
             <button *ngIf="item.orderCheckId && confirming !== item" type="button" class="secondary small" (click)="startConfirm(item)">确认</button>
+            <button *ngIf="item.orderCheckId && canWithdraw && confirming !== item" type="button" class="secondary small" (click)="withdraw(item)" title="不用顾问处理了，撤回这条">撤回</button>
             <span class="confirm-row" *ngIf="item.orderCheckId && confirming === item">
               <input type="text" [(ngModel)]="note" maxlength="500" placeholder="写一句结果，例如：以登记表为准，订单已改" aria-label="确认结果" (keydown.enter)="confirmCheck(item)" />
               <button type="button" class="primary small" [disabled]="!note.trim() || saving" (click)="confirmCheck(item)">提交</button>

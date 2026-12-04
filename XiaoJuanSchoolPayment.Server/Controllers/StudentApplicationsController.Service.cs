@@ -241,8 +241,14 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         x.StudentProfileId == profileId && x.Id != id && x.Status != "已取消" &&
         (x.StartDate == null || application.StartDate == null || x.StartDate < application.StartDate), cancellationToken);
       var view = StudentView(application);
+      var renewal = (await RenewalContextsAsync([application], cancellationToken)).GetValueOrDefault(application.Id);
+      var inSchool = application.OrderKind == InSchoolRenewal;
       return Ok(new StudentServiceDTO
       {
+        InSchool = inSchool,
+        RenewalNote = !inSchool ? null : renewal?.TransferFrom is string from
+          ? $"在校续费，从 {from} 转过来：不用手机卡和入境二维码；请填好学生怎么到新学校（航班或接送说明），到了点“确认学生已到校”。"
+          : "在校续费：学生已经在学校，不用手机卡、入境二维码和航班。",
         Checks = OrderChecks.For(application, returning),
         CheckedAt = application.CheckedAt,
         CheckedByName = application.CheckedByName,
@@ -253,7 +259,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         LinkLastOpenedAt = link?.LastOpenedAt,
         Published = view != null,
         Travel = TravelDto(application, $"student-applications/{id}/service/entry-qr"),
-        FollowUps = FollowUps(application, DateTime.UtcNow.AddHours(8).Date, includeAll: true),
+        FollowUps = FollowUps(application, DateTime.UtcNow.AddHours(8).Date, includeAll: true, renewal),
         Feedback = feedback.Select(FeedbackDto).ToList(),
         SchoolForm = SchoolFormText(application),
         SocialReview = SocialReviewDto(application),
@@ -625,8 +631,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         .Where(x => x.Status != "已取消" && x.StartDate >= from.Date && x.StartDate <= to.Date);
       query = await VisibleToMeAsync(query);
       var list = await query.OrderBy(x => x.StartDate).ToListAsync(cancellationToken);
+      // 在校续费 at the same school is no arrival; one moving to another school or campus is, marked 转校 (user decision 2026-12-04).
+      var renewals = await RenewalContextsAsync(list, cancellationToken);
+      list = list.Where(x => x.OrderKind != InSchoolRenewal || renewals.GetValueOrDefault(x.Id)?.SameSchool != true).ToList();
       return Ok(list.Select(x => new StudentArrivalDTO
       {
+        TransferFrom = x.OrderKind == InSchoolRenewal ? renewals.GetValueOrDefault(x.Id)?.TransferFrom : null,
         ApplicationId = x.Id,
         OrderNumber = x.OrderNumber,
         SchoolName = x.School?.Name ?? "",
@@ -667,6 +677,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
             .Union(_context.StudentApplicationDocuments.AsNoTracking().Where(x => ids.Contains(x.StudentApplicationId) && IdentityDocumentTypes.Contains(x.DocumentType)).Select(x => x.StudentApplicationId))
             .ToListAsync(cancellationToken)
         : [];
+      var renewals = await RenewalContextsAsync(orders, cancellationToken);
       var result = new List<StudentServiceTodoDTO>();
       void Add(StudentApplication a, string kind, string text, DateTime? due, string? action = null, string? link = null, string? key = null) => result.Add(new StudentServiceTodoDTO
       {
@@ -687,17 +698,34 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         var days = (start.Date - today).TotalDays;
         // Once someone confirmed the student is at school, the travel reminders (手机卡, 入境二维码, 航班, 回程机票) are over.
         if (a.ArrivedAt != null) days = -1;
-        if (days is >= 0 and <= 7 && a.SimTrackingNumber == null) Add(a, "手机卡", "7 天内到校，还没有填手机卡快递单号", start);
-        var arrival = (a.ArrivalAt ?? start).Date;
-        if (a.ArrivedAt == null && (arrival - today).TotalDays is >= 0 and <= 3 && a.EntryQrPath == null) Add(a, "入境二维码", "到达前 3 天内，请填好 eTravel 并上传入境二维码", arrival);
-        if (days is >= 0 and <= 14 && a.ArrivalFlight == null) Add(a, "航班", "14 天内到校，还没有航班信息", start);
-        if (days is >= 0 and <= 14 && a.ArrivalFlight != null && !a.HasReturnTicket) Add(a, "回程机票", "还没有确认回程或离境机票（菲律宾入境常被要求出示）", start);
-        // From take-off until someone confirms the student is at school (user request 2026-12-03): today's flights, then 到校确认.
-        var travelDay = (a.DepartureAt ?? a.ArrivalAt)?.Date;
-        if (a.ArrivedAt == null && travelDay == today) Add(a, "今天出发", TravelLine(a), today, "arrived");
-        else if (a.ArrivedAt == null && travelDay < today && days >= -7) Add(a, "到校确认", $"{travelDay:M月d日}已出发，还没有确认安全到校", travelDay, "arrived");
-        else if (a.ArrivedAt == null && days is <= -1 and >= -7) Add(a, "到校确认", "开学已过，还没有确认学生安全到校", start, "arrived");
-        foreach (var followUp in FollowUps(a, today, includeAll: false))
+        var renewal = renewals.GetValueOrDefault(a.Id);
+        if (a.OrderKind == InSchoolRenewal)
+        {
+          // 在校续费 (user decision 2026-12-04): the student is already in the country, so no 手机卡, 入境二维码, 航班 or 回程机票;
+          // moving to another school or campus needs the transfer arranged and the arrival there confirmed.
+          if (renewal?.TransferFrom is string from)
+          {
+            if (days is >= 0 and <= 7 && a.ArrivalFlight == null && string.IsNullOrWhiteSpace(a.PickupNote))
+            {
+              Add(a, "转校", $"从 {from} 转过来：确认学生怎么到新学校（学校接送、航班或自己去），填在出行信息里", start);
+            }
+            if (a.ArrivedAt == null && days is <= -1 and >= -7) Add(a, "到校确认", "转校开学已过，还没有确认学生到新学校", start, "arrived");
+          }
+        }
+        else
+        {
+          if (days is >= 0 and <= 7 && a.SimTrackingNumber == null) Add(a, "手机卡", "7 天内到校，还没有填手机卡快递单号", start);
+          var arrival = (a.ArrivalAt ?? start).Date;
+          if (a.ArrivedAt == null && (arrival - today).TotalDays is >= 0 and <= 3 && a.EntryQrPath == null) Add(a, "入境二维码", "到达前 3 天内，请填好 eTravel 并上传入境二维码", arrival);
+          if (days is >= 0 and <= 14 && a.ArrivalFlight == null) Add(a, "航班", "14 天内到校，还没有航班信息", start);
+          if (days is >= 0 and <= 14 && a.ArrivalFlight != null && !a.HasReturnTicket) Add(a, "回程机票", "还没有确认回程或离境机票（菲律宾入境常被要求出示）", start);
+          // From take-off until someone confirms the student is at school (user request 2026-12-03): today's flights, then 到校确认.
+          var travelDay = (a.DepartureAt ?? a.ArrivalAt)?.Date;
+          if (a.ArrivedAt == null && travelDay == today) Add(a, "今天出发", TravelLine(a), today, "arrived");
+          else if (a.ArrivedAt == null && travelDay < today && days >= -7) Add(a, "到校确认", $"{travelDay:M月d日}已出发，还没有确认安全到校", travelDay, "arrived");
+          else if (a.ArrivedAt == null && days is <= -1 and >= -7) Add(a, "到校确认", "开学已过，还没有确认学生安全到校", start, "arrived");
+        }
+        foreach (var followUp in FollowUps(a, today, includeAll: false, renewal))
         {
           if (followUp.Key.StartsWith("birthday-", StringComparison.Ordinal)) Add(a, "生日", followUp.Label, followUp.Due, "follow-up", key: followUp.Key);
           else if (followUp.Key == "review-check") Add(a, "小红书", followUp.Label, followUp.Due, "review", a.SocialReviewLink);
@@ -817,6 +845,37 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       ResolvedByName = x.ResolvedByName,
     };
 
+    /// <summary>
+    /// Renewal facts for the follow-ups and to-dos of one order (user decision 2026-12-04): the renewal that follows it (its number,
+    /// and whether it is 在校续费), and for an 在校续费 itself whether it stays at the same school and campus or moves (TransferFrom).
+    /// </summary>
+    internal sealed record RenewalContext(string? NextNumber, bool NextInSchool, bool SameSchool, string? TransferFrom);
+
+    private async Task<Dictionary<Guid, RenewalContext>> RenewalContextsAsync(IReadOnlyCollection<StudentApplication> orders, CancellationToken cancellationToken)
+    {
+      var ids = orders.Select(x => x.Id).ToList();
+      var next = await _context.StudentApplications.AsNoTracking()
+        .Where(x => x.PreviousApplicationId != null && ids.Contains(x.PreviousApplicationId.Value) && x.Status != "已取消")
+        .Select(x => new { Previous = x.PreviousApplicationId!.Value, x.OrderNumber, x.OrderKind, x.StartDate })
+        .ToListAsync(cancellationToken);
+      var previousIds = orders.Where(x => x.OrderKind == InSchoolRenewal && x.PreviousApplicationId != null).Select(x => x.PreviousApplicationId!.Value).Distinct().ToList();
+      var previous = previousIds.Count == 0 ? [] : await _context.StudentApplications.AsNoTracking()
+        .Where(x => previousIds.Contains(x.Id))
+        .Select(x => new { x.Id, x.SchoolId, x.Campus, SchoolName = x.School != null ? x.School.Name : "" })
+        .ToListAsync(cancellationToken);
+      var result = new Dictionary<Guid, RenewalContext>();
+      foreach (var a in orders)
+      {
+        var following = next.Where(x => x.Previous == a.Id).OrderBy(x => x.StartDate ?? DateTime.MaxValue).FirstOrDefault();
+        var before = a.OrderKind == InSchoolRenewal ? previous.FirstOrDefault(x => x.Id == a.PreviousApplicationId) : null;
+        var same = before != null && before.SchoolId == a.SchoolId && string.Equals((before.Campus ?? "").Trim(), (a.Campus ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
+        var transfer = before != null && !same ? $"{before.SchoolName}{(string.IsNullOrWhiteSpace(before.Campus) ? "" : " " + before.Campus)}" : null;
+        if (following == null && before == null) continue;
+        result[a.Id] = new RenewalContext(following?.OrderNumber ?? (following == null ? null : "续费订单"), following?.OrderKind == InSchoolRenewal, same, transfer);
+      }
+      return result;
+    }
+
     private static Dictionary<string, string> ReadFollowUps(StudentApplication a)
     {
       if (string.IsNullOrWhiteSpace(a.FollowUpsJson)) return new();
@@ -829,17 +888,24 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     /// marked (FollowUpsFrom). Besides the fixed plan: the student's birthdays around the stay from 7 days before (user request
     /// 2026-12-03; a missed one stays too) and the 小红书 review check a month after posting.
     /// </summary>
-    private static List<StudentFollowUpDTO> FollowUps(StudentApplication a, DateTime today, bool includeAll)
+    private static List<StudentFollowUpDTO> FollowUps(StudentApplication a, DateTime today, bool includeAll, RenewalContext? renewal = null)
     {
       var result = new List<StudentFollowUpDTO>();
       if (a.StartDate is not DateTime start || a.Status == "已取消" || a.Status == "保留") return result;
       var done = ReadFollowUps(a);
       foreach (var (key, label, offset, fromEnd) in FollowUpPlan)
       {
+        // 在校续费 at the same school (user decision 2026-12-04): the student is not new there, so no first-day or week-2 call.
+        if (renewal?.SameSchool == true && key is "day2" or "week2") continue;
         DateTime? anchor = fromEnd ? a.EndDate : start;
         if (anchor is not DateTime baseDate) continue;
         var due = key == "day2" ? FirstMonday(start.Date) : baseDate.Date.AddDays(offset);
         done.TryGetValue(key, out var doneText);
+        // A renewal that follows this order answers 问续课; an 在校续费 also moves 回程 and 结课后评价 to the new order.
+        if (doneText == null && renewal?.NextNumber is string next && (key == "renew" || (renewal.NextInSchool && key is "home" or "after")))
+        {
+          doneText = key == "renew" ? $"已续费 {next}" : $"{next} 在校续费，这一项跟着新订单走";
+        }
         var isDue = doneText == null && due <= today && due >= FollowUpsFrom;
         if (includeAll || isDue) result.Add(new StudentFollowUpDTO { Key = key, Label = label, Due = due, DoneText = doneText });
       }
