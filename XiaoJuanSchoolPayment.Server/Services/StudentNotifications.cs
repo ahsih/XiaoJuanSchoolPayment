@@ -238,7 +238,7 @@ namespace XiaoJuanSchoolPayment.Server.Services
         body.Append(item.NotRemindedReason == null
           ? "→ 系统已提醒学员。\r\n"
           : $"→ {item.NotRemindedReason}，系统没有提醒，请顾问直接联系学员。\r\n");
-        body.Append($"{Origin()}/admin/student-applications?applicationId={item.ApplicationId}\r\n");
+        body.Append($"{Origin()}/admin/student-applications?applicationId={item.ApplicationId}&open={(item.Fees.Count > 0 ? "money" : "follow-ups")}\r\n");
       }
       body.Append("\r\n尾款在截止那一周的周一到周五每天提醒（CIA 和菲律宾以外的学校开课前 4 周，其他菲律宾学校开课前 3 周，周五截止）；开课前 14 天和前 3 天提醒资料和费用；学员付清或交齐资料后不再提醒。\r\n");
       var subject = manual > 0 ? $"学员跟进提醒：{items.Count} 位（{manual} 位需要顾问联系）" : $"学员跟进提醒：{items.Count} 位";

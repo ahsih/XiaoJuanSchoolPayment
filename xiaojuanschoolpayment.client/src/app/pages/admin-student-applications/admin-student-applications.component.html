@@ -178,11 +178,12 @@
                 <ng-template #noQuote><span class="missing">报价待填</span></ng-template>
               </td>
               <td class="follow-cell">
+                <ng-container *ngTemplateOutlet="moneyChips; context: { $implicit: application }"></ng-container>
                 <button type="button" *ngFor="let item of actionableFollowUps(application)" class="follow-chip" [attr.data-status]="item.status"
-                        [title]="item.hint" (click)="selectApplication(application)">
+                        [title]="item.hint" (click)="openFollowUp(application, item.kind)">
                   <mat-icon>{{ item.icon }}</mat-icon>{{ item.short }}
                 </button>
-                <span class="quiet" *ngIf="!actionableFollowUps(application).length">—</span>
+                <span class="quiet" *ngIf="!actionableFollowUps(application).length && !moneyWaiting.has(application.id)">—</span>
               </td>
               <td class="badges">
                 <span [class.on]="hasDocument(application, 'passport')" title="护照首页">护照</span>
@@ -190,7 +191,7 @@
                 <span [class.on]="hasDocument(application, 'letter')" title="入学通知书">通知书</span>
               </td>
               <td class="row-actions">
-                <button type="button" class="row-action" (click)="selectApplication(application)" title="资料、付款和提醒"><mat-icon>folder_open</mat-icon>资料</button>
+                <button type="button" class="row-action" (click)="selectApplication(application)" title="资料、付款、退款和提醒"><mat-icon>folder_open</mat-icon>资料·付款</button>
               </td>
             </tr>
           </tbody>
@@ -270,10 +271,11 @@
 
       <p class="follow-up-note" *ngIf="followUpNote(application) as note"><mat-icon>notifications_active</mat-icon>{{ note }}</p>
 
-      <div class="card-follow-ups" *ngIf="actionableFollowUps(application).length">
+      <div class="card-follow-ups" *ngIf="actionableFollowUps(application).length || moneyWaiting.has(application.id)">
         <span>今天要做：</span>
+        <ng-container *ngTemplateOutlet="moneyChips; context: { $implicit: application }"></ng-container>
         <button type="button" *ngFor="let item of actionableFollowUps(application)" class="follow-chip" [attr.data-status]="item.status"
-                [title]="item.hint" (click)="selectApplication(application)">
+                [title]="item.hint" (click)="openFollowUp(application, item.kind)">
           <mat-icon>{{ item.icon }}</mat-icon>{{ item.short }}
         </button>
       </div>
@@ -1229,3 +1231,17 @@
     </div>
   </div>
 </div>
+
+<!-- 待退款 / 待付学校 on a row or card: what waits for the owner (or an employee given that right) on this order, straight to its line (2026-12-04). -->
+<ng-template #moneyChips let-application>
+  <ng-container *ngIf="moneyWaiting.get(application.id) as waiting">
+    <button type="button" class="follow-chip" data-status="overdue" *ngIf="waiting.refunds.length" title="顾问申请了退款：退给学生后，在这里上传凭证点“已退款，确认”"
+            (click)="openAt(application, 'money', 'refund-' + waiting.refunds[0])">
+      <mat-icon>currency_exchange</mat-icon>待退款{{ waiting.refunds.length > 1 ? ' ' + waiting.refunds.length : '' }}
+    </button>
+    <button type="button" class="follow-chip" data-status="overdue" *ngIf="waiting.schoolRequests.length" title="主顾问申请付学校：核对发票和账户后付款登记"
+            (click)="openAt(application, 'money', 'school-request-' + waiting.schoolRequests[0])">
+      <mat-icon>account_balance</mat-icon>待付学校{{ waiting.schoolRequests.length > 1 ? ' ' + waiting.schoolRequests.length : '' }}
+    </button>
+  </ng-container>
+</ng-template>

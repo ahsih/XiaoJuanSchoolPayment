@@ -1355,7 +1355,12 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.studentServiceApi.agents().subscribe({ next: (agents) => (this.referralAgents = agents.filter((agent) => !agent.archived)), error: () => (this.referralAgents = []) });
     const roles = this.authService.getRoles().map((role) => role.toLowerCase());
     this.canPublish = roles.includes('admin') || roles.includes('manager');
-    this.moneyApi.rights().subscribe({ next: (rights) => (this.moneyRights = rights) });
+    this.moneyApi.rights().subscribe({
+      next: (rights) => {
+        this.moneyRights = rights;
+        this.loadMoneyWaiting();
+      },
+    });
     if (!this.canPublish) {
       this.staffPermissions.loadMine().subscribe({
         next: (me) => {
@@ -1403,6 +1408,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       next: (applications) => {
         this.applications = applications ?? [];
         this.alertTilesCache = null;
+        this.loadMoneyWaiting();
         this.loadMonthSummary();
         this.loadThisMonth();
         if (this.selectedApplication) {
@@ -2663,7 +2669,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
    * 跟进，就自动弹到订单里面对应这个跟进的内容，不用顾问自己去滑动找"): a 学生服务 item scrolls itself once the panel has loaded
    * (serviceScrollTo), a 提醒学员 item (remind-<kind>) is in this window already.
    */
-  private openAt(application: StudentApplicationDTO, section: OrderWindowSection, item: string): void {
+  openAt(application: StudentApplicationDTO, section: OrderWindowSection, item: string): void {
     if (section === 'service' && /^[a-z0-9-]+$/.test(item)) {
       this.selectApplication(application);
       this.serviceScrollTo = item;
@@ -2677,6 +2683,31 @@ export class AdminStudentApplicationsComponent implements OnInit {
     } else {
       this.selectApplication(application, section);
     }
+  }
+
+  /** A 收款 / 签证 / 入境 / 手机卡 chip on a row opens the window at that 提醒学员 line, where it is marked done. */
+  openFollowUp(application: StudentApplicationDTO, kind: string): void {
+    this.openAt(application, 'follow-ups', `remind-${kind}`);
+  }
+
+  /**
+   * Refunds and 付学校申请 waiting for the signed-in employee (the owner, or one given that right), by order: the 待退款 and 待付学校
+   * chips on the rows and the 费用付款 badge (user report 2026-12-04: after a refund notice the order list showed nothing to do).
+   */
+  moneyWaiting = new Map<string, { refunds: string[]; schoolRequests: string[] }>();
+
+  private loadMoneyWaiting(): void {
+    if (!this.moneyRights.refunds && !this.moneyRights.schoolPayments) return;
+    this.moneyApi.queue().subscribe({
+      next: (queue) => {
+        const waiting = new Map<string, { refunds: string[]; schoolRequests: string[] }>();
+        const entry = (id: string) => waiting.get(id) ?? waiting.set(id, { refunds: [], schoolRequests: [] }).get(id)!;
+        if (this.moneyRights.refunds) for (const refund of queue.refunds) entry(refund.studentApplicationId).refunds.push(refund.id);
+        if (this.moneyRights.schoolPayments) for (const request of queue.schoolPaymentRequests) entry(request.studentApplicationId).schoolRequests.push(request.id);
+        this.moneyWaiting = waiting;
+      },
+      error: () => (this.moneyWaiting = new Map()),
+    });
   }
 
   /**
@@ -2733,9 +2764,10 @@ export class AdminStudentApplicationsComponent implements OnInit {
     const waitingPay = this.paymentCount(application, 'PendingReview');
     const red = this.isClosedOrAtSchool(application) ? 0 : application.order?.openChecks?.length ?? 0;
     const uploads = this.pendingUploads(application);
+    const refunds = this.moneyWaiting.get(application.id)?.refunds.length ?? 0;
     return [
       { key: 'follow-ups', label: '提醒', badge: follow ? `${follow}` : undefined, alert: follow > 0 },
-      { key: 'money', label: '费用付款', badge: waitingPay ? `${waitingPay} 待确认` : owing ? '未付清' : undefined, alert: owing > 0 },
+      { key: 'money', label: '费用付款', badge: waitingPay ? `${waitingPay} 待确认` : refunds ? `${refunds} 待退款` : owing ? '未付清' : undefined, alert: owing > 0 || refunds > 0 },
       { key: 'service', label: '学生服务', badge: red ? `${red} 标红` : undefined, alert: red > 0 },
       { key: 'files', label: '文件', badge: uploads ? `${uploads} 待确认` : `${application.documents.length}`, alert: uploads > 0 },
       { key: 'school', label: '学校资料' },
