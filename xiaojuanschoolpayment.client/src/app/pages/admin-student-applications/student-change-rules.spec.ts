@@ -40,6 +40,10 @@ describe('student change rules (改期／保留／取消)', () => {
 
   it('refuses a cancelled application and a hold without a start date', () => {
     expect(previewStudentChange({ ...base, status: '已取消' }).blocked).not.toBe('');
+    const started = previewStudentChange({ ...base, changeType: 'Hold', status: '已入学', canApproveSpecial: true });
+    expect(started.blocked).toContain('已经入学');
+    expect(started.lines).toEqual([]);
+    expect(started.needsSpecialApproval).toBeFalse();
     expect(previewStudentChange({ ...base, changeType: 'Hold', originalStart: undefined }).blocked).not.toBe('');
   });
 });

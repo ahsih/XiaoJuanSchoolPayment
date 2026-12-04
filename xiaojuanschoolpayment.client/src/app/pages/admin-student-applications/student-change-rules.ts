@@ -45,13 +45,16 @@ export function depositRetainedUntil(originalStart: string): string {
 
 export function previewStudentChange(input: StudentChangeInput): StudentChangePreview {
   const { changeType, status, originalStart, requestedOn, newStart } = input;
+  // A status that rules the change out says only that, without deposit lines that would contradict it.
+  const statusBlock = status === '已取消' ? '这份订单已经取消，不能再改期、保留或取消。'
+    : status === '已完成' ? '这份订单已经结课，不能再改期、保留或取消。'
+    : status === '已入学' && changeType !== 'Cancel' ? '学生已经入学，不能在这里改期或保留。'
+    : changeType === 'Hold' && status === '保留' ? '这份订单已经是保留状态。'
+    : '';
+  if (statusBlock) return { needsSpecialApproval: false, lines: [], blocked: statusBlock };
   const lines: string[] = [];
   let blocked = '';
-  if (status === '已取消') blocked = '这份订单已经取消，不能再改期、保留或取消。';
-  else if (status === '已完成') blocked = '这份订单已经结课，不能再改期、保留或取消。';
-  else if (status === '已入学' && changeType !== 'Cancel') blocked = '学生已经入学，不能在这里改期或保留。';
-  else if (changeType === 'Hold' && status === '保留') blocked = '这份订单已经是保留状态。';
-  else if (!requestedOn) blocked = '请填写学生提出的日期。';
+  if (!requestedOn) blocked = '请填写学生提出的日期。';
   else if (requestedOn > input.today) blocked = '学生提出的日期不能晚于今天。';
 
   const daysBeforeStart = originalStart && requestedOn ? dayDifference(originalStart, requestedOn) : undefined;
