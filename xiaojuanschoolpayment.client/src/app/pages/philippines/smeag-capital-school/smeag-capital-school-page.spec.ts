@@ -8,12 +8,14 @@ import { chinaToday, ExchangeRateService } from '../../../../services/exchange-r
 import { SchoolContentService } from '../../../../services/school-content.service';
 import { SchoolService } from '../../../../services/school.service';
 import { cloneSmeagContentConfig, createDefaultSmeagContentConfig } from './smeag-content-config';
-import { SMEAG_PAGE_PROFILE } from './smeag-page-profile';
+import { SMEAG_PAGE_PROFILE, smeagShows2026Prices } from './smeag-page-profile';
 import { SmeagCapitalSchoolPageComponent, smeagCourseIds, smeagRoomId } from './smeag-capital-school-page.component';
 import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 
 // SMEAG Capital on the shared Philippine school template: the 2026 price list, the 2026/2027 offer posters and
-// the 2027 local-fee sheet from SMEAG's 2026-11-23 Google Drive pack.
+// the 2027 local-fee sheet from SMEAG's 2026-11-23 Google Drive pack; the school's 2027 notice (2026-12-04):
+// tuition by registration date (2027 China list from 2027-01-01), local fees by entry date.
+// Most cases register on 2026-08-01, so they use the 2026 list whatever the day the tests run.
 describe('SMEAG Capital page on the shared template', () => {
   let page: SmeagCapitalSchoolPageComponent;
 
@@ -31,6 +33,7 @@ describe('SMEAG Capital page on the shared template', () => {
     ] });
     page = TestBed.runInInjectionContext(() => new SmeagCapitalSchoolPageComponent());
     page.selectedStartDate = '2026-09-06';
+    page.students[0].selectedRegistrationDate = '2026-08-01';
   });
 
   const student = () => page.students[0];
@@ -79,6 +82,7 @@ describe('SMEAG Capital page on the shared template', () => {
   });
 
   it('estimates local fees like the 2027 local-fee sheet, without pickup and deposit', () => {
+    page.selectedStartDate = '2027-01-03';
     expect(localFee('SSP特殊学习许可证')?.total).toBe(7800);
     expect(localFee('SSP I-CARD')?.total).toBe(4500);
     expect(localFee('设施使用费')?.total).toBe(3000);
@@ -105,6 +109,7 @@ describe('SMEAG Capital page on the shared template', () => {
   });
 
   it('charges the partner hotels a management fee instead of utilities and water and electricity', () => {
+    page.selectedStartDate = '2027-01-03';
     expect(localFee('管理费')?.quantity).toBe(0);
     page.selectedRoomId = 'hotel-single';
     page.selectedWeeks = 6;
@@ -114,6 +119,7 @@ describe('SMEAG Capital page on the shared template', () => {
   });
 
   it('splits the room fees when a stay moves from the campus to a hotel', () => {
+    page.selectedStartDate = '2027-01-03';
     page.selectedWeeks = 8;
     page.quotePlan.splitStay('room');
     const rows = page.quotePlan.rooms;
@@ -136,6 +142,71 @@ describe('SMEAG Capital page on the shared template', () => {
     expect(page.estimatedLocalFees.filter(fee => fee.item.startsWith('教材费')).length).toBe(1);
     page.quotePlan.courses[1].optionId = 'business';
     expect(page.estimatedLocalFees.filter(fee => fee.item.startsWith('教材费')).length).toBe(2);
+  });
+
+  it('prices tuition by the registration date, whatever the arrival (the school\'s 2027 notice)', () => {
+    page.selectedStartDate = '2027-02-28';
+    student().selectedRegistrationDate = '2026-12-31';
+    // 100 + 840 + 780 − 162 (10%) − 4 × 25 low season
+    expect(page.quote.quoteUsd).toBe(1458);
+    expect(page.quote.registrationNote).toContain('须2026年12月31日前在学校完成报名注册');
+    student().selectedRegistrationDate = '2027-01-01';
+    // 100 + 920 + 780 − 170 (10%) − 4 × 25 low season; rooms and registration did not change
+    expect(page.quote.quoteUsd).toBe(1530);
+    expect(page.quote.registrationNote).not.toContain('2026年12月31日');
+    page.selectedRoomId = 'hotel-twin';
+    // 100 + 920 + 1,260 − 92 (10% of tuition only) − 100 low season
+    expect(page.quote.quoteUsd).toBe(2088);
+  });
+
+  it('refuses a registration date after the arrival', () => {
+    page.selectedStartDate = '2027-01-03';
+    student().selectedRegistrationDate = '2027-01-10';
+    expect(student().quoteError).toContain('报名注册日不能晚于入学日期');
+    student().selectedRegistrationDate = '2027-01-03';
+    expect(student().quoteError).toBe('');
+  });
+
+  it('keeps the 2026 and 2027 list prices and shows the 2026 ones until 2026-12-31', () => {
+    const fees = createDefaultSmeagContentConfig().courses;
+    const price = (id: string) => fees.find(course => course.id === id)!;
+    expect([price('esl-regular-ket-pet-fce').tuition, price('esl-regular-ket-pet-fce').tuition2027]).toEqual([840, 920]);
+    expect([price('ielts-regular').tuition, price('ielts-regular').tuition2027]).toEqual([1260, 1340]);
+    expect([price('business').tuition, price('business').tuition2027]).toEqual([1660, 1740]);
+    expect(fees.every(course => course.tuition2027 === course.tuition + 80)).toBeTrue();
+    expect(smeagShows2026Prices('2026-12-31')).toBeTrue();
+    expect(smeagShows2026Prices('2027-01-01')).toBeFalse();
+  });
+
+  it('charges the July 2025 local fees for arrivals before 2027-01-01 and the 2027 sheet from then', () => {
+    page.selectedStartDate = '2026-12-27';
+    expect(localFee('SSP I-CARD')?.total).toBe(4300);
+    expect(localFee('管理费（校内宿舍）')?.total).toBe(2000);
+    expect(localFee('设施使用费')).toBeUndefined();
+    expect(page.optionalFeeItems.find(item => item.label.startsWith('押金'))?.amount).toBe('3,000 比索');
+    page.selectedStartDate = '2027-01-03';
+    expect(localFee('SSP I-CARD')?.total).toBe(4500);
+    expect(localFee('设施使用费')?.total).toBe(3000);
+    expect(page.optionalFeeItems.find(item => item.label.startsWith('押金'))?.amount).toBe('2,000 比索');
+  });
+
+  it('moves a version-2 document onto the 2027 notice once and keeps edited amounts', () => {
+    const saved = createDefaultSmeagContentConfig();
+    (saved.quoteSettings as { smeagPolicyVersion?: number }).smeagPolicyVersion = 2;
+    saved.quoteSettings.futurePriceRegistrationStart = '';
+    for (const course of saved.courses) course.tuition2027 = course.tuition;
+    const utilities = saved.localFees.find(rule => rule.id === 'utilities')!;
+    Object.assign(utilities, { name: '设施使用费', amount: 3000 });
+    delete utilities.futureEffectiveStart;
+    const sspCard = saved.localFees.find(rule => rule.id === 'ssp-i-card')!;
+    sspCard.amount = 4600;
+    delete sspCard.futureEffectiveStart;
+    const upgraded = cloneSmeagContentConfig(saved);
+    expect(upgraded.courses.find(course => course.id === 'esl-regular-ket-pet-fce')?.tuition2027).toBe(920);
+    expect(upgraded.quoteSettings.futurePriceRegistrationStart).toBe('2027-01-01');
+    expect(upgraded.localFees.find(rule => rule.id === 'utilities')).toEqual(createDefaultSmeagContentConfig().localFees.find(rule => rule.id === 'utilities'));
+    expect(upgraded.localFees.find(rule => rule.id === 'ssp-i-card')?.amount).toBe(4600);
+    expect(cloneSmeagContentConfig(upgraded)).toEqual(upgraded);
   });
 
   it('maps every database course and room name to the content ids', () => {

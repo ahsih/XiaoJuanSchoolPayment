@@ -25,7 +25,11 @@ import {
   ENCANTO_REFERENCE_NOTE,
   ENCANTO_SCHEDULE_COLUMNS,
 } from './smeag-encanto-page-content';
-import { ENCANTO_SCHOOL_NAME } from './smeag-encanto-pricing';
+import { chinaToday } from '../../../../services/exchange-rate-rules';
+import { ENCANTO_2027_PRICE_REGISTRATION_START, ENCANTO_SCHOOL_NAME } from './smeag-encanto-pricing';
+
+/** Until 2027-01-01 a new adult registration still pays the 2026 tuition, which the course list then shows. */
+export const encantoShows2026Prices = (today = chinaToday()): boolean => today < ENCANTO_2027_PRICE_REGISTRATION_START;
 
 const NAME = ENCANTO_PAGE.shortName;
 const brand = (text: string) => text.replace(/CIA/g, NAME);
@@ -211,7 +215,7 @@ export function encantoPageProfile(): PhSchoolProfile {
       { label: 'FAQ', target: 'faq', icon: 'help' },
     ],
     faqs: () => ENCANTO_PAGE.faqs.map(item => ({ ...item })),
-    shows2026Prices: () => false,
+    shows2026Prices: () => encantoShows2026Prices(),
     defaultContent,
     schoolCompareId: 'smeag-encanto',
     cloneContent: cloneEncantoContentConfig,

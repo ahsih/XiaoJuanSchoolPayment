@@ -356,12 +356,25 @@ export const SMEAG_PRACTICAL_GUIDES: CampusPracticalGuide[] = [
     eyebrow: 'OTHER FEES',
     title: '其他收费',
     facts: [
-      { label: '加课', value: '白天每周5节5,000比索，晚上每周3节3,000比索；假日不上课，也不退费' },
       { label: '换课', value: '到校后每次500比索' },
       { label: '换房', value: '每次500比索' },
       { label: '送机', value: '1,500比索' },
     ],
-    note: '到校后用比索在学校缴纳。',
+    note: '到校后用比索在学校缴纳；一对一加课见“一对一加课”。',
+  },
+  {
+    // The school's extra-class rules for Capital and Encanto (WeChat, 2026-12-04).
+    icon: 'more_time',
+    eyebrow: 'EXTRA CLASSES',
+    title: '一对一加课',
+    facts: [
+      { label: '白天', value: '周一至周五06:40–18:00之间安排，每周5节，5,000比索／周' },
+      { label: '晚上', value: '周一、二、三每周3节3,000比索，或周一、二、三、五每周4节4,000比索；每节约1.5小时' },
+      { label: '申请', value: '按整周申请，本周申请、下周开始；到办公室用比索现金缴费，不能按天或单次加课' },
+      { label: '假日', value: '节假日不加课；费用按整周计算，有菲律宾法定假日的那一周建议不要申请' },
+      { label: '旺季', value: '老师和教室紧张，上午一般排不出，通常只能加晚上；晚上加课期间不用上晚间斯巴达课，不算缺勤' },
+    ],
+    note: '听力、口语、阅读、写作可自选；想找喜欢的老师，可向办公室申请，老师课表有空时学校尽量安排。淡季上午通常也能加课，可安排在早上斯巴达课或特别课时段。具体时间以学校实际安排为准。',
   },
   {
     icon: 'event',

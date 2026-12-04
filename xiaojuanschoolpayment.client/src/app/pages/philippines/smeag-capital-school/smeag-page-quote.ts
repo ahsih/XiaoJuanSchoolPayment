@@ -2,12 +2,14 @@
 // local fees are calculated here per student; the template's PhSchoolQuote and PhPlanComparison only add
 // students up and lay out the result. Keep this file free of Angular, DOM and storage access, so the WeChat
 // mini program can bundle it later.
+import { chinaToday } from '../../../../services/exchange-rate-rules';
+import { quoteCurrencyText } from '../../../../services/quote-currency-text';
 import { SCHOOL_VISA_OPTIONS, SchoolLocalFee, SchoolPaymentLine } from '../../../components/school-group-quote';
 import { nextQuoteSunday, SchoolQuotePlan } from '../../../components/school-quote-plan';
 import type { CiaLocalFeeRule, CiaPromotionRule } from '../cia-school/cia-content-config';
 import type { CiaQuoteCourse, CiaQuoteRoom } from '../cia-school/cia-quote-engine';
 import { PhComparePricing, PhPlanComparison } from '../school-page/ph-plan-compare';
-import { PhSchoolQuote } from '../school-page/ph-school-quote';
+import { PhOptionalFeeItem, PhSchoolQuote } from '../school-page/ph-school-quote';
 import type { PhPageStudent } from '../school-page/ph-school-profile';
 import {
   SMEAG_CAMPUS_ROOM_IDS,
@@ -25,7 +27,18 @@ export interface SmeagQuotePricing extends PhComparePricing {
   courseFees: CiaQuoteCourse[];
   roomFees: CiaQuoteRoom[];
   shortTermPriceRatios: Record<string, number>;
+  /** The school's 2027 notice: registrations from this date pay `tuition2027`, earlier ones `tuition`. */
+  futurePriceRegistrationStart: string;
 }
+
+/** A local-fee rule as it applies to an entry date (the 2027 sheet from 2027-01-01, the school's notice). */
+export function smeagDatedFee(rule: CiaLocalFeeRule, entryDate: string): CiaLocalFeeRule {
+  if (!rule.futureEffectiveStart || !entryDate || entryDate < rule.futureEffectiveStart) return rule;
+  return { ...rule, name: rule.futureName ?? rule.name, amount: rule.futureAmount ?? rule.amount, note: rule.futureNote ?? rule.note };
+}
+
+/** Shown with the registration fee while a student's quote still uses the 2026 price list. */
+export const SMEAG_2026_PRICE_NOTE = '课程费按2026年价格，须2026年12月31日前在学校完成报名注册；2027年起注册按2027年价格';
 
 /** Courses a student usually weighs against each other, for the comparison's “同类课程” shortcut. */
 export const SMEAG_COMPARE_COURSE_GROUPS = [
@@ -49,6 +62,8 @@ export class SmeagPageStudent implements PhPageStudent {
   visaType = 'tourist59';
   selectedAgeGroup: 'adult' | 'minor' = 'adult';
   returningStudent = false;
+  /** The date the student is registered in the school's system, which picks the price list (today in China). */
+  selectedRegistrationDate = chinaToday();
 
   constructor(private readonly pricing: SmeagQuotePricing) {
     this.quotePlan = new SchoolQuotePlan(
@@ -57,12 +72,25 @@ export class SmeagPageStudent implements PhPageStudent {
         ? pricing.courseFees.map(option => ({ id: option.id, name: option.name, details: option.schedule }))
         : pricing.roomFees.map(option => ({ id: option.id, name: option.name, details: option.note })),
       (kind, row) => {
+        const course = kind === 'course' ? pricing.courseFees.find(item => item.id === row.optionId) : undefined;
         const base = kind === 'course'
-          ? pricing.courseFees.find(item => item.id === row.optionId)?.tuition2027
+          ? (this.uses2027Prices ? course?.tuition2027 : course?.tuition)
           : pricing.roomFees.find(item => item.id === row.optionId)?.fee;
         return (base ?? 0) * smeagPriceMultiplier(row.weeks, pricing.shortTermPriceRatios);
       },
     );
+  }
+
+  /** The school's notice: the registration date decides the tuition list, whatever the arrival date. */
+  get uses2027Prices(): boolean {
+    const start = this.pricing.futurePriceRegistrationStart;
+    return !start || this.selectedRegistrationDate >= start;
+  }
+
+  /** First arrival of the stay; local fees follow it (the 2027 sheet from 2027-01-01). */
+  get entryDate(): string {
+    const plan = this.quotePlan;
+    return [...plan.courses, ...plan.rooms].map(row => row.startDate).sort()[0] ?? plan.startDate;
   }
 
   minimumWeeks(courseId: string): number {
@@ -81,6 +109,8 @@ export class SmeagPageStudent implements PhPageStudent {
 
   get quoteError(): string {
     if (!this.visaOptions.some(option => option.value === this.visaType)) return '请选择有效的签证类型。';
+    if (this.quotePlan.date(this.selectedRegistrationDate) === null) return '请选择有效的报名注册日期。';
+    if (this.selectedRegistrationDate > this.entryDate) return '报名注册日不能晚于入学日期，请核对日期。';
     return this.quotePlan.error || this.courseLengthError;
   }
 
@@ -204,7 +234,8 @@ export class SmeagPageStudent implements PhPageStudent {
   }
 
   private rule(id: string): CiaLocalFeeRule | undefined {
-    return this.pricing.localFeeRules.find(item => item.id === id && item.enabled);
+    const rule = this.pricing.localFeeRules.find(item => item.id === id && item.enabled);
+    return rule && smeagDatedFee(rule, this.entryDate);
   }
 
   /** Extension amounts in order; a 59-day entry uses its own sequence. */
@@ -259,6 +290,27 @@ export class SmeagPageStudent implements PhPageStudent {
   }
 }
 
+/** Pickup and deposit outside the total, at the amounts of each student's entry date (deposit per student). */
+function smeagOptionalFeeItems(pricing: SmeagQuotePricing, students: readonly SmeagPageStudent[]): PhOptionalFeeItem[] {
+  const count = students.length;
+  return pricing.localFeeRules
+    .filter(rule => rule.enabled && !rule.includeInTotal)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map(rule => {
+      const dated = students.map(student => smeagDatedFee(rule, student.entryDate));
+      const first = dated[0] ?? rule;
+      const total = rule.multiplyByStudents ? dated.reduce((sum, item) => sum + item.amount, 0) : first.amount;
+      const notes = [...new Set(dated.map(item => item.note))];
+      const groupNote = rule.multiplyByStudents && count > 1 ? `（${count}人）` : '';
+      return {
+        label: first.name,
+        amount: formatPhp(total),
+        cnyAmount: `约人民币 ${quoteCurrencyText(Math.round(total / pricing.phpPerCny), 'zh-CN')} 元`,
+        note: `${notes.join('；')}${groupNote}`,
+      };
+    });
+}
+
 export class SmeagQuote extends PhSchoolQuote<SmeagPageStudent> {
   constructor(pricing: SmeagQuotePricing) {
     super(pricing, {
@@ -266,8 +318,15 @@ export class SmeagQuote extends PhSchoolQuote<SmeagPageStudent> {
       headingPrefix: 'SMEAG Capital',
       image: { schoolCode: 'SMEAG', schoolName: '菲律宾宿务SMEAG Capital语言学校', filePrefix: 'SMEAG-Capital', heroSrc: SMEAG_QUOTE_IMAGE_HERO },
       priceMultiplier: weeks => smeagPriceMultiplier(weeks, pricing.shortTermPriceRatios),
+      optionalFeeItems: students => smeagOptionalFeeItems(pricing, students),
       layoutVersion: 2,
     });
+  }
+
+  /** While a student's quote uses the 2026 list, the registration note says it needs a registration by 2026-12-31. */
+  override get registrationNote(): string {
+    const note = super.registrationNote;
+    return this.activeStudents.some(student => !student.uses2027Prices) ? `${note}；${SMEAG_2026_PRICE_NOTE}` : note;
   }
 }
 
@@ -279,6 +338,7 @@ export class SmeagPlanComparison extends PhPlanComparison<SmeagPageStudent> {
         to.visaType = from.visaType;
         to.selectedAgeGroup = from.selectedAgeGroup;
         to.returningStudent = from.returningStudent;
+        to.selectedRegistrationDate = from.selectedRegistrationDate;
       },
       heading: 'SMEAG Capital 方案对比报价',
       courseGroups: SMEAG_COMPARE_COURSE_GROUPS,

@@ -40,6 +40,16 @@ export class SmeagCapitalSchoolPageComponent extends PhSchoolPageComponent<Smeag
       ?? schools.find(item => item.name.toUpperCase().includes('CAPITAL'));
   }
 
+  /** Tuition follows the registration date (the school's 2027 notice): the 2026 list until 2026/12/31, then 2027. */
+  override listPrice(fee: { tuition: number; tuition2027: number }): number {
+    return this.show2026Prices ? fee.tuition : fee.tuition2027;
+  }
+
+  /** Inside an opened course: the 2027 price while 2026 prices still apply. */
+  override oldListPrice(fee: { tuition: number; tuition2027: number }): number | null {
+    return this.show2026Prices && fee.tuition2027 !== fee.tuition ? fee.tuition2027 : null;
+  }
+
   /** The database still supplies 4-week prices; names, schedules and notes come from the content document. */
   protected override applyPricingData(lessons: SchoolLessonDTO[], rooms: SchoolRoomDTO[], fees: SchoolFeeDTO[]): void {
     applySmeagDatabasePrices(this, lessons, rooms, fees);

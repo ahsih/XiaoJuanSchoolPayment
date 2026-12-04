@@ -3,6 +3,7 @@
 // local-fee table and the quote image all read the published version of this document. Keep it pure data.
 // Sources: the school's Google Drive pack (Capital folders only), received 2026-11-23; see
 // docs/smeag-capital-source-2026-11-23.md. The Encanto campus is a separate page and not covered here.
+// The school's 2027 notice, China price list and local-fee sheet (received 2026-12-04) are in the same record.
 import {
   CiaContentConfig,
   CiaCourseContent,
@@ -22,9 +23,24 @@ const copyJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
  *     IELTS and TOEFL rows, partner-hotel rooms, the 2027 local-fee sheet and the 2026/2027 offers.
  * 2 = partner-hotel weeks pay a 2,000-peso management fee per 4 weeks instead of utilities and water and
  *     electricity (user confirmation 2026-11-24).
+ * 3 = the school's 2027 price notice (2026-12-04): `tuition2027` holds the 2027 China price list for registrations
+ *     from 2027-01-01, and local fees follow the entry date (July 2025 sheet before 2027-01-01, 2027 sheet from then).
  */
-export const SMEAG_POLICY_VERSION = 2;
+export const SMEAG_POLICY_VERSION = 3;
 type SmeagQuoteSettings = CiaQuoteSettings & { smeagPolicyVersion?: number };
+
+/** The school's 2027 notice: tuition follows the date the student is registered in the school's system… */
+export const SMEAG_2027_PRICE_REGISTRATION_START = '2027-01-01';
+/** …and local fees the entry date: the July 2025 sheet before 2027-01-01, the 2027 sheet from then. */
+export const SMEAG_2027_LOCAL_FEE_START = '2027-01-01';
+/** Four-week tuition on the 2027 China price list (CHINA_2027 SMEAG CAPITAL, received 2026-12-04). */
+export const SMEAG_TUITION_2027: Readonly<Record<string, number>> = {
+  'esl-regular-ket-pet-fce': 920, 'esl-cae': 1400, 'esl-2': 1220, 'esl-2-cae': 1700,
+  'speaking-master-ket-pet-fce': 1220, 'speaking-master-cae': 1700,
+  'ielts-pre': 1220, 'ielts-regular': 1340, 'toefl-pre': 1220, 'toefl-regular': 1340,
+  'toeic-pre': 1160, 'toeic-regular': 1220, business: 1740,
+  'esl-junior': 920, 'esl-junior-2': 1220, children: 1620, guardian: 920,
+};
 
 export const SMEAG_SIDA_RULE_ID = 'smeag-sida-90';
 export const SMEAG_RETURNING_RULE_ID = 'smeag-returning-registration';
@@ -44,7 +60,7 @@ export const SMEAG_TEXTBOOK_BY_COURSE: Readonly<Record<string, string>> = {
 
 const course = (
   id: string, name: string, tuition: number, schedule: string, suitable: string, note: string, sortOrder: number,
-): CiaCourseContent => ({ id, name, tuition, tuition2027: tuition, schedule, suitable, note, enabled: true, sortOrder });
+): CiaCourseContent => ({ id, name, tuition, tuition2027: SMEAG_TUITION_2027[id] ?? tuition, schedule, suitable, note, enabled: true, sortOrder });
 
 const room = (
   id: string, name: string, code: string, group: string, location: '校内' | '校外', fee: number, note: string, sortOrder: number,
@@ -114,16 +130,25 @@ const createRooms = (): CiaRoomContent[] => [
 ];
 
 const UTILITIES_NOTE = '住校内宿舍每4周收取，不足4周按4周预估；住合作酒店改收管理费。';
+/** Course-list note while 2026 prices still apply (the template shows it only until 2027-01-01). */
+const COURSE_TABLE_NOTE = '课程费按在学校完成报名注册的日期计价：2026/12/31前注册按2026年价格，2027/01/01起注册按2027年价格（点开课程可看）；住宿费和注册费不变。1–3周按4周价的45%、65%、85%计算。';
+const V2_COURSE_TABLE_NOTE = '以下为周一至周五的每日课程安排，课程费按4周计算；1–3周按4周价的45%、65%、85%计算。';
 const HOTEL_MANAGEMENT_NOTE = '住合作酒店每4周收取，不足4周按4周预估；住酒店不收设施使用费和水电费。';
 const TEXTBOOK_NOTE = '每套约用4–6周，按学习进度购买；同类课程先计1套，后续按实际购买另付。';
+const DEPOSIT_NOTE = '含房间押金1,500、钥匙300、电子钱包卡200比索；无损坏、无欠费时退还。';
+const SSP_I_CARD_NOTE = '入学时与SSP一起办理，只收一次。';
+const VISA_I_CARD_NOTE = '第一次签证续签时办理一次（30天签证第5周起，59天签证第9周起）。';
+const OLD_SHEET = '2026年内入学按学校2025年7月版学杂费';
+/** Rows that differ between the July 2025 sheet (entry before 2027-01-01) and the 2027 sheet. */
+const dated = (future: Partial<CiaLocalFeeRule>): Partial<CiaLocalFeeRule> => ({ futureEffectiveStart: SMEAG_2027_LOCAL_FEE_START, ...future });
 
 const createLocalFees = (): CiaLocalFeeRule[] => [
   fee({ id: 'visa-extension', name: '签证续签', amount: 5130, rates: [5130, 6400, 4430], tourist59Rates: [6400, 4430], billingRule: 'visa-extension-schedule', waiveForLongTermVisa: true, includeInTotal: true, note: '30天签证依次5,130／6,400／4,430比索，之后每次4,430；59天签证暂按6,400比索起预估；以实际办理为准。', sortOrder: 0 }),
   fee({ id: 'ssp', name: 'SSP特殊学习许可证', amount: 7800, billingRule: 'once', waiveForLongTermVisa: true, includeInTotal: true, note: '移民局收取；学习超过6个月续期时须再缴一次。', sortOrder: 1 }),
-  fee({ id: 'ssp-i-card', name: 'SSP I-CARD', amount: 4500, billingRule: 'once', waiveForLongTermVisa: true, includeInTotal: true, note: '入学时与SSP一起办理，只收一次。', sortOrder: 2 }),
-  fee({ id: 'visa-i-card', name: 'VISA I-CARD', amount: 4500, billingRule: 'first-visa-extension', waiveForLongTermVisa: true, includeInTotal: true, note: '第一次签证续签时办理一次（30天签证第5周起，59天签证第9周起）。', sortOrder: 3 }),
+  fee({ id: 'ssp-i-card', name: 'SSP I-CARD', amount: 4300, billingRule: 'once', waiveForLongTermVisa: true, includeInTotal: true, note: `${SSP_I_CARD_NOTE}${OLD_SHEET}；2027/01/01起入学为4,500比索。`, ...dated({ futureAmount: 4500, futureNote: SSP_I_CARD_NOTE }), sortOrder: 2 }),
+  fee({ id: 'visa-i-card', name: 'VISA I-CARD', amount: 4300, billingRule: 'first-visa-extension', waiveForLongTermVisa: true, includeInTotal: true, note: `${VISA_I_CARD_NOTE}${OLD_SHEET}；2027/01/01起入学为4,500比索。`, ...dated({ futureAmount: 4500, futureNote: VISA_I_CARD_NOTE }), sortOrder: 3 }),
   fee({ id: 'arp', name: 'ARP外国人登记', amount: 300, billingRule: 'long-term-or-first-extension', waiveForLongTermVisa: true, includeInTotal: true, note: '59天签证入境、需要续签时办理一次。', sortOrder: 4 }),
-  fee({ id: 'utilities', name: '设施使用费', amount: 3000, billingRule: 'per-accommodation-period', periodWeeks: 4, rounding: 'ceil', includeInTotal: true, note: UTILITIES_NOTE, sortOrder: 5 }),
+  fee({ id: 'utilities', name: '管理费（校内宿舍）', amount: 2000, billingRule: 'per-accommodation-period', periodWeeks: 4, rounding: 'ceil', includeInTotal: true, note: `${UTILITIES_NOTE}${OLD_SHEET}（管理费每4周2,000比索）；2027/01/01起入学改为设施使用费每4周3,000比索。`, ...dated({ futureName: '设施使用费', futureAmount: 3000, futureNote: UTILITIES_NOTE }), sortOrder: 5 }),
   fee({ id: 'water-electricity', name: '水电费', amount: 2400, billingRule: 'per-accommodation-period', periodWeeks: 4, rounding: 'ceil', includeInTotal: true, note: '校内宿舍每4周收取，超出用量另付；住合作酒店不收水电费。', sortOrder: 6 }),
   fee({ id: 'hotel-management', name: '管理费（合作酒店）', amount: 2000, billingRule: 'per-accommodation-period', periodWeeks: 4, rounding: 'ceil', includeInTotal: true, note: HOTEL_MANAGEMENT_NOTE, sortOrder: 7 }),
   fee({ id: 'book-esl', name: '教材费 · 综合英语', amount: 700, billingRule: 'once', includeInTotal: true, note: TEXTBOOK_NOTE, sortOrder: 8 }),
@@ -134,7 +159,7 @@ const createLocalFees = (): CiaLocalFeeRule[] => [
   fee({ id: 'book-business', name: '教材费 · 商务英语', amount: 400, billingRule: 'once', includeInTotal: true, note: TEXTBOOK_NOTE, sortOrder: 13 }),
   fee({ id: 'book-family', name: '教材费 · 亲子课程', amount: 2500, billingRule: 'once', includeInTotal: true, note: TEXTBOOK_NOTE, sortOrder: 14 }),
   fee({ id: 'pickup', name: '宿务机场接机', amount: 1200, billingRule: 'optional', includeInTotal: false, note: '学校接机，每人计费；也可以自己打车到校。', sortOrder: 15 }),
-  fee({ id: 'deposit', name: '押金（可退）', amount: 2000, billingRule: 'optional', includeInTotal: false, multiplyByStudents: true, note: '含房间押金1,500、钥匙300、电子钱包卡200比索；无损坏、无欠费时退还。', sortOrder: 16 }),
+  fee({ id: 'deposit', name: '押金（可退）', amount: 3000, billingRule: 'optional', includeInTotal: false, multiplyByStudents: true, note: `含房间押金2,500、钥匙300、电子钱包卡200比索；无损坏、无欠费时退还。${OLD_SHEET}；2027/01/01起入学为2,000比索。`, ...dated({ futureAmount: 2000, futureNote: DEPOSIT_NOTE }), sortOrder: 16 }),
 ];
 
 const createPromotions = (): CiaPromotionRule[] => [
@@ -159,13 +184,13 @@ export const createDefaultSmeagContentConfig = (): CiaContentConfig => ({
   localFees: createLocalFees(),
   quoteSettings: {
     registrationFee: 100,
-    futurePriceRegistrationStart: '', futurePriceArrivalStart: '',
+    futurePriceRegistrationStart: SMEAG_2027_PRICE_REGISTRATION_START, futurePriceArrivalStart: '',
     shortStayRatios: { '1': 0.45, '2': 0.65, '3': 0.85 },
     peakSeasonFeePerWeek: 0, peakSeasonRanges: [],
     promotions: createPromotions(),
     localFeeIntro: LOCAL_FEE_INTRO,
     courseTableTitle: 'SMEAG Capital 4周课程费',
-    courseTableNote: '以下为周一至周五的每日课程安排，课程费按4周计算；1–3周按4周价的45%、65%、85%计算。',
+    courseTableNote: COURSE_TABLE_NOTE,
     groupClassNote: '小组课为1:4，团体课为1:8；每节课45分钟。',
     roomTableTitle: 'SMEAG Capital 4周住宿费',
     roomTableNote: `${DORM_NOTE}${HOTEL_FEE_NOTE}`,
@@ -233,6 +258,7 @@ function upgradeSmeagPolicy(clone: CiaContentConfig, defaults: CiaContentConfig)
   if (version >= SMEAG_POLICY_VERSION) return false;
   if (version < 1) upgradeToSchoolPack(clone, defaults);
   if (version < 2) upgradeHotelFees(clone, defaults);
+  if (version < 3) upgradeTo2027Notice(clone, defaults);
   settings.smeagPolicyVersion = SMEAG_POLICY_VERSION;
   return true;
 }
@@ -311,6 +337,31 @@ function upgradeHotelFees(clone: CiaContentConfig, defaults: CiaContentConfig): 
   clone.localFees.sort((a, b) => a.sortOrder - b.sortOrder);
   if (settings.localFeeIntro === V1_COPY.localFeeIntro) settings.localFeeIntro = defaults.quoteSettings.localFeeIntro;
   if (settings.roomTableNote === V1_COPY.roomTableNote) settings.roomTableNote = defaults.quoteSettings.roomTableNote;
+}
+
+/** The 2027-sheet amounts version 2 saved for the rows that version 3 dates by entry. */
+const V2_DATED_AMOUNTS: Record<string, number> = { 'ssp-i-card': 4500, 'visa-i-card': 4500, utilities: 3000, deposit: 2000 };
+
+/**
+ * Version 3: the school's 2027 notice. Every course gets its 2027 list price in `tuition2027` (the saved `tuition`
+ * stays the 2026 price), the price switch date is set, and rows whose amounts still equal the 2027 sheet become
+ * dated rows (July 2025 sheet before 2027-01-01). Edited amounts and the untouched-note rule stay as before.
+ */
+function upgradeTo2027Notice(clone: CiaContentConfig, defaults: CiaContentConfig): void {
+  const settings = clone.quoteSettings;
+  for (const course of clone.courses) {
+    const price = SMEAG_TUITION_2027[course.id];
+    if (price) course.tuition2027 = price;
+  }
+  settings.futurePriceRegistrationStart = SMEAG_2027_PRICE_REGISTRATION_START;
+  if (!settings.courseTableNote || settings.courseTableNote === V2_COURSE_TABLE_NOTE) settings.courseTableNote = COURSE_TABLE_NOTE;
+  const defaultFees = new Map(defaults.localFees.map(item => [item.id, item]));
+  clone.localFees = clone.localFees.map(rule => {
+    const fresh = defaultFees.get(rule.id);
+    return fresh && V2_DATED_AMOUNTS[rule.id] === rule.amount && !rule.futureEffectiveStart
+      ? { ...copyJson(fresh), enabled: rule.enabled }
+      : rule;
+  });
 }
 
 /** Replaces only image lines nobody has edited since they were the defaults. */
