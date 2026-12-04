@@ -178,7 +178,8 @@ export interface CwaOfficialVideo {
  * covered. Left out: the native-teacher class advert (claims and a sales message), the student-health Short (another
  * clinic's promotion, possibly filmed outside Cebu), old-campus clips, duplicates, agency videos and the 中国台湾 student
  * interview (user decision 2026-12-04). The intro film's weekend-meals line is corrected to every day (school's answer,
- * 2026-12-04). Files: `/assets/cwa/videos/<slug>.mp4` and `poster-<slug>.jpg`.
+ * 2026-12-04). Trimmed the same day to what helps a student decide (user decision): six interviews and three activity
+ * videos stay; see docs/agents/schools/cwa.md. Files: `/assets/cwa/videos/<slug>.mp4` and `poster-<slug>.jpg`.
  */
 export const CWA_OFFICIAL_VIDEOS: readonly CwaOfficialVideo[] = [
   // <official-videos>
@@ -195,36 +196,14 @@ export const CWA_OFFICIAL_VIDEOS: readonly CwaOfficialVideo[] = [
   { slug: 'guide-classes', category: 'class', shape: 'tall', duration: '0:35', title: '课程表与上课教室', text: '课程表与两栋教学楼的开放式隔间教室，以及换老师和评价老师，学校官方中文版，中文字幕。', source: 'Drive 6cn' },
   { slug: 'short-pronunciation-6simhazbzp8', category: 'class', shape: 'tall', duration: '0:42', title: '老师谈清晰发音', text: '几位老师讲解发音清晰为什么对沟通很重要，英语讲解，中文字幕。', source: 'YouTube 6sIMhAZBZP8' },
   { slug: 'short-teaching-h2qjczcv49q', category: 'class', shape: 'tall', duration: '0:40', title: '老师谈语法与口语', text: '老师分享学生听不懂时怎么讲解，以及语法和口语怎样结合，英语讲解，中文字幕。', source: 'YouTube H2QjCZcv49Q' },
-  { slug: 'interview-japan-hbtcob1f418', category: 'interview', shape: 'wide', duration: '1:49', title: '日本学员谈一对一课和宿务生活', text: '来自北海道的日本学员聊早餐、一对一课、宿务的天气和去瀑布游玩，英语访谈，中文字幕。', source: 'YouTube HbtcOB1F418' },
-  { slug: 'interview-japan-iwdq4sc0tma', category: 'interview', shape: 'wide', duration: '1:38', title: '日本学员谈口语课和课后生活', text: '准备去澳大利亚打工度假的日本学员聊口语课、健身房和尊巴舞，英语访谈，中文字幕。', source: 'YouTube iWdq4sC0tmA' },
-  { slug: 'interview-japan-004-ho2oj8q', category: 'interview', shape: 'wide', duration: '1:15', title: '日本学员谈英语进步', text: '日本学员聊两个月来口语和词汇的进步，以及在学校和谁练英语，英语访谈，中文字幕。', source: 'YouTube 004-hO2Oj8Q' },
   { slug: 'interview-korea-coedfiwxcvc', category: 'interview', shape: 'wide', duration: '1:57', title: '韩国学员谈课堂和老师', text: '韩国学员聊菲律宾咖啡馆、老师如何调整用词，以及课后和朋友吃各国美食，英语访谈，中文字幕。', source: 'YouTube CoedfIWxcVc' },
-  { slug: 'interview-japan-gut6--r5it8', category: 'interview', shape: 'wide', duration: '4:32', title: '日本学员谈学习与爱好', text: '日本学员聊自习时间唱歌、发音练习、校园炸猪排和毕业典礼献唱，英语访谈，中文字幕。', source: 'YouTube GUt6-_R5IT8' },
-  { slug: 'interview-korea-5ps1slpelrs', category: 'interview', shape: 'wide', duration: '3:29', title: '韩国学员谈校规和发音纠正', text: '韩国学员聊校规、老师纠正发音和公告板上的浮潜活动，英语访谈，中文字幕，活动以学校实际安排为准。', source: 'YouTube 5PS1SlPELrs' },
-  { slug: 'interview-japan-b5ce4ye8vp4', category: 'interview', shape: 'wide', duration: '2:20', title: '日本学员谈周末出游和朋友', text: '日本学员聊周五尊巴舞、奥斯洛布一日游和各国朋友，英语访谈，中文字幕，活动以学校实际安排为准。', source: 'YouTube B5cE4ye8vp4' },
-  { slug: 'interview-korea-fhhfocwcmtu', category: 'interview', shape: 'wide', duration: '2:00', title: '韩国学员谈宿务生活', text: '韩国学员聊菲律宾的文化差异、怎样应对炎热天气和宿务人的友善，英语访谈，中文字幕。', source: 'YouTube FHHFoCWcmtU' },
   { slug: 'interview-mongolia-q7hzjgd6720', category: 'interview', shape: 'wide', duration: '2:30', title: '蒙古医生学员谈一对一课', text: '来自蒙古的医生学员聊每天的课程、一对一课的帮助和英语对职业的意义，英语访谈，中文字幕。', source: 'YouTube Q7HzJGD6720' },
   { slug: 'interview-japan-ecffjcglura', category: 'interview', shape: 'wide', duration: '2:32', title: '日本学员谈校园生活', text: '日本学员聊选择菲律宾的原因、来之前担心的虫子问题和干净的宿舍，英语访谈，中文字幕。', source: 'YouTube ecFfJcgLurA' },
   { slug: 'interview-turkey-01opfnv-ukw', category: 'interview', shape: 'wide', duration: '2:49', title: '土耳其学员谈宿务生活', text: '土耳其学员聊在宿务的安全感、该带的行李、周边美食和网络电力，英语访谈，中文字幕。', source: 'YouTube 01opFnv-Ukw' },
-  { slug: 'interview-italy-rf-vntxooqw', category: 'interview', shape: 'wide', duration: '2:56', title: '意大利学员访谈', text: '在德国工作的意大利学员聊来菲律宾的原因、两周课程中的老师和学校安排，德语访谈，中文字幕。', source: 'YouTube Rf_vnTxOoqw' },
-  { slug: 'interview-taiwan-japan-rediaoq3iy4', category: 'interview', shape: 'tall', duration: '0:41', title: '中国台湾与日本学员问答', text: '午休时中国台湾和日本学员聊英语进步、各国朋友和选择宿务的原因，英语访谈，中文字幕。', source: 'YouTube RediAOQ3IY4' },
-  { slug: 'interview-taiwan-saudi-zumtffib4yg', category: 'interview', shape: 'tall', duration: '0:24', title: '中国台湾与沙特学员访谈', text: '中国台湾和沙特学员聊课余生活、特色课和一对一课，英语访谈，中文字幕，以学校实际安排为准。', source: 'YouTube ZUmTFfIb4Yg' },
-  { slug: 'interview-vietnam-japan-ynczgaokb-a', category: 'interview', shape: 'tall', duration: '0:56', title: '越南与日本学员谈来菲原因', text: '越南和日本学员讲述来菲律宾学英语的原因和自己的目标，英语访谈，中文字幕。', source: 'YouTube ynCzgAokb_A' },
-  { slug: 'interview-korea-7jq0316uftg', category: 'interview', shape: 'wide', duration: '4:00', title: '韩国学员谈学英语动力', text: '韩国学员聊选择宿务的原因、课外练口语的方法和学英语的动力，英语访谈，中文字幕。', source: 'YouTube 7jQ0316ufTg' },
-  { slug: 'interview-korea--cgzl7nimkm', category: 'interview', shape: 'wide', duration: '3:17', title: '韩国学员谈选择宿务', text: '韩国学员聊为何选菲律宾宿务、如何练口语和写英语日记，英语访谈，中文字幕。', source: 'YouTube _cgzl7NIMkM' },
   { slug: 'interview-japan-mum-jjejxh4', category: 'interview', shape: 'wide', duration: '1:00', title: '日本学员谈课程与环境', text: '日本学员利用公司假期来短期游学，聊课程、老师和校园环境，英语访谈，中文字幕。', source: 'YouTube MUM_JJeJxh4' },
-  { slug: 'interview-japan-suf3gvkwaks', category: 'interview', shape: 'wide', duration: '1:53', title: '日本学员谈宿舍与生活', text: '日本学员和老师聊学英语的原因、宿舍生活和周边便利，英语访谈，中文字幕。', source: 'YouTube sUF3GvkwAKs' },
-  { slug: 'interview-vietnam-hcpwsokb2xc', category: 'interview', shape: 'wide', duration: '7:02', title: '越南学员谈雅思学习', text: '越南学员和老师聊雅思学习、校园生活和个人成长，英语访谈，中文字幕。', source: 'YouTube hCpwsOkb2Xc' },
   { slug: 'interview-vietnam-vjbngibkrus', category: 'interview', shape: 'wide', duration: '1:32', title: '越南学员谈课程与宿舍', text: '越南学员介绍课程、模拟考试、宿舍和三餐，越南语讲述，中文字幕，以学校实际安排为准。', source: 'YouTube vjbNGIBKrUs' },
-  { slug: 'interview-saudi-arabia-ku3i34plptk', category: 'interview', shape: 'tall', duration: '3:51', title: '沙特学员结业访谈', text: '沙特学员结业前分享两个月的学习感受和对老师的评价，阿拉伯语访谈，中文字幕。', source: 'YouTube kU3I34PLPTk' },
-  { slug: 'event-independence-day-gzcwgx-7adq', category: 'activity', shape: 'tall', duration: '0:37', title: '菲律宾独立日泳池聚餐', text: '菲律宾独立日师生在泳池边聚餐庆祝，无对白，以学校实际安排为准。', source: 'YouTube GZCwGX_7adQ' },
-  { slug: 'event-graduation-xsilu5zv-y', category: 'activity', shape: 'tall', duration: '1:02', title: '周五结业典礼', text: '周五结业典礼上学员领证书、致告别辞、表演并合影，配乐无对白，以学校实际安排为准。', source: 'YouTube _XsilU5zV-Y' },
   { slug: 'event-certificate-ceremony-hbinxkdviho', category: 'activity', shape: 'tall', duration: '1:00', title: '周五证书颁发仪式', text: '每周五的证书颁发仪式，学员上台领证书、讲话并合影，英语开场白，中文字幕，以学校实际安排为准。', source: 'YouTube hBinXkdviho' },
-  { slug: 'event-graduation-jx-cukm6u4', category: 'activity', shape: 'wide', duration: '2:54', title: '学员结业典礼', text: '学员结业典礼上领取结业证书并合影，以音乐为主，开头一句英语对白配中文字幕，以学校实际安排为准。', source: 'YouTube -jX_cukM6U4' },
-  { slug: 'event-halloween-gl9zox2c6tg', category: 'activity', shape: 'wide', duration: '3:24', title: '万圣节变装派对', text: '学员万圣节变装派对，有舞蹈、游戏和电影放映，无对白，以学校实际安排为准。', source: 'YouTube gl9zOX2C6tg' },
   { slug: 'event-christmas-ufd2ydo06au', category: 'activity', shape: 'wide', duration: '2:11', title: '圣诞派对', text: '圣诞派对上学员唱歌、做游戏、交换礼物并合影，无对白，以学校实际安排为准。', source: 'YouTube ufd2YdO06aU' },
-  { slug: 'event-mid-autumn-n7tjkq-uwfu', category: 'activity', shape: 'wide', duration: '2:25', title: '越南中秋节活动', text: '越南中秋节活动，学员做灯笼、玩游戏、吃晚餐，配越南语歌曲，无对白，以学校实际安排为准。', source: 'YouTube n7TjKQ-UWFU' },
-  { slug: 'event-saudi-day-8vjilgupcmq', category: 'activity', shape: 'wide', duration: '2:38', title: '沙特国庆日活动', text: '学校为沙特国庆日举办的团队游戏和庆祝活动，无对白，以学校实际安排为准。', source: 'YouTube 8vJILguPCmQ' },
   { slug: 'activity-yoga-u88-hncqq7g', category: 'activity', shape: 'wide', duration: '1:34', title: '泳池边瑜伽课', text: '学员在校内泳池边上瑜伽课的实景，无对白，以学校实际安排为准。', source: 'YouTube u88_hncqQ7g' },
   // </official-videos>
 ];

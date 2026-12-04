@@ -104,6 +104,16 @@ for interviews, 1.2 Mbps for Shorts and 1.5 Mbps for moving-camera films, origin
     beginners) is taken down.
   - Students saying their full name aloud is fine: they published it with the school, so they agreed to it being
     online. Captions and Chinese subtitles still show first names only.
+  - Trimmed to what helps a student decide (user request: keep videos that help a sale and the school's environment;
+    the interviews are of poor quality). All 校园 and 课程 videos stay. 访谈 keeps six: Kazuki (one-week stay, teachers
+    prepare material for each level, classrooms and rooms in one building), Irene (teachers simplify words and teach
+    what she asks for), the Japanese student on clean rooms, cleaning service and safety, Nuri (safety at night, what
+    to bring, food nearby, internet and the generator), Orgil (6 one-to-one + 1 group + 1 special class a day, career
+    use) and Quynh (ESL and IELTS, weekly mock test, weekly cleaning and sheets, three meals). 活动 keeps the Friday
+    certificate ceremony, the Christmas party and pool-side yoga. Removed (files deleted): the other 16 interviews
+    (repetitive or rambling pool-side Q&A, long ones up to 7 minutes, the Italian, Saudi, 中国台湾 and Vietnam/Japan
+    Shorts) and six activity videos (Independence Day lunch, two more graduation films, Halloween, the Vietnamese
+    Mid-Autumn event and Saudi National Day). Bring one back only if the user asks.
 
 ## Holiday table
 
