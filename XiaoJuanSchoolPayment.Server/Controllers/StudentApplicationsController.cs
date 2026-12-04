@@ -1995,6 +1995,60 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     }
 
     /// <summary>
+    /// Deletes an order made by mistake, such as a duplicate (owner decision 2026-12-04). Owner only, with a reason. An order that holds
+    /// money, files, student submissions or a student account is refused: cancel it instead, so money and files keep their order. The
+    /// change log keeps a 删除订单 line. A student profile made together with the order that nothing else uses is deleted with it.
+    /// </summary>
+    [Authorize(Roles = "Admin")]
+    [HttpDelete("{applicationId:guid}")]
+    public async Task<IActionResult> DeleteOrder(Guid applicationId, [FromQuery] string? reason, CancellationToken cancellationToken)
+    {
+      reason = Limit(TrimToNull(reason), 200);
+      if (reason == null) return BadRequest("请写删除原因。");
+      var application = await _context.StudentApplications.FirstOrDefaultAsync(x => x.Id == applicationId, cancellationToken);
+      if (application == null) return NotFound();
+      var id = application.Id;
+      string? blocked =
+        application.StudentUserId != null ? "学生账号"
+        : await _context.StudentPayments.AnyAsync(x => x.StudentApplicationId == id, cancellationToken) ? "付款"
+        : await _context.StudentRefunds.AnyAsync(x => x.StudentApplicationId == id, cancellationToken) ? "退款"
+        : await _context.SchoolPayments.AnyAsync(x => x.StudentApplicationId == id, cancellationToken) ? "付学校的款"
+        : await _context.SchoolPaymentRequests.AnyAsync(x => x.StudentApplicationId == id, cancellationToken) ? "付学校的申请"
+        : await _context.LedgerEntries.AnyAsync(x => x.StudentApplicationId == id, cancellationToken) ? "流水"
+        : await _context.FinanceBalances.AnyAsync(x => x.StudentApplicationId == id, cancellationToken)
+          || await _context.FinanceBalanceUses.AnyAsync(x => x.StudentApplicationId == id, cancellationToken) ? "余额"
+        : await _context.AgentSettlementLines.AnyAsync(x => x.StudentApplicationId == id, cancellationToken) ? "推荐人结算"
+        : await _context.SchoolCommissionAdjustments.AnyAsync(x => x.StudentApplicationId == id, cancellationToken) ? "佣金"
+        : await _context.SchoolInvoiceFiles.AnyAsync(x => x.StudentApplicationId == id, cancellationToken) ? "学校发票"
+        : await _context.StudentApplicationDocuments.AnyAsync(x => x.StudentApplicationId == id, cancellationToken) ? "附件"
+        : await _context.StudentSubmissions.AnyAsync(x => x.StudentApplicationId == id, cancellationToken) ? "学生提交的资料"
+        : null;
+      if (blocked != null) return Conflict($"这张订单有{blocked}记录，不能删除；请改为取消订单。");
+
+      var log = new ChangeLog(_context, User) { Reason = reason };
+      log.Field(LogApplication, id.ToString(), id, "删除订单", $"{application.OrderNumber} · {application.StudentFirstName}", null);
+      foreach (var issue in await _context.ImportedIssues.Where(x => x.StudentApplicationId == id).ToListAsync(cancellationToken)) issue.StudentApplicationId = null;
+      _context.StudentApplications.Remove(application);
+
+      if (application.StudentProfileId is Guid profileId)
+      {
+        var profile = await _context.StudentProfiles.FirstOrDefaultAsync(x => x.Id == profileId, cancellationToken);
+        var usedElsewhere = await _context.StudentApplications.AnyAsync(x => x.StudentProfileId == profileId && x.Id != id, cancellationToken)
+          || await _context.OnlineOrders.AnyAsync(x => x.StudentProfileId == profileId, cancellationToken)
+          || await _context.ReferralLeads.AnyAsync(x => x.StudentProfileId == profileId || x.ReferrerProfileId == profileId, cancellationToken)
+          || await _context.StudentProfiles.AnyAsync(x => x.ReferrerProfileId == profileId, cancellationToken);
+        if (profile != null && !usedElsewhere && Math.Abs((profile.CreatedAt - application.CreatedAt).TotalMinutes) < 10)
+        {
+          log.Field("StudentProfile", profile.Id.ToString(), null, "删除学生档案", profile.ChineseName ?? profile.PassportName, null);
+          _context.StudentProfiles.Remove(profile);
+        }
+      }
+
+      await _context.SaveChangesAsync(cancellationToken);
+      return NoContent();
+    }
+
+    /// <summary>
     /// Creates orders that never had an order number (owner request 2026-12-04): finance rows of 学生利润总表 without a number and
     /// registered students without a phone. Numbers are generated, the phone and passport name may be empty, the order is published
     /// at once like the finance import's, and money the sheet lists without a ledger row becomes 待审核付款 for 管理 to confirm (so
