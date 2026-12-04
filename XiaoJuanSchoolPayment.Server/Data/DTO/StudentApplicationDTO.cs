@@ -28,6 +28,12 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? StudentVisibleNotes { get; set; }
     /// <summary>Sections hidden from the student: personal, plans, fees, visa, notes, requested.</summary>
     public IList<string> StudentHiddenSections { get; set; } = [];
+    /// <summary>
+    /// Student views only, filled live from the student's profile (user request 2026-12-04: the student sees their own gender and
+    /// passport number); left out with the 个人信息 section.
+    /// </summary>
+    public string? StudentGender { get; set; }
+    public string? StudentPassportNumber { get; set; }
     /// <summary>Employees only: who last changed the order.</summary>
     public string? LastEditedByName { get; set; }
     public string? InternalNotes { get; set; }
@@ -418,6 +424,12 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
   public class DocumentVisibilityDTO
   {
     public bool IsVisibleToStudent { get; set; }
+  }
+
+  /// <summary>The order's 学生能看到 switches, set from the order window: the keys of the sections the student must not see.</summary>
+  public class StudentSectionsDTO
+  {
+    public IList<string> HiddenSections { get; set; } = [];
   }
 
   public class SchoolNetDTO

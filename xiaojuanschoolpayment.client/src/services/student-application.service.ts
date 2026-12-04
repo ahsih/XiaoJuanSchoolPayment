@@ -126,6 +126,11 @@ export class StudentApplicationService {
     }));
   }
 
+  /** The order's 学生能看到 switches from the order window: turning one off works at once, turning one on with the reviewer's rights. */
+  setStudentSections(applicationId: string, hiddenSections: string[]): Observable<StudentApplicationDTO> {
+    return this.http.post<StudentApplicationDTO>(`/student-applications/${applicationId}/student-sections`, { hiddenSections }, { headers: this.authHeaders() });
+  }
+
   setDocumentVisibility(applicationId: string, documentId: string, isVisibleToStudent: boolean): Observable<StudentApplicationDTO> {
     return this.http.post<StudentApplicationDTO>(`/student-applications/${applicationId}/documents/${documentId}/visibility`, { isVisibleToStudent }, { headers: this.authHeaders() });
   }

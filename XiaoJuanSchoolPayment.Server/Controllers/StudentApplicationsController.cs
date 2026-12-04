@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -260,6 +261,13 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (view == null) return null;
 
       view.Status = EffectiveStatus(view.Status, view.StartDate, view.EndDate);
+      // Hiding takes effect at once (user report 2026-12-04, "怕不小心给学生看到"): a section or file turned off in the working copy
+      // is left out before the next sync; turning one on reaches the student with the sync.
+      view.StudentHiddenSections = (view.StudentHiddenSections ?? []).Union(SplitHiddenSections(application.StudentHiddenSections)).ToList();
+      var shownNow = application.Documents.Where(x => x.IsVisibleToStudent && !x.IsPendingDeletion).Select(x => x.Id).ToHashSet();
+      view.Documents = view.Documents.Where(x => shownNow.Contains(x.Id)).ToList();
+      view.StudentGender = TrimToNull(application.StudentProfile?.Gender);
+      view.StudentPassportNumber = TrimToNull(application.StudentProfile?.PassportNumber);
       view.Payments = ConfirmedPayments(application);
       view.Submissions = StudentSubmissions(application);
       view.FeeSummaries = ComputeFeeSummaries(view.FeeItems, view.Payments, FeeQuote.Of(application));
@@ -299,6 +307,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       {
         view.StudentEmail = null;
         view.StudentPhone = null;
+        view.StudentGender = null;
+        view.StudentPassportNumber = null;
         view.Members = [];
       }
       if (hidden.Contains("plans"))
@@ -1768,8 +1778,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     }
 
     /// <summary>
-    /// Shows a file to the student or keeps it for employees (user decision 2026-12-03): any time, not only at upload. Like every
-    /// edit it puts the order back in draft, and the student sees the change once it is published.
+    /// Shows a file to the student or keeps it for employees (user decision 2026-12-03): any time, not only at upload. Showing puts
+    /// the order back in draft and reaches the student with the sync; hiding works at once (StudentView), so it needs no sync.
     /// </summary>
     [Authorize(Roles = "Admin,Manager,Staff")]
     [HttpPost("{applicationId:guid}/documents/{documentId:guid}/visibility")]
@@ -1787,7 +1797,49 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         document.IsVisibleToStudent ? "学生可见" : "仅员工可见", request.IsVisibleToStudent ? "学生可见" : "仅员工可见");
       document.IsVisibleToStudent = request.IsVisibleToStudent;
       application.LastUpdated = DateTime.UtcNow;
-      MarkDraft(application);
+      if (request.IsVisibleToStudent) MarkDraft(application);
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(ToDto(application, includeInternalNotes: true));
+    }
+
+    /// <summary>
+    /// The order's 学生能看到 switches from the order window (user request 2026-12-04: "针对每一个学生可以设置权限"). Turning a section
+    /// off works at once for everyone who works on the order (StudentView). Turning one on works at once for a reviewer of the order
+    /// (管理, the owner, its 主顾问); a 助理顾问's change waits for the review like any edit.
+    /// </summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    [HttpPost("{id:guid}/student-sections")]
+    public async Task<ActionResult<StudentApplicationDTO>> SetStudentSections(Guid id, [FromBody] StudentSectionsDTO request, CancellationToken cancellationToken)
+    {
+      var application = await BaseQuery().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (application == null) return NotFound();
+      if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
+      var hidden = JoinHiddenSections(request.HiddenSections);
+      if (hidden == application.StudentHiddenSections) return Ok(ToDto(application, includeInternalNotes: true));
+
+      EnsurePublishedSnapshot(application);
+      new ChangeLog(_context, User).Field(LogApplication, application.Id.ToString(), application.Id, "学生能看到",
+        HiddenSectionsText(application.StudentHiddenSections), HiddenSectionsText(hidden));
+      application.StudentHiddenSections = hidden;
+      application.LastUpdated = DateTime.UtcNow;
+
+      var published = DeserializeSnapshot(application.PublishedSnapshotJson);
+      if (published != null)
+      {
+        var shownBefore = SplitHiddenSections(JoinHiddenSections(published.StudentHiddenSections));
+        var turnsOn = shownBefore.Except(SplitHiddenSections(hidden)).Any();
+        if (await CanReviewApplicationAsync(application, cancellationToken))
+        {
+          var studentBeforeJson = application.PublishedSnapshotJson;
+          published.StudentHiddenSections = SplitHiddenSections(hidden);
+          application.PublishedSnapshotJson = JsonSerializer.Serialize(published);
+          if (turnsOn) StudentNotice.Published(application, studentBeforeJson);
+        }
+        else if (turnsOn)
+        {
+          MarkDraft(application);
+        }
+      }
       await _context.SaveChangesAsync(cancellationToken);
       return Ok(ToDto(application, includeInternalNotes: true));
     }
@@ -1797,11 +1849,16 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     /// student (user report 2026-12-04: "怕不小心给学生看到中介发票就完蛋了"). Agency invoices belong in 付学校款, which students never
     /// see. Same words as looksLikeAgencyFile in the order page.
     /// </summary>
-    private static readonly string[] AgencyFileWords = ["中介", "代理", "佣金", "返佣", "回佣", "提成", "付学校", "agent", "agency", "commission", "rebate"];
+    // English, Korean and Japanese too (user note 2026-12-04: "很多都是英文"): schools name these files Agent Invoice, Commission
+    // Statement, NET Price List, 커미션 or 手数料. "comm" and "net" count only as whole words (not community, internet, network).
+    // No lookbehind, so the same pattern runs in older WeChat browsers on the order page.
+    private static readonly Regex AgencyFileWords = new(
+      @"中介|代理|佣金|返佣|回佣|提成|付学校|结算单|底价|同行价|agen[tc]|commission|rebate|incentive|kickback|payable|(^|[^a-z])comm([^a-z]|$)|(^|[^a-z])nett?[\s_.-]*(price|rate|fee|amount|total|tuition|cost)|(^|[^a-z])nett([^a-z]|$)|에이전|커미션|수수료|정산|エージェント|手数料|コミッション",
+      RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private const string AgencyFileMessage = "这个文件名像中介发票或佣金单，不能给学生看。中介发票请放在“费用付款 → 付学校款”里，那里学生永远看不到；不是的话请改个文件名再传。";
 
     internal static bool LooksLikeAgencyFile(params string?[] names) =>
-      names.Any(name => !string.IsNullOrWhiteSpace(name) && AgencyFileWords.Any(word => name.Contains(word, StringComparison.OrdinalIgnoreCase)));
+      names.Any(name => !string.IsNullOrWhiteSpace(name) && AgencyFileWords.IsMatch(name));
 
     private IQueryable<StudentApplication> BaseQuery() => _context.StudentApplications
       .Include(x => x.StudentUser).Include(x => x.School).Include(x => x.StudentProfile).Include(x => x.ReferralAgent).Include(x => x.Documents).Include(x => x.Payments).ThenInclude(x => x.Refunds)
@@ -3147,7 +3204,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var snapshot = JsonSerializer.Deserialize<StudentApplicationDTO>(
         application.PublishedSnapshotJson,
         new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-      return snapshot?.Documents.Any(item => item.Id == document.Id && item.IsVisibleToStudent) == true;
+      // A file turned off since the last sync can no longer be opened either (user report 2026-12-04).
+      return document.IsVisibleToStudent && !document.IsPendingDeletion &&
+        snapshot?.Documents.Any(item => item.Id == document.Id && item.IsVisibleToStudent) == true;
     }
     private static string? TrimToNull(string? value)
     {

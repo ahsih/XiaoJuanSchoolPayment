@@ -195,6 +195,9 @@ export interface StudentApplicationDTO {
   studentVisibleNotes?: string;
   /** Sections hidden from the student (user decision 2026-12-03): see STUDENT_SECTIONS. */
   studentHiddenSections?: string[];
+  /** Student views only (user request 2026-12-04): the student's own gender and passport number, from their profile. */
+  studentGender?: string | null;
+  studentPassportNumber?: string | null;
   /** Employees only: who last changed the order (its draft). */
   lastEditedByName?: string | null;
   internalNotes?: string;
@@ -325,9 +328,9 @@ export const STUDENT_VISA_STATUSES = [
 
 /** What a student can be shown, each with its own switch in the order (user decision 2026-12-03); files have their own switch. */
 export const STUDENT_SECTIONS = [
-  { key: 'personal', label: '个人信息', hint: '邮箱、电话、同行人员' },
+  { key: 'personal', label: '个人信息', hint: '性别、证件号、邮箱、电话、同行人员' },
   { key: 'plans', label: '课程住宿', hint: '课程、房型、周数' },
-  { key: 'fees', label: '费用与付款', hint: '费用明细、已付和待付' },
+  { key: 'fees', label: '费用与付款', hint: '要付多少、已付多少' },
   { key: 'visa', label: '签证进度', hint: '' },
   { key: 'notes', label: '顾问留言', hint: '审核后给学生看的说明' },
   { key: 'requested', label: '待上传资料', hint: '要学生上传的证件和资料' },

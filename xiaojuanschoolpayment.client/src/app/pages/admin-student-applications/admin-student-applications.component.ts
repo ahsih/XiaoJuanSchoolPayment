@@ -107,7 +107,10 @@ export function guessDocumentType(fileName: string): string | null {
  * A file name that points to an agency invoice, a commission sheet or a payment to the school. Such a file is never shown to a
  * student (user report 2026-12-04: "怕不小心给学生看到中介发票就完蛋了"); the server refuses it too (LooksLikeAgencyFile).
  */
-const AGENCY_FILE_WORDS = /中介|代理|佣金|返佣|回佣|提成|付学校|agent|agency|commission|rebate/i;
+// English, Korean and Japanese too (user note 2026-12-04: "很多都是英文"): Agent Invoice, Commission Statement, NET Price List,
+// 커미션, 手数料. "comm" and "net" count only as whole words (not community, internet, network). No lookbehind: older WeChat browsers.
+const AGENCY_FILE_WORDS =
+  /中介|代理|佣金|返佣|回佣|提成|付学校|结算单|底价|同行价|agen[tc]|commission|rebate|incentive|kickback|payable|(^|[^a-z])comm([^a-z]|$)|(^|[^a-z])nett?[\s_.-]*(price|rate|fee|amount|total|tuition|cost)|(^|[^a-z])nett([^a-z]|$)|에이전|커미션|수수료|정산|エージェント|手数料|コミッション/i;
 export function looksLikeAgencyFile(...names: (string | null | undefined)[]): boolean {
   return names.some((name) => !!name && AGENCY_FILE_WORDS.test(name));
 }
@@ -801,7 +804,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   readonly documentForm = this.fb.group({
     documentType: ['学生报价单', Validators.required],
     displayName: [''],
-    isVisibleToStudent: [true],
+    isVisibleToStudent: [false],
   });
 
   readonly paymentForm = this.fb.group({
@@ -3244,7 +3247,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.applyDefaultVisibility();
   }
 
-  /** School bills and 其他 files stay with employees unless someone ticks 学生可以看 on purpose: a bill is easily the 中介发票. */
+  /** Showing one of these to a student asks first: a bill is easily the 中介发票. */
   readonly privateByDefaultTypes = ['学校账单/学生发票', '账单', '其他'];
 
   /** The file being added looks like an agency invoice by its name: it can only be kept for employees. */
@@ -3252,11 +3255,14 @@ export class AdminStudentApplicationsComponent implements OnInit {
     return looksLikeAgencyFile(this.selectedFile?.name, this.documentForm.controls.displayName.value);
   }
 
-  /** 学生可以看 follows the file type until the employee sets it themselves. */
+  /**
+   * Every new file starts as 只给员工看, 入学通知书 included (user decision 2026-12-04: "顾问开放给她，她才能看到"); the consultant
+   * ticks 学生可以看 on purpose.
+   */
   applyDefaultVisibility(): void {
     const control = this.documentForm.controls.isVisibleToStudent;
     if (control.dirty) return;
-    control.setValue(!this.privateByDefaultTypes.includes(this.documentForm.controls.documentType.value ?? ''));
+    control.setValue(false);
   }
 
   /** The upload type a checklist item opens, or null when this employee cannot upload that kind (or it is a payment). */
@@ -3283,7 +3289,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     }
 
     const value = this.documentForm.getRawValue();
-    const visible = (value.isVisibleToStudent ?? true) && !this.uploadLooksAgency;
+    const visible = !!value.isVisibleToStudent && !this.uploadLooksAgency;
     if (visible && this.privateByDefaultTypes.includes(value.documentType ?? '')) {
       const name = value.displayName?.trim() || this.selectedFile.name;
       if (!(await this.ask.confirm({
@@ -3303,7 +3309,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       )
       .subscribe({
         next: () => {
-          this.notify(`文件已加入草稿，${this.selectedApplication && this.canReview(this.selectedApplication) ? '直接发布后' : '审核发布后'}学生才能看到`);
+          this.notify(visible ? `文件已加入草稿，${this.selectedApplication && this.canReview(this.selectedApplication) ? '同步到学生账号后' : '审核同步后'}学生才能看到` : '文件已上传，只给员工看；要给学生看时在文件上点“给学生看”');
           this.selectedFile = null;
           this.typeGuessed = false;
           this.documentForm.controls.documentType.markAsPristine();
@@ -3324,7 +3330,43 @@ export class AdminStudentApplicationsComponent implements OnInit {
     return !(this.applicationForm.controls.studentHiddenSections.value ?? []).includes(key);
   }
 
-  /** A section switch in the editor; saved with the order and shown to the student once it is published. */
+  /** Whether the order's working copy shows a section to the student (the 学生能看到 card in the window). */
+  windowSectionShown(application: StudentApplicationDTO, key: string): boolean {
+    return !(application.studentHiddenSections ?? []).includes(key);
+  }
+
+  sectionBusyId = '';
+
+  /**
+   * A 学生能看到 switch in the order window (user request 2026-12-04: "针对每一个学生可以设置权限"): saved at once. Off works at once
+   * for the student; on works at once for a reviewer of the order, otherwise after the review.
+   */
+  setWindowSection(application: StudentApplicationDTO, key: string): void {
+    if (this.sectionBusyId) return;
+    const shown = this.windowSectionShown(application, key);
+    const hidden = (application.studentHiddenSections ?? []).filter((item) => item !== key);
+    const next = shown ? [...hidden, key] : hidden;
+    const label = STUDENT_SECTIONS.find((section) => section.key === key)?.label ?? key;
+    this.sectionBusyId = application.id;
+    this.applicationService.setStudentSections(application.id, next).subscribe({
+      next: (saved) => {
+        this.sectionBusyId = '';
+        this.replaceApplication(saved);
+        this.notify(shown ? `学生已经看不到“${label}”了` : this.canReview(application) ? `学生现在能看到“${label}”` : `“${label}”要${this.reviewerLabel(application)}审核同步后学生才能看到`);
+      },
+      error: (error) => {
+        this.sectionBusyId = '';
+        this.notify(this.errorMessage(error));
+      },
+    });
+  }
+
+  /** The order's files the student is shown now. */
+  studentFiles(application: StudentApplicationDTO): StudentApplicationDocumentDTO[] {
+    return (application.documents ?? []).filter((item) => item.isVisibleToStudent);
+  }
+
+  /** A section switch in the editor: turning one off works once saved; turning one on reaches the student with the sync. */
   toggleSection(key: string, shown: boolean): void {
     const control = this.applicationForm.controls.studentHiddenSections;
     const hidden = (control.value ?? []).filter((item) => item !== key);
@@ -3332,7 +3374,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     control.markAsDirty();
   }
 
-  /** A file's own switch (user decision 2026-12-03): changeable any time; reaches the student when the order is published. */
+  /** A file's own switch (user decision 2026-12-03): hiding works at once; showing reaches the student with the sync. */
   async toggleDocumentVisibility(application: StudentApplicationDTO, document: StudentApplicationDocumentDTO): Promise<void> {
     if (!document.isVisibleToStudent) {
       if (looksLikeAgencyFile(document.displayName, document.originalFileName)) {
@@ -3348,17 +3390,17 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.applicationService.setDocumentVisibility(application.id, document.id, !document.isVisibleToStudent).subscribe({
       next: (saved) => {
         this.replaceApplication(saved);
-        this.notify(`${saved.documents.find((item) => item.id === document.id)?.isVisibleToStudent ? '已设为学生可见' : '已设为仅员工可见'}，同步给学生以后学生那边才会变`);
+        this.notify(saved.documents.find((item) => item.id === document.id)?.isVisibleToStudent ? '已设为学生可见，同步到学生账号后学生能打开' : '已设为只给员工看，学生那边马上看不到了');
       },
       error: () => this.notify('保存失败，请稍后重试'),
     });
   }
 
   async deleteDocument(application: StudentApplicationDTO, document: StudentApplicationDocumentDTO): Promise<void> {
-    if (!(await this.ask.confirm({ title: `删除“${document.displayName}”？`, message: '学生已经能看到的文件，要等同步后才会从学生端去掉。', okText: '删除', danger: true }))) return;
+    if (!(await this.ask.confirm({ title: `删除“${document.displayName}”？`, message: '删除后学生马上看不到这个文件。', okText: '删除', danger: true }))) return;
     this.applicationService.deleteDocument(application.id, document.id).subscribe({
       next: () => {
-        this.notify(`删除已保存为草稿，${this.canReview(application) ? '直接发布后' : '审核发布后'}才会从学生端移除`);
+        this.notify('文件已删除，学生那边也看不到了');
         this.loadApplications();
       },
       error: () => this.notify('文件删除失败'),

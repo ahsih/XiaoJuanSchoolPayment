@@ -869,7 +869,7 @@
           <mat-hint>同步到学生账号后学生能看到；不会自动发邮件或微信</mat-hint>
         </mat-form-field>
         <fieldset class="student-sections">
-          <legend>学生能看到 <small>关掉的内容学生在网站、专属链接和小程序里都看不到；文件在“资料”里单独设置；发布后生效</small></legend>
+          <legend>学生能看到 <small>关掉的内容学生在网站、专属链接和小程序里都看不到，保存后马上生效；打开的要同步到学生账号后生效；文件在“资料”里一个个开放</small></legend>
           <label *ngFor="let section of studentSections">
             <input type="checkbox" [checked]="sectionShown(section.key)" (change)="toggleSection(section.key, $any($event.target).checked)" />
             <span>{{ section.label }}<small *ngIf="section.hint">{{ section.hint }}</small></span>
@@ -964,6 +964,30 @@
             <ng-template #waitReview><span class="waiting"><mat-icon>hourglass_top</mat-icon>已提交，等{{ reviewerLabel(selectedApplication) }}审核</span></ng-template>
           </ng-container>
         </div>
+      </section>
+
+      <!-- 学生能看到 (user request 2026-12-04: "针对每一个学生可以设置权限"): this student's switches, saved at once; files and school
+           files open one by one. -->
+      <section id="order-section-visible" class="visible-card">
+        <div class="visible-head">
+          <mat-icon>visibility</mat-icon>
+          <strong>学生能看到</strong>
+          <small>点一下开关：关掉马上生效；打开{{ canReview(selectedApplication) ? '也马上生效' : '要' + reviewerLabel(selectedApplication) + '审核同步' }}。中介发票、付学校款、内部备注学生永远看不到。</small>
+        </div>
+        <div class="visible-chips">
+          <span class="visible-chip fixed" title="学生账号里一直显示"><mat-icon>lock</mat-icon>学校、入学和结束日期、申请进度</span>
+          <button type="button" class="visible-chip" *ngFor="let section of studentSections" [class.off]="!windowSectionShown(selectedApplication, section.key)"
+                  [disabled]="sectionBusyId === selectedApplication.id" (click)="setWindowSection(selectedApplication, section.key)"
+                  [title]="(windowSectionShown(selectedApplication, section.key) ? '学生能看到，点一下关掉：' : '学生看不到，点一下打开：') + section.hint">
+            <mat-icon>{{ windowSectionShown(selectedApplication, section.key) ? 'check_circle' : 'block' }}</mat-icon>{{ section.label }}<small *ngIf="section.hint">{{ section.hint }}</small>
+          </button>
+        </div>
+        <p class="visible-files">
+          <span><b>文件</b>{{ studentFiles(selectedApplication).length ? studentFiles(selectedApplication).length + ' 个给学生看：' : '还没有给学生看的文件（入学通知书等要在文件上点“给学生看”）' }}<ng-container *ngFor="let file of studentFiles(selectedApplication); let last = last">{{ file.displayName }}{{ last ? '' : '、' }}</ng-container>
+            <button type="button" (click)="jumpTo('files')">设置文件</button></span>
+          <span><b>学校资料</b>{{ selectedApplication.order?.contractSignedAt ? '合同已签：学生能看到这所学校审核过的学生可见资料' : '点“合同已签”后才开放给学生' }}
+            <button type="button" (click)="jumpTo('school')">查看</button></span>
+        </p>
       </section>
 
       <!-- 提醒学生 (user decision 2026-12-04): what the student sees but was not told; sent only by this button. -->
@@ -1115,10 +1139,10 @@
             <small>{{ fileSize(selectedFile.size) }} · 已选好，点“上传到草稿”；要换文件就再点这里</small></span>
           <input type="file" accept=".pdf,.png,.jpg,.jpeg,.docx" />
         </label>
-        <label class="visibility" *ngIf="!uploadLooksAgency; else agencyFile"><input type="checkbox" formControlName="isVisibleToStudent" /> 学生可以看这个文件（同步给学生后生效，之后也能改）<small *ngIf="privateByDefaultTypes.includes(documentForm.controls.documentType.value || '')">账单默认只给员工看：中介发票不要放这里，传到“付学校款”</small></label>
+        <label class="visibility" *ngIf="!uploadLooksAgency; else agencyFile"><input type="checkbox" formControlName="isVisibleToStudent" /> 给学生看这个文件（不勾就只有员工能看；勾了要同步到学生账号后生效，之后也能改）<small *ngIf="privateByDefaultTypes.includes(documentForm.controls.documentType.value || '')">账单：确认是学校开给学生的才勾；中介发票不要放这里，传到“付学校款”</small></label>
         <ng-template #agencyFile><p class="visibility agency-lock"><mat-icon>lock</mat-icon>文件名像中介发票或佣金单：只给员工看，学生看不到。中介发票请传到上面“付学校款”的“上传发票”。</p></ng-template>
         <div class="form-actions">
-          <button mat-flat-button color="primary" type="submit" [disabled]="!selectedFile"><mat-icon>cloud_upload</mat-icon>上传到草稿</button>
+          <button mat-flat-button color="primary" type="submit" [disabled]="!selectedFile"><mat-icon>cloud_upload</mat-icon>上传</button>
         </div>
       </form>
     </mat-card-content>
