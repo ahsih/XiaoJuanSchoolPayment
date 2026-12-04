@@ -13,6 +13,8 @@ The user supplied the PINES school pack on 2026-11-23. It contained:
 
 The Cebu Blue Ocean material in the same message was handled in another session.
 
+Later sources: the agent-portal estimator (`pinesportal.com`, 2026-12-04: per-week off-season offer, TOEIC Guarantee 2026 price, the fixed intake Sundays every other Sunday from 2026-12-13) and the `WELCOME BACK EVENT.pdf` with the school's WeChat text (2026-12-04: returning-student textbook benefit for entries 2026/12/27–2027/12/30; the poster's "Jan 1, 2027" differs, the rules' date is used).
+
 ## What changed
 
 - `/philippines-study/baguio/pines-international-academy` now renders `PinesSchoolPageComponent` on the shared Philippine template. It uses CIA's compact layout and `layoutVersion: 2` quote and comparison images, like EV, CPI, CPILS and CELLA.
@@ -36,7 +38,7 @@ The Cebu Blue Ocean material in the same message was handled in another session.
 - **Which list applies.** Tuition, rooms and promotions follow the **registration date**: the 2026 list through 2027-01-31 and the 2027 list from 2027-02-01. Local fees follow the **entry date**, the Monday class start after the Sunday arrival. The school's 2026-11-24 notice puts every entry from 2027-02-01 on 2027 fees, whenever the student registered, so a Sunday 2027-01-31 arrival already pays them.
 - **Registration through 2027-01-31:**
   - Sida registration waiver.
-  - 150 dollars from four non-peak course weeks, then 37.5 dollars (the same average) for every further non-peak week (user rule 2026-11-30, pro-rated; before that the page gave only 150 per full four weeks, so 5–7 weeks got 150).
+  - 37.5 dollars (150 per 4 weeks) for every non-peak course week at any length, also when fewer than 4 weeks fall outside the peak. The school's agent portal words it "$150 per 4w — US$ 38 every 1 weeks" and its estimator gives 37.5 a week (checked 2026-12-04); before 2026-11-30 the page gave only 150 per full four weeks.
   - 100 dollars at 12 weeks.
   - 100 dollars at 16 weeks, plus 25 for every further two weeks.
 - **Registration 2027-02-01 to 06-30, arriving from 2027-02-01:**
@@ -46,7 +48,7 @@ The Cebu Blue Ocean material in the same message was handled in another session.
 - **Peak surcharge.** 40 dollars per unique study/stay week for 2026/06/28–08/22, and 60 dollars for 2027/06/27–08/21. It is never discounted.
 - **Guarantee courses** are fixed packages:
   - IELTS Guarantee runs 8 or 12 weeks.
-  - TOEIC Guarantee runs 8 weeks and exists only on the 2027 list.
+  - TOEIC Guarantee runs 8 weeks: 2,140 on the 2026 list and 2,240 on the 2027 list (the agent-portal estimator of 2026-12-04 has it on both; it was first read as 2027 only).
   - The course list shows one package price per `/8周` or `/12周`.
 - **Junior and family courses** keep their price in the summer peak and pay the peak surcharge like everyone else (user answer 2026-11-24).
 - **Under-18 students** may take only:
@@ -101,6 +103,12 @@ The Cebu Blue Ocean material in the same message was handled in another session.
   - Cuts: the laundry clip stops at 10.5 s, before a room list with students' full names; the test-room clip stops at 7.9 s, before the IELTS banners; the first-day video blurs a British Council poster at the frame edge (29.3–34.9 s). The first-day and gym clips were letterboxed landscape footage and were cut out of the vertical frame.
   - Not used: the pack's 雅思校区 clips, which show the former IELTS campus building (including triple rooms that are no longer offered), and the long raw drone and interview files.
 - **Not published:** pass rates, teacher statistics, the school's email and the commission notice.
+
+- **Student interviews (2026-12-04).** From the school's YouTube channel, kept whole with sound and English captions, Chinese subtitles directly above the captions, 1 Mbps 720p rendered with AVFoundation:
+  - `student-jack-ielts`: "From 5.5 to 7.5 Jack's IELTS Guarantee Experience" (2024-12-13). Jack says he is from Taiwan; the subtitles say 中国台湾. The closing score report keeps the entrance and official scores; his name, photo and the report image are mosaicked. Filmed at the former IELTS campus, which the card text says.
+  - `student-ivana-spain`: "From Spain to the Philippines" (2026-03-19). The school's website in the intro and on the studio banner is mosaicked whenever it is readable.
+  - Rendered but not used: Ethan from Mongolia (2025-09-12), mostly about the former IELTS campus. Its street-address sign, the "BEST ENGLISH ACADEMY" sticker and the score report's name, photo and report image would need mosaics.
+  - Not used: Ting from 中国台湾 (ivPskaVR4rw), who calls Taiwan "my country" in the audio; the 2026-11-26 campus tour (u1H6t-ZsEIc), because the page already opens with the 2026 tour.
 
 ## Removed from the page
 

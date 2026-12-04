@@ -22,6 +22,14 @@ type PinesQuoteSettings = CiaQuoteSettings & { pinesPolicyVersion?: number; pine
 export const PINES_2027_PRICE_REGISTRATION_START = '2027-02-01';
 /** Students entering (first class, the Monday after the Sunday arrival) from this date pay 2027 local fees, whenever they registered (school notice 2026-11-24). */
 export const PINES_2027_LOCAL_FEE_ENTRY_START = '2027-02-01';
+/**
+ * The Pines and Blue Ocean Welcome Back event (school notice of 2026-12-04): graduates of either school entering
+ * 2026/12/27–2027/12/30 get half their textbook fee back (asked for at registration) or all of it (5–10-minute video
+ * interview). The fee is paid on arrival and refunded by voucher before graduation, so quotes keep the full estimate.
+ */
+export const PINES_WELCOME_BACK_FIRST_ENTRY = '2026-12-27';
+export const PINES_WELCOME_BACK_LAST_ENTRY = '2027-12-30';
+export const PINES_WELCOME_BACK_NOTE = '返校生活动（2026/12/27–2027/12/30入学）：报名时申请可退一半教材费，或参加约5–10分钟视频采访全退；教材费到校照常付，毕业前2–3周自己向学校申请退款';
 
 export const PINES_GLOBAL_YOUTH_COURSE_ID = 'global-youth-ielts';
 export const PINES_GLOBAL_YOUTH_ROOM_ID = 'youth-4br';
@@ -110,9 +118,19 @@ const MINIMUM_STAY_POLICY = { label: '最短学习', value: '2周起', note: '�
  * priced as a 4-bed room with at most 4 students in a 6-bed room.
  */
 export const PINES_FEE_NOTE_VERSION = 20271125;
-/** The pre-2027 offer is pro-rated after 4 weeks (user rule 2026-11-30); a saved copy of the old wording is replaced. */
-const PINES_OFF_SEASON_OLD_DESCRIPTION = '2027年1月31日前报名：暑期旺季以外的课程每满4周减150美元';
-const PINES_OFF_SEASON_DESCRIPTION = '2027年1月31日前报名：暑期旺季以外的课程满4周减150美元，之后每多1周再减37.5美元';
+/** The pre-2027 offer: 37.5 dollars (150 per 4 weeks) for every non-peak course week at any length, as the school's
+ *  agent-portal estimator works it out (checked 2026-12-04: 1, 2, 3, 5 and 17 weeks). A saved copy of an earlier
+ *  default wording, with its old 4-week minimum, is replaced. */
+const PINES_OFF_SEASON_OLD_DESCRIPTIONS: readonly string[] = [
+  '2027年1月31日前报名、课程满4周：暑期旺季以外的每个课程周减37.5美元（每4周150美元）',
+  '2027年1月31日前报名：暑期旺季以外的课程每满4周减150美元',
+  '2027年1月31日前报名：暑期旺季以外的课程满4周减150美元，之后每多1周再减37.5美元',
+  '2027年1月31日前报名：暑期旺季以外的课程满4周减150美元，之后每多1周按均价再减37.5美元',
+];
+const PINES_OFF_SEASON_DESCRIPTION = '2027年1月31日前报名：暑期旺季以外的每个课程周减37.5美元（每4周150美元）';
+/** TOEIC Guarantee is on the 2026 list too (agent-portal estimator, 2026-12-04: 2,140 dollars for 8 weeks). */
+const TOEIC_GUARANTEE_OLD_NOTE = '一对一练托业词汇、阅读速度、推理和语法；小组课练听力、阅读理解和词汇。2027年2月1日起报名开设，具体目标分数和条件以学校确认为准。';
+const TOEIC_GUARANTEE_NOTE = '一对一练托业词汇、阅读速度、推理和语法；小组课练听力、阅读理解和词汇。具体目标分数和条件以学校确认为准。';
 /** Earlier default wording, replaced once where nobody edited it. */
 const OLD_FEE_NOTES: Readonly<Record<string, { note?: readonly string[]; futureNote: readonly string[] }>> = {
   'acr-i-card': { note: ['停留超过59天时办理，只收一次。'], futureNote: ['2027年2月1日起入学：停留超过59天（第9周起）办理，只收一次。'] },
@@ -161,7 +179,7 @@ export const createDefaultPinesContentConfig = (): CiaContentConfig => {
     ],
     promotions: [
       { id: 'pines-registration-waiver', name: '通过思达启航报名', description: '通过思达启航报名的学生免收100美元注册费', enabled: true, sortOrder: 0, priority: 10, stackable: true, newStudentsOnly: false, discountType: 'none', discountValue: 0, appliesTo: 'school-total', waiveRegistration: true, minimumCourseWeeks: 0, minimumAccommodationWeeks: 0, coverageTarget: 'none' },
-      { id: 'pines-off-season', name: '常规优惠', description: PINES_OFF_SEASON_DESCRIPTION, enabled: true, sortOrder: 1, priority: 20, stackable: true, newStudentsOnly: false, discountType: 'fixed', discountValue: 150, appliesTo: 'tuition', waiveRegistration: false, minimumCourseWeeks: 4, minimumAccommodationWeeks: 0, registrationEnd: '2027-01-31', coverageTarget: 'none' },
+      { id: 'pines-off-season', name: '常规优惠', description: PINES_OFF_SEASON_DESCRIPTION, enabled: true, sortOrder: 1, priority: 20, stackable: true, newStudentsOnly: false, discountType: 'fixed', discountValue: 150, appliesTo: 'tuition', waiveRegistration: false, minimumCourseWeeks: 0, minimumAccommodationWeeks: 0, registrationEnd: '2027-01-31', coverageTarget: 'none' },
       { id: 'pines-twelve-week', name: '12周优惠', description: '2027年1月31日前报名：课程满12周减100美元', enabled: true, sortOrder: 2, priority: 30, stackable: true, newStudentsOnly: false, discountType: 'fixed', discountValue: 100, appliesTo: 'tuition', waiveRegistration: false, minimumCourseWeeks: 12, minimumAccommodationWeeks: 0, registrationEnd: '2027-01-31', coverageTarget: 'none' },
       { id: 'pines-long-stay', name: '长期优惠', description: '2027年1月31日前报名：课程满16周减100美元，之后每多2周再减25美元', enabled: true, sortOrder: 3, priority: 40, stackable: true, newStudentsOnly: false, discountType: 'fixed', discountValue: 100, incrementWeeks: 2, incrementValue: 25, appliesTo: 'tuition', waiveRegistration: false, minimumCourseWeeks: 16, minimumAccommodationWeeks: 0, registrationEnd: '2027-01-31', coverageTarget: 'none' },
       { id: 'pines-regular-2027', name: '2027常规优惠', description: REGULAR_2027_DESCRIPTION, enabled: true, sortOrder: 4, priority: 50, stackable: true, newStudentsOnly: false, discountType: 'per-course-week', discountValue: 25, appliesTo: 'tuition', waiveRegistration: false, minimumCourseWeeks: 0, minimumAccommodationWeeks: 0, registrationStart: '2027-02-01', registrationEnd: '2027-06-30', arrivalStart: '2027-02-01', coverageTarget: 'none' },
@@ -199,7 +217,7 @@ export const createDefaultPinesContentConfig = (): CiaContentConfig => {
       course('business-english-practical', 'Practical Business English 实用商务英语', 1080, 1130, '4节一对一 + 3节4:1小组课', '工作中要用英语沟通、写邮件', '一对一练商务口语、商务词汇、商务句型、语法和写作；小组课练听力和商务英语基础。', 5),
       course('business-english-executive', 'Executive Business English 高级商务英语', 1080, 1130, '每天5节一对一', '中高级水平，需要开会、谈判和演讲', '一对一练商务口语、词汇、写作、讨论、公众演讲和听力。', 6),
       course('toeic-toeic-speaking', 'TOEIC / TOS 托业与托业口语', 980, 1030, '4节一对一 + 4节4:1小组课', '求职或公司要求托业成绩', '托业：语法、阅读和听力训练；托业口语（TOS）：按题型分段练习。教材可按需要选择。', 7),
-      course('toeic-guarantee-8-weeks', 'TOEIC Guarantee 托业保分班（8周）', 0, 1120, '4节一对一 + 4节4:1小组课；固定8周', '有明确托业目标分数', '一对一练托业词汇、阅读速度、推理和语法；小组课练听力、阅读理解和词汇。2027年2月1日起报名开设，具体目标分数和条件以学校确认为准。', 8, { minimumWeeks: 8, allowedWeeks: [8], feeByWeeks2027: { '8': 2240 } }),
+      course('toeic-guarantee-8-weeks', 'TOEIC Guarantee 托业保分班（8周）', 1070, 1120, '4节一对一 + 4节4:1小组课；固定8周', '有明确托业目标分数', TOEIC_GUARANTEE_NOTE, 8, { minimumWeeks: 8, allowedWeeks: [8], feeByWeeks: { '8': 2140 }, feeByWeeks2027: { '8': 2240 } }),
       course('ielts-guarantee-8-weeks-5-5-6-0', 'IELTS Guarantee 雅思保分班8周（目标5.5／6.0）', 1450, 1500, '5节一对一 + 2节4:1小组课；固定8周', '已有雅思基础、8周内要拿到5.5或6.0', `${GUARANTEE_NOTE}8周班只在第8周考试。`, 9, { minimumWeeks: 8, allowedWeeks: [8], feeByWeeks: { '8': 2900 }, feeByWeeks2027: { '8': 3000 } }),
       course('ielts-guarantee-8-weeks-6-5-7-0', 'IELTS Guarantee 雅思保分班8周（目标6.5／7.0）', 1450, 1500, '每天6节一对一；固定8周', '雅思6.0以上、8周内要拿到6.5或7.0', `${GUARANTEE_NOTE}8周班只在第8周考试。`, 10, { minimumWeeks: 8, allowedWeeks: [8], feeByWeeks: { '8': 2900 }, feeByWeeks2027: { '8': 3000 } }),
       course('ielts-guarantee-12-weeks-5-5-6-0', 'IELTS Guarantee 雅思保分班12周（目标5.5／6.0）', 1350, 1383.33, '5节一对一 + 2节4:1小组课；固定12周', '雅思4.0左右、需要更长时间冲5.5或6.0', `${GUARANTEE_NOTE}12周班在第10至12周之间考试。`, 11, { minimumWeeks: 12, allowedWeeks: [12], feeByWeeks: { '12': 4050 }, feeByWeeks2027: { '12': 4150 } }),
@@ -309,7 +327,16 @@ export const clonePinesContentConfig = (value: CiaContentConfig): CiaContentConf
     noteSettings.pinesFeeNoteVersion = PINES_FEE_NOTE_VERSION;
   }
   const offSeason = clone.quoteSettings.promotions?.find(rule => rule.id === 'pines-off-season');
-  if (offSeason?.description === PINES_OFF_SEASON_OLD_DESCRIPTION) offSeason.description = PINES_OFF_SEASON_DESCRIPTION;
+  if (offSeason && PINES_OFF_SEASON_OLD_DESCRIPTIONS.includes(offSeason.description)) {
+    offSeason.description = PINES_OFF_SEASON_DESCRIPTION;
+    offSeason.minimumCourseWeeks = 0;
+  }
+  const toeicGuarantee = clone.courses?.find(item => item.id === 'toeic-guarantee-8-weeks');
+  if (toeicGuarantee && !toeicGuarantee.tuition) {
+    toeicGuarantee.tuition = 1070;
+    toeicGuarantee.feeByWeeks = { ...(toeicGuarantee.feeByWeeks ?? {}), '8': 2140 };
+    if (toeicGuarantee.note === TOEIC_GUARANTEE_OLD_NOTE) toeicGuarantee.note = TOEIC_GUARANTEE_NOTE;
+  }
   clone.quoteSettings.peakSeasonRanges ??= [];
   if ((clone.quoteSettings.peakSeasonPolicyVersion ?? 0) < PINES_PEAK_POLICY_VERSION) {
     // The school's 2027 price list confirms the summer peak; later employee edits are kept.

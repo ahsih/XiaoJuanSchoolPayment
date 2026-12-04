@@ -10,6 +10,9 @@ The school sent a Google Drive folder with Pines and Cebu Blue Ocean material. T
 - Brochure: course lines (classes per day, 1:1 and 4:1), room descriptions and Ocean Suites facilities.
 - Minor-student notice: from 2026/08/23 entry, students under 18 may only take the Junior family course.
 - Ocean Suites photos and videos, plus campus life photos.
+- Agent-portal estimator (`pinesportal.com`, 2026-12-04): EGI Single-ocean 1,550 and Single-city room 1,350 on both lists, the Couple Room's 2026 price (900), the per-week off-season offer, and family courses priced in the peak at the normal price plus the peak fee; its Enrollment list gives the fixed intake Sundays (every other Sunday from 2026-12-13, the same list as Pines).
+- `BlueOcean_Business_Courses_EN.pdf` (2026-12-04): Business English and EBE schedules and prices as on the page; Business English at most 8 weeks, EBE at most 12.
+- `WELCOME BACK EVENT.pdf` and the school's WeChat text (2026-12-04): the Pines and Blue Ocean returning-student textbook benefit for entries 2026/12/27–2027/12/30 (the poster's "Jan 1, 2027" differs; the rules' date is used).
 
 ## Not published
 
@@ -63,8 +66,6 @@ was not checked (user decision 2026-11-26). Files are 720p H.264 in `public/asse
 | `campus-tour-2025` | "Discover Cebu Blue Ocean Academy" (2025-02) | Removed the row of flags at the entrance (one was the Taiwan authorities' flag), the lobby wall with a test company's logo, the café counter with other brands' products and payment signs, and a notice board with QR codes. |
 | `one-on-one-2024` | Short "One-on-One Classes" (2024-08), vertical | None. |
 | `self-study-2024` | Short "Self-Study Time" (2024-08), vertical | None. |
-| `student-interview-diving` | "Chinese Student Explains" (2025-12), English | None; the student gives only his first name. |
-| `student-vlog` | "Student Vlog" (2025-11), Chinese narration | Removed the intro card, the smoking-area line, and the supermarket, fruit stand and restaurants outside the gate. About 3:21, longer than the 2:30 first estimated. |
 
 The tour also shows the EGI single, twin and triple rooms, but in one clip, so it opens no room album. The separate
 `egi-rooms` clip below holds only its twin and triple shots and opens the EGI room album.
@@ -85,6 +86,19 @@ family-course interview (it names two children).
 
 Left out: clips with the Taiwan authorities' flag or Taiwan named as a country, clips with other companies' brands
 (test centres, cafés, fast food, supermarkets), QR codes, students' full names, and trips that are not the school.
+
+### Student interviews (2026-12-04)
+
+User request: interviews of students who are not from the Chinese mainland, a few videos that help a student decide, campus first, Chinese subtitles. The two earlier videos of mainland Chinese students (`student-interview-diving`, `student-vlog`) were removed. The new videos are kept whole with the school's sound and English captions; Chinese subtitles (Hiragino Sans GB bold, about 6% of the height) sit directly above the English captions. They were rendered on the Mac with AVFoundation, without ffmpeg, at 1 Mbps 720p.
+
+| File | Source (upload date) | Checks and changes |
+| --- | --- | --- |
+| `why-cboa` | "Why This English Academy is Different" (official short film) | None; English narration subtitled, "perfect match" softened to 很适合你. |
+| `student-nao-japan` | Nao from Japan (1:48) | None. Subtitles from the video's burned-in English captions (YouTube captions were rate-limited). |
+| `student-louise-korea` | Louise from South Korea, MBA student, two months (3:24) | None; the question cards are translated too. |
+| `student-jun-vietnam` | "Buzz Sessions" with Jun from Vietnam, Intensive ESL 3 months (4:35) | The map shot at 0:46–0:50 labels Taiwan and does not show China's whole territory, so it is covered with a gray mosaic. "Ideal place" softened to 很适合你; the channel plug at the end is not translated. |
+
+Checked on every frame at OCR level (every 2 s, then denser where text was found) and at the opening and ending: no contacts, QR codes, peer agencies or flags of the Taiwan authorities. Not used: QSXlMoemqyc (a student from the Chinese mainland) and LHdeqkCIx7w (Taiwanese students, no captions to translate).
 
 ## Checks
 

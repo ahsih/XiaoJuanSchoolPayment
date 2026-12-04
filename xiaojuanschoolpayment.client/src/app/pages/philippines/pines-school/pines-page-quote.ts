@@ -25,6 +25,9 @@ import {
   PINES_JUNIOR_COURSE_ID,
   PINES_MATERIAL_SET_WEEKS,
   PINES_MATERIAL_TIERS,
+  PINES_WELCOME_BACK_FIRST_ENTRY,
+  PINES_WELCOME_BACK_LAST_ENTRY,
+  PINES_WELCOME_BACK_NOTE,
 } from './pines-content-config';
 
 export const PINES_QUOTE_IMAGE_HERO = '/assets/pines/campus/exterior.webp';
@@ -159,7 +162,7 @@ export class PinesPageStudent implements PhPageStudent {
     return '';
   }
 
-  /** A course without a price for this registration date (TOEIC Guarantee opens with the 2027 list). */
+  /** A course without a price for this registration date (none on the current lists). */
   private get notOfferedError(): string {
     const missing = this.quotePlan.courses.find(row => this.courseRate(row.optionId) <= 0);
     if (missing) {
@@ -243,8 +246,9 @@ export class PinesPageStudent implements PhPageStudent {
   private fixedAmount(rule: CiaPromotionRule): number {
     if (rule.discountType === 'none' || rule.discountType === 'percentage' || !this.eligible(rule)) return 0;
     if (rule.discountType === 'per-course-week') return this.offPeakCourseWeeks * rule.discountValue;
-    // 150 dollars at 4 non-peak weeks, then the same average per further week (user rule 2026-11-30: 6 weeks = 225).
-    if (rule.id === OFF_SEASON_2026_RULE_ID) return this.offPeakCourseWeeks >= 4 ? this.offPeakCourseWeeks * rule.discountValue / 4 : 0;
+    // 37.5 dollars (150 per 4 weeks) for every non-peak course week at any length, as the school's agent-portal
+    // estimator works it out (checked 2026-12-04).
+    if (rule.id === OFF_SEASON_2026_RULE_ID) return this.offPeakCourseWeeks * rule.discountValue / 4;
     const steps = rule.incrementWeeks && rule.incrementValue
       ? Math.floor((this.quotePlan.courseWeeks - rule.minimumCourseWeeks) / rule.incrementWeeks) : 0;
     return rule.discountValue + Math.max(0, steps) * (rule.incrementValue ?? 0);
@@ -385,6 +389,11 @@ export class PinesPageStudent implements PhPageStudent {
     return { periods, total, rates: [...used].sort((a, b) => a - b) };
   }
 
+  /** A returning student arriving inside the Welcome Back event window (textbook refund note). */
+  get welcomeBack(): boolean {
+    return this.returningStudent && this.arrivalDate >= PINES_WELCOME_BACK_FIRST_ENTRY && this.arrivalDate <= PINES_WELCOME_BACK_LAST_ENTRY;
+  }
+
   get localFees(): SchoolLocalFee[] {
     const plan = this.quotePlan;
     const visaLabel = this.visaLabel;
@@ -416,7 +425,8 @@ export class PinesPageStudent implements PhPageStudent {
     }
     const books = this.materials;
     if (books.periods) {
-      add('materials', books.periods, `${books.rates.map(rate => Math.round(rate).toLocaleString('en-US')).join('／')} 比索／套`, books.total);
+      add('materials', books.periods, `${books.rates.map(rate => Math.round(rate).toLocaleString('en-US')).join('／')} 比索／套`, books.total,
+        this.welcomeBack ? PINES_WELCOME_BACK_NOTE : '');
     }
     add('student-id', 1);
     return fees;
@@ -430,7 +440,7 @@ function pinesOptionalFeeItems(
   quote: PhSchoolQuote<PinesPageStudent>,
 ): PhOptionalFeeItem[] {
   const count = students.length;
-  return pricing.localFeeRules
+  const items: PhOptionalFeeItem[] = pricing.localFeeRules
     .filter(rule => rule.enabled && !rule.includeInTotal)
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map(rule => {
@@ -453,6 +463,19 @@ function pinesOptionalFeeItems(
         note: `${rule.note}${rule.multiplyByStudents && count > 1 ? `（${count}人合计）` : ''}`,
       };
     });
+  // Entries before 2027-02-01 buy their textbooks from Points, so the local-fee table has no textbook row; the
+  // textbook line goes under the fees, right after Points.
+  const materials = pricing.localFeeRules.find(rule => rule.id === 'materials' && rule.enabled);
+  const fromPoints = students.filter(student => !student.uses2027LocalFees);
+  if (materials && fromPoints.length) {
+    const welcome = fromPoints.some(student => student.welcomeBack);
+    const after = items.findIndex(item => item.label === pricing.localFeeRules.find(rule => rule.id === 'campus-deposit')?.name);
+    items.splice(after + 1, 0, {
+      label: materials.name, amount: '从预存积分扣', cnyAmount: '',
+      note: welcome ? `${PINES_WELCOME_BACK_NOTE}；${materials.note}` : materials.note,
+    });
+  }
+  return items;
 }
 
 export class PinesQuote extends PhSchoolQuote<PinesPageStudent> {

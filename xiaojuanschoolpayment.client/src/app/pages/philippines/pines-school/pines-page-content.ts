@@ -21,6 +21,7 @@ import {
   PINES_JUNIOR_COURSE_ID,
   PINES_PARENTS_COURSE_ID,
   PINES_ROOM_LOCATION,
+  PINES_WELCOME_BACK_LAST_ENTRY,
 } from './pines-content-config';
 
 /** Closes every content section once; the same line as on every Philippine school page. */
@@ -189,6 +190,20 @@ export const PINES_COURSE_VIDEOS: readonly PhVideoItem[] = [
   pinesVideo('one-to-one', '一对一口语课', '一对一口语课的上课实况。', '0:32'),
   pinesVideo('group-classroom', '选修小组课教室', '选修小组课用的教室。', '0:08'),
   pinesVideo('yoga', '瑜伽晨课', '自愿参加的免费瑜伽课：每周三、周五早上6:45–7:30，新学期第一周周二报名；时间以学校安排为准。', '0:41'),
+];
+
+/**
+ * Student interviews from the school's own YouTube channel (user request 2026-12-04): students from outside the
+ * Chinese mainland only, Chinese subtitles burned in above the school's English captions. Jack's score report keeps
+ * the scores; his name, photo and report image are mosaicked, as is the school's website in Ivana's video. Jack was
+ * filmed in 2024 at the former IELTS campus, so its text says so; Ethan's interview (2025) was left out because it
+ * is mostly about that former building.
+ */
+export const PINES_STUDENT_VIDEOS: readonly PhVideoItem[] = [
+  pinesVideo('student-jack-ielts', '中国台湾学员Jack：雅思保分班',
+    '读了8周雅思保分班，为申请美国硕士考雅思；讲阅读、口语、听力的练习方法和每周模考，结尾有他的成绩。2024年12月拍摄于原雅思校区，学校现已搬入新校区（配中文字幕）。', '4:03', 'wide'),
+  pinesVideo('student-ivana-spain', '西班牙学员Ivana',
+    '为什么选碧瑶、和菲律宾老师及各国同学相处、喜欢的菲律宾美食和吉普尼（配中文字幕）。', '3:21', 'wide'),
 ];
 
 /** Photos come only from the school's own material and match the labelled room (see public/assets/pines). */
@@ -455,7 +470,7 @@ export const PINES_MAKEUP_NOTE = '3–4月假期补课：2027/03/08–04/02这�
 
 export const PINES_FAQS: FaqItem[] = [
   { question: 'PINES的2027年价格什么时候开始？', answer: '学费和房费按报名日期：2027年1月31日前报名按2026年价格，2月1日起报名按2027年价格。到校学杂费按入学日期：2027年2月1日起入学按2027年标准。报价器会按你填的日期自动计算。' },
-  { question: '现在报名有什么优惠？', answer: '2027年1月31日前报名：暑期旺季以外的课程满4周减150美元，之后每多1周再减37.5美元；课程满12周再减100美元，满16周再减100美元，之后每多2周再减25美元。2027年2月1日至6月30日报名并入学：旺季以外每个学习周减25美元，课程满12周减100美元，之后每多1周再减25美元。通过思达启航报名都免100美元注册费，课程和住宿按原价打95折。' },
+  { question: '现在报名有什么优惠？', answer: '2027年1月31日前报名：暑期旺季以外的每个课程周减37.5美元（每4周150美元）；课程满12周再减100美元，满16周再减100美元，之后每多2周再减25美元。2027年2月1日至6月30日报名并入学：旺季以外每个学习周减25美元，课程满12周减100美元，之后每多1周再减25美元。通过思达启航报名都免100美元注册费，课程和住宿按原价打95折。' },
   { question: 'PINES有旺季附加费吗？', answer: '有。2026/06/28–08/22每周40美元，2027/06/27–08/21每周60美元；课程和住宿在同一周只算一次，附加费不打折。' },
   { question: '雅思保分班选8周还是12周？', answer: '学校建议读12周，或8周后再加2周，或先读2周常规雅思再读8周保分班。入学须雅思4.0以上并通过线上口语面试，思达启航顾问帮你预约。' },
   { question: '未满18岁可以去PINES吗？', answer: '2026年8月23日起入学，18岁以下不能读成人课程。13–17岁可报青少年雅思营，和菲律宾老师同住管理；7–15岁可由家长陪同读亲子课程，家长同时报家长课程。' },
@@ -464,4 +479,33 @@ export const PINES_FAQS: FaqItem[] = [
   { question: '思达启航会协助签证和入境吗？', answer: '会。通过思达启航报名，顾问会免费协助菲律宾入境和签证相关手续，你只需要按顾问指引准备个人资料。' },
 ];
 
+/** Shown until the Welcome Back event's last entry day, right after the offers question. */
+export const PINES_WELCOME_BACK_FAQ: FaqItem = {
+  question: 'PINES或蓝海CBOA毕业的老学员回来读有什么优惠？',
+  answer: '2026/12/27–2027/12/30入学、曾在PINES或蓝海CBOA正式毕业、这次入学距上次毕业至少2周的学生（两校之间互读也可以），可二选一：教材费5折，须在提交报名时申请，入学当天起不再受理；或参加一次约5–10分钟的视频采访，并同意学校在宣传和官方社交媒体使用你的肖像和采访内容，教材费全免。教材费到校照常付，毕业前2–3周自己联系学校领优惠券，到财务办公室办理退款（可选比索或美元）。按首次报名的学习周数、每4周一个周期计算（四舍五入）；自己另买或分级测试后加买的教材、自己选择不买的教材不算。仍在校续读、未毕业直接转校的学生不适用。',
+};
+
+export function pinesFaqs(today = new Date()): FaqItem[] {
+  const local = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const faqs = PINES_FAQS.map(item => ({ ...item }));
+  if (local <= PINES_WELCOME_BACK_LAST_ENTRY) faqs.splice(2, 0, { ...PINES_WELCOME_BACK_FAQ });
+  return faqs;
+}
+
 export const PINES_FINAL_CTA_BADGES = ['免费选校建议', '确认空房和优惠', '签证与入境协助'];
+
+/**
+ * The school's fixed intake Sundays from its agent-portal estimator (checked 2026-12-04; Pines and Blue Ocean share
+ * one list, every other Sunday, and the portal already lists 2028). The calendar section lists them from today on.
+ */
+export const PINES_INTAKE_DATES = {
+  title: '学校固定入学日期（周日到校，每两周一期）',
+  dates: [
+  '2026-12-13', '2026-12-27', '2027-01-10', '2027-01-24', '2027-02-07', '2027-02-21',
+  '2027-03-07', '2027-03-21', '2027-04-04', '2027-04-18', '2027-05-02', '2027-05-16',
+  '2027-05-30', '2027-06-13', '2027-06-27', '2027-07-11', '2027-07-25', '2027-08-08',
+  '2027-08-22', '2027-09-05', '2027-09-19', '2027-10-03', '2027-10-17', '2027-10-31',
+  '2027-11-14', '2027-11-28', '2027-12-12', '2027-12-26',
+  ],
+  note: '以上是PINES固定的入学日期；特殊情况也可以安排在两期中间的周日入学，须先请顾问向学校确认。',
+};

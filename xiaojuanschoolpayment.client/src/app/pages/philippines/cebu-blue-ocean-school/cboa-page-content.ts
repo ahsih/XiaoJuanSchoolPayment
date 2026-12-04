@@ -14,7 +14,9 @@ import type {
 } from '../cia-school/cia-page-content';
 import type { PhRoomProfile } from '../school-page/ph-school-profile';
 import { SCHOOL_REFERENCE_NOTE } from '../school-page/school-reference-note';
-import { CBOA_FAMILY_COURSE_IDS, CBOA_SENIOR_COURSE_ID, CBOA_SURVIVAL_COURSE_ID } from './cboa-content-config';
+import {
+  CBOA_FAMILY_COURSE_IDS, CBOA_SENIOR_COURSE_ID, CBOA_SURVIVAL_COURSE_ID, CBOA_WELCOME_BACK_LAST_ENTRY,
+} from './cboa-content-config';
 
 /** Closes every content section once; the same line as on every Philippine school page. */
 export const CBOA_REFERENCE_NOTE = SCHOOL_REFERENCE_NOTE;
@@ -44,7 +46,7 @@ export const CBOA_OVERVIEW_FACTS: ReadonlyArray<{ icon: string; label: string; v
   { icon: 'location_on', label: '位置', value: '菲律宾宿务麦克坦岛海边' },
   { icon: 'menu_book', label: '课程', value: 'ESL、托业、雅思、商务英语、40岁以上课程；7–15岁青少年家庭课程' },
   { icon: 'school', label: '上课', value: '采用碧瑶PINES的课程体系；一对一加4:1小组课' },
-  { icon: 'bed', label: '住宿', value: '校内EGI宿舍（双人间、三人间）；校外Ocean Suites单人公寓' },
+  { icon: 'bed', label: '住宿', value: '校内EGI宿舍（单人间、双人间、三人间）；校外Ocean Suites单人公寓' },
   { icon: 'event', label: '入学', value: '每周日入住，课程结束后的周六离校' },
   { icon: 'wb_sunny', label: '旺季', value: '暑期旺季每个学习或住宿周另收附加费' },
 ];
@@ -62,18 +64,17 @@ export const CBOA_SUITABLE_FOR = [
   '想在海边学习、生活节奏轻松一点的成人',
   '想一人一间、住得安静的上班族和长期学生',
   '40岁以上、想按自己节奏学的学生',
-  '带7–15岁孩子、非暑期旺季出发的家庭',
+  '带7–15岁孩子一起来学英语的家庭',
 ];
 
 export const CBOA_NOT_SUITABLE_FOR = [
   '未满18岁、想读成人课程的学生（2026/08/23起不接受）',
   '只看最低预算的学生（Ocean Suites单人公寓价格较高）',
-  '想按平时价格在暑期读家庭课程的家庭（旺季另有安排）',
 ];
 
 export const CBOA_CAMPUS_BUILDINGS: CampusBuildingCard[] = [
   { code: 'STUDY', title: '海边校区', icon: 'school', facilities: ['采用碧瑶PINES的课程体系', '一对一课和4:1小组课', '每周毕业典礼和课外活动'] },
-  { code: 'EGI', title: 'EGI校内宿舍', icon: 'bed', facilities: ['海景双人间、城景双人间', '三人间，费用最低', '电费水费按电表从押金扣除'] },
+  { code: 'EGI', title: 'EGI校内宿舍', icon: 'bed', facilities: ['海景、城景单人间和双人间', '三人间，费用最低', '电费水费按电表从押金扣除'] },
   { code: 'SUITES', title: 'Ocean Suites公寓', icon: 'apartment', facilities: ['一人一间：海景、豪华、高级单人间', '每天免费早餐', '周一至周五免费校车往返校区'] },
   { code: 'LIFE', title: '公寓设施', icon: 'pool', facilities: ['中庭泳池、健身房', '空中休息室和自习室', '屋顶露台、按摩室'] },
 ];
@@ -151,13 +152,25 @@ export const CBOA_VIDEOS: CboaVideo[] = [
   },
   { name: 'one-on-one-2024', title: '一对一课堂（2024）', duration: '0:45', shape: 'tall', description: '2024年8月拍的一对一教室上课。' },
   { name: 'self-study-2024', title: '自习时间（2024）', duration: '0:33', shape: 'tall', description: '2024年8月拍的学员课后自习。' },
+  // Official short film and student interviews from the same channel (user request 2026-12-04): students from outside
+  // the Chinese mainland only, Chinese subtitles burned in above the school's English captions. Jun's map shot (it
+  // labelled Taiwan and did not show China's whole territory) is covered with a gray mosaic. The two earlier videos
+  // of mainland Chinese students were removed.
   {
-    name: 'student-interview-diving', title: '中国学员采访', duration: '1:48',
-    description: '中国学员讲为什么选菲律宾和蓝海、每天的一对一课和周末出海（英文）。',
+    name: 'why-cboa', title: '学校官方短片', duration: '1:16',
+    description: '海边校园、教学楼和周边环境的学校官方短片（英文旁白，配中文字幕）。',
   },
   {
-    name: 'student-vlog', title: '中国学员的一天', duration: '3:21',
-    description: '中国学员用中文记录一天：上课、自习、吃饭、健身和宿舍窗外的海。',
+    name: 'student-nao-japan', title: '日本学员Nao', duration: '1:48',
+    description: '讲对学校的印象、45分钟一节的课、课后去宿务市区和奥朗戈岛，以及怎么交朋友（配中文字幕）。',
+  },
+  {
+    name: 'student-louise-korea', title: '韩国学员Louise', duration: '3:24',
+    description: '读工商管理硕士的韩国学员，暑假来学两个月，EGI校内宿舍和Ocean Suites各住一个月（配中文字幕）。',
+  },
+  {
+    name: 'student-jun-vietnam', title: '越南学员Jun', duration: '4:35',
+    description: '读了3个月ESL强化课程的越南学员，讲口语的进步、和当地人练英语，以及给新同学的建议（配中文字幕）。',
   },
   // More from the same channel (2026-11-27, the user chose to add them). The pickup film lost the airport banner
   // with a fast-food logo, the taxi-company shots, the road shots with a fast-food sign and the close-ups of a
@@ -265,7 +278,7 @@ export const CBOA_COURSE_DETAIL_GUIDES: CourseDetailGuide[] = [
       { label: '转课', value: '家长的一对一可以有1节转给孩子上' },
     ],
     points: [
-      '页面价格不适用于暑期旺季；旺季学校另有家庭营安排，价格和内容请咨询顾问。',
+      '暑期旺季课程价格不变，每周另收60美元旺季附加费；旺季的课程和活动以学校当期安排为准。',
       '孩子在校的日常管理和课程事务由学校直接对接孩子本人，报名前顾问会和家长确认学校能提供的服务。',
     ],
   },
@@ -283,6 +296,17 @@ export const CBOA_COURSE_DETAIL_GUIDES: CourseDetailGuide[] = [
     subtitle: '最多读4周',
     courseIds: [CBOA_SURVIVAL_COURSE_ID],
     facts: [{ label: '课量', value: '每天4节一对一 + 2节小组口语课（4:1）' }],
+    points: [],
+  },
+  {
+    icon: 'business_center',
+    title: '商务英语和EBE',
+    subtitle: '商务英语最多8周，EBE最多12周',
+    courseIds: ['business', 'ebe'],
+    facts: [
+      { label: '商务英语', value: '每天5节一对一 + 2节小组课（4:1），最多读8周' },
+      { label: 'EBE', value: '每天6节一对一，最多读12周；2027/02/01起报名才可选' },
+    ],
     points: [],
   },
   {
@@ -356,7 +380,7 @@ export const CBOA_FAQS: FaqItem[] = [
   },
   {
     question: '现在报名有什么优惠？',
-    answer: '2027/01/31前报名：每满4个非暑期旺季的课程周减150美元；课程满12周再减100美元；满16周再减100美元，之后每多2周再减25美元。2027/02/01–06/30报名、2027/02/01起入学：每个非旺季学习周减25美元；课程满12周减100美元，之后每多1周再减25美元。通过思达启航报名，另免100美元注册费，课程费和住宿费享95折。',
+    answer: '2027/01/31前报名：暑期旺季以外的每个课程周减37.5美元（每4周150美元）；课程满12周再减100美元；满16周再减100美元，之后每多2周再减25美元。2027/02/01–06/30报名、2027/02/01起入学：每个非旺季学习周减25美元；课程满12周减100美元，之后每多1周再减25美元。通过思达启航报名，另免100美元注册费，课程费和住宿费享95折。',
   },
   {
     question: '暑期旺季要加钱吗？',
@@ -364,11 +388,11 @@ export const CBOA_FAQS: FaqItem[] = [
   },
   {
     question: 'Ocean Suites和EGI宿舍怎么选？',
-    answer: 'EGI宿舍在校内，有海景双人间、城景双人间和三人间，费用较低，电费水费按电表从押金扣。Ocean Suites是校外单人公寓，一人一间，每天含早餐，平日有免费校车，有泳池、健身房和空中休息室，电费水费每周1,000比索。2027/02/01起报名还可以选情侣房（两人一起报名同住）。',
+    answer: 'EGI宿舍在校内，有海景和城景的单人间、双人间，还有三人间，双人间和三人间费用较低，电费水费按电表从押金扣。Ocean Suites是校外单人公寓，一人一间，每天含早餐，平日有免费校车，有泳池、健身房和空中休息室，电费水费每周1,000比索。还可以选情侣房（按每人价格，两人一起报名同住）。',
   },
   {
     question: '未成年可以报名吗？',
-    answer: '2026/08/23起入学，未满18岁不能报成人课程；7–15岁的孩子可以报青少年家庭课程，家长可同时报家长课程。暑期旺季家庭课程不按页面价格，请咨询顾问。',
+    answer: '2026/08/23起入学，未满18岁不能报成人课程；7–15岁的孩子可以报青少年家庭课程，家长可同时报家长课程。暑期旺季家庭课程价格不变，每周另收60美元旺季附加费。',
   },
   {
     question: '页面上的报价包含全部费用吗？',
@@ -380,4 +404,33 @@ export const CBOA_FAQS: FaqItem[] = [
   },
 ];
 
+/** Shown until the Welcome Back event's last entry day, right after the offers question. */
+export const CBOA_WELCOME_BACK_FAQ: FaqItem = {
+  question: 'PINES或蓝海CBOA毕业的老学员回来读有什么优惠？',
+  answer: '2026/12/27–2027/12/30入学、曾在PINES或蓝海CBOA正式毕业、这次入学距上次毕业至少2周的学生（两校之间互读也可以），可二选一：教材费5折，须在提交报名时申请，入学当天起不再受理；或参加一次约5–10分钟的视频采访，并同意学校在宣传和官方社交媒体使用你的肖像和采访内容，教材费全免。教材费到校照常付，毕业前2–3周自己联系学校领优惠券，到财务办公室办理退款（可选比索或美元）。按首次报名的学习周数、每4周一个周期计算（四舍五入）；自己另买或分级测试后加买的教材、自己选择不买的教材不算。仍在校续读、未毕业直接转校的学生不适用。',
+};
+
+export function cboaFaqs(today = new Date()): FaqItem[] {
+  const local = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const faqs = CBOA_FAQS.map(item => ({ ...item }));
+  if (local <= CBOA_WELCOME_BACK_LAST_ENTRY) faqs.splice(3, 0, { ...CBOA_WELCOME_BACK_FAQ });
+  return faqs;
+}
+
 export const CBOA_FINAL_CTA_BADGES = ['免费选校建议', '确认空房和优惠', '签证与入境协助'];
+
+/**
+ * The school's fixed intake Sundays from its agent-portal estimator (checked 2026-12-04; Pines and Blue Ocean share
+ * one list, every other Sunday, and the portal already lists 2028). The calendar section lists them from today on.
+ */
+export const CBOA_INTAKE_DATES = {
+  title: '学校固定入学日期（周日到校，每两周一期）',
+  dates: [
+  '2026-12-13', '2026-12-27', '2027-01-10', '2027-01-24', '2027-02-07', '2027-02-21',
+  '2027-03-07', '2027-03-21', '2027-04-04', '2027-04-18', '2027-05-02', '2027-05-16',
+  '2027-05-30', '2027-06-13', '2027-06-27', '2027-07-11', '2027-07-25', '2027-08-08',
+  '2027-08-22', '2027-09-05', '2027-09-19', '2027-10-03', '2027-10-17', '2027-10-31',
+  '2027-11-14', '2027-11-28', '2027-12-12', '2027-12-26',
+  ],
+  note: '以上是蓝海CBOA固定的入学日期；特殊情况也可以安排在两期中间的周日入学，须先请顾问向学校确认。',
+};

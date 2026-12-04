@@ -8,6 +8,7 @@ import { chinaToday, ExchangeRateService } from '../../../../services/exchange-r
 import { SchoolContentService } from '../../../../services/school-content.service';
 import { SchoolService } from '../../../../services/school.service';
 import { clonePinesContentConfig, createDefaultPinesContentConfig, PINES_POLICY_VERSION } from './pines-content-config';
+import { pinesFaqs } from './pines-page-content';
 import { PINES_PAGE_PROFILE } from './pines-page-profile';
 import { PinesSchoolPageComponent, pinesRoomGroupNotes } from './pines-school-page.component';
 import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
@@ -39,6 +40,7 @@ describe('PINES school page on the shared template', () => {
   const student = () => page.students[0];
   const payment = (label: string) => page.schoolPaymentItems.find(row => row.label === label);
   const localFee = (item: string) => page.estimatedLocalFees.find(fee => fee.item.startsWith(item))?.total ?? 0;
+  const estimatedBooks = () => page.estimatedLocalFees.filter(fee => fee.item === '教材费').length;
 
   it('prices the default four weeks with the 2026 list, the off-season offer and the Sida 95% rate', () => {
     expect(page.selectedCourseId).toBe('power-speaking');
@@ -54,8 +56,11 @@ describe('PINES school page on the shared template', () => {
     expect(payment('常规优惠')?.amount).toBe('− 225 美元');
     page.selectedWeeks = 5;
     expect(payment('常规优惠')?.amount).toBe('− 187.5 美元');
+    // the school's estimator gives the offer at any length: 3 × 37.5, 2 × 37.5
     page.selectedWeeks = 3;
-    expect(payment('常规优惠')).toBeUndefined();
+    expect(payment('常规优惠')?.amount).toBe('− 112.5 美元');
+    page.selectedWeeks = 2;
+    expect(payment('常规优惠')?.amount).toBe('− 75 美元');
   });
 
   it('adds the 12-week offer for 2026-list registrations', () => {
@@ -82,8 +87,12 @@ describe('PINES school page on the shared template', () => {
     expect(payment('常规优惠')?.amount).toBe('− 187.5 美元');
     page.selectedStartDate = '2027-06-06';
     page.selectedWeeks = 6;
-    // three off-season weeks are fewer than the offer's four
-    expect(payment('常规优惠')).toBeUndefined();
+    // a 6-week course with three off-season weeks still gets 3 × 37.5
+    expect(payment('常规优惠')?.amount).toBe('− 112.5 美元');
+    page.selectedStartDate = '2027-06-13';
+    page.selectedWeeks = 4;
+    // a 4-week course with two off-season weeks: 2 × 37.5
+    expect(payment('常规优惠')?.amount).toBe('− 75 美元');
   });
 
   it('uses the 2027 list and offers for registrations from 2027-02-01', () => {
@@ -104,14 +113,15 @@ describe('PINES school page on the shared template', () => {
     expect(payment('2027常规优惠')).toBeUndefined();
   });
 
-  it('fixes guarantee courses to their package length and opens TOEIC Guarantee with the 2027 list', () => {
+  it('fixes guarantee courses to their package length and prices TOEIC Guarantee on both lists', () => {
     page.selectedCourseId = 'ielts-guarantee-8-weeks-5-5-6-0';
     expect(student().quoteError).toContain('固定8周');
     page.selectedWeeks = 8;
     expect(student().quoteError).toBe('');
     expect(student().tuition).toBe(2900);
     page.selectedCourseId = 'toeic-guarantee-8-weeks';
-    expect(student().quoteError).toContain('2027年2月1日起报名才开设');
+    expect(student().quoteError).toBe('');
+    expect(student().tuition).toBe(2140);
     student().selectedRegistrationDate = '2027-02-01';
     expect(student().quoteError).toBe('');
     expect(student().tuition).toBe(2240);
@@ -171,6 +181,47 @@ describe('PINES school page on the shared template', () => {
     expect(payment('2027常规优惠')?.amount).toBe('− 50 美元');
   });
 
+  it('notes the Welcome Back textbook refund for returning students arriving 2026/12/27–2027/12/30', () => {
+    const bookNote = () => page.estimatedLocalFees.find(fee => fee.item === '教材费')?.note ?? '';
+    page.selectedStartDate = '2027-03-07';
+    const total = localFee('教材费');
+    expect(total).toBeGreaterThan(0);
+    expect(bookNote()).not.toContain('返校生活动');
+    student().returningStudent = true;
+    expect(bookNote()).toContain('返校生活动');
+    // Paid on arrival and refunded before graduation, so the cash estimate stays whole.
+    expect(localFee('教材费')).toBe(total);
+    page.selectedStartDate = '2028-01-02';
+    expect(bookNote()).not.toContain('返校生活动');
+    expect(pinesFaqs(new Date(2027, 11, 30)).some(item => item.answer.includes('视频采访'))).toBeTrue();
+    expect(pinesFaqs(new Date(2027, 11, 31)).some(item => item.answer.includes('视频采访'))).toBeFalse();
+  });
+
+  it('lists the textbooks under the local fees for entries before 2027-02-01, after Points, with the Welcome Back note', () => {
+    const books = () => page.optionalFeeItems.find(item => item.label === '教材费');
+    page.selectedStartDate = '2027-01-10';
+    expect(estimatedBooks()).toBe(0);
+    const labels = page.optionalFeeItems.map(item => item.label);
+    expect(labels.indexOf('教材费')).toBe(labels.indexOf('Points 校内预存积分') + 1);
+    expect(books()?.note).toContain('预存积分');
+    expect(books()?.note).not.toContain('返校生活动');
+    student().returningStudent = true;
+    expect(books()?.note).toContain('返校生活动');
+    page.selectedStartDate = '2027-03-07';
+    expect(books()).toBeUndefined();
+  });
+
+  it("lists the school's fixed intake Sundays every two weeks", () => {
+    const dates = PINES_PAGE_PROFILE.intakeDates?.dates ?? [];
+    expect(dates.length).toBe(28);
+    expect(dates[0]).toBe('2026-12-13');
+    expect(dates.at(-1)).toBe('2027-12-26');
+    for (let index = 1; index < dates.length; index++) {
+      expect(Date.parse(dates[index]) - Date.parse(dates[index - 1])).withContext(dates[index]).toBe(14 * 86400000);
+    }
+    expect(dates.every(date => new Date(`${date}T00:00:00Z`).getUTCDay() === 0)).toBeTrue();
+  });
+
   it('counts one visa extension per four weeks beyond the entry visa', () => {
     student().visaType = 'tourist30';
     page.selectedWeeks = 8;
@@ -211,8 +262,8 @@ describe('PINES school page on the shared template', () => {
       expect(before.listPrice(guarantee)).toBe(4050);
       expect(before.coursePriceUnit(guarantee)).toBe('/12周');
       const toeic = before.courseFees.find(fee => fee.id === 'toeic-guarantee-8-weeks')!;
-      expect(before.listPrice(toeic)).toBe(2240);
-      expect(before.oldListPrice(toeic)).toBeNull();
+      expect(before.listPrice(toeic)).toBe(2140);
+      expect(before.oldListPrice(toeic)).toBe(2240);
       expect(before.roomFeeFor('single-a')).toBe(1250);
       expect(pinesRoomGroupNotes(createDefaultPinesContentConfig().rooms)['单人间']).toContain('单人房A 1,300');
 
@@ -272,12 +323,20 @@ describe('PINES school page on the shared template', () => {
 
   it('moves an untouched 2026 off-season offer description to the per-week average wording', () => {
     const saved = createDefaultPinesContentConfig();
-    saved.quoteSettings.promotions.find(rule => rule.id === 'pines-off-season')!.description =
-      '2027年1月31日前报名：暑期旺季以外的课程每满4周减150美元';
+    const savedOffSeason = saved.quoteSettings.promotions.find(rule => rule.id === 'pines-off-season')!;
+    savedOffSeason.description = '2027年1月31日前报名：暑期旺季以外的课程每满4周减150美元';
+    savedOffSeason.minimumCourseWeeks = 4;
+    const savedToeic = saved.courses.find(item => item.id === 'toeic-guarantee-8-weeks')!;
+    savedToeic.tuition = 0;
+    delete savedToeic.feeByWeeks;
     (saved.quoteSettings as { pinesFeeNoteVersion?: number }).pinesFeeNoteVersion = 20271125;
     const upgraded = clonePinesContentConfig(saved);
-    expect(upgraded.quoteSettings.promotions.find(rule => rule.id === 'pines-off-season')!.description)
-      .toContain('之后每多1周再减37.5美元');
+    const offSeason = upgraded.quoteSettings.promotions.find(rule => rule.id === 'pines-off-season')!;
+    expect(offSeason.description).toContain('每个课程周减37.5美元');
+    expect(offSeason.minimumCourseWeeks).toBe(0);
+    const toeic = upgraded.courses.find(item => item.id === 'toeic-guarantee-8-weeks')!;
+    expect(toeic.tuition).toBe(1070);
+    expect(toeic.feeByWeeks?.['8']).toBe(2140);
   });
 
   it('links every price card to a room album and shows the school video', () => {
@@ -290,7 +349,10 @@ describe('PINES school page on the shared template', () => {
       expect(page.roomProfileForRate(room)?.rateIds).withContext(room.id).toContain(room.id);
     }
     expect(PINES_PAGE_PROFILE.videoTabs?.[0].items[0].src).toBe('/assets/pines/videos/campus-tour-2026.mp4');
-    expect(PINES_PAGE_PROFILE.videoTabs?.map(tab => tab.label)).toEqual(['校园视频', '宿舍视频', '课程视频']);
+    expect(PINES_PAGE_PROFILE.videoTabs?.map(tab => tab.label)).toEqual(['校园视频', '学员视频', '宿舍视频', '课程视频']);
+    const students = PINES_PAGE_PROFILE.videoTabs?.[1].items ?? [];
+    expect(students.map(item => item.src)).toEqual(['jack-ielts', 'ivana-spain'].map(id => `/assets/pines/videos/student-${id}.mp4`));
+    expect(students[0].title).toContain('中国台湾');
     const profileIds = PINES_PAGE_PROFILE.roomProfiles.map(profile => profile.id);
     for (const id of Object.keys(PINES_PAGE_PROFILE.roomVideos ?? {})) expect(profileIds).withContext(id).toContain(id);
     expect(PINES_PAGE_PROFILE.holidayCalendars[0].months.map(month => month.month)).toEqual([3, 4]);

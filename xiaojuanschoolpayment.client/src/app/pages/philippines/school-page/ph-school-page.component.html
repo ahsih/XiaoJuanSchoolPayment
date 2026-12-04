@@ -1706,6 +1706,14 @@
             <small>{{ copy.calendar.peakNote }}</small>
           </div>
         </div>
+        <!-- School-only (PINES, CBOA): the school's fixed intake dates by month. -->
+        <div class="compact-intakes" *ngIf="intakeDates && intakeMonths.length">
+          <strong><mat-icon>event_available</mat-icon>{{ intakeDates.title }}</strong>
+          <ul>
+            <li *ngFor="let month of intakeMonths"><b>{{ month.label }}</b>{{ month.days }}</li>
+          </ul>
+          <small>{{ intakeDates.note }}</small>
+        </div>
         <!-- School-only (HANA): peak seasons without a surcharge. -->
         <div class="compact-peak compact-peak--free" *ngIf="calendarFreePeakRanges.length">
           <mat-icon>wb_sunny</mat-icon>

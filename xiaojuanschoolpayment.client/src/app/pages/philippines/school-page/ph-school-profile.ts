@@ -255,6 +255,11 @@ export interface PhSchoolProfile {
    */
   peakSeasonsWithoutSurcharge?: { title: string; ranges: ReadonlyArray<{ start: string; end: string; label: string }> };
   /**
+   * School-only (PINES, CBOA): the school's fixed intake dates (ISO, from its own portal or notices), listed by month
+   * in the compact calendar section from today on, with `note` on starting between them. CIA leaves it out.
+   */
+  intakeDates?: { title: string; dates: readonly string[]; note: string };
+  /**
    * School-only: lines shown instead of the 1/2/3-week price ratios in the room rules' short-stay block, for a school
    * whose short stays are priced by the week plus a separate charge (GLC: 每周60美元短期附加费). CIA leaves it out.
    */

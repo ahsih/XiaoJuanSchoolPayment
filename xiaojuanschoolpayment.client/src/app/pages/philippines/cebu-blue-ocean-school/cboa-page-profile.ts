@@ -26,6 +26,8 @@ import {
   CBOA_CAMPUS_BUILDINGS,
   CBOA_COURSE_DETAIL_GUIDES,
   CBOA_FAQS,
+  CBOA_INTAKE_DATES,
+  cboaFaqs,
   CBOA_FINAL_CTA_BADGES,
   CBOA_GALLERY_IMAGES,
   CBOA_NOT_SUITABLE_FOR,
@@ -103,12 +105,12 @@ const CBOA_COPY: PhPageCopy = {
     guideTitle: '报名前值得确认的课程细节',
   },
   planning: {
-    summaryTitle: '暑期旺季',
-    summaryHint: '旺季附加费档期与收费方式',
+    summaryTitle: '入学日期与暑期旺季',
+    summaryHint: '学校固定入学日期、旺季附加费档期与收费方式',
   },
   calendar: {
     eyebrow: 'PEAK SEASON',
-    title: '蓝海CBOA 暑期旺季附加费',
+    title: '蓝海CBOA 入学日期与暑期旺季附加费',
     intro: '2027年暑期旺季（06/27–08/21）每周加收60美元附加费；学校假期以蓝海CBOA当期通知为准。',
     peakEyebrow: 'PEAK SEASON',
     peakTitle: '暑期旺季',
@@ -174,7 +176,7 @@ const albumVideo = (name: string): PhVideoItem => {
 };
 const videoCard = (item: CboaVideo): CiaVideoCard => ({
   code: 'CBOA',
-  label: 'OCEAN SUITES',
+  label: 'CAMPUS TOUR',
   title: item.title,
   text: item.description,
   poster: cboaVideoPoster(item),
@@ -183,16 +185,16 @@ const videoCard = (item: CboaVideo): CiaVideoCard => ({
   details: [`时长 ${item.duration}`],
 });
 
-/** Videos in the hero album; the Ocean Suites tour opens it. */
+/** Videos in the hero album; the campus tour opens it (user request 2026-12-04: campus videos first). */
 const CBOA_VIDEO_TABS: PhVideoTab[] = [
+  { label: '校园视频', icon: 'videocam', items: ['campus-tour-2025', 'why-cboa', 'pickup-first-day', 'one-on-one-2024', 'self-study-2024'].map(albumVideo) },
+  { label: '学员视频', icon: 'videocam', items: ['student-nao-japan', 'student-louise-korea', 'student-jun-vietnam'].map(albumVideo) },
   { label: '公寓视频', icon: 'videocam', items: [albumVideo('ocean-suites-tour')] },
   {
     label: '房型视频', icon: 'videocam',
     items: ['ocean-suites-ocean-view', 'ocean-suites-deluxe', 'ocean-suites-superior', 'egi-rooms'].map(albumVideo),
   },
-  { label: '校园视频', icon: 'videocam', items: ['campus-tour-2025', 'pickup-first-day', 'one-on-one-2024', 'self-study-2024'].map(albumVideo) },
   { label: '课程视频', icon: 'videocam', items: ['textbooks-and-classes', 'teacher-method'].map(albumVideo) },
-  { label: '学员视频', icon: 'videocam', items: ['student-interview-diving', 'student-vlog'].map(albumVideo) },
 ];
 
 export const CBOA_PAGE_PROFILE: PhSchoolProfile = {
@@ -229,7 +231,7 @@ export const CBOA_PAGE_PROFILE: PhSchoolProfile = {
   suitableFor: CBOA_SUITABLE_FOR.map(title => ({ title, text: '' })),
   notSuitableFor: CBOA_NOT_SUITABLE_FOR.map(title => ({ title, text: '' })),
   campusBuildings: CBOA_CAMPUS_BUILDINGS,
-  videoCards: [videoCard(video('ocean-suites-tour'))],
+  videoCards: [videoCard(video('campus-tour-2025'))],
   campusLifeVideos: [],
   interviewVideos: [],
   courseGroups: [
@@ -251,8 +253,8 @@ export const CBOA_PAGE_PROFILE: PhSchoolProfile = {
   // Until 2027/02/01 the cards show the 2026 prices (registration date decides the year).
   roomGroupNotes: cboaShows2026Prices()
     ? {
-      'EGI 校内宿舍': '以上为2027/01/31前报名的价格；2027/02/01起报名，双人间每4周加50美元，三人间不变。',
-      'Ocean Suites 校外单人公寓': '以上为2027/01/31前报名的价格；2027/02/01起报名，单人间每4周加100美元。\n情侣房2027/02/01起报名才可选，须两人一起报名、同住一间。',
+      'EGI 校内宿舍': '以上为2027/01/31前报名的价格；2027/02/01起报名，双人间每4周加50美元，单人间和三人间不变。',
+      'Ocean Suites 校外单人公寓': '以上为2027/01/31前报名的价格；2027/02/01起报名，单人间每4周加100美元，情侣房每人每4周加50美元。\n情侣房按每人价格，须两人一起报名、同住一间。',
     }
     : { 'Ocean Suites 校外单人公寓': '情侣房按每人价格，须两人一起报名、同住一间。' },
   showRoomCodes: false,
@@ -262,6 +264,7 @@ export const CBOA_PAGE_PROFILE: PhSchoolProfile = {
   studentReviews: [],
   reviewPath: '',
   holidayCalendars: [],
+  intakeDates: CBOA_INTAKE_DATES,
   ieltsComputerExamDates2027: [],
   studentCareServices: [],
   campusPracticalGuides: CBOA_PRACTICAL_GUIDES,
@@ -278,7 +281,7 @@ export const CBOA_PAGE_PROFILE: PhSchoolProfile = {
     { label: '报价', target: 'quote', icon: 'calculate' },
     { label: 'FAQ', target: 'faq', icon: 'help' },
   ],
-  faqs: () => CBOA_FAQS.map(item => ({ ...item })),
+  faqs: () => cboaFaqs(),
   shows2026Prices: () => cboaShows2026Prices(),
   defaultContent: createDefaultBlueOceanContentConfig,
   schoolCompareId: 'cboa',

@@ -16,18 +16,21 @@ import type { PhPageStudent } from '../school-page/ph-school-profile';
 import {
   CBOA_ADULT_ONLY_FROM,
   CBOA_COUPLE_ROOM_ID,
-  CBOA_FAMILY_COURSE_IDS,
   CBOA_JUNIOR_COURSE_ID,
   CBOA_OCEAN_SUITES_ROOM_IDS,
   CBOA_PRICE_SWITCH,
   CBOA_SURVIVAL_COURSE_ID,
+  CBOA_WELCOME_BACK_FIRST_ENTRY,
+  CBOA_WELCOME_BACK_LAST_ENTRY,
+  CBOA_WELCOME_BACK_NOTE,
 } from './cboa-content-config';
 
 export const CBOA_QUOTE_IMAGE_HERO = '/assets/cebu-blue-ocean/suites/pool.webp';
 export const CBOA_WEEK_OPTIONS = Array.from({ length: 24 }, (_, index) => index + 1);
 const DAY = 86400000;
 const SIDA_RULE_ID = 'sida-95';
-const SURVIVAL_MAX_WEEKS = 4;
+/** Longest stays on the school's course sheets: Survival ESL 4 weeks, Business English 8, EBE 12. */
+const COURSE_MAX_WEEKS: Record<string, number> = { [CBOA_SURVIVAL_COURSE_ID]: 4, business: 8, ebe: 12 };
 
 /** Everything the CBOA quote reads; the page component is one. */
 export interface CboaQuotePricing extends PhComparePricing {
@@ -131,8 +134,11 @@ export class CboaPageStudent implements PhPageStudent {
   }
 
   get courseLengthError(): string {
-    const weeks = this.quotePlan.courses.filter(row => row.optionId === CBOA_SURVIVAL_COURSE_ID).reduce((sum, row) => sum + row.weeks, 0);
-    return weeks > SURVIVAL_MAX_WEEKS ? `${this.name('course', CBOA_SURVIVAL_COURSE_ID)}最多读${SURVIVAL_MAX_WEEKS}周，请缩短周数或改选其他课程。` : '';
+    for (const [id, max] of Object.entries(COURSE_MAX_WEEKS)) {
+      const weeks = this.quotePlan.courses.filter(row => row.optionId === id).reduce((sum, row) => sum + row.weeks, 0);
+      if (weeks > max) return `${this.name('course', id)}最多读${max}周，请缩短周数或改选其他课程。`;
+    }
+    return '';
   }
 
   /** From 2026/08/23 entries, under-18s may only take the Junior family course; Junior is for 7–15. */
@@ -145,21 +151,10 @@ export class CboaPageStudent implements PhPageStudent {
     return courses.some(row => row.optionId === CBOA_JUNIOR_COURSE_ID) ? '青少年家庭课程只接受7–15岁的孩子，请把年龄改为未满18岁或改选其他课程。' : '';
   }
 
-  /** The price list: the Junior and family course price does not apply during the peak season. */
-  private get familyPeakError(): string {
-    const rows = this.quotePlan.courses.filter(row => CBOA_FAMILY_COURSE_IDS.includes(row.optionId));
-    if (!rows.length) return '';
-    const ranges = this.enabledPeakRanges;
-    const touching = ranges.filter(range => this.quotePlan.overlapWeeks(range.start, range.end, rows) > 0);
-    return touching.length
-      ? `家庭课程在暑期旺季（${touching.map(range => `${slash(range.start)}–${slash(range.end)}`).join('、')}）不按此价格，旺季亲子安排请咨询顾问。`
-      : '';
-  }
-
   get quoteError(): string {
     if (!this.visaOptions.some(option => option.value === this.visaType)) return '请选择有效的签证类型。';
     if (this.quotePlan.date(this.selectedRegistrationDate) === null) return '请选择有效的报名日期。';
-    return this.quotePlan.error || this.missingPriceError || this.courseLengthError || this.ageError || this.familyPeakError;
+    return this.quotePlan.error || this.missingPriceError || this.courseLengthError || this.ageError;
   }
 
   // ---- peak ------------------------------------------------------------------------------------
@@ -218,8 +213,10 @@ export class CboaPageStudent implements PhPageStudent {
       const value = amount(rule);
       if (value > 0) offers.push({ rule, amount: money(value), note: note(rule) });
     };
-    add('off-season', rule => Math.floor(offPeak / Math.max(1, rule.incrementWeeks ?? 4)) * rule.discountValue,
-      rule => `${rule.description}本次${Math.floor(offPeak / Math.max(1, rule.incrementWeeks ?? 4))}个完整4周。`);
+    // 150 dollars per 4 weeks spread over every off-peak course week (37.5 a week) at any length, as the school's
+    // agent-portal estimator works it out (checked 2026-12-04: 1, 2, 5 and 18 weeks).
+    add('off-season', rule => offPeak * rule.discountValue / Math.max(1, rule.incrementWeeks ?? 4),
+      rule => `${rule.description}本次旺季以外${offPeak}周。`);
     add('twelve-week', rule => (courseWeeks >= rule.minimumCourseWeeks ? rule.discountValue : 0), rule => rule.description);
     add('long-stay', rule => this.tieredAmount(rule, courseWeeks), rule => `${rule.description}本次课程${courseWeeks}周。`);
     add('regular-2027', rule => offPeak * rule.discountValue, rule => `${rule.description}本次${offPeak}周。`);
@@ -340,10 +337,18 @@ export class CboaPageStudent implements PhPageStudent {
       const rule = this.localRule(group.type);
       if (!rule) continue;
       const periods = Math.ceil(group.weeks / Math.max(1, rule.periodWeeks ?? 4));
-      rows.push({ item: rule.name, unitLabel: `${php(rule.amount)}／${rule.periodWeeks ?? 4}周`, quantity: periods, total: rule.amount * periods, note: rule.note });
+      rows.push({
+        item: rule.name, unitLabel: `${php(rule.amount)}／${rule.periodWeeks ?? 4}周`, quantity: periods, total: rule.amount * periods,
+        note: this.welcomeBack ? `${CBOA_WELCOME_BACK_NOTE}；${rule.note}` : rule.note,
+      });
     }
     once('student-id', 1);
     return rows;
+  }
+
+  /** A returning student entering inside the Welcome Back event window (textbook refund note). */
+  get welcomeBack(): boolean {
+    return this.returningStudent && this.entryDate >= CBOA_WELCOME_BACK_FIRST_ENTRY && this.entryDate <= CBOA_WELCOME_BACK_LAST_ENTRY;
   }
 
   /** Ocean Suites and EGI weeks of this student, for the deposit and the metered EGI utilities. */

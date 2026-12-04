@@ -534,6 +534,21 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
       .map(range => ({ id: range.start, label: range.label, start: range.start, end: range.end, enabled: true }));
   }
   readonly freePeakTitle = this.profile.peakSeasonsWithoutSurcharge?.title ?? '';
+  readonly intakeDates = this.profile.intakeDates;
+  /** The school's fixed intake dates from today on, one cell per month (2027年1月 → 10、24日). */
+  get intakeMonths(): { label: string; days: string }[] {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const months: { key: string; label: string; days: number[] }[] = [];
+    for (const date of this.intakeDates?.dates ?? []) {
+      if (date < today) continue;
+      const key = date.slice(0, 7);
+      let month = months.find(item => item.key === key);
+      if (!month) months.push(month = { key, label: `${Number(date.slice(0, 4))}年${Number(date.slice(5, 7))}月`, days: [] });
+      month.days.push(Number(date.slice(8, 10)));
+    }
+    return months.map(month => ({ label: month.label, days: `${month.days.join('、')}日` }));
+  }
   get calendarYear(): number {
     return (this.holidayCalendars.find(item => item.year === 2027) ?? this.holidayCalendars[0])?.year ?? 2027;
   }

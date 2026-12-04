@@ -17,9 +17,16 @@ const copyJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 /**
  * Raised when saved documents must take a school notice once (cloneBlueOceanContentConfig):
- * 1 = the 2027 price list, 2027 promotions, 2027 local fees and the school's own 2027 peak dates (2026-11-23).
+ * 1 = the 2027 price list, 2027 promotions, 2027 local fees and the school's own 2027 peak dates (2026-11-23);
+ * 2 = the EGI single rooms found in the school's agent-portal estimator (2026-12-04).
  */
-export const CBOA_POLICY_VERSION = 1;
+export const CBOA_POLICY_VERSION = 2;
+/** Old default wording replaced after the school's agent-portal estimator check of 2026-12-04: the off-season offer
+ *  is 37.5 dollars for every off-peak course week at any length, and the Couple Room is on the 2026 list (900). */
+const OLD_OFF_SEASON_DESCRIPTION = '2027/01/31前报名：每满4个非暑期旺季课程周减150美元。';
+const OFF_SEASON_DESCRIPTION = '2027/01/31前报名：暑期旺季以外的每个课程周减37.5美元（每4周150美元）。';
+const OLD_COUPLE_ROOM_NOTE = '每人价格；须两人一起报名、同住一间；2027/02/01起报名才可选。';
+const COUPLE_ROOM_NOTE = '每人价格；须两人一起报名、同住一间。';
 type CboaQuoteSettings = CiaQuoteSettings & { cboaPolicyVersion?: number };
 
 /**
@@ -31,6 +38,14 @@ export const CBOA_PRICE_SWITCH = '2027-02-01';
 export const CBOA_2027_PROMOTION_REGISTRATION_END = '2027-06-30';
 /** Students entering from this day must be 18 or older for every course except the Junior family course. */
 export const CBOA_ADULT_ONLY_FROM = '2026-08-23';
+/**
+ * The Pines and Blue Ocean Welcome Back event (school notice of 2026-12-04): graduates of either school entering
+ * 2026/12/27–2027/12/30 get half their textbook fee back (asked for at registration) or all of it (5–10-minute video
+ * interview). The fee is paid on arrival and refunded by voucher before graduation, so quotes keep the full estimate.
+ */
+export const CBOA_WELCOME_BACK_FIRST_ENTRY = '2026-12-27';
+export const CBOA_WELCOME_BACK_LAST_ENTRY = '2027-12-30';
+export const CBOA_WELCOME_BACK_NOTE = '返校生活动（2026/12/27–2027/12/30入学）：报名时申请可退一半教材费，或参加约5–10分钟视频采访全退；教材费到校照常付，毕业前2–3周自己向学校申请退款';
 
 export const CBOA_JUNIOR_COURSE_ID = 'junior';
 export const CBOA_PARENT_COURSE_ID = 'parents';
@@ -38,6 +53,8 @@ export const CBOA_SURVIVAL_COURSE_ID = 'survival-esl';
 export const CBOA_SENIOR_COURSE_ID = 'senior';
 export const CBOA_FAMILY_COURSE_IDS: readonly string[] = [CBOA_JUNIOR_COURSE_ID, CBOA_PARENT_COURSE_ID];
 export const CBOA_COUPLE_ROOM_ID = 'ocean-suite-couple';
+export const CBOA_EGI_SINGLE_OCEAN_ROOM_ID = 'egi-single-ocean';
+export const CBOA_EGI_SINGLE_CITY_ROOM_ID = 'egi-single-city';
 export const CBOA_OCEAN_SUITES_ROOM_IDS: readonly string[] = [
   'ocean-suite-ocean', 'ocean-suite-deluxe', 'ocean-suite-superior', CBOA_COUPLE_ROOM_ID,
 ];
@@ -68,6 +85,20 @@ const promotion = (value: Partial<CiaPromotionRule> & Pick<CiaPromotionRule, 'id
   ...value,
 });
 
+const weeksUpTo = (max: number): number[] => Array.from({ length: max }, (_, index) => index + 1);
+/** Course notes changed on 2026-12-04: the school's business-course sheet caps Business English at 8 weeks and EBE at
+ *  12; the agent-portal estimator prices the family courses in the summer peak at the normal price plus the peak fee. */
+const BUSINESS_NOTE = '一对一：口语、阅读与发音、商务讨论、商务词汇、写作；小组课：听力、公开演讲。最多读8周。';
+const EBE_NOTE = 'English for Business Executives，2027年新课程，2027/02/01起报名才可选；最多读12周。';
+const JUNIOR_NOTE = '一对一：互动口语、阅读与发音、语法、句型与表达、词汇；小组课：听力、讨论和选修课。暑期旺季价格不变，另收旺季附加费。';
+const PARENT_NOTE = '一对一：口语、阅读与发音、句型与表达；可另加小组课。暑期旺季价格不变，另收旺季附加费。';
+const OLD_COURSE_NOTES: Record<string, string> = {
+  business: '一对一：口语、阅读与发音、商务讨论、商务词汇、写作；小组课：听力、公开演讲。',
+  ebe: 'English for Business Executives，2027年新课程，2027/02/01起报名才可选。',
+  [CBOA_JUNIOR_COURSE_ID]: '一对一：互动口语、阅读与发音、语法、句型与表达、词汇；小组课：听力、讨论和选修课。暑期旺季不按此价格。',
+  [CBOA_PARENT_COURSE_ID]: '一对一：口语、阅读与发音、句型与表达；可另加小组课。暑期旺季不按此价格。',
+};
+
 // Class lines from the brochure's course table and the 2027 price list (classes per day, 1:1 and 4:1).
 const createCourses = (): CiaCourseContent[] => [
   course('light-esl', '基础ESL Light ESL', 870, 920, '每天4节一对一',
@@ -87,25 +118,29 @@ const createCourses = (): CiaCourseContent[] => [
   course('ielts', '雅思 IELTS', 1130, 1180, '5节一对一 + 2节小组课（4:1）',
     '准备雅思考试的学生', '一对一：雅思阅读、口语、写作Task 1和Task 2，另有1节可选教材；小组课：听力。', 7),
   course('business', '商务英语 Business English', 1200, 1250, '5节一对一 + 2节小组课（4:1）',
-    '工作中要用英语沟通的学生', '一对一：口语、阅读与发音、商务讨论、商务词汇、写作；小组课：听力、公开演讲。', 8),
+    '工作中要用英语沟通的学生', BUSINESS_NOTE, 8, { allowedWeeks: weeksUpTo(8) }),
   course('ebe', '高管商务英语 EBE', 0, 1250, '每天6节一对一',
-    '需要高强度商务英语的职场人士', 'English for Business Executives，2027年新课程，2027/02/01起报名才可选。', 9),
+    '需要高强度商务英语的职场人士', EBE_NOTE, 9, { allowedWeeks: weeksUpTo(12) }),
   course(CBOA_JUNIOR_COURSE_ID, '青少年家庭课程 Family Course（Juniors）', 1500, 1550, '5节一对一 + 2节小组课（4:1）',
-    '7–15岁的孩子', '一对一：互动口语、阅读与发音、语法、句型与表达、词汇；小组课：听力、讨论和选修课。暑期旺季不按此价格。', 10),
+    '7–15岁的孩子', JUNIOR_NOTE, 10),
   course(CBOA_PARENT_COURSE_ID, '家长家庭课程 Family Course（Parents）', 750, 800, '每天3节一对一',
-    '陪孩子来、自己也想学一点的家长', '一对一：口语、阅读与发音、句型与表达；可另加小组课。暑期旺季不按此价格。', 11),
+    '陪孩子来、自己也想学一点的家长', PARENT_NOTE, 11),
 ];
 
 const EGI = 'EGI 校内宿舍';
 const SUITES = 'Ocean Suites 校外单人公寓';
+// The EGI single rooms are on the school's agent-portal estimator (Single-ocean 1,550 and Single-city room 1,350 on
+// both price lists, checked 2026-12-04) but not in the brochure; they have no photo of their own.
 const createRooms = (): CiaRoomContent[] => [
-  room('egi-twin-ocean', '海景双人间', 'EGI-TO', EGI, '校内', 1120, 1170, '两人一间，窗外是海。', 0),
-  room('egi-twin-city', '城景双人间', 'EGI-TC', EGI, '校内', 900, 950, '两人一间，窗外是城区。', 1),
-  room('egi-triple-ocean', '三人间', 'EGI-3', EGI, '校内', 850, 850, '三人一间，费用最低。', 2),
-  room('ocean-suite-ocean', '海景单人间', 'OS-OV', SUITES, '校外', 1600, 1700, '一人一间，正对海景；共10间。', 3),
-  room('ocean-suite-deluxe', '豪华单人间', 'OS-DX', SUITES, '校外', 1400, 1500, '一人一间，大床；共15间。', 4),
-  room('ocean-suite-superior', '高级单人间', 'OS-SP', SUITES, '校外', 1250, 1350, '一人一间，双人床；共29间。', 5),
-  room(CBOA_COUPLE_ROOM_ID, '情侣房（每人）', 'OS-CP', SUITES, '校外', 0, 950, '每人价格；须两人一起报名、同住一间；2027/02/01起报名才可选。', 6),
+  room(CBOA_EGI_SINGLE_OCEAN_ROOM_ID, '校内海景单人间', 'EGI-SO', EGI, '校内', 1550, 1550, '一人一间，窗外是海。', 0),
+  room(CBOA_EGI_SINGLE_CITY_ROOM_ID, '校内城景单人间', 'EGI-SC', EGI, '校内', 1350, 1350, '一人一间，窗外是城区。', 1),
+  room('egi-twin-ocean', '海景双人间', 'EGI-TO', EGI, '校内', 1120, 1170, '两人一间，窗外是海。', 2),
+  room('egi-twin-city', '城景双人间', 'EGI-TC', EGI, '校内', 900, 950, '两人一间，窗外是城区。', 3),
+  room('egi-triple-ocean', '三人间', 'EGI-3', EGI, '校内', 850, 850, '三人一间，费用最低。', 4),
+  room('ocean-suite-ocean', '海景单人间', 'OS-OV', SUITES, '校外', 1600, 1700, '一人一间，正对海景；共10间。', 5),
+  room('ocean-suite-deluxe', '豪华单人间', 'OS-DX', SUITES, '校外', 1400, 1500, '一人一间，大床；共15间。', 6),
+  room('ocean-suite-superior', '高级单人间', 'OS-SP', SUITES, '校外', 1250, 1350, '一人一间，双人床；共29间。', 7),
+  room(CBOA_COUPLE_ROOM_ID, '情侣房（每人）', 'OS-CP', SUITES, '校外', 900, 950, COUPLE_ROOM_NOTE, 8),
 ];
 
 const VISA_NOTE = '30天签证从第5周起续签：第5–8周累计5,140、第9–12周11,550、第13–16周15,990、第17–20周20,430、第21–24周24,870比索；59天签证从第9周起续签。';
@@ -132,7 +167,7 @@ const createLocalFees = (): CiaLocalFeeRule[] => [
 const createPromotions = (): CiaPromotionRule[] => [
   promotion({ id: 'registration-waiver', name: '思达启航免注册费', description: '通过思达启航报名免收100美元注册费。', sortOrder: 0, waiveRegistration: true, discountType: 'none', appliesTo: 'school-total', ruleKind: 'blue-registration-waiver' }),
   promotion({ id: 'sida-95', name: '思达启航95折', description: '课程费和住宿费享95折。', sortOrder: 1, discountType: 'percentage', discountValue: 5, ruleKind: 'blue-sida-95' }),
-  promotion({ id: 'off-season', name: '常规淡季优惠', description: '2027/01/31前报名：每满4个非暑期旺季课程周减150美元。', sortOrder: 2, discountValue: 150, incrementWeeks: 4, registrationEnd: '2027-01-31', ruleKind: 'blue-off-season' }),
+  promotion({ id: 'off-season', name: '常规淡季优惠', description: OFF_SEASON_DESCRIPTION, sortOrder: 2, discountValue: 150, incrementWeeks: 4, registrationEnd: '2027-01-31', ruleKind: 'blue-off-season' }),
   promotion({ id: 'twelve-week', name: '12周额外优惠', description: '2027/01/31前报名：课程满12周再减100美元。', sortOrder: 3, discountValue: 100, minimumCourseWeeks: 12, registrationEnd: '2027-01-31', ruleKind: 'blue-twelve-week' }),
   promotion({ id: 'long-stay', name: '长期优惠', description: '2027/01/31前报名：课程满16周减100美元，之后每多2周再减25美元。', sortOrder: 4, discountValue: 100, minimumCourseWeeks: 16, incrementWeeks: 2, incrementValue: 25, registrationEnd: '2027-01-31', ruleKind: 'blue-long-stay' }),
   promotion({ id: 'regular-2027', name: '2027常规优惠', description: '2027/02/01–06/30报名、2027/02/01起入学：每个学习周减25美元，暑期旺季周除外。', sortOrder: 5, discountType: 'per-course-week', discountValue: 25, coverageTarget: 'course', registrationStart: CBOA_PRICE_SWITCH, registrationEnd: CBOA_2027_PROMOTION_REGISTRATION_END, arrivalStart: CBOA_PRICE_SWITCH, ruleKind: 'blue-regular-2027' }),
@@ -242,6 +277,25 @@ function upgradeToVersion1(clone: CiaContentConfig, defaults: CiaContentConfig):
   }
 }
 
+/**
+ * Version 2: adds the two EGI single rooms once and puts every default room back in the default order; the business
+ * courses take their week limits, and course notes that were still the old defaults take the new wording.
+ */
+function upgradeToVersion2(clone: CiaContentConfig, defaults: CiaContentConfig): void {
+  for (const course of clone.courses) {
+    const fallback = defaults.courses.find(item => item.id === course.id);
+    if (!fallback) continue;
+    if (course.note === OLD_COURSE_NOTES[course.id]) course.note = fallback.note;
+    if (fallback.allowedWeeks && !course.allowedWeeks?.length) course.allowedWeeks = [...fallback.allowedWeeks];
+  }
+  for (const room of defaults.rooms) {
+    if (!clone.rooms.some(saved => saved.id === room.id)) clone.rooms.push(copyJson(room));
+  }
+  const order = new Map(defaults.rooms.map(room => [room.id, room.sortOrder]));
+  for (const room of clone.rooms) room.sortOrder = order.get(room.id) ?? room.sortOrder;
+  clone.rooms.sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
 /** A Blue Ocean content document (default or published revision). */
 export function isBlueOceanContentConfig(value: unknown): value is CiaContentConfig {
   const content = value as Partial<CiaContentConfig> | null;
@@ -255,8 +309,17 @@ export const cloneBlueOceanContentConfig = (value: CiaContentConfig): CiaContent
   if (!isBlueOceanContentConfig(value)) return defaults;
   const clone = copyJson(value);
   clone.quoteImageSettings ??= copyJson(defaults.quoteImageSettings);
-  if (((clone.quoteSettings as CboaQuoteSettings).cboaPolicyVersion ?? 0) < 1) upgradeToVersion1(clone, defaults);
+  const policyVersion = (clone.quoteSettings as CboaQuoteSettings).cboaPolicyVersion ?? 0;
+  if (policyVersion < 1) upgradeToVersion1(clone, defaults);
+  else if (policyVersion < 2) upgradeToVersion2(clone, defaults);
   const settings = clone.quoteSettings as CboaQuoteSettings;
+  const offSeason = settings.promotions.find(rule => rule.id === 'off-season');
+  if (offSeason?.description === OLD_OFF_SEASON_DESCRIPTION) offSeason.description = OFF_SEASON_DESCRIPTION;
+  const couple = clone.rooms.find(room => room.id === CBOA_COUPLE_ROOM_ID);
+  if (couple && !couple.fee) {
+    couple.fee = 900;
+    if (couple.note === OLD_COUPLE_ROOM_NOTE) couple.note = COUPLE_ROOM_NOTE;
+  }
   settings.shortStayRatios ??= { ...defaults.quoteSettings.shortStayRatios };
   settings.peakSeasonRanges ??= copyJson(defaults.quoteSettings.peakSeasonRanges);
   settings.stayPolicies ??= createStayPolicies();
