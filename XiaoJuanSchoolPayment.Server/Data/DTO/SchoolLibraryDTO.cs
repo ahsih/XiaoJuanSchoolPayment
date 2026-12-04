@@ -36,6 +36,31 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public int VersionCount { get; set; }
     /// <summary>Orders that currently show this file to their student (合同已签 or added by hand).</summary>
     public int StudentCount { get; set; }
+    /// <summary>
+    /// 转发: the /file/&lt;token&gt; page a consultant sends to a student's WeChat. Only for approved 学生可见 files; null for
+    /// 仅内部 files and files with no approved version. Made when the list is read, so the button works inside the tap.
+    /// </summary>
+    public string? ForwardPath { get; set; }
+    public string? ForwardTitle { get; set; }
+    public DateTime? ForwardExpiresAt { get; set; }
+  }
+
+  /// <summary>What a /file/&lt;token&gt; page shows: the document's current approved version, with hour-long file links.</summary>
+  public class SharedLibraryFileDTO
+  {
+    public string Title { get; set; } = "";
+    public string SchoolName { get; set; } = "";
+    public string? Campus { get; set; }
+    public string Category { get; set; } = "";
+    public string AppliesTo { get; set; } = "";
+    public string FileName { get; set; } = "";
+    public string ContentType { get; set; } = "";
+    public long SizeBytes { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public string ViewUrl { get; set; } = "";
+    public string DownloadUrl { get; set; } = "";
+    /// <summary>When the page link itself stops working.</summary>
+    public DateTime ExpiresAt { get; set; }
   }
 
   public class SchoolLibraryVersionDTO
@@ -112,12 +137,6 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public int ToReview { get; set; }
     /// <summary>This employee's uploads that were returned and not replaced yet.</summary>
     public int MyReturned { get; set; }
-  }
-
-  public class SchoolLibraryLinkDTO
-  {
-    public string Url { get; set; } = "";
-    public DateTime ExpiresAt { get; set; }
   }
 
   /// <summary>One library file on a student's account, as the student (and the order's 学校资料 panel) sees it.</summary>

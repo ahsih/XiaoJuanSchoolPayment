@@ -121,8 +121,17 @@
           <a [href]="v.viewUrl" target="_blank" rel="noopener"><mat-icon>open_in_new</mat-icon>打开</a>
           <a [href]="v.downloadUrl"><mat-icon>download</mat-icon>下载</a>
           <button type="button" (click)="toggleCompare(doc, v)" [class.on]="isCompared(v)"><mat-icon>compare</mat-icon>{{ isCompared(v) ? '取消对比' : '对比' }}</button>
-          <button type="button" *ngIf="doc.visibility === 'Student'" (click)="copyLink(doc)" [disabled]="busy"><mat-icon>link</mat-icon>复制学生链接</button>
+          <!-- 转发 only for approved 学生可见 files: the server gives 仅内部 files no forward link. -->
+          <button type="button" class="forward" *ngIf="doc.forwardPath" (click)="forward(doc)" title="发到学生微信：电脑上复制链接，手机上打开分享"><mat-icon>share</mat-icon>转发</button>
         </div>
+      </div>
+
+      <div class="forward-note" *ngIf="forwarded?.documentId === doc.id && forwarded as note" [class.manual]="!!note.url" role="status">
+        <mat-icon>{{ note.url ? 'content_copy' : 'check_circle' }}</mat-icon>
+        <span>{{ note.text }}</span>
+        <input *ngIf="note.url" readonly [value]="note.url" (focus)="selectAll($event)" aria-label="转发链接" />
+        <a [href]="doc.forwardPath" target="_blank" rel="noopener">看看学生打开的样子</a>
+        <button type="button" class="close" (click)="forwarded = null" aria-label="关闭提示"><mat-icon>close</mat-icon></button>
       </div>
 
       <!-- version waiting for review -->

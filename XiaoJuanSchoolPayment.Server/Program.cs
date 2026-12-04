@@ -192,6 +192,9 @@ app.UseDefaultFiles();
 var staticContentTypes = new FileExtensionContentTypeProvider();
 staticContentTypes.Mappings[".mov"] = "video/quicktime";
 staticContentTypes.Mappings[".m4v"] = "video/x-m4v";
+// The self-hosted PDF viewer of the /file/ pages (assets/pdfjs-*/): ES modules and its packed CJK character maps.
+staticContentTypes.Mappings[".mjs"] = "text/javascript";
+staticContentTypes.Mappings[".bcmap"] = "application/octet-stream";
 app.UseStaticFiles(new StaticFileOptions
 {
   ContentTypeProvider = staticContentTypes,
@@ -382,6 +385,8 @@ app.MapGet("/robots.txt", (HttpRequest request) =>
     "Disallow: /login",
     "Disallow: /register",
     "Disallow: /reset-password",
+    // School-library files forwarded to students (/file/<token>, docs/agents/school-library.md).
+    "Disallow: /file/",
     $"Sitemap: {origin}/sitemap.xml",
     string.Empty,
   });

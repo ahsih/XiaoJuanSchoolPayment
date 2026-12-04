@@ -8,7 +8,9 @@ import { Observable } from 'rxjs';
 import { SchoolDTO } from '../../../interfaces/school.dto';
 import { SchoolService } from '../../../services/school.service';
 import { FileDropDirective } from '../../components/file-drop.directive';
+import { markVideoShareHint } from '../../components/video-share-hint';
 import {
+  forwardUntil,
   LIBRARY_ACCEPT,
   LIBRARY_CATEGORIES,
   LIBRARY_MAX_BYTES,
@@ -40,7 +42,7 @@ interface EditDraft extends SchoolLibraryFields {
 /**
  * 学校资料库 (user decisions 2026-12-01, docs/agents/school-library.md): every employee uploads a school's rules, handbook, holiday
  * calendar and offers; a 主顾问 or 管理 reviews each upload once; approved 学生可见 files reach students through 合同已签 or by hand.
- * Staff open files online, compare two side by side and copy a 24-hour link for a student.
+ * Staff open files online, compare two side by side and 转发 an approved 学生可见 file to a student's WeChat.
  */
 @Component({
   selector: 'app-admin-school-library',
@@ -302,19 +304,61 @@ export class AdminSchoolLibraryComponent implements OnInit {
     return Array.isArray(value) ? value : null;
   }
 
-  // ---------- share link ----------
+  // ---------- 转发 to a student's WeChat ----------
 
-  copyLink(doc: SchoolLibraryDocumentDTO): void {
-    if (!doc.current) return;
-    this.run(this.library.shareLink(doc.current.id), async link => {
-      const url = `${window.location.origin}${link.url}`;
-      try {
-        await navigator.clipboard.writeText(url);
-        this.show('success', `已复制“${doc.title}”的链接，24 小时内有效，可以直接发给学生。`);
-      } catch {
-        window.prompt('复制下面的链接发给学生（24 小时内有效）：', url);
-      }
-    }, '链接生成失败。');
+  /** The notice under the file last forwarded; `url` is set when the link must be copied by hand. */
+  forwarded: { documentId: string; text: string; url?: string } | null = null;
+
+  /**
+   * 转发 (user request 2026-12-04, docs/agents/school-library.md): sends the file's /file/ page, which a student opens in
+   * WeChat. The link comes with the list, so the share sheet and the clipboard run inside the tap. Inside WeChat the page
+   * itself opens and WeChat's ··· menu forwards it, as for a /video/ link; on a phone the system share sheet opens; on
+   * a computer the title and link are copied for pasting into a WeChat chat.
+   */
+  forward(doc: SchoolLibraryDocumentDTO): void {
+    const path = doc.forwardPath;
+    if (!path) return;
+    const title = doc.forwardTitle || doc.title;
+    const url = `${window.location.origin}${path}`;
+    const until = forwardUntil(doc.forwardExpiresAt);
+    if (/MicroMessenger/i.test(navigator.userAgent)) {
+      markVideoShareHint(path);
+      window.location.assign(path);
+      return;
+    }
+    if (typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches) {
+      navigator.share({ title, text: title, url }).then(
+        () => this.forwardNote(doc, `已转发“${title}”，链接${until}。`),
+        error => {
+          if ((error as DOMException)?.name !== 'AbortError') this.copyForward(doc, title, url, until);
+        },
+      );
+      return;
+    }
+    this.copyForward(doc, title, url, until);
+  }
+
+  selectAll(event: Event): void {
+    (event.target as HTMLInputElement).select();
+  }
+
+  private copyForward(doc: SchoolLibraryDocumentDTO, title: string, url: string, until: string): void {
+    const byHand = () => this.forwardNote(doc, `没能自动复制，请复制下面的链接发给学生（${until}）：`, url);
+    try {
+      Promise.race([
+        navigator.clipboard.writeText(`${title}\n${url}`).then(() => true),
+        new Promise<boolean>(resolve => setTimeout(() => resolve(false), 1500)),
+      ]).then(
+        copied => (copied ? this.forwardNote(doc, `已复制“${title}”的链接，到微信里粘贴发给学生即可（${until}）。`) : byHand()),
+        byHand,
+      );
+    } catch {
+      byHand();
+    }
+  }
+
+  private forwardNote(doc: SchoolLibraryDocumentDTO, text: string, url?: string): void {
+    this.forwarded = { documentId: doc.id, text, url };
   }
 
   // ---------- compare ----------

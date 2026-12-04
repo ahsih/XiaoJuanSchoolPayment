@@ -67,6 +67,13 @@ input:focus, select:focus { outline: 2px solid #b8dfd0; border-color: #00a477; }
 .version-info mat-icon { margin-top: 2px; color: #6b7f78; }
 .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .actions a, .actions button { padding: 6px 10px; font-size: 13px; }
+.actions button.forward { border-color: #07c160; background: #07c160; color: #fff; }
+.forward-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; padding: 8px 10px 8px 12px; border-radius: 10px; background: #edf7f3; color: #006b4f; font-size: 13px; font-weight: 700; }
+.forward-note.manual { background: #fff8eb; color: #8a4b0f; }
+.forward-note > span { flex: 1 1 260px; min-width: 0; }
+.forward-note input { flex: 1 1 320px; padding: 6px 9px; font-size: 13px; }
+.forward-note a { padding: 5px 9px; font-size: 13px; }
+.forward-note button.close { padding: 4px; border-color: transparent; background: transparent; color: inherit; }
 .doc-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
 .doc-tools button, .doc-tools .file-button { padding: 6px 10px; font-size: 13px; }
 .new-version { display: flex; gap: 6px; align-items: center; border-radius: 10px; }

@@ -43,6 +43,26 @@ export interface SchoolLibraryDocumentDTO {
   returned?: SchoolLibraryVersionDTO;
   versionCount: number;
   studentCount: number;
+  /** 转发: the /file/<token> page for a student's WeChat; only on approved 学生可见 files (never 仅内部). */
+  forwardPath?: string | null;
+  forwardTitle?: string | null;
+  forwardExpiresAt?: string | null;
+}
+
+/** What a /file/<token> page shows: the file's current approved version and hour-long links to it. */
+export interface SharedLibraryFileDTO {
+  title: string;
+  schoolName: string;
+  campus?: string | null;
+  category: string;
+  appliesTo: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  updatedAt: string;
+  viewUrl: string;
+  downloadUrl: string;
+  expiresAt: string;
 }
 
 export interface SchoolLibraryTodoDTO {
@@ -167,8 +187,9 @@ export class SchoolLibraryService {
     return this.http.delete<void>(`${this.apiUrl}/${documentId}`, { headers: this.headers() });
   }
 
-  shareLink(versionId: string): Observable<{ url: string; expiresAt: string }> {
-    return this.http.post<{ url: string; expiresAt: string }>(`${this.apiUrl}/versions/${versionId}/share-link`, {}, { headers: this.headers() });
+  /** A forwarded file (/file/<token>), for anyone who has the link: no sign-in. */
+  shared(token: string): Observable<SharedLibraryFileDTO> {
+    return this.http.get<SharedLibraryFileDTO>(`${this.apiUrl}/share/${encodeURIComponent(token)}`);
   }
 
   // ----- an order's 学校资料 -----
@@ -214,6 +235,20 @@ export function libraryFileSize(bytes: number): string {
   if (!bytes) return '';
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** How long a 转发 link works, for the notices: 「12月11日前有效」 in the viewer's time zone. */
+export function forwardUntil(expiresAt: string | null | undefined): string {
+  const date = expiresAt ? new Date(expiresAt) : null;
+  if (!date || Number.isNaN(date.getTime())) return '7 天内有效';
+  return `${date.getMonth() + 1}月${date.getDate()}日前有效`;
+}
+
+/** How a /file/ page shows a file: PDF pages, an image, or (Word, Excel) a button to open it. */
+export function sharedFileKind(contentType: string | null | undefined): 'pdf' | 'image' | 'other' {
+  const type = (contentType || '').toLowerCase();
+  if (type === 'application/pdf') return 'pdf';
+  return type.startsWith('image/') ? 'image' : 'other';
 }
 
 /** Whether a browser can show the file inline (PDF and images); Word and Excel are downloaded instead. */

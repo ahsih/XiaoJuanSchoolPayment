@@ -36,6 +36,14 @@ const VIDEO_SHARE_SEO: SeoPage = {
   noindex: true,
 };
 
+/** /file/:token, one school-library file 转发 to a student; the page sets the file's own title once it has loaded. */
+const LIBRARY_FILE_SHARE_SEO: SeoPage = {
+  title: '学校资料',
+  description: '思达启航顾问发给学员的学校资料，可添加顾问微信咨询。',
+  keywords: '思达启航,学校资料',
+  noindex: true,
+};
+
 export const SITE_NAME = '思达启航游学';
 export const DEFAULT_IMAGE = '/assets/sida-qihang-education-logo-rectangle.webp';
 
@@ -655,6 +663,7 @@ for (const school of SCHOOL_DETAIL_SEO) {
 /** City-level fallbacks for detail pages without their own entry, checked in order. */
 export const SECTION_SEO: Array<{ prefix: string; page: SeoPage }> = [
   { prefix: '/video/', page: VIDEO_SHARE_SEO },
+  { prefix: '/file/', page: LIBRARY_FILE_SHARE_SEO },
   {
     prefix: '/philippines-study/cebu/cia-cebu-international-academy/student-reviews/',
     page: {

@@ -1,5 +1,7 @@
+using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using XiaoJuanSchoolPayment.Server.Data;
 using XiaoJuanSchoolPayment.Server.Data.DTO;
@@ -43,9 +45,15 @@ namespace XiaoJuanSchoolPayment.Server.Services
       [".xlsx"] = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     };
 
-    /// <summary>Staff 打开 links last an hour; a link copied for a student lasts a day.</summary>
+    /// <summary>Staff 打开 links and the file links of a 转发 page last an hour.</summary>
     public static readonly TimeSpan ViewLinkLifetime = TimeSpan.FromHours(1);
-    public static readonly TimeSpan ShareLinkLifetime = TimeSpan.FromHours(24);
+
+    /// <summary>
+    /// A 转发 page link (/file/&lt;token&gt;) sent to a student's WeChat lasts 7 days (default chosen 2026-12-04). The page is
+    /// checked again on every open and shows the document's current approved version; the file itself only ever travels
+    /// through hour-long links made on that open.
+    /// </summary>
+    public static readonly TimeSpan ForwardLinkLifetime = TimeSpan.FromDays(7);
 
     private readonly AppDbContext _context;
     private readonly ISchoolMediaStorage _cos;
@@ -146,7 +154,9 @@ namespace XiaoJuanSchoolPayment.Server.Services
 
     // ---------- signed links ----------
 
-    /// <summary>v: staff view link; s: link copied for a student (approved 学生可见 files only); m: a student's own view link.</summary>
+    /// <summary>
+    /// v: staff view link; s: a student's file link (approved 学生可见 files only; the 转发 page's links); m: a student's own view link.
+    /// </summary>
     public string CreateLink(Guid versionId, char purpose, TimeSpan lifetime, bool download, out DateTime expiresAt)
     {
       var expires = DateTimeOffset.UtcNow.Add(lifetime).ToUnixTimeSeconds();
@@ -162,17 +172,126 @@ namespace XiaoJuanSchoolPayment.Server.Services
     {
       if (string.IsNullOrWhiteSpace(signature)) return false;
       var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-      if (expires < now || expires > now + (long)ShareLinkLifetime.TotalSeconds + 300) return false;
+      if (expires < now || expires > now + (long)MaxFileLinkLifetime.TotalSeconds + 300) return false;
       var expected = Encoding.ASCII.GetBytes(Sign(versionId, expires, purpose));
       var supplied = Encoding.ASCII.GetBytes(signature.Trim());
       return expected.Length == supplied.Length && CryptographicOperations.FixedTimeEquals(expected, supplied);
     }
+
+    /// <summary>The former 复制学生链接 made day-long file links; ones already sent keep working until they run out.</summary>
+    private static readonly TimeSpan MaxFileLinkLifetime = TimeSpan.FromHours(24);
 
     private string Sign(Guid versionId, long expires, char purpose)
     {
       using var hmac = new HMACSHA256(_linkKey);
       var bytes = hmac.ComputeHash(Encoding.UTF8.GetBytes($"{versionId:N}:{expires}:{purpose}"));
       return Convert.ToHexString(bytes, 0, 20).ToLowerInvariant();
+    }
+
+    // ---------- 转发 page tokens ----------
+
+    // A token is the document id (22 base64url characters), the expiry in base-36 seconds, and a 128-bit signature
+    // (22 base64url characters), with no separator: the SPA fallback ({*path:nonfile}) never serves a path whose
+    // last segment contains a dot.
+    private const int IdChars = 22;
+    private const int SignatureChars = 22;
+
+    /// <summary>The token of a /file/&lt;token&gt; page for one document (always its current approved version).</summary>
+    public string CreateForwardToken(Guid documentId, out DateTime expiresAt)
+    {
+      var expires = DateTimeOffset.UtcNow.Add(ForwardLinkLifetime).ToUnixTimeSeconds();
+      expiresAt = DateTimeOffset.FromUnixTimeSeconds(expires).UtcDateTime;
+      return $"{Base64Url.EncodeToString(documentId.ToByteArray())}{ToBase36(expires)}{ForwardSignature(documentId, expires)}";
+    }
+
+    /// <summary>Reads a /file/ token; false when it is malformed, forged or expired.</summary>
+    public bool TryReadForwardToken(string? token, out Guid documentId, out DateTime expiresAt)
+    {
+      documentId = Guid.Empty;
+      expiresAt = default;
+      if (string.IsNullOrWhiteSpace(token)) return false;
+      token = token.Trim();
+      if (token.Length < IdChars + SignatureChars + 1 || token.Length > IdChars + SignatureChars + 13) return false;
+      var idPart = token[..IdChars];
+      var expiryPart = token[IdChars..^SignatureChars];
+      var signaturePart = token[^SignatureChars..];
+      byte[] idBytes;
+      try
+      {
+        idBytes = Base64Url.DecodeFromChars(idPart);
+      }
+      catch (FormatException)
+      {
+        return false;
+      }
+      if (idBytes.Length != 16 || !TryFromBase36(expiryPart, out var expires)) return false;
+      var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+      if (expires < now || expires > now + (long)ForwardLinkLifetime.TotalSeconds + 300) return false;
+      var id = new Guid(idBytes);
+      var expected = Encoding.ASCII.GetBytes(ForwardSignature(id, expires));
+      var supplied = Encoding.ASCII.GetBytes(signaturePart);
+      if (expected.Length != supplied.Length || !CryptographicOperations.FixedTimeEquals(expected, supplied)) return false;
+      documentId = id;
+      expiresAt = DateTimeOffset.FromUnixTimeSeconds(expires).UtcDateTime;
+      return true;
+    }
+
+    private string ForwardSignature(Guid documentId, long expires)
+    {
+      using var hmac = new HMACSHA256(_linkKey);
+      var bytes = hmac.ComputeHash(Encoding.UTF8.GetBytes($"forward:{documentId:N}:{expires}"));
+      return Base64Url.EncodeToString(bytes.AsSpan(0, 16));
+    }
+
+    private const string Base36Digits = "0123456789abcdefghijklmnopqrstuvwxyz";
+
+    private static string ToBase36(long value)
+    {
+      var chars = new Stack<char>();
+      do
+      {
+        chars.Push(Base36Digits[(int)(value % 36)]);
+        value /= 36;
+      } while (value > 0);
+      return new string(chars.ToArray());
+    }
+
+    private static bool TryFromBase36(string text, out long value)
+    {
+      value = 0;
+      if (text.Length is 0 or > 12) return false;
+      foreach (var c in text)
+      {
+        var digit = Base36Digits.IndexOf(c);
+        if (digit < 0) return false;
+        value = value * 36 + digit;
+      }
+      return true;
+    }
+
+    /// <summary>
+    /// The name a forwarded file goes by (page heading, WeChat card and the copied message): the school's short name, then
+    /// the title, unless the title already names the school. 「菲律宾克拉克TALK Academy语言学校」 + 「2026年行事历」 gives
+    /// 「TALK Academy 2026年行事历」; 「TALK 2026年行事历」 stays as it is.
+    /// </summary>
+    public static string ForwardTitle(string? schoolName, string title)
+    {
+      var school = ShortSchoolName(schoolName);
+      if (school.Length == 0 || title.Contains(school, StringComparison.OrdinalIgnoreCase)) return title;
+      // The school's first word (TALK, CIA, SMEAG, I.BREEZE), as a whole word.
+      var key = Regex.Match(school, @"^[A-Za-z0-9.&']+").Value;
+      if (key.Length >= 2 && Regex.IsMatch(title, $@"(?<![A-Za-z]){Regex.Escape(key)}(?![A-Za-z])", RegexOptions.IgnoreCase)) return title;
+      return $"{school} {title}";
+    }
+
+    /// <summary>「菲律宾克拉克TALK Academy语言学校」 → 「TALK Academy」: without the leading country and city and a trailing 语言学校.</summary>
+    public static string ShortSchoolName(string? schoolName)
+    {
+      var name = schoolName?.Trim() ?? "";
+      if (!Regex.IsMatch(name, "[A-Za-z]")) return name;
+      name = Regex.Replace(name, @"^[\p{IsCJKUnifiedIdeographs}\s]+(?=[A-Za-z0-9])", "");
+      name = Regex.Replace(name, "(语言学校|学校)$", "").Trim();
+      return name;
     }
 
     // ---------- what students see ----------

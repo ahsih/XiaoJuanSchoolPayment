@@ -39,6 +39,12 @@ const routes: Routes = [
           import('./pages/video-share/video-share.component').then((m) => m.VideoShareComponent),
       },
       {
+        // One school-library file 转发 to a student's WeChat (docs/agents/school-library.md); not indexed, not in the sitemap.
+        path: 'file/:token',
+        loadComponent: () =>
+          import('./pages/library-file-share/library-file-share.component').then((m) => m.LibraryFileShareComponent),
+      },
+      {
         path: 'ireland-study/experience-ireland',
         component: IrelandInfoPageComponent,
         data: { infoKey: 'experience' },

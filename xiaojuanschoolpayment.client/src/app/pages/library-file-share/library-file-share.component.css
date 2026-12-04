@@ -1,0 +1,61 @@
+:host { display: block; }
+.file-share-page { display: grid; align-content: start; justify-items: center; gap: 12px; min-height: 70vh; padding: 12px 0 40px; background: #eef2f1; color: #10233d; }
+.file-share-status { margin: 4px 16px 0; color: #52636c; font-size: 13px; text-align: center; }
+.file-share-fallback { box-sizing: border-box; width: min(100% - 24px, 900px); margin: 0; padding: 12px 14px; border-radius: 10px; background: #fff8eb; color: #8a4b0f; font-size: 14px; line-height: 1.6; }
+
+.file-share-head { box-sizing: border-box; display: grid; justify-items: start; gap: 4px; width: min(100%, 900px); padding: 6px 16px 0; }
+.file-share-category { padding: 2px 8px; border-radius: 6px; background: #eef3ff; color: #2c4fa3; font-size: 12px; font-weight: 800; }
+.file-share-head h1 { margin: 0; font-size: 21px; font-weight: 900; line-height: 1.35; overflow-wrap: anywhere; }
+.file-share-head p { margin: 0; color: #52636c; font-size: 13px; line-height: 1.5; }
+
+.file-share-view { display: grid; justify-items: center; gap: 8px; width: 100%; }
+.pdf-pages { display: grid; gap: 10px; width: min(100% - 16px, 900px); }
+.pdf-pages ::ng-deep .pdf-page { position: relative; width: 100%; overflow: hidden; border-radius: 4px; background: #ffffff; box-shadow: 0 2px 10px rgba(16, 35, 61, 0.12); }
+.pdf-pages ::ng-deep .pdf-page canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.pdf-pages ::ng-deep .pdf-page-number { position: absolute; right: 6px; bottom: 6px; padding: 1px 7px; border-radius: 99px; background: rgba(16, 35, 61, 0.55); color: #ffffff; font-size: 11px; font-weight: 700; pointer-events: none; }
+.file-share-image { display: block; width: min(100% - 16px, 900px); height: auto; border-radius: 6px; background: #ffffff; box-shadow: 0 2px 10px rgba(16, 35, 61, 0.12); }
+.file-share-doc { box-sizing: border-box; display: grid; justify-items: center; gap: 6px; width: min(100% - 24px, 520px); padding: 22px 16px; border-radius: 12px; background: #ffffff; text-align: center; }
+.file-share-doc mat-icon { width: 40px; height: 40px; font-size: 40px; color: #2c4fa3; }
+.file-share-doc strong { overflow-wrap: anywhere; }
+.file-share-doc small { color: #52636c; }
+
+.file-share-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 4px 12px 0; }
+.file-share-button { display: inline-flex; align-items: center; gap: 5px; padding: 10px 16px; border: 1px solid #cfd9d6; border-radius: 999px; background: #ffffff; color: #173b4b; font: inherit; font-size: 14px; font-weight: 800; text-decoration: none; cursor: pointer; touch-action: manipulation; }
+.file-share-button.primary { border-color: #006b4f; background: #006b4f; color: #ffffff; }
+.file-share-button.consult { border-color: #ff5a1f; background: #ff5a1f; color: #ffffff; }
+.file-share-button mat-icon { width: 18px; height: 18px; font-size: 18px; }
+.file-share-note { box-sizing: border-box; width: min(100%, 900px); margin: 0; padding: 0 16px; color: #6b7c85; font-size: 12.5px; line-height: 1.6; text-align: center; }
+
+.file-share-missing { display: grid; justify-items: center; gap: 10px; margin-top: 14vh; padding: 0 20px; color: #3b4d57; text-align: center; }
+.file-share-missing mat-icon { width: 44px; height: 44px; font-size: 44px; color: #8a9893; }
+.file-share-missing p { margin: 0; font-size: 15px; line-height: 1.6; }
+
+/* The consultants' QR codes (as the 免费咨询 panel of the school pages), as a sheet. */
+.consult-sheet { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(5, 15, 12, 0.55); }
+.consult-panel { position: relative; display: grid; justify-items: center; gap: 8px; width: min(100%, 300px); padding: 16px 14px 14px; border-radius: 16px; background: #ffffff; box-shadow: 0 16px 40px rgba(15, 35, 30, 0.22); text-align: center; }
+.consult-panel strong { color: #173b4b; font-size: 14px; font-weight: 900; }
+.consult-qr { display: block; width: 168px; height: 168px; border-radius: 8px; }
+.consult-people { display: flex; justify-content: center; gap: 2px; width: 100%; }
+.consult-people button { display: grid; justify-items: center; gap: 3px; width: 52px; padding: 5px 0 4px; border: 1.5px solid transparent; border-radius: 12px; background: transparent; color: #52636c; font: inherit; font-size: 11.5px; font-weight: 800; cursor: pointer; }
+.consult-people button.is-active { border-color: #ff5a1f; background: #fff4ee; color: #c2410c; }
+.consult-avatar { display: block; width: 40px; height: 40px; overflow: hidden; border-radius: 50%; background: #f3eef6; }
+.consult-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.consult-panel p { margin: 0; color: #52636c; font-size: 12.5px; line-height: 1.5; }
+.consult-panel p small { display: block; color: #8a9893; font-size: 11.5px; }
+.consult-panel a { display: inline-flex; align-items: center; gap: 4px; color: #087343; font-size: 13px; font-weight: 900; text-decoration: none; }
+.consult-panel a mat-icon { width: 16px; height: 16px; font-size: 16px; }
+.consult-close { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: #f1f4f3; color: #52636c; cursor: pointer; }
+.consult-close mat-icon { width: 18px; height: 18px; font-size: 18px; }
+
+/* One-time hint after 转发 inside WeChat: WeChat's ··· menu sits at the top right, above the page. */
+.forward-hint { position: fixed; inset: 0; z-index: 90; display: grid; align-content: start; justify-items: end; gap: 10px; padding: 8px 18px 0; background: rgba(5, 15, 12, 0.82); color: #ffffff; text-align: right; }
+.forward-hint-arrow { width: 96px; height: 96px; margin-right: 8px; }
+.forward-hint p { margin: 0; font-size: 20px; font-weight: 900; line-height: 1.5; }
+.forward-hint p b { padding: 0 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.18); letter-spacing: 2px; }
+.forward-hint small { color: #c9d6d1; font-size: 13px; }
+.forward-hint button { margin-top: 8px; padding: 8px 22px; border: 1.5px solid #ffffff; border-radius: 999px; background: transparent; color: #ffffff; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+
+@media (min-width: 761px) {
+  .file-share-page { gap: 14px; }
+  .file-share-head h1 { font-size: 26px; }
+}

@@ -298,19 +298,6 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return NoContent();
     }
 
-    /// <summary>A link to send a student (24 hours). Only approved 学生可见 files: 仅内部 files can never be given to a student.</summary>
-    [Authorize(Roles = Employees)]
-    [HttpPost("versions/{versionId:guid}/share-link")]
-    public async Task<ActionResult<SchoolLibraryLinkDTO>> ShareLink(Guid versionId, CancellationToken cancellationToken)
-    {
-      var (document, version) = await LoadVersionAsync(versionId, cancellationToken);
-      if (document == null || version == null) return NotFound();
-      if (document.Visibility != SchoolLibraryService.StudentVisible) return BadRequest("仅内部资料不能发给学生。");
-      if (version.ReviewStatus != SchoolLibraryService.Approved) return BadRequest("审核通过以后才能发给学生。");
-      var url = _library.CreateLink(version.Id, 's', SchoolLibraryService.ShareLinkLifetime, false, out var expiresAt);
-      return Ok(new SchoolLibraryLinkDTO { Url = url, ExpiresAt = expiresAt });
-    }
-
     /// <summary>
     /// The library's line on 我的待办: uploads this employee may review (主顾问, 管理, owner; never their own unless 管理), and their
     /// own uploads that were returned and not replaced yet.
@@ -359,6 +346,47 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         return LinkProblem("这份资料暂时不能查看，请联系顾问。");
       }
       return await ServeAsync(version, download: dl == 1, cancellationToken);
+    }
+
+    /// <summary>
+    /// A /file/&lt;token&gt; page (转发 to a student's WeChat): the document's current approved version with hour-long file
+    /// links. Checked on every open, so a file deleted, switched to 仅内部 or left without an approved version stops at once;
+    /// 仅内部 files are refused here even if a token for one were ever made.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpGet("share/{token}")]
+    public async Task<ActionResult<SharedLibraryFileDTO>> Shared(string token, CancellationToken cancellationToken)
+    {
+      Response.Headers.CacheControl = "no-store";
+      Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+      if (!_library.TryReadForwardToken(token, out var documentId, out var expiresAt))
+      {
+        return NotFound("链接已过期或不完整，请向顾问重新索取。");
+      }
+      var document = await _context.SchoolLibraryDocuments.AsNoTracking()
+        .Include(d => d.School).Include(d => d.Versions)
+        .AsSplitQuery()
+        .FirstOrDefaultAsync(d => d.Id == documentId, cancellationToken);
+      var version = document == null ? null : SchoolLibraryService.CurrentVersion(document);
+      if (document == null || version == null || !SchoolLibraryService.IsGivable(document))
+      {
+        return NotFound("这份资料暂时不能查看，请联系顾问。");
+      }
+      return Ok(new SharedLibraryFileDTO
+      {
+        Title = SchoolLibraryService.ForwardTitle(document.School?.Name, document.Title),
+        SchoolName = document.School?.Name ?? "",
+        Campus = document.Campus,
+        Category = document.Category,
+        AppliesTo = document.AppliesTo,
+        FileName = version.OriginalFileName,
+        ContentType = version.ContentType,
+        SizeBytes = version.SizeBytes,
+        UpdatedAt = version.ReviewedAt ?? version.UploadedAt,
+        ViewUrl = _library.CreateLink(version.Id, 's', SchoolLibraryService.ViewLinkLifetime, false),
+        DownloadUrl = _library.CreateLink(version.Id, 's', SchoolLibraryService.ViewLinkLifetime, true),
+        ExpiresAt = expiresAt,
+      });
     }
 
     // ================= students =================
@@ -678,6 +706,14 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var pending = ordered.FirstOrDefault(v => v.ReviewStatus == SchoolLibraryService.Pending);
       var newest = ordered.FirstOrDefault();
       var returned = pending == null && newest?.ReviewStatus == SchoolLibraryService.Returned ? newest : null;
+      // 转发 only for files a student may get: approved and 学生可见 (never 仅内部, never unapproved).
+      string? forwardPath = null;
+      DateTime? forwardExpiresAt = null;
+      if (SchoolLibraryService.IsGivable(document))
+      {
+        forwardPath = $"/file/{_library.CreateForwardToken(document.Id, out var expires)}";
+        forwardExpiresAt = expires;
+      }
       return new SchoolLibraryDocumentDTO
       {
         Id = document.Id,
@@ -695,6 +731,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         Returned = returned == null ? null : ToVersionDto(returned, me),
         VersionCount = ordered.Count,
         StudentCount = studentCount,
+        ForwardPath = forwardPath,
+        ForwardTitle = forwardPath == null ? null : SchoolLibraryService.ForwardTitle(document.School?.Name, document.Title),
+        ForwardExpiresAt = forwardExpiresAt,
       };
     }
 
