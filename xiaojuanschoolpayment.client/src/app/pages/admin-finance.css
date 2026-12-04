@@ -47,3 +47,14 @@ td.out { color: #b42318; }
 .drop-file > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .drop-file mat-icon { flex: none; width: 20px; height: 20px; font-size: 20px; }
 .drop-file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+
+/* One student per row (user request 2026-12-04): the student's name is what staff look for, so it leads in a bigger,
+   darker line and the order number sits under it in small grey. Rows highlight on hover so a wide row is easy to follow. */
+td a.who, td strong.who, li a.who, li strong.who { display: block; color: #10233d; font-size: 15px; font-weight: 750; line-height: 1.35; text-decoration: none; }
+td a.who:hover, li a.who:hover { color: #006b4f; text-decoration: underline; }
+.order-no { color: #8a979f; font-size: 12px; font-weight: 500; letter-spacing: .02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td .order-no { display: inline; }
+tbody tr:hover > td { background: #f7fbf9; }
+td.num { font-variant-numeric: tabular-nums; }
+.zero { color: #b3bcc3; }
+td small b { color: #10233d; font-weight: 700; }

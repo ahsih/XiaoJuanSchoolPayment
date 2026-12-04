@@ -33,7 +33,7 @@
             <td class="nowrap"><strong>{{ balance.number }}</strong><small>{{ balance.date | date: 'yyyy-MM-dd' }}</small></td>
             <td>{{ balance.kind }}<small>{{ balance.holder }}{{ balance.note ? ' · ' + balance.note : '' }}</small></td>
             <td class="num">{{ money(balance.originalAmount, balance.currencyCode) }}</td>
-            <td class="num">{{ money(balance.used, balance.currencyCode) }}</td>
+            <td class="num" [class.zero]="!balance.used">{{ money(balance.used, balance.currencyCode) }}</td>
             <td class="num"><strong>{{ money(balance.remaining, balance.currencyCode) }}</strong></td>
             <td><small *ngFor="let use of balance.uses">{{ use.date | date: 'MM-dd' }} {{ money(use.amount, balance.currencyCode) }} {{ use.orderNumber ? '· ' + use.orderNumber : '' }} {{ use.note }}</small></td>
             <td class="actions">
@@ -63,7 +63,7 @@
             <td class="num"><strong>{{ money(row.remaining, row.currencyCode) }}</strong></td>
             <td>
               <div class="held-balance" *ngFor="let balance of row.balances">
-                <small><strong>{{ balance.number }}</strong> · {{ balance.orderNumber || '未编号' }} {{ balance.studentName }}{{ balance.source ? ' · ' + balance.source : '' }} · {{ money(balance.amount, row.currencyCode) }}（剩 {{ money(balance.remaining, row.currencyCode) }}）<em class="held-age" *ngIf="balance.remaining > 0" [class.old]="heldDays(balance.date) > 90" title="超过 90 天还没用掉，记得让学校打回或抵扣学校款">已在学校 {{ heldDays(balance.date) }} 天</em></small>
+                <small><b>{{ balance.studentName || '未填姓名' }}</b> <span class="order-no">{{ balance.orderNumber || '未编号' }}</span> · {{ balance.number }}{{ balance.source ? ' · ' + balance.source : '' }} · {{ money(balance.amount, row.currencyCode) }}（剩 {{ money(balance.remaining, row.currencyCode) }}）<em class="held-age" *ngIf="balance.remaining > 0" [class.old]="heldDays(balance.date) > 90" title="超过 90 天还没用掉，记得让学校打回或抵扣学校款">已在学校 {{ heldDays(balance.date) }} 天</em></small>
                 <small class="use" *ngFor="let use of balance.uses">{{ use.date | date: 'yyyy-MM-dd' }} {{ use.text }} {{ money(use.amount, row.currencyCode) }}</small>
               </div>
               <small *ngFor="let receipt of row.receipts" class="receipt">

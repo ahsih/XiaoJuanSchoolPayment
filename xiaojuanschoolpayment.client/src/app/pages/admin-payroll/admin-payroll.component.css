@@ -1,7 +1,9 @@
 .card h2 small { margin-left: 6px; color: #697782; font-size: 13px; font-weight: 600; }
 .issues { border-color: #f4d39b; background: #fffaf0; }
 .issues ul { display: grid; gap: 6px; margin: 0; padding-left: 18px; color: #7a4a00; font-size: 14px; }
-.issues a { margin-right: 6px; color: #006b4f; font-weight: 700; }
+.issues a, .issues .issue-who { margin-right: 6px; color: #10233d; font-weight: 750; text-decoration: none; }
+.issues a:hover { color: #006b4f; text-decoration: underline; }
+.issues .order-no { margin-right: 8px; }
 .payroll { min-width: 720px; }
 .card:has(.payroll) { overflow-x: auto; }
 tr.clickable { cursor: pointer; }

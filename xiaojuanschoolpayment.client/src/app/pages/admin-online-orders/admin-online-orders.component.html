@@ -24,12 +24,12 @@
     <p class="empty" *ngIf="!filtered.length">{{ orders.length ? '这个筛选条件下没有订单。' : '还没有线上订单。' }}</p>
     <table class="stack" *ngIf="filtered.length">
       <thead>
-        <tr><th>订单</th><th>学生</th><th>合作方 · 套餐</th><th>课时</th><th>开课 · 有效期</th><th class="num">成交金额</th><th class="num">未收</th><th>账号</th></tr>
+        <tr><th>学生 · 订单</th><th>顾问</th><th>合作方 · 套餐</th><th>课时</th><th>开课 · 有效期</th><th class="num">成交金额</th><th class="num">未收</th><th>账号</th></tr>
       </thead>
       <tbody>
         <tr *ngFor="let order of filtered" class="clickable" [class.cancelled]="order.status === '已取消'" (click)="open(order)">
-          <td data-label="订单" class="nowrap"><strong>{{ order.orderNumber }}</strong><small>{{ order.status }}</small></td>
-          <td data-label="学生">{{ order.studentName }}<small>{{ order.isAgency ? '代理订单' : (order.consultantName || '未指定顾问') + (order.assistantName ? ' / ' + order.assistantName : '') }}</small></td>
+          <td data-label="学生"><strong class="who">{{ order.studentName || '未填姓名' }}</strong><small><span class="order-no">{{ order.orderNumber }}</span> · {{ order.status }}</small></td>
+          <td data-label="顾问">{{ order.isAgency ? '代理订单' : (order.consultantName || '未指定顾问') }}<small *ngIf="!order.isAgency && order.assistantName">助理 {{ order.assistantName }}</small></td>
           <td data-label="套餐">{{ order.partner }} · {{ order.packageName }}<small *ngIf="order.courseType">{{ order.courseType }}</small></td>
           <td data-label="课时" class="nowrap">{{ order.lessonMinutes }} 分钟<small>{{ order.lessonsPurchased }} 节 + 赠 {{ order.bonusLessons }}</small></td>
           <td data-label="日期" class="nowrap">{{ order.startDate ? (order.startDate | date: 'yyyy-MM-dd') : '未定' }}<small>至 {{ order.expiryDate ? (order.expiryDate | date: 'yyyy-MM-dd') : '未定' }}</small></td>
@@ -50,7 +50,7 @@
     <header>
       <div>
         <p class="eyebrow">{{ current ? current.status : '新订单' }}</p>
-        <h2 id="ol-title">{{ current ? current.orderNumber + ' · ' + (current.studentName || '') : '新建线上订单' }}</h2>
+        <h2 id="ol-title">{{ current ? (current.studentName || '未填姓名') : '新建线上订单' }}<small class="order-no" *ngIf="current"> {{ current.orderNumber }}</small></h2>
       </div>
       <button type="button" class="icon" aria-label="关闭" (click)="close()"><mat-icon>close</mat-icon></button>
     </header>

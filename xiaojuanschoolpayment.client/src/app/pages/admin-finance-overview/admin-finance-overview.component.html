@@ -26,19 +26,19 @@
       <h2><mat-icon>receipt_long</mat-icon>{{ data.month }} 归属的订单 <small>{{ data.orders.length }} 张</small></h2>
       <p class="empty" *ngIf="!data.orders.length">这个月没有入学或全款收齐的订单。</p>
       <div class="scroll" *ngIf="data.orders.length">
-        <table>
-          <thead><tr><th>订单</th><th class="num">学生实收</th><th class="num">学校/合作方</th><th class="num">提成</th><th class="num">推荐费</th><th class="num">利润</th><th>状态</th></tr></thead>
+        <table class="orders">
+          <thead><tr><th>学生 · 订单</th><th class="num">学生实收</th><th class="num">学校/合作方</th><th class="num">提成</th><th class="num">推荐费</th><th class="num">利润</th><th>状态</th></tr></thead>
           <tbody>
             <tr *ngFor="let order of data.orders">
               <td>
-                <a *ngIf="!order.online" routerLink="/admin/student-applications" [queryParams]="{ applicationId: order.orderId }">{{ order.orderNumber || '未编号' }}</a>
-                <a *ngIf="order.online" routerLink="/admin/online-orders" [queryParams]="{ orderId: order.orderId }">{{ order.orderNumber }}</a>
-                <small>{{ order.studentName }}{{ order.note ? ' · ' + order.note : '' }}</small>
+                <a class="who" *ngIf="!order.online" routerLink="/admin/student-applications" [queryParams]="{ applicationId: order.orderId }" title="打开这张订单">{{ order.studentName || '未填姓名' }}</a>
+                <a class="who" *ngIf="order.online" routerLink="/admin/online-orders" [queryParams]="{ orderId: order.orderId }" title="打开这张订单">{{ order.studentName || '未填姓名' }}</a>
+                <small><span class="order-no">{{ order.orderNumber || '未编号' }}</span>{{ order.note ? ' · ' + order.note : '' }}</small>
               </td>
-              <td class="num">{{ money(order.received) }}</td>
-              <td class="num">{{ money(order.cost) }}</td>
-              <td class="num">{{ money(order.commission) }}</td>
-              <td class="num">{{ money(order.referral) }}</td>
+              <td class="num" [class.zero]="!order.received">{{ money(order.received) }}</td>
+              <td class="num" [class.zero]="!order.cost">{{ money(order.cost) }}</td>
+              <td class="num" [class.zero]="!order.commission">{{ money(order.commission) }}</td>
+              <td class="num" [class.zero]="!order.referral">{{ money(order.referral) }}</td>
               <td class="num" [class.negative]="order.profit < 0"><strong>{{ money(order.profit) }}</strong></td>
               <td><span class="tag" [class.on]="order.realized">{{ order.realized ? '已实现' : '未实现' }}</span></td>
             </tr>

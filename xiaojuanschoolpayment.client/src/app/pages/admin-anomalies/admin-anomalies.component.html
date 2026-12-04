@@ -25,9 +25,13 @@
       <h2>{{ group.type }} <small>{{ group.items.length }} 条</small></h2>
       <ul class="items">
         <li *ngFor="let item of group.items">
-          <a *ngIf="item.orderId && !item.online" routerLink="/admin/student-applications" [queryParams]="{ applicationId: item.orderId, open: openPart(item.type) }">{{ item.orderNumber || '未编号' }}</a>
-          <a *ngIf="item.orderId && item.online" routerLink="/admin/online-orders" [queryParams]="{ orderId: item.orderId }">{{ item.orderNumber }}</a>
-          <span><strong *ngIf="item.studentName">{{ item.studentName }}</strong>{{ item.message }}
+          <span class="who-cell">
+            <a class="who" *ngIf="item.orderId && !item.online" routerLink="/admin/student-applications" [queryParams]="{ applicationId: item.orderId, open: openPart(item.type) }" title="打开这张订单去处理">{{ item.studentName || '未填姓名' }}</a>
+            <a class="who" *ngIf="item.orderId && item.online" routerLink="/admin/online-orders" [queryParams]="{ orderId: item.orderId }" title="打开这张订单去处理">{{ item.studentName || '未填姓名' }}</a>
+            <strong class="who" *ngIf="!item.orderId && item.studentName">{{ item.studentName }}</strong>
+            <span class="order-no" *ngIf="item.orderNumber">{{ item.orderNumber }}</span>
+          </span>
+          <span>{{ item.message }}
             <button *ngIf="item.importedIssueId" type="button" class="secondary small" (click)="resolve(item)">标记已处理</button></span>
         </li>
       </ul>

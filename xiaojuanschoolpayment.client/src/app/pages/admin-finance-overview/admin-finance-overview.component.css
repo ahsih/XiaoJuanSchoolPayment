@@ -14,3 +14,6 @@
 .cash li { display: flex; justify-content: space-between; padding: 8px 12px; border: 1px solid #eef1f2; border-radius: 9px; }
 .more { color: #006b4f; font-weight: 700; text-decoration: none; }
 @media (max-width: 640px) { .tiles { grid-template-columns: 1fr; } }
+/* Spread the money columns evenly so a row reads across without a wide empty gap after the name (2026-12-04). */
+table.orders th.num { width: 12%; }
+table.orders th:last-child { width: 9%; }

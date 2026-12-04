@@ -35,8 +35,8 @@
       <tbody>
         <tr *ngFor="let row of list.rows" [class.out]="row.overdue">
           <td data-label="订单">
-            <a routerLink="/admin/student-applications" [queryParams]="{ applicationId: row.applicationId }">{{ row.orderNumber || '未编号' }} · {{ row.studentName || '未填姓名' }}</a>
-            <small>{{ row.schoolName }}</small>
+            <a class="who" routerLink="/admin/student-applications" [queryParams]="{ applicationId: row.applicationId }" title="打开这张订单">{{ row.studentName || '未填姓名' }}</a>
+            <small><span class="order-no">{{ row.orderNumber || '未编号' }}</span>{{ row.schoolName ? ' · ' + row.schoolName : '' }}</small>
           </td>
           <td data-label="入学" class="nowrap">{{ row.startDate ? (row.startDate | date: 'yyyy-MM-dd') : '未定' }}<small *ngIf="row.dueMonth">{{ row.dueMonth }} 付</small></td>
           <td data-label="推荐人">{{ row.referrerName }}<small *ngIf="row.referrerPhone">{{ row.referrerPhone }}</small></td>

@@ -26,12 +26,12 @@
       </thead>
       <tbody>
         <tr *ngFor="let row of rows">
-          <td data-label="编号" class="nowrap"><strong>{{ row.number }}</strong></td>
+          <td data-label="编号" class="nowrap order-no">{{ row.number }}</td>
           <td data-label="日期" class="nowrap">{{ row.date | date: 'yyyy-MM-dd' }}</td>
           <td data-label="订单">
-            <a *ngIf="row.studentApplicationId" routerLink="/admin/student-applications" [queryParams]="{ applicationId: row.studentApplicationId }">{{ row.orderNumber || '未编号' }} · {{ row.studentName || '未填姓名' }}</a>
-            <a *ngIf="row.onlineOrderId" routerLink="/admin/online-orders" [queryParams]="{ orderId: row.onlineOrderId }">{{ row.orderNumber }} · {{ row.studentName || '未填姓名' }}</a>
-            <small>{{ row.schoolName }}</small>
+            <a class="who" *ngIf="row.studentApplicationId" routerLink="/admin/student-applications" [queryParams]="{ applicationId: row.studentApplicationId }" title="打开这张订单">{{ row.studentName || '未填姓名' }}</a>
+            <a class="who" *ngIf="row.onlineOrderId" routerLink="/admin/online-orders" [queryParams]="{ orderId: row.onlineOrderId }" title="打开这张订单">{{ row.studentName || '未填姓名' }}</a>
+            <small><span class="order-no" *ngIf="row.orderNumber">{{ row.orderNumber }}</span>{{ row.orderNumber && row.schoolName ? ' · ' : '' }}{{ row.schoolName }}</small>
           </td>
           <td data-label="类型">{{ row.entryType }}<small>{{ row.businessType }} · {{ row.stage }}</small></td>
           <td data-label="金额" class="num">{{ money(row.amount, row.currencyCode) }}</td>

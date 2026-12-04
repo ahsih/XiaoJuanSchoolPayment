@@ -31,6 +31,12 @@ export class AdminPayrollComponent implements OnInit {
   readonly canManage = this.isAdmin;
   /** Payroll is all in yuan, so a compact ¥ keeps the table readable. */
   readonly money = (amount: number) => `${amount < 0 ? '−' : ''}¥${Math.abs(amount).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  /** The commission engine writes "学生名：问题"; show the name first and bold, the problem after it (2026-12-04). */
+  issueParts(message: string): { name: string; text: string } {
+    const cut = message.indexOf('：');
+    return cut > 0 && cut <= 20 ? { name: message.slice(0, cut), text: message.slice(cut + 1) } : { name: '', text: message };
+  }
   readonly adjustmentKinds = ['报销', '补贴', '代扣', '借款扣回', '其他'];
   month = currentMonth();
   data: PayrollMonthDTO | null = null;

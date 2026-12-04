@@ -19,9 +19,13 @@
       <h2><mat-icon>report</mat-icon>算不出来或要注意的订单 <small>{{ data.issues.length }}</small></h2>
       <ul>
         <li *ngFor="let issue of data.issues">
-          <a *ngIf="issue.orderId && !issue.online" routerLink="/admin/student-applications" [queryParams]="{ applicationId: issue.orderId }">{{ issue.orderNumber || '未编号' }}</a>
-          <a *ngIf="issue.orderId && issue.online" routerLink="/admin/online-orders" [queryParams]="{ orderId: issue.orderId }">{{ issue.orderNumber }}</a>
-          {{ issue.message }}
+          <ng-container *ngIf="issueParts(issue.message) as parts">
+            <a class="issue-who" *ngIf="issue.orderId && !issue.online" routerLink="/admin/student-applications" [queryParams]="{ applicationId: issue.orderId }" title="打开这张订单">{{ parts.name || issue.orderNumber || '未编号' }}</a>
+            <a class="issue-who" *ngIf="issue.orderId && issue.online" routerLink="/admin/online-orders" [queryParams]="{ orderId: issue.orderId }" title="打开这张订单">{{ parts.name || issue.orderNumber }}</a>
+            <strong class="issue-who" *ngIf="!issue.orderId && parts.name">{{ parts.name }}</strong>
+            <span class="order-no" *ngIf="parts.name && issue.orderNumber">{{ issue.orderNumber }}</span>
+            {{ parts.text }}
+          </ng-container>
         </li>
       </ul>
     </section>
@@ -91,11 +95,11 @@
     <section class="card" *ngIf="canManage && data.referralFees.length">
       <h2><mat-icon>redeem</mat-icon>{{ data.month }} 入学学生的推荐费 <small>随这个月工资一起发</small></h2>
       <table>
-        <thead><tr><th>订单</th><th>学生</th><th>推荐人</th><th class="num">推荐费</th><th>状态</th></tr></thead>
+        <thead><tr><th>学生 · 订单</th><th>推荐人</th><th class="num">推荐费</th><th>状态</th></tr></thead>
         <tbody>
           <tr *ngFor="let fee of data.referralFees">
-            <td><a routerLink="/admin/student-applications" [queryParams]="{ applicationId: fee.orderId }">{{ fee.orderNumber || '未编号' }}</a></td>
-            <td>{{ fee.studentName }}<small>{{ fee.startDate | date: 'yyyy-MM-dd' }} 入学</small></td>
+            <td><a class="who" routerLink="/admin/student-applications" [queryParams]="{ applicationId: fee.orderId }" title="打开这张订单">{{ fee.studentName || '未填姓名' }}</a>
+              <small><span class="order-no">{{ fee.orderNumber || '未编号' }}</span> · {{ fee.startDate | date: 'yyyy-MM-dd' }} 入学</small></td>
             <td>{{ fee.referrerName }}</td>
             <td class="num">{{ money(fee.fee) }}</td>
             <td><span class="tag" [class.on]="fee.paid">{{ fee.paid ? '已付' : '未付' }}</span></td>

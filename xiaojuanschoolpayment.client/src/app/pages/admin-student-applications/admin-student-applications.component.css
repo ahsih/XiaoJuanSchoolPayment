@@ -624,7 +624,7 @@ dl div {
 
 dt {
   color: #778797;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 dd {
@@ -918,7 +918,7 @@ dd {
 .subsection-heading small {
   margin-top: 3px;
   color: #75857f;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .subsection-heading button {
@@ -1293,7 +1293,8 @@ dd {
   gap: 7px;
 }
 
-.checklist-grid span {
+.checklist-grid span,
+.checklist-grid button {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1304,7 +1305,26 @@ dd {
   font-size: 12px;
 }
 
-.checklist-grid span.complete {
+.checklist-grid button {
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.checklist-grid button:not(.complete) {
+  border-color: #cfdcd6;
+  background: #fff;
+  color: #3f5a52;
+}
+
+.checklist-grid button:hover {
+  border-color: #087a5b;
+  color: #087a5b;
+}
+
+.checklist-grid span.complete,
+.checklist-grid button.complete {
   background: #e7f5ee;
   color: #087a5b;
   font-weight: 700;
@@ -1374,10 +1394,11 @@ dd {
 }
 
 .document-empty {
-  display: grid;
-  min-height: 115px;
-  place-items: center;
-  align-content: center;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
   border: 1px dashed #cbd8da;
   border-radius: 11px;
   background: #fafcfc;
@@ -1385,7 +1406,7 @@ dd {
 }
 
 .document-empty p {
-  margin: 6px 0 0;
+  margin: 0;
 }
 
 .upload-form {
@@ -1424,11 +1445,22 @@ dd {
   opacity: 0;
 }
 
-.file-picker strong {
+.file-picker.has-file {
+  border-style: solid;
+  border-color: #087a5b;
+  background: #eef8f3;
+}
+
+.picked-file strong {
   overflow: hidden;
-  margin-left: auto;
+  color: #10233d;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.picked-file small {
+  color: #5d7069;
+  font-size: 12px;
 }
 
 .visibility {

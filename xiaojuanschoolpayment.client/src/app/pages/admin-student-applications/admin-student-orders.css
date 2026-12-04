@@ -60,6 +60,8 @@ app-order-alert-board { display: block; margin-bottom: 14px; }
 
 /* Order table */
 .ledger-table td { padding: 9px 10px; vertical-align: middle; }
+/* Second lines (course, dates, visa) were 10.8px and hard to read (2026-12-04). */
+.ledger-table td small { font-size: 12px; }
 .ledger-table td small.mono { color: #8492a0; font-size: 12px; }
 .ledger-table .missing { color: #b54708; }
 .ledger-table .money-cell span { font-weight: 700; }
@@ -84,7 +86,7 @@ app-order-alert-board { display: block; margin-bottom: 14px; }
 .plan-end { display: grid; gap: 1px; align-content: center; min-height: 56px; padding: 6px 12px; border: 1px dashed #c9dcd5; border-radius: 12px; background: #f6faf8; }
 .plan-end span { color: #6b7a75; font-size: 12px; }
 .plan-end strong { color: #10233d; font-size: 14px; }
-.plan-end small { color: #8a9893; font-size: 11px; }
+.plan-end small { color: #8a9893; font-size: 12px; }
 .plan-end.empty strong { color: #8a9893; font-weight: 500; font-size: 13px; }
 
 .system-price .price-auto { flex-basis: 100%; padding: 4px 8px; border-radius: 8px; background: #e3f4ec; color: #0c5a43; font-weight: 600; }

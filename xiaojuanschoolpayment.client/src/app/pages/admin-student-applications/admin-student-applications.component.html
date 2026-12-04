@@ -1155,11 +1155,19 @@
       </section>
 
       <section class="document-checklist">
-        <div class="checklist-heading"><strong>办理资料清单</strong><small>绿色代表已经上传；灰色项目可以以后补充</small></div>
+        <div class="checklist-heading"><strong>办理资料清单</strong><small>绿色代表已经上传；点一项就能直接选文件上传这一类</small></div>
         <div class="checklist-grid">
-          <span *ngFor="let item of documentChecklist" [class.complete]="documentChecklistComplete(selectedApplication, item.types)">
-            <mat-icon>{{ documentChecklistComplete(selectedApplication, item.types) ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>{{ item.label }}
-          </span>
+          <ng-container *ngFor="let item of documentChecklist">
+            <button type="button" *ngIf="checklistUploadType(item.types) as uploadType; else plainChecklistItem" [class.complete]="documentChecklistComplete(selectedApplication, item.types)"
+                    (click)="startDocumentUpload(uploadType)" [title]="'上传' + item.label">
+              <mat-icon>{{ documentChecklistComplete(selectedApplication, item.types) ? 'check_circle' : 'add_circle_outline' }}</mat-icon>{{ item.label }}
+            </button>
+            <ng-template #plainChecklistItem>
+              <span [class.complete]="documentChecklistComplete(selectedApplication, item.types)">
+                <mat-icon>{{ documentChecklistComplete(selectedApplication, item.types) ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>{{ item.label }}
+              </span>
+            </ng-template>
+          </ng-container>
         </div>
       </section>
 
@@ -1180,29 +1188,30 @@
       </div>
       <ng-template #noDocuments><div class="document-empty"><mat-icon>folder_open</mat-icon><p>还没有上传报价、录取、签证等办理资料。</p></div></ng-template>
 
-      <form [formGroup]="documentForm" class="upload-form" (ngSubmit)="uploadDocument()">
+      <form [formGroup]="documentForm" class="upload-form" id="document-upload-form" (ngSubmit)="uploadDocument()">
         <h3 class="wide">新增资料</h3>
         <mat-form-field appearance="outline">
           <mat-label>文件类型</mat-label>
           <mat-select formControlName="documentType">
             <mat-option *ngFor="let type of uploadableDocumentTypes" [value]="type">{{ type }}</mat-option>
           </mat-select>
-          <mat-hint *ngIf="isAssistant">入学通知书和学生发票由主顾问上传，你可以查看和下载</mat-hint>
+          <mat-hint *ngIf="typeGuessed || isAssistant">{{ typeGuessed ? '按文件名自动选的类型，不对可以改' : '入学通知书和学生发票由主顾问上传，你可以查看和下载' }}</mat-hint>
         </mat-form-field>
         <mat-form-field appearance="outline">
           <mat-label>显示名称</mat-label>
           <input matInput formControlName="displayName" placeholder="留空则使用原文件名" />
         </mat-form-field>
-        <label class="file-picker" appFileDrop="page" fileDropAccept=".pdf,.png,.jpg,.jpeg,.docx" [fileDropMaxBytes]="maxUploadBytes" (filesSelected)="onFilesSelected($event)" (fileDropError)="onUploadRejected($event)">
-          <mat-icon>upload_file</mat-icon>
-          <span>选择文件（PDF、图片或 DOCX，最多 15MB）
+        <label class="file-picker" [class.has-file]="selectedFile" appFileDrop="page" fileDropAccept=".pdf,.png,.jpg,.jpeg,.docx" [fileDropMaxBytes]="maxUploadBytes" (filesSelected)="onFilesSelected($event)" (fileDropError)="onUploadRejected($event)">
+          <mat-icon>{{ selectedFile ? 'task' : 'upload_file' }}</mat-icon>
+          <span *ngIf="!selectedFile">选择文件（PDF、图片或 DOCX，最多 15MB）
             <small class="file-drop-hint">也可以把文件拖到这里，或复制截图后按 Ctrl/⌘+V 粘贴</small></span>
+          <span *ngIf="selectedFile" class="picked-file"><strong>{{ selectedFile.name }}</strong>
+            <small>{{ fileSize(selectedFile.size) }} · 已选好，点“上传到草稿”；要换文件就再点这里</small></span>
           <input type="file" accept=".pdf,.png,.jpg,.jpeg,.docx" />
-          <strong *ngIf="selectedFile">{{ selectedFile.name }}</strong>
         </label>
         <label class="visibility"><input type="checkbox" formControlName="isVisibleToStudent" /> 学生可以看这个文件（订单发布后生效，之后也能改）</label>
         <div class="form-actions">
-          <button mat-flat-button color="primary" type="submit"><mat-icon>cloud_upload</mat-icon>上传到草稿</button>
+          <button mat-flat-button color="primary" type="submit" [disabled]="!selectedFile"><mat-icon>cloud_upload</mat-icon>上传到草稿</button>
         </div>
       </form>
     </mat-card-content>

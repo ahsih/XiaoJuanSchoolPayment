@@ -83,6 +83,22 @@ import {
 } from './order-plan-library';
 import { FileDropDirective } from '../../components/file-drop.directive';
 
+/** File-name hints for the 新增资料 type (2026-12-04): the first match wins; the employee can still change it. */
+const DOCUMENT_TYPE_GUESSES: [RegExp, string][] = [
+  [/护照|passport/i, '护照首页'],
+  [/签证结果|获签|出签|visa.?(grant|approv|result)/i, '签证结果'],
+  [/签证|visa/i, '签证材料'],
+  [/机票|行程单|航班|itinerary|e-?ticket|flight|boarding/i, '机票行程单'],
+  [/入学通知|录取|offer|admission|acceptance|(^|[^a-z])(loa|coe)([^a-z]|$)/i, '入学通知书'],
+  [/发票|账单|invoice|bill/i, '学校账单/学生发票'],
+  [/报价/i, '学生报价单'],
+  [/保险|insurance/i, '保险资料'],
+];
+
+export function guessDocumentType(fileName: string): string | null {
+  return DOCUMENT_TYPE_GUESSES.find(([pattern]) => pattern.test(fileName))?.[1] ?? null;
+}
+
 @Component({
   selector: 'app-admin-student-applications',
   standalone: true,
@@ -2631,6 +2647,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.serviceScrollTo = '';
     this.selectedApplication = application;
     this.selectedFile = null;
+    this.typeGuessed = false;
     this.closePaymentForm();
     this.documentForm.reset({ documentType: '学生报价单', displayName: '', isVisibleToStudent: true });
     if (section) this.jumpTo(section);
@@ -3008,8 +3025,34 @@ export class AdminStudentApplicationsComponent implements OnInit {
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(value).then(done, fallback); else fallback();
   }
 
+  /** True when the type was picked from the file name, so the form says so and the employee can still change it. */
+  typeGuessed = false;
+
   onFilesSelected(files: File[]): void {
-    if (files[0]) this.selectedFile = files[0];
+    const file = files[0];
+    if (!file) return;
+    this.selectedFile = file;
+    // Guess the type from the file name only while the employee has not chosen one (2026-12-04).
+    const typeControl = this.documentForm.controls.documentType;
+    const guess = typeControl.pristine ? guessDocumentType(file.name) : null;
+    this.typeGuessed = !!guess && this.uploadableDocumentTypes.includes(guess);
+    if (this.typeGuessed) typeControl.setValue(guess);
+  }
+
+  /** The upload type a checklist item opens, or null when this employee cannot upload that kind (or it is a payment). */
+  checklistUploadType(types: string[]): string | null {
+    return types.find((type) => this.uploadableDocumentTypes.includes(type)) ?? null;
+  }
+
+  /** Click a checklist item: choose its type and open the file picker at once (2026-12-04). */
+  startDocumentUpload(type: string): void {
+    const typeControl = this.documentForm.controls.documentType;
+    typeControl.setValue(type);
+    typeControl.markAsDirty();
+    this.typeGuessed = false;
+    const form = document.getElementById('document-upload-form');
+    form?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    form?.querySelector<HTMLInputElement>('input[type=file]')?.click();
   }
 
   uploadDocument(): void {
@@ -3031,6 +3074,9 @@ export class AdminStudentApplicationsComponent implements OnInit {
         next: () => {
           this.notify(`文件已加入草稿，${this.selectedApplication && this.canReview(this.selectedApplication) ? '直接发布后' : '审核发布后'}学生才能看到`);
           this.selectedFile = null;
+          this.typeGuessed = false;
+          this.documentForm.controls.documentType.markAsPristine();
+          this.documentForm.controls.displayName.setValue('');
           this.loadApplications();
         },
         error: (error) => this.notify(this.errorMessage(error)),
