@@ -97,11 +97,20 @@ Not a source for the page. Course fees match. Accommodation 1, 2, 3, 4, 8 and 12
 
 ## Decisions taken without the user
 
-- Online quote covers IEP, IELTS, TOEFL, English for Children and Young Learners; volunteer and internship are quoted by a consultant.
+- ~~Online quote covers IEP, IELTS, TOEFL, English for Children and Young Learners; volunteer and internship are quoted by a consultant.~~ Replaced on 2026-12-04 by the user's decision below.
 - Amounts that end in 50 cents (4-week averages, 15% of 310, 150 or 50 a week for odd weeks) are rounded to the dollar, because the shared quote sheet shows whole dollars; the quote notes say so.
 - Airport transfer (listed under "Standard Fees") is ticked by default but can be removed; the calculator offers parties of 1–8 people.
 
+## English and Volunteer and the internship (2026-12-04)
+
+- The school's website pages "English and Volunteer" and "English and Work Experience" (read 2026-12-04): English and Volunteer has classes Monday to Friday, 25 hours a week, Beginner to Advanced, with volunteer activities the school organises; no prices, ages or minimum weeks on either page. The website's English and Work Experience is an older hospitality programme (English mornings, hotel training afternoons) and is not the price list's 50-a-week internship; not used.
+- WeChat with the school's agent contact (screenshots from the user, 2026-12-04): arranging an internship keeps every other fee the same and adds 50 a week; different types of work experience currently all cost 50; applicants are usually 18 and over; students (asked about Japanese students) usually choose volunteering at elderly homes and orphanages. The user asked whether 15+ can be arranged or 18 is a hard limit: no answer yet.
+- User decisions: the internship is an add-on to an English course with one registration fee; English and Volunteer usually 18+, 15–17 through a consultant who asks the school. Applied in `gec-pricing.ts` and `gec-quote.ts` (details in `docs/agents/schools/gec.md`).
+
 ## Still unknown (internal; not asked)
+
+- Whether students of 15–17 may join English and Volunteer or the internship (asked 2026-12-04).
+- Whether volunteering at elderly homes and orphanages is part of English and Volunteer (280 a week) or a 50-a-week work experience.
 
 - Courtyard Hotel room type for the 700-dollar 4-week price (the 2019 sheet had Superior/Deluxe Executive/Premier at 500/600/700 a month); the page says "具体房型以学校确认为准".
 - Homestay distance: walking distance (homestay sheet) versus up to 20 minutes' drive (e-brochure); the page says distance varies by family.

@@ -35,6 +35,7 @@
             <option *ngFor="let course of courseOptions[input.age]" [ngValue]="course.id">{{ course.name }} · {{ course.weekly }}美元／周</option>
           </select>
           <small>{{ courseNote(plan) }}</small>
+          <small *ngIf="workAgeHint">英语＋志愿者和实习一般18岁以上报名；15–17岁想报，请找顾问向学校确认</small>
         </label>
 
         <label>开课日期（周一）
@@ -83,6 +84,7 @@
           <label class="check" *ngIf="!lunchRequired"><input type="checkbox" [(ngModel)]="plan.lunch" />学校午餐（每周{{ fees.lunchWeekly }}美元）</label>
           <span class="gq-fixed-note" *ngIf="lunchRequired">17岁以下必订学校午餐（每周{{ fees.lunchWeekly }}美元）</span>
           <label class="check" *ngIf="showShuttle(plan)"><input type="checkbox" [(ngModel)]="plan.shuttle" />{{ shuttleLabel(plan) }}</label>
+          <label class="check" *ngIf="internshipAllowed(plan)"><input type="checkbox" [(ngModel)]="plan.internship" />同时实习（每周另加{{ internshipWeekly }}美元，注册费不另收）</label>
         </div>
       </div>
     </section>

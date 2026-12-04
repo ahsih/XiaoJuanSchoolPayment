@@ -113,6 +113,58 @@ describe('GEC quote engine', () => {
     expect(amount(computeGecPlan(toefl, toefl.plans[0]), 'discount')).toBe(-47); // 46.5
   });
 
+  it('prices English and Volunteer like a course: 280 a week, 15% off, registration and textbooks, 18 and over only', () => {
+    const input = quote({}, [{ course: 'volunteer', start: '2027-01-04', weeks: 4, stay: 'gec-hotel', stayWeeks: 4, transfer: true }]);
+    const result = computeGecPlan(input, input.plans[0]);
+    expect(result.issues).toEqual([]);
+    expect(amount(result, 'tuition')).toBe(1120);
+    expect(amount(result, 'discount')).toBe(-168);
+    expect(amount(result, 'registration')).toBe(300);
+    expect(amount(result, 'textbooks')).toBe(75);
+    expect(result.total).toBe(1120 - 168 + 300 + 75 + 350 + 75);
+    expect(result.includes.some(item => item.key === 'volunteer')).toBeTrue();
+    for (const age of ['seventeen', 'teen'] as const) {
+      const young = quote({ age }, [{ course: 'volunteer', start: '2027-01-04', weeks: 4 }]);
+      expect(computeGecPlan(young, young.plans[0]).issues.length).withContext(age).toBe(1);
+    }
+  });
+
+  it('adds the internship to an English course at 50 a week, discounted with it, with one registration fee', () => {
+    const input = quote({}, [{ course: 'iep', start: '2027-01-04', weeks: 4, stay: 'gec-hotel', stayWeeks: 4, transfer: true, internship: true }]);
+    const result = computeGecPlan(input, input.plans[0]);
+    expect(result.issues).toEqual([]);
+    expect(result.title).toBe('IEP＋实习·4周');
+    expect(amount(result, 'tuition')).toBe(1120);
+    expect(amount(result, 'internship')).toBe(200);
+    expect(amount(result, 'discount')).toBe(-198); // 15% of 1,320
+    expect(result.required.filter(line => line.key === 'registration').map(line => line.amount)).toEqual([300]);
+    expect(amount(result, 'textbooks')).toBe(75);
+    expect(result.total).toBe(1120 + 200 - 198 + 300 + 75 + 350 + 75);
+    expect(buildGecSheet(input, TODAY, { usdToCny: 7, date: TODAY }, CONTACT).subtitle).toContain('国际英语课程（IEP）＋实习');
+
+    const oneWeek = quote({}, [{ course: 'ielts', start: '2027-01-04', weeks: 1, internship: true }]);
+    expect(amount(computeGecPlan(oneWeek, oneWeek.plans[0]), 'discount')).toBe(-54); // 15% of 360 = 54
+
+    const before = quote({}, [{ course: 'iep', start: '2026-11-30', weeks: 2, internship: true }]);
+    const undiscounted = computeGecPlan(before, before.plans[0]);
+    expect(amount(undiscounted, 'internship')).toBe(100);
+    expect(amount(undiscounted, 'discount')).toBeUndefined();
+  });
+
+  it('ignores the internship under 18 and with volunteer or children courses', () => {
+    const cases: Array<[GecQuoteInput]> = [
+      [quote({ age: 'seventeen' }, [{ course: 'iep', start: '2027-01-04', weeks: 4, internship: true }])],
+      [quote({ age: 'teen' }, [{ course: 'ielts', start: '2027-01-04', weeks: 4, internship: true }])],
+      [quote({}, [{ course: 'volunteer', start: '2027-01-04', weeks: 4, internship: true }])],
+      [quote({ age: 'child' }, [{ course: 'children', start: '2027-01-04', weeks: 4, internship: true }])],
+    ];
+    for (const [input] of cases) {
+      const result = computeGecPlan(input, input.plans[0]);
+      expect(amount(result, 'internship')).withContext(input.plans[0].course).toBeUndefined();
+      expect(result.title).not.toContain('实习');
+    }
+  });
+
   it('charges compulsory lunch to an 8-year-old in English for Children at the Tune Hotel, whose bus is included', () => {
     const input = quote({ age: 'child' }, [{ course: 'children', start: '2027-01-04', weeks: 4, stay: 'tune', stayWeeks: 4, transfer: true }]);
     const result = computeGecPlan(input, input.plans[0]);

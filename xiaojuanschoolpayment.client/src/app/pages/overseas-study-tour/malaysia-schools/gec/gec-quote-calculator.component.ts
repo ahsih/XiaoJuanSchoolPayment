@@ -34,6 +34,7 @@ import {
   gecCourse,
   gecDefaultStayWeeks,
   gecDiscountApplies,
+  gecInternshipAllowed,
   gecShuttleRoute,
   gecShuttleWeekly,
   gecStarts,
@@ -155,6 +156,18 @@ export class GecQuoteCalculatorComponent {
     const tuition = gecCourse(plan.course).weekly * weeks;
     if (!gecDiscountApplies(plan)) return `${tuition.toLocaleString('en-US')}美元`;
     return `${(tuition - gecDiscountAmount(tuition)).toLocaleString('en-US')}美元（已减15%）`;
+  }
+
+  /** Weekly internship fee added to the English course. */
+  readonly internshipWeekly = gecCourse('internship').weekly;
+
+  internshipAllowed(plan: GecPlanInput): boolean {
+    return gecInternshipAllowed(this.input.age, plan.course);
+  }
+
+  /** 13–17: English and Volunteer and the internship go through a consultant, who asks the school (user, 2026-12-04). */
+  get workAgeHint(): boolean {
+    return this.input.age === 'seventeen' || this.input.age === 'teen';
   }
 
   stayWeeksFor(plan: GecPlanInput): number[] {
