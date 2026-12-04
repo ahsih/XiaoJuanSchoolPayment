@@ -48,10 +48,11 @@ Partner agencies (`ReferralAgent`, see "Referrer types" in `finance.md`) log in 
 
 ## Verified
 
+- Settled-order agency lock, locally 2026-12-04: 9 API checks (another agency or none refused once settled, other edits save and reply `agentSettled`, the list flags only settled orders, an unsettled agency order and a non-agency order change referrer as before, after the owner's undo the agency can change) and the editor at 375 px and desktop.
 - Order editor lock, locally 2026-12-04: 11 API checks (agency order ticked on create or edit refused, unticking a settled one refused, other edits and an empty fee keep 已付, person referrer ticks and unticks, 推荐费 page still refuses) and the editor at 375 px and desktop.
 - Locally 2026-12-04: 86 API checks (invitations by Staff, 负责人 vs 员工 visibility, other agency hidden, no leaked fields, agents refused on employee and student endpoints, Staff statement scope, settle validations, ledger rows, opening lines, undo, account switch and deactivation, archived agency) and the desktop and 375 px layouts of `/agent` and the 代理 page.
 
-## Not done yet
+## Limits and decisions
 
-- Moving a settled order to another agency is not handled: its settlement lines stay with the first agency.
-- No agent login in the WeChat mini program.
+- An order settled with its agency keeps that agency (user decision 2026-12-04). Once the order has `AgentSettlementLines`, the save path (`ApplyOrderAsync`) refuses a change of `ReferralAgentId` (another agency, or none) with 这个订单的推荐费已经和代理结算过，不能直接改代理；请先在“代理”页撤销那次结算。 The order editor shows the agency locked with that hint and a link to `/admin/referral-agents?agent=<id>` (the order list and the order save send `order.agentSettled`; other replies leave it null and the editor keeps the known state). To move such an order, the owner undoes the settlement on the 代理 page first. An order without settlement lines, or a non-agency order, changes referrer as before.
+- Agent login in the WeChat mini program: not planned (user decision 2026-12-04): agencies use `/agent` in the phone browser.

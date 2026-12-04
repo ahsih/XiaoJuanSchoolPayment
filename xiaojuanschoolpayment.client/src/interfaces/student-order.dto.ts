@@ -19,6 +19,8 @@ export interface StudentOrderFieldsDTO {
   referrerName?: string;
   referralFee?: number;
   referralFeePaid?: boolean;
+  /** Read-only: the order has 代理 settlement lines, so its agency is locked (set by the list and the order save; null elsewhere). */
+  agentSettled?: boolean | null;
   cancelReason?: string;
   /** Read-only. */
   cancelledAt?: string;

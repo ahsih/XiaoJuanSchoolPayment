@@ -258,6 +258,10 @@
 .agency-paid { flex-wrap: wrap; column-gap: 12px; row-gap: 2px; }
 .agency-paid label { display: inline-flex; align-items: center; gap: 8px; color: #73817c; }
 .agency-paid a { color: #006b4f; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+/* A fee already settled with its agency: the agency is shown locked with how to change it. */
+.agency-locked { display: grid; gap: 4px; margin-bottom: 12px; }
+.agency-locked .field-note { margin: 0; line-height: 1.5; }
+.agency-locked a { margin-left: 4px; color: #006b4f; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 560px) {
   .plan-card { grid-template-columns: minmax(0, 1fr); padding: 48px 12px 4px; }

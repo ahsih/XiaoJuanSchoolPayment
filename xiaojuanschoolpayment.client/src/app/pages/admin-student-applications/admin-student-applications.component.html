@@ -847,14 +847,24 @@
 
       <section class="form-section order-money" formGroupName="order">
         <div class="form-section-title"><b>4</b><span><strong>推荐人与推荐费</strong><small>推荐费按学生入学月份计，下个月结算；在“推荐费”页面按月查看待付和已付</small></span></div>
-        <mat-form-field appearance="outline" class="block-field" *ngIf="referralAgents.length || orderGroup.controls.referralAgentId.value">
-          <mat-label>代理（长期推荐客户）</mat-label>
-          <mat-select formControlName="referralAgentId">
-            <mat-option value="">不是代理推荐</mat-option>
-            <mat-option *ngFor="let agent of referralAgents" [value]="agent.id">{{ agent.name }} · {{ agent.feeMode === '百分比' ? agent.feePercent + '%' : '¥' + (agent.feeAmount ?? 0) }}</mat-option>
-          </mat-select>
-          <mat-hint>推荐费不填时，按代理设置的金额或百分比自动算</mat-hint>
-        </mat-form-field>
+        <div class="agency-locked" *ngIf="savedAgentSettled && orderGroup.controls.referralAgentId.value as agentId; else agencyPicker">
+          <mat-form-field appearance="outline" class="block-field">
+            <mat-label>代理（长期推荐客户）</mat-label>
+            <input matInput [value]="settledAgentName(agentId)" disabled />
+          </mat-form-field>
+          <p class="field-note">这个订单的推荐费已经和代理结算过，不能直接改代理；请先在“代理”页撤销那次结算。
+            <a target="_blank" [routerLink]="['/admin/referral-agents']" [queryParams]="{ agent: agentId }">去代理页</a></p>
+        </div>
+        <ng-template #agencyPicker>
+          <mat-form-field appearance="outline" class="block-field" *ngIf="referralAgents.length || orderGroup.controls.referralAgentId.value">
+            <mat-label>代理（长期推荐客户）</mat-label>
+            <mat-select formControlName="referralAgentId">
+              <mat-option value="">不是代理推荐</mat-option>
+              <mat-option *ngFor="let agent of referralAgents" [value]="agent.id">{{ agent.name }} · {{ agent.feeMode === '百分比' ? agent.feePercent + '%' : '¥' + (agent.feeAmount ?? 0) }}</mat-option>
+            </mat-select>
+            <mat-hint>推荐费不填时，按代理设置的金额或百分比自动算</mat-hint>
+          </mat-form-field>
+        </ng-template>
         <div class="order-profile" *ngIf="!orderGroup.controls.referralAgentId.value">
           <span class="field-caption">学生推荐人（从学生档案里选；不是学员时直接填名字）</span>
           <app-student-profile-picker [allowCreate]="false" placeholder="搜索推荐人：姓名或手机号"

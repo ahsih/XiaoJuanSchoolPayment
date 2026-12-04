@@ -29,6 +29,9 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     [Range(0, 10000000)]
     public decimal? ReferralFee { get; set; }
     public bool ReferralFeePaid { get; set; }
+    /// <summary>Read-only: the order has 代理 settlement lines, so its agency cannot change here (undo the settlement first). Set by the
+    /// order list and the order save; null elsewhere.</summary>
+    public bool? AgentSettled { get; set; }
     [MaxLength(500)]
     public string? CancelReason { get; set; }
     /// <summary>Read-only.</summary>

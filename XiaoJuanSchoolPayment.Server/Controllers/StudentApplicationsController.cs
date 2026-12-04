@@ -204,6 +204,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var applications = await query.OrderByDescending(x => x.LastUpdated).ToListAsync(cancellationToken);
       var result = applications.Select(x => ToDto(x, includeInternalNotes: true)).ToList();
       await FillPaymentGroupsAsync(result.SelectMany(x => x.Payments), cancellationToken);
+      var settled = (await _context.AgentSettlementLines.AsNoTracking().Select(x => x.StudentApplicationId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+      foreach (var dto in result.Where(x => x.Order != null)) dto.Order!.AgentSettled = settled.Contains(dto.Id);
       return Ok(result);
     }
 
@@ -786,7 +788,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         : await _context.StudentProfiles.AsNoTracking().FirstOrDefaultAsync(x => x.Id == application.StudentProfileId, cancellationToken);
       if (contractConfirmed) await NotifyContractFilesAsync(application, cancellationToken);
       NotifyAssigned(application, consultantBefore, assistantBefore);
-      return Ok(ToDto(application, includeInternalNotes: true));
+      var saved = ToDto(application, includeInternalNotes: true);
+      if (saved.Order != null) saved.Order.AgentSettled = await HasAgentSettlementAsync(application.Id, cancellationToken);
+      return Ok(saved);
     }
 
     [Authorize(Roles = "Admin,Manager,Staff")]
@@ -2692,6 +2696,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     /// Applies and checks the order fields (finance phase 1): enrollment date not after the start date, a cancelled order needs a
     /// reason, and linked students, earlier orders and referrers must exist and be visible to the employee.
     /// </summary>
+    internal const string SettledAgentMessage = "这个订单的推荐费已经和代理结算过，不能直接改代理；请先在“代理”页撤销那次结算。";
+
+    private Task<bool> HasAgentSettlementAsync(Guid applicationId, CancellationToken cancellationToken) =>
+      _context.AgentSettlementLines.AnyAsync(x => x.StudentApplicationId == applicationId, cancellationToken);
+
     private async Task<string?> ApplyOrderAsync(StudentApplication application, StudentOrderFieldsDTO? order, CancellationToken cancellationToken, bool creating = false)
     {
       order ??= new StudentOrderFieldsDTO();
@@ -2756,6 +2765,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       {
         return $"学生报价和系统报价（{systemQuote:0.##}）不一样，请填写差价原因（比如优惠、团报价、改了币种）。";
       }
+
+      // A fee already settled with an agency stays with that agency: its settlement lines, ledger rows and the screenshot the agency
+      // sees belong to it, so the agency changes only after the owner undoes that settlement on the 代理 page (user decision 2026-12-04).
+      if (!creating && order.ReferralAgentId != application.ReferralAgentId && await HasAgentSettlementAsync(application.Id, cancellationToken))
+        return SettledAgentMessage;
 
       decimal? defaultFee = null;
       if (order.ReferralAgentId is Guid agentId)

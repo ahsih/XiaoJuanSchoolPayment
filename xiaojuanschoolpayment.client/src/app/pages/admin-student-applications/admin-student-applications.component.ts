@@ -318,6 +318,9 @@ export class AdminStudentApplicationsComponent implements OnInit {
   /** The saved 推荐费已付 of the record being edited. An agency's fee is paid only by a settlement on the 代理 page (2026-12-04),
    *  so for an agency order the editor shows this value locked and sends it back unchanged. */
   savedReferralFeePaid = false;
+  /** The record being edited was already settled with its agency: the agency picker is locked until that settlement is undone. */
+  savedAgentSettled = false;
+  private savedReferrerName = '';
   /** Courses and rooms of the chosen school (published page content, else the price tables), grouped as on the school page. */
   libraryCourses: LibraryCourse[] = [];
   libraryRooms: LibraryRoom[] = [];
@@ -773,6 +776,11 @@ export class AdminStudentApplicationsComponent implements OnInit {
       quoteDifferenceReason: this.quoteDiffers ? order.quoteDifferenceReason?.trim() || undefined : undefined,
       referralAgentId: order.referralAgentId || undefined,
     };
+  }
+
+  /** The locked agency's name: from the agency list, else the order's saved 推荐人. */
+  settledAgentName(agentId: string): string {
+    return this.referralAgents.find((agent) => agent.id === agentId)?.name ?? this.savedReferrerName;
   }
 
   /** 代理 referrers for the 推荐人 block (user decision 2026-12-02). */
@@ -2323,6 +2331,9 @@ export class AdminStudentApplicationsComponent implements OnInit {
 
   /** Puts a record the server returned in place of the old one (the list, the open window and the reminder caches follow). */
   private replaceApplication(saved: StudentApplicationDTO): void {
+    // Only the list and the order save say whether an order was settled with its agency; other replies keep the known state.
+    const known = this.applications.find((application) => application.id === saved.id)?.order?.agentSettled;
+    if (saved.order && saved.order.agentSettled == null && known != null) saved = { ...saved, order: { ...saved.order, agentSettled: known } };
     this.applications = this.applications.map((application) => (application.id === saved.id ? saved : application));
     if (this.selectedApplication?.id === saved.id) this.selectedApplication = saved;
     this.alertTilesCache = null;
@@ -2807,6 +2818,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
     }, { emitEvent: false });
     this.editingOrderNumber = order.orderNumber ?? '';
     this.savedReferralFeePaid = !!order.referralFeePaid;
+    this.savedAgentSettled = !!order.referralAgentId && !!order.agentSettled;
+    this.savedReferrerName = order.referrerName ?? '';
     this.profileLabel = order.studentProfileName ?? '';
     this.referrerLabel = order.referrerProfileId ? order.referrerName ?? '' : '';
     this.loadedQuoteKey = `${Number(order.quoteAmount ?? NaN)}|${order.quoteCurrencyCode || 'USD'}`;
@@ -2878,6 +2891,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
     });
     this.editingOrderNumber = '';
     this.savedReferralFeePaid = false;
+    this.savedAgentSettled = false;
+    this.savedReferrerName = '';
     this.profileLabel = '';
     this.referrerLabel = '';
     this.feeItemsArray.clear();
