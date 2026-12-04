@@ -51,5 +51,12 @@ public static class WeChatTemplateKinds
   /// <summary>The course starts within 14 days and documents or fees are outstanding.</summary>
   public const string Departure = "Departure";
 
+  /// <summary>Student templates: the ones the 学员中心 asks students to allow.</summary>
   public static readonly string[] All = [Progress, FeeDue, Departure];
+
+  /// <summary>
+  /// Employee 提醒 (2026-12-04), asked for only on the mini program's staff page and never offered to students. Its fields take
+  /// {title} (what happened), {detail}, {category} (审核, 收付款 …), {actor} (who did it), {state} (待处理 or 通知) and {date}.
+  /// </summary>
+  public const string Staff = "Staff";
 }

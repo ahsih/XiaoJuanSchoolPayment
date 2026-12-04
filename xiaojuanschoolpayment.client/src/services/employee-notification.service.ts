@@ -58,6 +58,11 @@ export class EmployeeNotificationService {
     return this.http.put<void>(`/employee-notifications/settings/mine/${encodeURIComponent(key)}`, { muted }, { headers: this.authHeaders() });
   }
 
+  /** Whether this kind also comes to the signed-in employee's WeChat. */
+  setMineWeChat(key: string, weChat: boolean): Observable<void> {
+    return this.http.put<void>(`/employee-notifications/settings/mine/${encodeURIComponent(key)}/wechat`, { weChat }, { headers: this.authHeaders() });
+  }
+
   /** The owner: send this kind at all, and may employees turn it off. */
   setCompany(key: string, enabled: boolean, staffMayMute: boolean): Observable<void> {
     return this.http.put<void>(

@@ -395,6 +395,35 @@ li.unread .read-toggle .dot {
   line-height: 1.5;
 }
 
+.wechat-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 16px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f4f6f5;
+  color: #4d5a53;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.wechat-status.bound {
+  background: #edf7f0;
+  color: #145c3d;
+}
+
+.wechat-status mat-icon {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+.wechat-status p {
+  margin: 0;
+}
+
 .settings-message {
   margin: 8px 16px 0;
   padding: 6px 10px;
@@ -457,7 +486,8 @@ li.unread .read-toggle .dot {
   gap: 10px;
 }
 
-.setting-controls.company label {
+.setting-controls.company label,
+.setting-controls .wechat-switch {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -467,7 +497,8 @@ li.unread .read-toggle .dot {
   white-space: nowrap;
 }
 
-.setting-controls.company label.muted-label {
+.setting-controls.company label.muted-label,
+.setting-controls .wechat-switch.muted-label {
   color: #b5aca3;
 }
 

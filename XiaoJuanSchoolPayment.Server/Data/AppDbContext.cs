@@ -24,6 +24,8 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<EmployeeNotification> EmployeeNotifications { get; set; }
     public DbSet<EmployeeNoticeSetting> EmployeeNoticeSettings { get; set; }
     public DbSet<EmployeeNoticeMute> EmployeeNoticeMutes { get; set; }
+    public DbSet<EmployeeWeChatLink> EmployeeWeChatLinks { get; set; }
+    public DbSet<EmployeeNoticeWeChat> EmployeeNoticeWeChats { get; set; }
     public DbSet<InvitationCode> InvitationCodes { get; set; }
     public DbSet<AccountVerificationCode> AccountVerificationCodes { get; set; }
     public DbSet<SchoolContentRevision> SchoolContentRevisions { get; set; }
@@ -308,6 +310,8 @@ namespace XiaoJuanSchoolPayment.Server.Data
       builder.Entity<EmployeeNotification>()
         .HasIndex(x => x.TopicKey);
       builder.Entity<EmployeeNoticeMute>()
+        .HasKey(x => new { x.UserId, x.SettingKey });
+      builder.Entity<EmployeeNoticeWeChat>()
         .HasKey(x => new { x.UserId, x.SettingKey });
 
       // Last, so it sees every DateTime property configured above.

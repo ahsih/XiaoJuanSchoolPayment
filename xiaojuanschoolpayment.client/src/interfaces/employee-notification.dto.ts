@@ -50,10 +50,24 @@ export interface NoticeSettingDTO {
   muted: boolean;
   /** This employee can receive it (the owner also gets the other lines, for 全员设置). */
   appliesToMe: boolean;
+  /** This employee also gets it on WeChat (their choice; by default the ones that ask for work). */
+  weChat: boolean;
+}
+
+/** 微信提醒 of the signed-in employee, turned on in the mini program's staff page. */
+export interface EmployeeWeChatStatusDTO {
+  /** The staff WeChat template is configured on the server. */
+  available: boolean;
+  templateId?: string | null;
+  bound: boolean;
+  /** About how many more messages WeChat lets us send (还能收 N 条). */
+  credits: number;
+  lastSentAt?: string | null;
 }
 
 export interface NoticeSettingsDTO {
   /** The owner: may change 全员设置. */
   canManage: boolean;
   items: NoticeSettingDTO[];
+  weChat?: EmployeeWeChatStatusDTO;
 }

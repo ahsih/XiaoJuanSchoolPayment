@@ -110,6 +110,13 @@ namespace XiaoJuanSchoolPayment.Server.Services.Notifications
     private readonly Channel<Func<AppDbContext, CancellationToken, Task>> _queue =
       Channel.CreateBounded<Func<AppDbContext, CancellationToken, Task>>(new BoundedChannelOptions(5000) { FullMode = BoundedChannelFullMode.DropOldest });
 
+    private readonly EmployeeWeChatReminders? _weChat;
+
+    public EmployeeNotifier(EmployeeWeChatReminders? weChat = null)
+    {
+      _weChat = weChat;
+    }
+
     internal ChannelReader<Func<AppDbContext, CancellationToken, Task>> Reader => _queue.Reader;
 
     public void Send(RecipientQuery to, Notice notice, ClaimsPrincipal? actor) =>
@@ -117,7 +124,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Notifications
 
     /// <summary>Queues one reminder for everybody <paramref name="to"/> finds, except the employee who caused it.</summary>
     public void Send(RecipientQuery to, Notice notice, string? actorUserId = null, string? actorName = null) =>
-      _queue.Writer.TryWrite((context, ct) => SendCoreAsync(context, to, notice, actorUserId, actorName, ct));
+      _queue.Writer.TryWrite((context, ct) => SendCoreAsync(context, to, notice, actorUserId, actorName, ct, _weChat));
 
     /// <summary>The work behind <paramref name="topicKey"/> is done: every open reminder about it is marked handled (and read).</summary>
     public void Resolve(string topicKey, ClaimsPrincipal? actor) => Resolve(topicKey, ActorName(actor));
@@ -127,7 +134,8 @@ namespace XiaoJuanSchoolPayment.Server.Services.Notifications
 
     /// <summary>For the background service: writes at once, in the caller's scope.</summary>
     internal static async Task SendCoreAsync(
-      AppDbContext context, RecipientQuery to, Notice notice, string? actorUserId, string? actorName, CancellationToken ct)
+      AppDbContext context, RecipientQuery to, Notice notice, string? actorUserId, string? actorName, CancellationToken ct,
+      EmployeeWeChatReminders? weChat = null)
     {
       var wanted = (await to(context, ct))
         .Where(id => !string.IsNullOrWhiteSpace(id) && id != actorUserId)
@@ -173,9 +181,10 @@ namespace XiaoJuanSchoolPayment.Server.Services.Notifications
       }
 
       var now = DateTime.UtcNow;
+      var rows = new List<EmployeeNotification>();
       foreach (var recipient in recipients)
       {
-        context.EmployeeNotifications.Add(new EmployeeNotification
+        rows.Add(new EmployeeNotification
         {
           Id = Guid.NewGuid(),
           RecipientUserId = recipient,
@@ -189,7 +198,11 @@ namespace XiaoJuanSchoolPayment.Server.Services.Notifications
           CreatedAt = now,
         });
       }
+      context.EmployeeNotifications.AddRange(rows);
       await context.SaveChangesAsync(ct);
+
+      // 微信提醒 (2026-12-04): after the bell has them, so a WeChat failure never loses a reminder.
+      if (weChat != null) await weChat.QueueAsync(context, kind, rows, ct);
     }
 
     internal static async Task ResolveCoreAsync(AppDbContext context, string topicKey, string? byName, CancellationToken ct)

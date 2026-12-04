@@ -386,6 +386,27 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.ToTable("EmployeeNoticeSettings");
                 });
 
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.EmployeeNoticeWeChat", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("varchar(450)");
+
+                    b.Property<string>("SettingKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("WeChat")
+                        .HasColumnType("tinyint(1)");
+
+                    b.HasKey("UserId", "SettingKey");
+
+                    b.ToTable("EmployeeNoticeWeChats");
+                });
+
             modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.EmployeeNotification", b =>
                 {
                     b.Property<Guid>("Id")
@@ -450,6 +471,34 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.HasIndex("RecipientUserId", "ReadAt");
 
                     b.ToTable("EmployeeNotifications");
+                });
+
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.EmployeeWeChatLink", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("varchar(450)");
+
+                    b.Property<DateTime>("BoundAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Credits")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("LastGrantAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("LastSentAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("OpenId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("EmployeeWeChatLinks");
                 });
 
             modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.FinanceBalance", b =>

@@ -88,3 +88,13 @@ Read reminders are deleted after 180 days, all after a year.
 - Defaults: reminders that ask for work (`NeedsAction`: 等你审核, 被退回, 待确认收款/付学校款/退款, 付学校款快到期, 学生上传/反馈, 学生付款或开课快到, 订单分给你, 新老板账号, 账号权限被改) are 必收; result-only reminders (已通过, 已确认到账, 学校款已付, 退款已确认, 学生确认到校, 订单状态被改, 邀请码被用, 工资已发, 官网新咨询) may be turned off by each employee.
 - 我的提醒 (everyone, the owner too): only the lines that employee can receive (by role and money rights); a switch where the owner allows it, 必收 or 老板已关闭 otherwise. Stored in `EmployeeNoticeMutes`; a mute counts only while 员工可关 is on and comes back if the owner turns it on again.
 - The check runs in `EmployeeNotifier.SendCoreAsync`, so every sender, the hourly checks included, follows it. Switching a kind off does not touch reminders already sent.
+
+### 微信提醒 (user request 2026-12-04: 微信也加一个提醒功能, 先做小程序提醒)
+
+Employees also get 提醒 as WeChat subscribe messages through the mini program (服务号 and 企业微信 may come later as further channels).
+
+- Turned on in the mini program's staff page (`pages/staff/staff` in `../SiDaQiHangWeChat`): 接收微信提醒 asks WeChat to allow the staff template, then `POST /employee-notifications/wechat/bind` stores the openid in `EmployeeWeChatLinks` (one row per employee; not `SchoolUser.WeChatOpenId`, which is the student target and the referral lead check). That page also lists the recent reminders and opens one when a WeChat message is tapped (`pages/staff/staff?notice=<id>`).
+- Which kinds: by default the ones that ask for work (`NeedsAction`); each employee switches 微信 per line in 我的提醒 (`EmployeeNoticeWeChats`, a row only when they changed it). A line that is muted or switched off by the owner sends nothing at all, WeChat included.
+- WeChat allows one message per 允许. `EmployeeWeChatLinks.Credits` is our estimate (还能收约 N 条): each 允许 adds one (`wechat/bind` with `granted`, `wechat/grants`), each sent message takes one, WeChat's 43101 (no quota) sets it to 0. Sending never waits for it. Employees who ticked 总是保持以上选择 top up silently on ordinary taps in the staff page.
+- Sending: after the bell rows are saved, `EmployeeWeChatReminders.QueueAsync` puts one `WeChatMessage` per employee on the student WeChat queue with `Page` set to the staff page and `EmployeeUserId`, which `WeChatMessageSender` uses to count.
+- Off (no 微信 column, no card in the mini program) until `WeChatMiniProgram:Templates:Staff` (template id and fields, using `{title}` `{detail}` `{category}` `{actor}` `{state}` `{date}`) and the AppSecret are configured. The staff template is not in `WeChatTemplateKinds.All`, so students are never asked for it.

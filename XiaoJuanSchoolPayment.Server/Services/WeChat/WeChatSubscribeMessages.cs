@@ -4,7 +4,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Threading.Channels;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using XiaoJuanSchoolPayment.Server.Data;
 using XiaoJuanSchoolPayment.Server.Data.Config;
 
 namespace XiaoJuanSchoolPayment.Server.Services.WeChat
@@ -29,7 +31,15 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
   /// <paramref name="FallbackEmail"/>: a notice an employee sent by WeChat only (user decision 2026-12-04); when WeChat does not deliver it
   /// (no permission left, template or server not configured), the student gets this email instead.
   /// </summary>
-  public sealed record WeChatMessage(string OpenId, string Kind, IReadOnlyDictionary<string, WeChatValue> Values, StudentEmail? FallbackEmail = null);
+  /// <param name="Page">The mini program page a tapped message opens; students get the 学员中心.</param>
+  /// <param name="EmployeeUserId">Set for an employee 提醒: the sender keeps that employee's 还能收 N 条 count.</param>
+  public sealed record WeChatMessage(
+    string OpenId,
+    string Kind,
+    IReadOnlyDictionary<string, WeChatValue> Values,
+    StudentEmail? FallbackEmail = null,
+    string? Page = null,
+    string? EmployeeUserId = null);
 
   public sealed class WeChatMessageQueue
   {
@@ -193,10 +203,12 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
     /// A time field normally shows a plain date as a date. WeChat's rules say a time field needs a time of day,
     /// so when it rejects the message the sender builds it again with this set, which adds 00:00.
     /// </param>
+    /// <param name="forEmployee">An employee 提醒: empty fields point to the staff page and say 员工, not 学员中心 and 同学.</param>
     public static Dictionary<string, object> Build(
       WeChatTemplateOptions template,
       IReadOnlyDictionary<string, WeChatValue> values,
-      bool timeOfDayRequired = false)
+      bool timeOfDayRequired = false,
+      bool forEmployee = false)
     {
       var data = new Dictionary<string, object>(StringComparer.Ordinal);
       foreach (var (key, pattern) in template.Fields)
@@ -207,12 +219,12 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
           ? only
           : null;
         var text = Placeholder.Replace(trimmed, match => values.TryGetValue(match.Groups[1].Value, out var value) ? value.Text : "");
-        data[key] = new { value = Format(FieldType(key), text, whole, timeOfDayRequired) };
+        data[key] = new { value = Format(FieldType(key), text, whole, timeOfDayRequired, forEmployee) };
       }
       return data;
     }
 
-    public static string Format(string type, string text, WeChatValue? whole, bool timeOfDayRequired = false)
+    public static string Format(string type, string text, WeChatValue? whole, bool timeOfDayRequired = false, bool forEmployee = false)
     {
       var plain = Regex.Replace(text ?? "", @"\s+", " ").Trim();
       switch (type)
@@ -243,7 +255,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
           // Up to 10 Chinese characters, or up to 20 letters; a mix of both is rejected.
           return plain.Any(IsChinese)
             ? Cut(new string(plain.Where(IsChinese).ToArray()), 10, ellipsis: false)
-            : Fallback(Cut(new string(plain.Where(ch => ch < 128).ToArray()).Trim(), 20, ellipsis: false), "同学");
+            : Fallback(Cut(new string(plain.Where(ch => ch < 128).ToArray()).Trim(), 20, ellipsis: false), forEmployee ? "员工" : "同学");
         case "letter":
           return Fallback(Cut(new string(plain.Where(char.IsAsciiLetter).ToArray()), 32, ellipsis: false), "A");
         case "symbol":
@@ -253,7 +265,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
           return Fallback(Cut(new string(plain.Where(ch => ch > 32 && ch < 127).ToArray()), 32, ellipsis: false), "-");
         default:
           // thing and the rarer text types: up to 20 characters of any kind.
-          return Fallback(Cut(plain, 20), "详见学员中心");
+          return Fallback(Cut(plain, 20), forEmployee ? "详见小程序员工页" : "详见学员中心");
       }
     }
 
@@ -290,6 +302,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
     private readonly StudentEmailQueue _emailQueue;
     private readonly WeChatApiClient _api;
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IServiceScopeFactory _scopeFactory;
     private readonly WeChatMiniProgramOptions _options;
     private readonly ILogger<WeChatMessageSender> _logger;
 
@@ -298,6 +311,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
       StudentEmailQueue emailQueue,
       WeChatApiClient api,
       IHttpClientFactory httpClientFactory,
+      IServiceScopeFactory scopeFactory,
       IOptions<WeChatMiniProgramOptions> options,
       ILogger<WeChatMessageSender> logger)
     {
@@ -305,6 +319,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
       _emailQueue = emailQueue;
       _api = api;
       _httpClientFactory = httpClientFactory;
+      _scopeFactory = scopeFactory;
       _options = options.Value;
       _logger = logger;
     }
@@ -333,6 +348,10 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
               result = await SendAsync(message, template, skipTokenCache: false, timeOfDayRequired: true, stoppingToken);
             }
             if (result.Code != 0 && message.FallbackEmail != null) _emailQueue.Enqueue(message.FallbackEmail);
+            if (message.EmployeeUserId != null && result.Code is 0 or NoQuota)
+            {
+              await CountEmployeeMessageAsync(message.EmployeeUserId, result.Code == 0, stoppingToken);
+            }
             if (result.Code is not (0 or NoQuota))
             {
               // Never log the openid or the message text: they identify the student. WeChat's own error text
@@ -357,6 +376,35 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
       }
     }
 
+    /// <summary>
+    /// 还能收 N 条 on the mini program's staff page: a sent message uses one of the employee's 允许, and WeChat's
+    /// "no quota" answer means none are left whatever our count said.
+    /// </summary>
+    private async Task CountEmployeeMessageAsync(string userId, bool sent, CancellationToken cancellationToken)
+    {
+      try
+      {
+        using var scope = _scopeFactory.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var links = context.EmployeeWeChatLinks.Where(link => link.UserId == userId);
+        if (sent)
+        {
+          var now = DateTime.UtcNow;
+          await links.ExecuteUpdateAsync(setters => setters
+            .SetProperty(link => link.Credits, link => link.Credits > 0 ? link.Credits - 1 : 0)
+            .SetProperty(link => link.LastSentAt, now), cancellationToken);
+        }
+        else
+        {
+          await links.ExecuteUpdateAsync(setters => setters.SetProperty(link => link.Credits, 0), cancellationToken);
+        }
+      }
+      catch (Exception exception) when (exception is not OperationCanceledException)
+      {
+        _logger.LogWarning(exception, "The WeChat reminder count of an employee could not be updated.");
+      }
+    }
+
     private async Task<(int Code, string Text)> SendAsync(
       WeChatMessage message,
       WeChatTemplateOptions template,
@@ -371,10 +419,10 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
       {
         touser = message.OpenId,
         template_id = template.TemplateId.Trim(),
-        page = StudentPage,
+        page = string.IsNullOrWhiteSpace(message.Page) ? StudentPage : message.Page,
         miniprogram_state = string.IsNullOrWhiteSpace(_options.MiniProgramState) ? "formal" : _options.MiniProgramState.Trim(),
         lang = "zh_CN",
-        data = WeChatTemplateFormatter.Build(template, message.Values, timeOfDayRequired),
+        data = WeChatTemplateFormatter.Build(template, message.Values, timeOfDayRequired, forEmployee: message.EmployeeUserId != null),
       }, cancellationToken);
       if (!response.IsSuccessStatusCode) return ((int)response.StatusCode, "http error");
       try

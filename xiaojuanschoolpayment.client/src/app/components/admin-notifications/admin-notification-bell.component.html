@@ -42,8 +42,17 @@
     <p class="settings-note">
       {{ settingsView === 'company'
         ? '关掉“发送”，谁都收不到这类提醒；打开“员工可关”，每个人可以在“我的提醒”里自己关掉。'
-        : '关掉的提醒不再发给你。标“必收”的是等你处理的事，只有老板能改。' }}
+        : '关掉的提醒不再发给你。标“必收”的是等你处理的事，只有老板能改。' + (weChat ? '“微信”打开的也会发到你的微信。' : '') }}
     </p>
+    <!-- 微信提醒 (2026-12-04): turned on in the mini program; here each employee picks which kinds go to WeChat. -->
+    <div class="wechat-status" *ngIf="settingsView === 'mine' && weChat" [class.bound]="weChat.bound">
+      <mat-icon>{{ weChat.bound ? 'mark_chat_read' : 'chat' }}</mat-icon>
+      <p *ngIf="weChat.bound">
+        微信提醒已开启，还能收约 <strong>{{ weChat.credits }}</strong> 条。
+        <ng-container *ngIf="weChat.credits < 3">微信每允许一次只发一条，请打开思达启航小程序的员工页点“多收几条”。</ng-container>
+      </p>
+      <p *ngIf="!weChat.bound">在思达启航小程序登录员工账号，点“接收微信提醒”，下面打开“微信”的提醒也会发到你的微信。</p>
+    </div>
     <p class="settings-message" *ngIf="settingsMessage" role="alert">{{ settingsMessage }}</p>
     <div class="settings-list" *ngIf="settingGroups.length; else settingsEmpty">
       <section *ngFor="let group of settingGroups; trackBy: trackByKey">
@@ -54,18 +63,25 @@
             <span>{{ item.hint }}</span>
           </div>
           <div class="setting-controls" *ngIf="settingsView === 'mine'">
+            <label class="wechat-switch" *ngIf="weChat" [class.muted-label]="!receives(item)">
+              微信
+              <button type="button" class="switch" role="switch" [attr.aria-checked]="item.weChat && receives(item)" [attr.aria-label]="'发到微信：' + item.label"
+                [disabled]="saving === item.key || !receives(item)" (click)="toggleWeChat(item)"><span></span></button>
+            </label>
             <span class="setting-lock" *ngIf="mineState(item) === 'required'" title="等你处理的事，只有老板能改"><mat-icon>lock</mat-icon>必收</span>
             <span class="setting-lock" *ngIf="mineState(item) === 'stopped'">老板已关闭</span>
-            <button
-              type="button"
-              class="switch"
-              role="switch"
-              *ngIf="mineState(item) === 'on' || mineState(item) === 'off'"
-              [attr.aria-checked]="!item.muted"
-              [attr.aria-label]="'接收：' + item.label"
-              [disabled]="saving === item.key"
-              (click)="toggleMine(item)"
-            ><span></span></button>
+            <label class="wechat-switch" *ngIf="mineState(item) === 'on' || mineState(item) === 'off'">
+              <ng-container *ngIf="weChat">提醒</ng-container>
+              <button
+                type="button"
+                class="switch"
+                role="switch"
+                [attr.aria-checked]="!item.muted"
+                [attr.aria-label]="'接收：' + item.label"
+                [disabled]="saving === item.key"
+                (click)="toggleMine(item)"
+              ><span></span></button>
+            </label>
           </div>
           <div class="setting-controls company" *ngIf="settingsView === 'company'">
             <label>

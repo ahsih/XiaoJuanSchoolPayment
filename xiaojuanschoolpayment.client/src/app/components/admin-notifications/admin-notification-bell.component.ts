@@ -5,7 +5,7 @@ import { Title } from '@angular/platform-browser';
 import { NavigationEnd, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, Subscription, filter, interval } from 'rxjs';
-import { EmployeeNotificationDTO, NoticeSettingDTO } from '../../../interfaces/employee-notification.dto';
+import { EmployeeNotificationDTO, EmployeeWeChatStatusDTO, NoticeSettingDTO } from '../../../interfaces/employee-notification.dto';
 import { EmployeeNotificationService } from '../../../services/employee-notification.service';
 import { NOTICE_CATEGORIES, linkPath, noticeIcon, noticeTime, titleWithUnread } from './admin-notification-format';
 
@@ -58,6 +58,8 @@ export class AdminNotificationBellComponent implements OnInit, OnDestroy {
   mode: 'list' | 'settings' = 'list';
   settingsView: 'mine' | 'company' = 'mine';
   canManage = false;
+  /** 微信提醒 (2026-12-04): shown in 我的提醒 once the staff WeChat template is configured. */
+  weChat?: EmployeeWeChatStatusDTO;
   settingGroups: NoticeSettingGroup[] = [];
   settingsLoading = false;
   settingsFailed = false;
@@ -226,6 +228,7 @@ export class AdminNotificationBellComponent implements OnInit, OnDestroy {
     this.api.settings().subscribe({
       next: (result) => {
         this.canManage = result.canManage;
+        this.weChat = result.weChat?.available ? result.weChat : undefined;
         this.settings = result.items;
         if (!this.canManage) this.settingsView = 'mine';
         this.groupSettings();
@@ -250,6 +253,19 @@ export class AdminNotificationBellComponent implements OnInit, OnDestroy {
     const muted = !item.muted;
     item.muted = muted;
     this.save(item, this.api.setMine(item.key, muted), () => (item.muted = !muted));
+  }
+
+  /** Whether this employee gets the kind at all; WeChat follows it. */
+  receives(item: NoticeSettingDTO): boolean {
+    const state = this.mineState(item);
+    return state === 'on' || state === 'required';
+  }
+
+  toggleWeChat(item: NoticeSettingDTO): void {
+    if (this.saving || !this.receives(item)) return;
+    const weChat = !item.weChat;
+    item.weChat = weChat;
+    this.save(item, this.api.setMineWeChat(item.key, weChat), () => (item.weChat = !weChat));
   }
 
   /** 全员设置: 发送 (enabled) or 员工可关 (staffMayMute). */
