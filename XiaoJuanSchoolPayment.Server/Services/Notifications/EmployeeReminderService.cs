@@ -104,7 +104,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Notifications
           new Notice(NoticeCategory.Money, kind,
             $"学校款还没付：{NoticeText.Order(order)} {request.Stage} {NoticeText.Money(request.Amount, request.CurrencyCode)}",
             $"{when}（{request.DueDate:yyyy-MM-dd}）· {NoticeText.School(order)}",
-            AdminLinks.Order(order.Id, "money"), key));
+            AdminLinks.OrderSchoolRequest(order.Id, request.Id), key));
       }
     }
   }

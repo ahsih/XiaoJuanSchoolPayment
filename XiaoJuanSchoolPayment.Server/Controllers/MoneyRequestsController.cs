@@ -155,7 +155,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           $"付学校申请待付款：{NoticeText.Order(order)} {row.Stage} {NoticeText.Money(row.Amount, row.CurrencyCode)}",
           string.Join(" · ", new[] { NoticeText.School(order), row.DueDate == null ? null : $"学校截止 {row.DueDate:yyyy-MM-dd}", $"{row.SubmittedByName} 提交" }
             .Where(part => !string.IsNullOrWhiteSpace(part))),
-          AdminLinks.Order(order.Id, "money"), Topics.SchoolRequest(row.Id)), User);
+          AdminLinks.OrderSchoolRequest(order.Id, row.Id), Topics.SchoolRequest(row.Id)), User);
       return Ok(ToDto(row));
     }
 
@@ -182,7 +182,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       _notifier.Resolve(Topics.SchoolRequest(row.Id), User);
       _notifier.Send(Recipients.Users(row.SubmittedByUserId), new Notice(NoticeCategory.Money, "school-request-returned",
         $"付学校申请被退回：{NoticeText.Order(row.StudentApplication!)} {row.Stage} {NoticeText.Money(row.Amount, row.CurrencyCode)}",
-        NoticeText.Reason(reason), AdminLinks.Order(applicationId, "money")), User);
+        NoticeText.Reason(reason), AdminLinks.OrderSchoolRequest(applicationId, row.Id)), User);
       return Ok(ToDto(row));
     }
 
@@ -275,7 +275,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         new Notice(NoticeCategory.Money, "refund-submitted",
           $"退款申请待确认：{NoticeText.Order(order)} {NoticeText.Money(row.Amount, row.CurrencyCode)}",
           $"{row.Kind}{(row.DepositException ? "（定金例外）" : "")} · {row.Method} · {reason}",
-          AdminLinks.Order(order.Id, "money"), Topics.Refund(row.Id)), User);
+          AdminLinks.OrderRefund(order.Id, row.Id), Topics.Refund(row.Id)), User);
       return Ok(ToDto(row));
     }
 
@@ -343,7 +343,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       _notifier.Resolve(Topics.Refund(row.Id), User);
       _notifier.Send(Recipients.Users(row.SubmittedByUserId, row.StudentApplication?.ConsultantUserId), new Notice(NoticeCategory.Money, "refund-confirmed",
         $"退款已退给学生：{NoticeText.Order(row.StudentApplication!)} {NoticeText.Money(row.Amount, row.CurrencyCode)}",
-        row.Kind, AdminLinks.Order(applicationId, "money")), User);
+        row.Kind, AdminLinks.OrderRefund(applicationId, row.Id)), User);
       return Ok(ToDto(row));
     }
 
@@ -368,7 +368,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       _notifier.Resolve(Topics.Refund(row.Id), User);
       _notifier.Send(Recipients.Users(row.SubmittedByUserId), new Notice(NoticeCategory.Money, "refund-returned",
         $"退款申请被退回：{NoticeText.Order(row.StudentApplication!)} {NoticeText.Money(row.Amount, row.CurrencyCode)}",
-        NoticeText.Reason(reason), AdminLinks.Order(applicationId, "money")), User);
+        NoticeText.Reason(reason), AdminLinks.OrderRefund(applicationId, row.Id)), User);
       return Ok(ToDto(row));
     }
 

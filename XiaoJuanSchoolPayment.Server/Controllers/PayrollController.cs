@@ -320,7 +320,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         _notifier.Resolve(Topics.SchoolRequest(paidRequest.Id), User);
         _notifier.Send(Recipients.Users(paidRequest.SubmittedByUserId, order.ConsultantUserId), new Notice(NoticeCategory.Money, "school-request-paid",
           $"学校款已付：{NoticeText.Order(order)} {paidRequest.Stage} {NoticeText.Money(paidRequest.Amount, paidRequest.CurrencyCode)}",
-          NoticeText.School(order), AdminLinks.Order(order.Id, "money")), User);
+          NoticeText.School(order), AdminLinks.OrderSchoolRequest(order.Id, paidRequest.Id)), User);
       }
       return cash != null ? Ok(ToDto(cash, ledger!.Number, null)) : Ok(ToDto(rows[0].Payment, null, rows[0].Balance.Number));
     }

@@ -14,6 +14,14 @@ namespace XiaoJuanSchoolPayment.Server.Services.Notifications
     public static string Order(Guid applicationId, string? open = null) =>
       $"/admin/student-applications?applicationId={applicationId}" + (open == null ? "" : $"&open={open}");
 
+    /// <summary>The order window at one refund line (the order page's ?open=money&amp;item=refund-…, as 审核与发布 links it).</summary>
+    public static string OrderRefund(Guid applicationId, Guid refundId) =>
+      $"/admin/student-applications?applicationId={applicationId}&open=money&item=refund-{refundId}";
+
+    /// <summary>The order window at one 付学校申请 line.</summary>
+    public static string OrderSchoolRequest(Guid applicationId, Guid requestId) =>
+      $"/admin/student-applications?applicationId={applicationId}&open=money&item=school-request-{requestId}";
+
     public static string OrderPayment(Guid applicationId, Guid paymentId) =>
       $"/admin/student-applications?applicationId={applicationId}&paymentId={paymentId}";
 
