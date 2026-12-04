@@ -239,7 +239,7 @@ describe('Clark TALK school page on the shared template', () => {
   it('gives one free week of course and room for courses starting 2026-12-20 or 12-27', () => {
     page.selectedStartDate = '2026-12-27';
     const offer = student().extraChoices[0];
-    expect(offer.options.map(option => option.value)).toEqual(['none', 'half-price', 'christmas']);
+    expect(offer.options.map(option => option.value)).toEqual(['none', 'half-price', 'christmas', 'both']);
     offer.value = 'christmas';
     // 4 weeks, 3 paid: TALK4 510 + double 3-week rate 850.
     expect(page.quote.quoteUsd).toBe(100 + 510 + 850);
@@ -257,6 +257,24 @@ describe('Clark TALK school page on the shared template', () => {
     page.selectedStartDate = '2026-12-13';
     page.selectedWeeks = 4;
     expect(student().promotionDiscountTotal).toBe(0);
+  });
+
+  it('stacks the free week and half-price tuition when a student meets both', () => {
+    page.selectedStartDate = '2026-12-20';
+    const offer = student().extraChoices[0];
+    offer.value = 'both';
+    // 5 weeks, 4 paid: free week 170 + 250, then half of the 680 still paid; 100 + 340 + 1,000.
+    page.selectedWeeks = 5;
+    expect(student().paymentLines.map(line => line.value)).toEqual([-420, -340]);
+    expect(page.quote.quoteUsd).toBe(1440);
+    // Half price needs 4 paid weeks, so 4 weeks with one free do not qualify.
+    page.selectedWeeks = 4;
+    expect(student().promotionDiscountTotal).toBe(0);
+    expect(offer.note).toContain('5周');
+    page.selectedWeeks = 5;
+    page.selectedRoomId = TALK_WALK_IN_ROOM_ID;
+    expect(student().promotionDiscountTotal).toBe(0);
+    expect(offer.note).toContain('走读');
   });
 
   it('shows every room in a room profile with photos', () => {

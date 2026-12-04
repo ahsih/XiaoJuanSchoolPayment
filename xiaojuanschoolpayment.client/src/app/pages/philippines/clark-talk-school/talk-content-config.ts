@@ -127,18 +127,18 @@ const createLocalFees = (): CiaLocalFeeRule[] => [
 
 const createPromotions = (): CiaPromotionRule[] => [
   promotion({ id: TALK_RETURNING_RULE_ID, name: '老学员返校', description: '老学员返校免收一次性注册费。', sortOrder: 0, appliesTo: 'school-total', waiveRegistration: true }),
-  // Offers run until the end of 2026; the quote applies them only to courses starting on the Sundays below
-  // (whether later starts qualify is unclear in the school's posters).
+  // Offers run until the end of 2026, counted by the course start (user decision 2026-12-04): the quote applies them
+  // only to courses starting on the Sundays below. A student who meets both may use both (user decision 2026-12-04).
   promotion({
     id: TALK_HALF_PRICE_RULE_ID, name: '2026下半年学费半价',
     description: '至少4周课程并住学校宿舍，在校期间配合学校每两周一次的社群推广；只减学费，住宿不打折',
-    sortOrder: 1, stackable: false, discountType: 'percentage', discountValue: 50, appliesTo: 'tuition',
+    sortOrder: 1, stackable: true, discountType: 'percentage', discountValue: 50, appliesTo: 'tuition',
     minimumCourseWeeks: 4, arrivalEnd: '2026-12-27',
   }),
   promotion({
     id: TALK_CHRISTMAS_RULE_ID, name: '圣诞节多送1周',
     description: '2026/12/21–2027/01/01期间开课，报名至少2周，多送1周课程和住宿；免费那周照常交到校学杂费',
-    sortOrder: 2, stackable: false, ruleKind: 'free-week', minimumCourseWeeks: 3,
+    sortOrder: 2, stackable: true, ruleKind: 'free-week', minimumCourseWeeks: 3,
     arrivalStart: '2026-12-20', arrivalEnd: '2026-12-27',
   }),
 ];

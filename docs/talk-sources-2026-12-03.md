@@ -39,7 +39,8 @@ downloaded from the school's shared Google Drive folder (CN/TWN) on 2026-12-03.
 6. Curfew, minors, parents who only stay, check-out day, extra nights: not in the school's files → left off.
 7. Offers → on the page and in the quote (see `docs/agents/schools/talk.md`).
 
-## Still open (ask the school when convenient)
+## Decided by the user (2026-12-04)
 
-- 2026下半年優惠: does "until end of 2026" mean registration or arrival? The quote applies it to starts by 2026-12-27.
-- Whether the two offers stack (the quote never adds them together).
+- 2026下半年優惠 "until end of 2026": counted by the course start, so the quote applies it to starts by 2026-12-27; the
+  card says 活动到2026年底 as the school does.
+- The two offers stack when a student meets both conditions (see `docs/agents/schools/talk.md`, Offers).

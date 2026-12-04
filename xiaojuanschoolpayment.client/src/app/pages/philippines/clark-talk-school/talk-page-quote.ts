@@ -67,14 +67,18 @@ const UTILITY_FEE_IDS = ['utilities-single-family', 'utilities-double', 'utiliti
 
 const isFamilyRoom = (roomId: string): boolean => roomId in TALK_FAMILY_ROOM_EXTRA_BEDS || roomId === TALK_FAMILY_SHARE_ROOM_ID;
 
-/** The school offer a student picks under 学生情况; the two offers are not added together. */
-export type TalkSchoolOffer = 'none' | 'half-price' | 'christmas';
+/**
+ * The school offer a student picks under 学生情况. A student who meets both offers' conditions may use both
+ * (user decision 2026-12-04): the free week comes off first, then the paid weeks' tuition is halved.
+ */
+export type TalkSchoolOffer = 'none' | 'half-price' | 'christmas' | 'both';
 const OFFER_NONE = { value: 'none', label: '不使用' };
 const OFFER_HALF = { value: 'half-price', label: '2026下半年学费半价（需配合学校社群推广）' };
 const OFFER_CHRISTMAS = { value: 'christmas', label: '圣诞节多送1周课程和住宿' };
+const OFFER_BOTH = { value: 'both', label: '两项同时用：多送1周 + 学费半价' };
 /** Fixed arrays, so the select keeps the same option objects between checks. */
 const OFFER_OPTION_SETS = {
-  both: [OFFER_NONE, OFFER_HALF, OFFER_CHRISTMAS],
+  both: [OFFER_NONE, OFFER_HALF, OFFER_CHRISTMAS, OFFER_BOTH],
   half: [OFFER_NONE, OFFER_HALF],
   christmas: [OFFER_NONE, OFFER_CHRISTMAS],
 } as const;
@@ -170,20 +174,29 @@ export class TalkPageStudent implements PhPageStudent {
     return christmas ? OFFER_OPTION_SETS.christmas : [OFFER_NONE];
   }
 
+  private get wantsHalfPrice(): boolean { return this.schoolOffer === 'half-price' || this.schoolOffer === 'both'; }
+  private get wantsChristmas(): boolean { return this.schoolOffer === 'christmas' || this.schoolOffer === 'both'; }
+  /** The weeks the student pays for: the Christmas free week is not one of them. */
+  private get paidCourseWeeks(): number { return this.quotePlan.courseWeeks - (this.wantsChristmas ? 1 : 0); }
+
   /** Why a picked offer does not apply yet, or '' when it does (or none is picked). */
   private get offerProblem(): string {
     const plan = this.quotePlan;
-    if (this.schoolOffer === 'half-price') {
-      const rule = this.offerRuleFor(TALK_HALF_PRICE_RULE_ID);
-      if (!rule) return '这个入学日期不在学费半价的报价范围内。';
-      if (plan.courseWeeks < rule.minimumCourseWeeks) return `学费半价要报至少${rule.minimumCourseWeeks}周课程。`;
-      if (!plan.rooms.length || plan.rooms.some(row => row.optionId === TALK_WALK_IN_ROOM_ID)) return '学费半价要住学校宿舍，走读不参加。';
-    }
-    if (this.schoolOffer === 'christmas') {
+    if (this.wantsChristmas) {
       const rule = this.offerRuleFor(TALK_CHRISTMAS_RULE_ID);
       if (!rule) return '这个入学日期不在圣诞节优惠的开课日期内。';
       if (plan.courses.some(row => TALK_EIGHT_WEEK_COURSE_IDS.includes(row.optionId))) return '实习和咖啡师课程只开8周，不参加圣诞节多送1周。';
       if (plan.courseWeeks < rule.minimumCourseWeeks) return '圣诞节优惠要报至少2周，再送1周：请把课程设为3周或以上（含送的1周）。';
+    }
+    if (this.wantsHalfPrice) {
+      const rule = this.offerRuleFor(TALK_HALF_PRICE_RULE_ID);
+      if (!rule) return '这个入学日期不在学费半价的报价范围内。';
+      if (this.paidCourseWeeks < rule.minimumCourseWeeks) {
+        return this.wantsChristmas
+          ? `学费半价要报至少${rule.minimumCourseWeeks}周课程，不含圣诞节送的1周：请把课程设为${rule.minimumCourseWeeks + 1}周或以上。`
+          : `学费半价要报至少${rule.minimumCourseWeeks}周课程。`;
+      }
+      if (!plan.rooms.length || plan.rooms.some(row => row.optionId === TALK_WALK_IN_ROOM_ID)) return '学费半价要住学校宿舍，走读不参加。';
     }
     return '';
   }
@@ -191,9 +204,12 @@ export class TalkPageStudent implements PhPageStudent {
   private get offerNote(): string {
     const problem = this.offerProblem;
     if (problem) return problem;
-    if (this.schoolOffer === 'half-price') return '在校期间配合学校每两周一次的社群推广，具体方式以学校安排为准；只减学费，住宿不打折。不和圣诞节优惠同时计算。';
-    if (this.schoolOffer === 'christmas') return `周数含送的1周：付${this.quotePlan.courseWeeks - 1}周，学${this.quotePlan.courseWeeks}周；免费那周照常交到校学杂费。不和学费半价同时计算。`;
-    return '两项学校优惠只能选一项；条件见上方“学校优惠”。';
+    const weeks = this.quotePlan.courseWeeks;
+    const promotion = '在校期间配合学校每两周一次的社群推广，具体方式以学校安排为准';
+    if (this.schoolOffer === 'half-price') return `${promotion}；只减学费，住宿不打折。`;
+    if (this.schoolOffer === 'christmas') return `周数含送的1周：付${weeks - 1}周，学${weeks}周；免费那周照常交到校学杂费。`;
+    if (this.schoolOffer === 'both') return `周数含送的1周：付${weeks - 1}周，学${weeks}周，付费的${weeks - 1}周学费5折，住宿不打折；免费那周照常交到校学杂费。${promotion}。`;
+    return '条件见上方“学校优惠”；两项条件都符合的可以同时用。';
   }
 
   /** What one week of course and room is worth when the student pays one week fewer (1–3-week room rates included). */
@@ -209,16 +225,25 @@ export class TalkPageStudent implements PhPageStudent {
     return money(this.quotePlan.total(kind) - paid);
   }
 
+  /** The free week first, then half of the tuition still paid, so stacking halves only the paid weeks. */
   get appliedOffers(): TalkAppliedOffer[] {
     if (this.schoolOffer === 'none' || this.offerProblem) return [];
-    if (this.schoolOffer === 'half-price') {
-      const rule = this.offerRuleFor(TALK_HALF_PRICE_RULE_ID);
-      return rule ? [{ rule, amount: money(this.tuition * rule.discountValue / 100), detail: '学费5折' }] : [];
+    const offers: TalkAppliedOffer[] = [];
+    let paidTuition = this.tuition;
+    const christmas = this.wantsChristmas ? this.offerRuleFor(TALK_CHRISTMAS_RULE_ID) : undefined;
+    if (christmas) {
+      const courseValue = this.freeWeekValue('course');
+      const amount = money(courseValue + this.freeWeekValue('room'));
+      const weeks = this.quotePlan.courseWeeks;
+      if (amount > 0) offers.push({ rule: christmas, amount, detail: `付${weeks - 1}周，学${weeks}周` });
+      paidTuition = money(paidTuition - courseValue);
     }
-    const rule = this.offerRuleFor(TALK_CHRISTMAS_RULE_ID);
-    if (!rule) return [];
-    const amount = money(this.freeWeekValue('course') + this.freeWeekValue('room'));
-    return amount > 0 ? [{ rule, amount, detail: `付${this.quotePlan.courseWeeks - 1}周，学${this.quotePlan.courseWeeks}周` }] : [];
+    const half = this.wantsHalfPrice ? this.offerRuleFor(TALK_HALF_PRICE_RULE_ID) : undefined;
+    if (half) {
+      const detail = christmas ? `付费的${this.paidCourseWeeks}周学费5折` : '学费5折';
+      offers.push({ rule: half, amount: money(paidTuition * half.discountValue / 100), detail });
+    }
+    return offers;
   }
 
   // ---- school payment ---------------------------------------------------------------------------

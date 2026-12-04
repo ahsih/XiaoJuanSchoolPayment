@@ -400,13 +400,13 @@ export const TALK_OFFERS: PhOfferCard[] = [
   {
     icon: 'percent', title: '2026下半年学费半价', amount: '学费5折',
     text: '报名至少4周课程并住学校宿舍，在校期间配合学校每两周一次的社群推广；所有课程都可以参加。',
-    detail: '只减学费，住宿不打折；活动到2026年底，2027年开课能否参加请先问顾问。',
+    detail: '只减学费，住宿不打折；活动到2026年底。两项优惠的条件都符合时可以同时用。',
     until: '2026-12-28', promotionIds: [TALK_HALF_PRICE_RULE_ID],
   },
   {
     icon: 'celebration', title: '圣诞节多送1周', amount: '报2周以上送1周',
     text: '2026/12/21–2027/01/01期间开课（12月20日或27日周日入住），报名至少2周，多送1周课程和住宿。',
-    detail: '免费那周照常交到校学杂费；实习和咖啡师课程只开8周，不参加。',
+    detail: '免费那周照常交到校学杂费；实习和咖啡师课程只开8周，不参加。两项优惠的条件都符合时可以同时用。',
     until: '2026-12-28', promotionIds: [TALK_CHRISTMAS_RULE_ID],
   },
 ];

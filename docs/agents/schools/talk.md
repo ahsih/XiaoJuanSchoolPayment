@@ -59,13 +59,16 @@ in the client directory. The spec checks every course, room and utility cell of 
 ## Offers (user decision 2026-12-03, "优惠放上面")
 
 Both 2026 offers from the school's posters are in the offers section above the quote (`TALK_OFFERS`) and in the quote
-as one 学校优惠 choice under 学生情况 (`TalkPageStudent.extraChoices`; left out of 方案对比). A student picks one; they
-are never added together (the posters do not say whether they stack).
+as one 学校优惠 choice under 学生情况 (`TalkPageStudent.extraChoices`; left out of 方案对比). The posters do not say
+whether they stack; the user decided (2026-12-04, "如果都符合，可以叠加") that a student who meets both conditions may
+use both, so the choice has a fourth option 两项同时用 and both cards say so. Stacked, the free week comes off first
+(course and room) and half price then applies to the tuition of the paid weeks; half price still needs 4 paid weeks,
+not counting the free week (a cautious reading of 报名至少4周), so a stacked quote needs at least 5 weeks.
 
 - 2026下半年学费半价 (`talk-half-price-2026`): tuition at 50% for every course, at least 4 course weeks, a school room
   (not walk-in), and the student helps the school's fortnightly social-media promotion. The poster says "until end of
-  2026" without saying whether that is registration or arrival, so the quote offers it only for courses starting by
-  2026-12-27 and the card asks students starting in 2027 to check with a consultant.
+  2026"; the user decided (2026-12-04) to count it by the course start, so the quote offers it only for courses
+  starting by 2026-12-27, and the card keeps the school's own words 活动到2026年底 ("按照学校说的活动到年底").
 - 圣诞节多送1周 (`talk-christmas-2026`): for courses starting 2026-12-20 or 12-27 (the poster's 2026-12-21–2027-01-01),
   pay N ≥ 2 weeks and study N + 1: the discount is the price of N + 1 weeks minus N weeks, course and room (1–3-week
   room rates included); local fees count every week. INTERNSHIP and BARISTA (8 weeks only) are left out.
