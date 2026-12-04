@@ -388,21 +388,45 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       // 待顾问确认 (owner request 2026-12-04): what 老板 or 管理 asked an order's 顾问 to confirm, on every order the employee can see,
       // cancelled ones included, until somebody confirms it with a note.
       var checks = await _context.ImportedIssues.AsNoTracking()
-        .Where(x => x.Sheet == StudentApplicationsController.OrderCheckSheet && !x.Resolved && x.StudentApplicationId != null)
+        .Where(x => x.Sheet == StudentApplicationsController.OrderCheckSheet && !x.Resolved)
         .OrderBy(x => x.ImportedAt).ToListAsync(cancellationToken);
       if (checks.Count > 0)
       {
-        var checkIds = checks.Select(x => x.StudentApplicationId!.Value).Distinct().ToList();
+        var checkIds = checks.Where(x => x.StudentApplicationId != null).Select(x => x.StudentApplicationId!.Value).Distinct().ToList();
         var checkOrders = await offline.Where(x => checkIds.Contains(x.Id))
           .Select(x => new { x.Id, x.OrderNumber, x.StudentFirstName, x.StudentLastName }).ToDictionaryAsync(x => x.Id, cancellationToken);
+        // Online orders and questions with no order yet (owner request 2026-12-04).
+        var onlineIds = checks.Where(x => x.OnlineOrderId != null).Select(x => x.OnlineOrderId!.Value).Distinct().ToList();
+        IQueryable<OnlineOrder> onlineVisible = _context.OnlineOrders.AsNoTracking();
+        if (!seesAll) onlineVisible = onlineVisible.Where(StudentOwnership.OnlineVisibleTo(userId));
+        var checkOnline = await onlineVisible.Where(x => onlineIds.Contains(x.Id)).Select(x => new { x.Id, x.OrderNumber }).ToDictionaryAsync(x => x.Id, cancellationToken);
         foreach (var check in checks)
         {
-          if (!checkOrders.TryGetValue(check.StudentApplicationId!.Value, out var order)) continue;
-          list.Add(new AnomalyDTO
+          if (check.StudentApplicationId is Guid applicationId)
           {
-            Type = "待顾问确认", OrderId = order.Id, OrderNumber = order.OrderNumber, OrderCheckId = check.Id,
-            StudentName = $"{order.StudentFirstName} {order.StudentLastName}".Trim(), Message = $"{check.IssueType}：{check.Suggestion}",
-          });
+            if (!checkOrders.TryGetValue(applicationId, out var order)) continue;
+            list.Add(new AnomalyDTO
+            {
+              Type = "待顾问确认", OrderId = order.Id, OrderNumber = order.OrderNumber, OrderCheckId = check.Id,
+              StudentName = $"{order.StudentFirstName} {order.StudentLastName}".Trim(), Message = $"{check.IssueType}：{check.Suggestion}",
+            });
+          }
+          else if (check.OnlineOrderId is Guid onlineId)
+          {
+            if (!checkOnline.TryGetValue(onlineId, out var order)) continue;
+            list.Add(new AnomalyDTO
+            {
+              Type = "待顾问确认", OrderId = order.Id, OrderNumber = order.OrderNumber, Online = true, OrderCheckId = check.Id,
+              StudentName = check.StudentName, Message = $"{check.IssueType}：{check.Suggestion}",
+            });
+          }
+          else if (seesAll || check.AssignedUserId == userId)
+          {
+            list.Add(new AnomalyDTO
+            {
+              Type = "待顾问确认", OrderCheckId = check.Id, StudentName = check.StudentName, Message = $"{check.IssueType}：{check.Suggestion}",
+            });
+          }
         }
       }
 

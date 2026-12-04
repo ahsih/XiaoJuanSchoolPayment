@@ -43,6 +43,8 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<SchoolPayment> SchoolPayments { get; set; }
     public DbSet<PayrollAdjustment> PayrollAdjustments { get; set; }
     public DbSet<PayrollRun> PayrollRuns { get; set; }
+    public DbSet<PayrollLineCheck> PayrollLineChecks { get; set; }
+    public DbSet<ExpenseClaim> ExpenseClaims { get; set; }
     public DbSet<FinanceBalance> FinanceBalances { get; set; }
     public DbSet<FinanceBalanceUse> FinanceBalanceUses { get; set; }
     public DbSet<CompanyExpense> CompanyExpenses { get; set; }
@@ -202,6 +204,11 @@ namespace XiaoJuanSchoolPayment.Server.Data
       builder.Entity<OnlineOrderPayment>().HasIndex(x => x.FileSha256);
       builder.Entity<PayrollAdjustment>().HasIndex(x => new { x.EmployeeUserId, x.Month });
       builder.Entity<PayrollRun>().HasIndex(x => new { x.EmployeeUserId, x.Month }).IsUnique();
+      builder.Entity<PayrollLineCheck>().HasIndex(x => new { x.EmployeeUserId, x.LineKey }).IsUnique();
+      builder.Entity<ExpenseClaim>().HasIndex(x => x.Number).IsUnique();
+      builder.Entity<ExpenseClaim>().HasIndex(x => new { x.EmployeeUserId, x.Status });
+      builder.Entity<ExpenseClaim>().HasIndex(x => x.StudentApplicationId);
+      builder.Entity<ExpenseClaim>().HasIndex(x => x.PlatformOrderNumber);
       builder.Entity<FinanceBalance>().HasIndex(x => x.Number).IsUnique();
       builder.Entity<FinanceBalanceUse>()
         .HasOne(x => x.FinanceBalance)

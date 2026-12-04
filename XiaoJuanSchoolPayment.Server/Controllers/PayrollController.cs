@@ -448,8 +448,206 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         // An order whose latest activity is before the start month was settled in the pay sheets; its old gaps no longer matter.
         result.Issues = state.Issues.Where(x => x.Month == null || string.CompareOrdinal(x.Month, state.StartMonth) >= 0).Select(x => new CommissionIssueDTO { OrderId = x.OrderId, OrderNumber = x.OrderNumber, Online = x.Online, Message = x.Message }).ToList();
         result.ReferralFees = await ReferralFeesAsync(target, cancellationToken);
+        result.WithoutRules = await WithoutRulesAsync(cancellationToken);
+        result.PendingClaims = await _context.ExpenseClaims.CountAsync(x => x.Status == ExpenseClaimsController.Pending, cancellationToken);
       }
+      if (me != null) result.MainChecks = await MainChecksAsync(state, me, target, cancellationToken);
       return Ok(result);
+    }
+
+    /// <summary>Assistants' commission lines on orders where <paramref name="me"/> is the main consultant (owner decision 2026-12-04).</summary>
+    private async Task<List<PayrollMainCheckDTO>> MainChecksAsync(PayrollState state, string me, string month, CancellationToken cancellationToken)
+    {
+      var assistants = state.Items.Where(x => x.MainUserId == me && x.EmployeeUserId != me).Select(x => x.EmployeeUserId).Distinct().ToList();
+      var names = await EmployeeNamesAsync(assistants, cancellationToken);
+      var list = new List<PayrollMainCheckDTO>();
+      foreach (var assistant in assistants)
+      {
+        var name = names.GetValueOrDefault(assistant) ?? "助理顾问";
+        var summary = Summarize(state, assistant, name, month);
+        if (summary.Status != "待发") continue;
+        list.AddRange(summary.Lines.Where(x => x.MainUserId == me).Select(x => new PayrollMainCheckDTO { EmployeeUserId = assistant, EmployeeName = name, Line = x }));
+      }
+      return list;
+    }
+
+    /// <summary>顾问 and 管理 accounts that have no pay rule at all yet, such as a new employee (owner request 2026-12-04).</summary>
+    private async Task<List<string>> WithoutRulesAsync(CancellationToken cancellationToken)
+    {
+      var owners = (await _userManager.GetUsersInRoleAsync("Admin")).Select(x => x.Id).ToHashSet();
+      var withRules = (await _context.FinanceRules.AsNoTracking().Where(x => x.EmployeeUserId != null).Select(x => x.EmployeeUserId!).Distinct()
+        .ToListAsync(cancellationToken)).ToHashSet();
+      return (await EmployeesAsync(cancellationToken)).Where(x => !owners.Contains(x.Key) && !withRules.Contains(x.Key)).Select(x => x.Value).OrderBy(x => x).ToList();
+    }
+
+    /// <summary>
+    /// The employee checks their commission lines, or a main consultant the assistant lines on their orders (owner decision 2026-12-04):
+    /// 已核对, or 有异议 with a note and the amount they think is right. When a month's lines are all checked by both, the owner is told
+    /// 待发工资明细，请核对; a dispute goes to the owner at once.
+    /// </summary>
+    [HttpPost("payroll/checks")]
+    public async Task<IActionResult> Check([FromBody] PayrollCheckDTO request, CancellationToken cancellationToken)
+    {
+      if (!TryMonth(request.Month, out var target)) return BadRequest("月份格式应为 2026-12。");
+      var me = await CurrentUserIdAsync();
+      if (me == null) return Forbid();
+      var employee = request.AsMain ? Clean(request.EmployeeUserId) : me;
+      if (employee == null) return BadRequest("请选择员工。");
+      if (request.Items.Count == 0 || request.Items.Count > 300) return BadRequest("请选择要核对的项目。");
+      var state = await LoadAsync(cancellationToken);
+      var name = (await EmployeeNamesAsync(new[] { employee }, cancellationToken)).GetValueOrDefault(employee) ?? "员工";
+      var before = Summarize(state, employee, name, target);
+      if (before.Status != "待发") return BadRequest("这个月已经发过，不用再核对。");
+      var isOwner = SeesAll();
+      var myName = await CurrentUserNameAsync() ?? "";
+      var now = DateTime.UtcNow;
+      var rows = await _context.PayrollLineChecks.Where(x => x.EmployeeUserId == employee).ToListAsync(cancellationToken);
+      var disputes = new List<string>();
+      var askMain = new List<PayrollLineDTO>();
+      foreach (var item in request.Items)
+      {
+        var line = before.Lines.FirstOrDefault(x => x.Key == item.Key);
+        if (line == null || !line.NeedsCheck) continue;
+        if (line.Amount != decimal.Round(item.Amount, 2)) return BadRequest($"“{line.Label}”的金额已经变了，请刷新后再核对。");
+        if (item.Status is not ("已核对" or "有异议")) return BadRequest("核对结果只能是已核对或有异议。");
+        var note = Clean(item.Note);
+        if (item.Status == "有异议" && note == null) return BadRequest($"“{line.Label}”有异议，请写明原因。");
+        if (request.AsMain && (line.MainUserId == null || (line.MainUserId != me && !isOwner))) return StatusCode(403, "只有这张订单的主顾问能核对助理提成。");
+        var row = rows.FirstOrDefault(x => x.LineKey == line.Key);
+        if (row == null)
+        {
+          row = new PayrollLineCheck { Id = Guid.NewGuid(), EmployeeUserId = employee, LineKey = line.Key };
+          _context.PayrollLineChecks.Add(row);
+          rows.Add(row);
+        }
+        if (FreshCheck(state, employee, line) == null || row.Amount != line.Amount)
+        {
+          // A new amount (or a new month after a payment): every check starts again.
+          row.Amount = line.Amount;
+          row.AmountSetAt = now;
+          row.Status = row.Note = row.MainStatus = row.MainNote = row.MainCheckedByName = row.Resolution = row.ResolvedByName = null;
+          row.ClaimedAmount = row.MainClaimedAmount = null;
+          row.CheckedAt = row.MainCheckedAt = row.ResolvedAt = null;
+        }
+        var claimed = item.Status == "有异议" && item.ClaimedAmount is decimal value ? decimal.Round(value, 2) : (decimal?)null;
+        if (request.AsMain)
+        {
+          row.MainStatus = item.Status;
+          row.MainNote = Limit(note, 500);
+          row.MainClaimedAmount = claimed;
+          row.MainCheckedByName = Limit(myName, 256);
+          row.MainCheckedAt = now;
+        }
+        else
+        {
+          row.Status = item.Status;
+          row.Note = Limit(note, 500);
+          row.ClaimedAmount = claimed;
+          row.CheckedAt = now;
+          if (item.Status == "已核对" && line.MainUserId != null && line.MainStatus != "已核对") askMain.Add(line);
+        }
+        if (item.Status == "有异议")
+        {
+          row.Resolution = row.ResolvedByName = null;
+          row.ResolvedAt = null;
+          disputes.Add($"{line.Label}：后台 ¥{line.Amount:#,0.##}{(claimed != null ? $"，认为应是 ¥{claimed:#,0.##}" : "")}。{note}");
+        }
+      }
+      await _context.SaveChangesAsync(cancellationToken);
+
+      var who = request.AsMain ? $"{myName}（主顾问）核对 {name} 的助理提成" : name;
+      if (disputes.Count > 0)
+      {
+        _notifier.Send(Recipients.Owners, new Notice(NoticeCategory.Staff, "payroll-dispute", $"{who}：{target} 工资明细有 {disputes.Count} 项异议",
+          string.Join("\n", disputes.Take(10)), AdminLinks.PayrollMonth(target)), User);
+      }
+      foreach (var group in askMain.GroupBy(x => x.MainUserId!))
+      {
+        _notifier.Send(Recipients.Users(group.Key), new Notice(NoticeCategory.Staff, "payroll-check", $"{name} 的助理提成待你核对",
+          string.Join("；", group.Select(x => $"{x.Label} ¥{x.Amount:#,0.##}")) + "。在“我的工资”里点已核对，或提交异常。", AdminLinks.PayrollMonth(target)), User);
+      }
+      var after = Summarize(await LoadAsync(cancellationToken), employee, name, target);
+      if (after.CheckState == "已核对" && before.CheckState != "已核对")
+      {
+        _notifier.Send(Recipients.Owners, new Notice(NoticeCategory.Staff, "payroll-ready", $"{name} {target} 待发工资明细，请核对",
+          $"提成明细员工和主顾问都已核对，本期合计 ¥{after.Total:#,0.##}。", AdminLinks.PayrollMonth(target)), User);
+      }
+      return Ok(after);
+    }
+
+    /// <summary>The owner answers a dispute: keeps the amount with a reason, or accepts the employee's amount (the difference becomes an adjustment).</summary>
+    [Authorize(Roles = "Admin")]
+    [HttpPost("payroll/checks/resolve")]
+    public async Task<IActionResult> Resolve([FromBody] PayrollResolveDTO request, CancellationToken cancellationToken)
+    {
+      if (!TryMonth(request.Month, out var target)) return BadRequest("月份格式应为 2026-12。");
+      var resolution = Clean(request.Resolution);
+      if (resolution == null) return BadRequest("请写一句答复。");
+      var state = await LoadAsync(cancellationToken);
+      var name = (await EmployeeNamesAsync(new[] { request.EmployeeUserId }, cancellationToken)).GetValueOrDefault(request.EmployeeUserId) ?? "员工";
+      var summary = Summarize(state, request.EmployeeUserId, name, target);
+      if (summary.Status != "待发") return BadRequest("这个月已经发过。");
+      var line = summary.Lines.FirstOrDefault(x => x.Key == request.Key);
+      if (line == null || line.Amount != decimal.Round(request.Amount, 2)) return BadRequest("这一项已经变了，请刷新。");
+      var row = await _context.PayrollLineChecks.FirstOrDefaultAsync(x => x.EmployeeUserId == request.EmployeeUserId && x.LineKey == line.Key, cancellationToken);
+      if (row == null || FreshCheck(state, request.EmployeeUserId, line) == null) return BadRequest("这一项没有待处理的异议。");
+      var now = DateTime.UtcNow;
+      var owner = await CurrentUserNameAsync();
+      if (request.CorrectAmount is decimal correct && decimal.Round(correct, 2) != line.Amount)
+      {
+        var difference = decimal.Round(correct, 2) - line.Amount;
+        _context.PayrollAdjustments.Add(new PayrollAdjustment
+        {
+          Id = Guid.NewGuid(), EmployeeUserId = request.EmployeeUserId, Month = target, Kind = "其他", Amount = difference,
+          Note = Limit($"核对异议：{line.Label} 按 ¥{correct:#,0.##} 计。{resolution}", 300), CreatedByName = owner, CreatedAt = now,
+        });
+        resolution = $"按 ¥{correct:#,0.##} 计，差额 ¥{difference:#,0.##} 已加到 {target}。{resolution}";
+      }
+      row.Resolution = Limit(resolution, 500);
+      row.ResolvedByName = Limit(owner, 256);
+      row.ResolvedAt = now;
+      new ChangeLog(_context, User).Field(LogPayroll, $"{request.EmployeeUserId}:{target}", null, $"工资异议答复 · {line.Label}", null, row.Resolution);
+      await _context.SaveChangesAsync(cancellationToken);
+      var tell = new List<string?> { request.EmployeeUserId };
+      if (row.MainStatus == "有异议" && line.MainUserId != null) tell.Add(line.MainUserId);
+      _notifier.Send(Recipients.Users(tell.ToArray()), new Notice(NoticeCategory.Staff, "payroll-resolved", $"工资异议有答复：{line.Label}",
+        row.Resolution, AdminLinks.PayrollMonth(target)), User);
+      return Ok(Summarize(await LoadAsync(cancellationToken), request.EmployeeUserId, name, target));
+    }
+
+    /// <summary>The owner asks every employee with unchecked commission lines (and the main consultants of assistant lines) to check them.</summary>
+    [Authorize(Roles = "Admin")]
+    [HttpPost("payroll/{month}/ask-check")]
+    public async Task<IActionResult> AskCheck(string month, CancellationToken cancellationToken)
+    {
+      if (!TryMonth(month, out var target)) return BadRequest("月份格式应为 2026-12。");
+      var state = await LoadAsync(cancellationToken);
+      var asked = 0;
+      var mainAsks = new Dictionary<string, List<string>>();
+      foreach (var (userId, name) in await EmployeesAsync(cancellationToken))
+      {
+        var summary = Summarize(state, userId, name, target);
+        if (summary.Status != "待发" || summary.CheckState is not ("待核对" or "有异议")) continue;
+        var own = summary.Lines.Count(x => x.NeedsCheck && x.CheckStatus == "待核对" && x.Resolution == null);
+        if (own > 0)
+        {
+          _notifier.Send(Recipients.Users(userId), new Notice(NoticeCategory.Staff, "payroll-check", $"请核对 {target} 工资明细",
+            $"有 {own} 项提成等你核对：每项都写了计算方式，对就点已核对，不对就提交异常，写明原因和你认为正确的金额。", AdminLinks.PayrollMonth(target)), User);
+          asked++;
+        }
+        foreach (var line in summary.Lines.Where(x => x.MainUserId != null && x.MainStatus == "待核对" && x.Resolution == null))
+        {
+          if (!mainAsks.TryGetValue(line.MainUserId!, out var labels)) mainAsks[line.MainUserId!] = labels = new List<string>();
+          labels.Add($"{name}：{line.Label} ¥{line.Amount:#,0.##}");
+        }
+      }
+      foreach (var (main, labels) in mainAsks)
+      {
+        _notifier.Send(Recipients.Users(main), new Notice(NoticeCategory.Staff, "payroll-check", $"有 {labels.Count} 项助理提成待你核对",
+          string.Join("；", labels.Take(10)), AdminLinks.PayrollMonth(target)), User);
+        asked++;
+      }
+      return Ok(new { asked });
     }
 
     // Salaries: the owner sees and pays everyone; 管理, 顾问 and 助理顾问 see only their own (user decision 2026-12-02).
@@ -689,16 +887,77 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
     // ----- payroll computation -----
 
+    /// <summary>An approved expense claim, paid with the payroll of <see cref="PayrollMonth"/> (or the next open one).</summary>
+    private sealed record ClaimLine(Guid Id, string EmployeeUserId, string? Number, string Kind, decimal Amount, DateTime SpentOn, string PayrollMonth,
+      Guid? OrderId, string? OrderNumber, string? StudentName, string? PlatformOrderNumber, string? Note);
+
     private sealed record PayrollState(RuleBook Rules, string StartMonth, List<Entitlement> Items, List<CommissionIssue> Issues,
-      List<PayrollAdjustment> Adjustments, List<PayrollRun> Runs);
+      List<PayrollAdjustment> Adjustments, List<PayrollRun> Runs, List<PayrollLineCheck> Checks, List<ClaimLine> Claims, Dictionary<string, string> Names);
 
     private async Task<PayrollState> LoadAsync(CancellationToken cancellationToken)
     {
       var rules = new RuleBook(await _context.FinanceRules.AsNoTracking().ToListAsync(cancellationToken));
       var (items, issues) = await CommissionEngine.ComputeAsync(_context, rules, cancellationToken);
+      var claims = (await (from c in _context.ExpenseClaims.AsNoTracking()
+                           where c.Status == ExpenseClaimsController.Approved && c.PayrollMonth != null
+                           join o in _context.StudentApplications.AsNoTracking() on c.StudentApplicationId equals o.Id into orders
+                           from o in orders.DefaultIfEmpty()
+                           select new { c, o.OrderNumber, o.StudentFirstName, o.StudentLastName }).ToListAsync(cancellationToken))
+        .Select(x => new ClaimLine(x.c.Id, x.c.EmployeeUserId, x.c.Number, x.c.Kind, x.c.Amount, x.c.SpentOn, x.c.PayrollMonth!, x.c.StudentApplicationId,
+          x.OrderNumber, $"{x.StudentFirstName} {x.StudentLastName}".Trim(), x.c.PlatformOrderNumber, x.c.Note)).ToList();
+      var names = await EmployeeNamesAsync(items.Select(x => x.MainUserId), cancellationToken);
       return new PayrollState(rules, rules.StartMonth(ChinaToday()), items, issues,
         await _context.PayrollAdjustments.AsNoTracking().ToListAsync(cancellationToken),
-        await _context.PayrollRuns.AsNoTracking().ToListAsync(cancellationToken));
+        await _context.PayrollRuns.AsNoTracking().ToListAsync(cancellationToken),
+        await _context.PayrollLineChecks.AsNoTracking().ToListAsync(cancellationToken), claims, names);
+    }
+
+    /// <summary>Commission lines are checked by the employee (owner decision 2026-12-04); base pay, deductions, claims and the owner's own items are not.</summary>
+    private static readonly HashSet<string> CheckedCategories = new() { "线下主顾问提成", "线下助理提成", "线上课程提成" };
+
+    /// <summary>The check row that still holds for a line: made on the same amount and after the employee's last paid month.</summary>
+    private static PayrollLineCheck? FreshCheck(PayrollState state, string userId, PayrollLineDTO line)
+    {
+      var row = state.Checks.FirstOrDefault(x => x.EmployeeUserId == userId && x.LineKey == line.Key);
+      if (row == null || row.Amount != line.Amount) return null;
+      var lastPaid = state.Runs.Where(x => x.EmployeeUserId == userId && x.PaidByName != SheetImporter).Select(x => (DateTime?)x.PaidAt).Max();
+      return lastPaid != null && row.AmountSetAt <= lastPaid ? null : row;
+    }
+
+    private static void ApplyChecks(PayrollState state, string userId, PayrollSummaryDTO summary)
+    {
+      var waiting = 0;
+      var disputed = 0;
+      var needed = 0;
+      foreach (var line in summary.Lines)
+      {
+        line.NeedsCheck = CheckedCategories.Contains(line.Category);
+        if (!line.NeedsCheck) { line.MainUserId = null; continue; }
+        needed++;
+        var row = FreshCheck(state, userId, line);
+        line.CheckStatus = row?.Status ?? "待核对";
+        line.CheckNote = row?.Note;
+        line.ClaimedAmount = row?.ClaimedAmount;
+        if (line.MainUserId != null && line.MainUserId != userId)
+        {
+          line.MainName = state.Names.GetValueOrDefault(line.MainUserId) ?? "主顾问";
+          line.MainStatus = row?.MainStatus ?? "待核对";
+          line.MainNote = row?.MainNote;
+          line.MainClaimedAmount = row?.MainClaimedAmount;
+        }
+        else line.MainUserId = null;
+        if (row?.ResolvedAt != null)
+        {
+          line.Resolution = row.Resolution;
+          line.ResolvedByName = row.ResolvedByName;
+          continue;
+        }
+        if (line.CheckStatus == "有异议" || line.MainStatus == "有异议") disputed++;
+        else if (line.CheckStatus != "已核对" || (line.MainUserId != null && line.MainStatus != "已核对")) waiting++;
+      }
+      summary.CheckWaiting = waiting;
+      summary.CheckDisputed = disputed;
+      summary.CheckState = needed == 0 ? "无需核对" : disputed > 0 ? "有异议" : waiting > 0 ? "待核对" : "已核对";
     }
 
     /// <param name="fromMonth">First month whose items count; the payroll page counts from the start month, so a month left unpaid carries on.</param>
@@ -754,7 +1013,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           candidates.Add(new PayrollLineDTO
           {
             Key = item.Key, Category = item.Category, Label = item.Label, Detail = detail, Month = item.Month, Amount = amount,
-            OrderId = item.OrderId, OrderNumber = item.OrderNumber, Online = item.Online,
+            OrderId = item.OrderId, OrderNumber = item.OrderNumber, Online = item.Online, MainUserId = item.MainUserId,
           });
         }
         for (var m = from; string.CompareOrdinal(m, month) <= 0; m = NextMonth(m))
@@ -762,6 +1021,29 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           var monthStart = DateTime.ParseExact(m, "yyyy-MM", CultureInfo.InvariantCulture);
           var salary = state.Rules.Get(FinanceRuleKinds.BaseSalary, userId, null, monthStart);
           if (salary is > 0) candidates.Add(new PayrollLineDTO { Key = $"base:{m}", Category = "底薪", Label = $"{m} 底薪", Month = m, Amount = salary.Value });
+          // A fixed monthly deduction such as Lemon's social insurance (owner request 2026-12-04).
+          var deduction = state.Rules.Find(FinanceRuleKinds.MonthlyDeduction, userId, monthStart);
+          if (deduction is { Value: > 0 })
+          {
+            candidates.Add(new PayrollLineDTO
+            {
+              Key = $"deduct:{m}", Category = "代扣", Label = $"{m} {deduction.Note ?? "代扣"}", Detail = "公司每月代扣", Month = m,
+              Amount = -decimal.Round(deduction.Value, 2),
+            });
+          }
+        }
+        foreach (var claim in state.Claims.Where(x => x.EmployeeUserId == userId && InRange(x.PayrollMonth)))
+        {
+          var about = string.Join(" · ", new[]
+          {
+            $"{claim.SpentOn:yyyy-MM-dd} 支出", claim.OrderNumber == null ? null : $"{claim.OrderNumber} {claim.StudentName}".Trim(),
+            claim.PlatformOrderNumber == null ? null : $"平台单号 {claim.PlatformOrderNumber}", claim.Note,
+          }.Where(x => !string.IsNullOrWhiteSpace(x)));
+          candidates.Add(new PayrollLineDTO
+          {
+            Key = $"claim:{claim.Id}", Category = "报销", Label = $"{claim.Number} {claim.Kind}报销", Detail = about, Month = claim.PayrollMonth,
+            Amount = claim.Amount, ExpenseClaimId = claim.Id, OrderId = claim.OrderId,
+          });
         }
         foreach (var adjustment in state.Adjustments.Where(x => x.EmployeeUserId == userId && InRange(x.Month)))
         {
@@ -781,12 +1063,14 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           candidate.Amount = open;
           summary.Lines.Add(candidate);
         }
+        ApplyChecks(state, userId, summary);
       }
       summary.BaseSalary = summary.Lines.Where(x => x.Category == "底薪").Sum(x => x.Amount);
       summary.OfflineMain = summary.Lines.Where(x => x.Category == "线下主顾问提成").Sum(x => x.Amount);
       summary.OfflineAssistant = summary.Lines.Where(x => x.Category == "线下助理提成").Sum(x => x.Amount);
       summary.Online = summary.Lines.Where(x => x.Category == "线上课程提成").Sum(x => x.Amount);
-      summary.Adjustments = summary.Lines.Where(x => x.Category == "调整").Sum(x => x.Amount);
+      summary.Adjustments = summary.Lines.Where(x => x.Category is "调整" or "代扣").Sum(x => x.Amount);
+      summary.Reimbursements = summary.Lines.Where(x => x.Category == "报销").Sum(x => x.Amount);
       summary.Total = summary.Lines.Sum(x => x.Amount);
       summary.Lines = summary.Lines.OrderBy(x => x.Category).ThenBy(x => x.Month).ThenBy(x => x.Label).ToList();
       return summary;
@@ -880,6 +1164,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     private bool SeesAll() => User.IsInRole("Admin");
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string? Limit(string? value, int length) => value == null || value.Length <= length ? value : value[..length];
 
     private async Task<string?> CurrentUserIdAsync()
     {

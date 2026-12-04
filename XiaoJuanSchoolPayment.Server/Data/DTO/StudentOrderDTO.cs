@@ -310,7 +310,13 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
   /// <summary>One thing an order's 顾问 must confirm (owner request 2026-12-04), shown in 异常待办 as 待顾问确认.</summary>
   public class ConsultantCheckDTO
   {
-    public Guid ApplicationId { get; set; }
+    /// <summary>The offline order; or <see cref="OnlineOrderId"/>; or neither, with <see cref="UserId"/> (a student with no order yet).</summary>
+    public Guid? ApplicationId { get; set; }
+    public Guid? OnlineOrderId { get; set; }
+    /// <summary>Who is asked when there is no order.</summary>
+    public string? UserId { get; set; }
+    /// <summary>The student's name when there is no order.</summary>
+    public string? StudentName { get; set; }
     /// <summary>Short kind, such as 名字待确认 or 登记表和后台不一致.</summary>
     public string IssueType { get; set; } = "";
     /// <summary>What differs and what the 顾问 should check or fix.</summary>
@@ -321,7 +327,9 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
 
   public class ConsultantCheckResultDTO
   {
-    public Guid ApplicationId { get; set; }
+    public Guid? ApplicationId { get; set; }
+    public Guid? OnlineOrderId { get; set; }
+    public string? UserId { get; set; }
     public Guid? CheckId { get; set; }
     public string? Skipped { get; set; }
   }

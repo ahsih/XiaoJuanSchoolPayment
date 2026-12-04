@@ -10,7 +10,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
   /// <summary>One amount owed to an employee for one reason, belonging to a month (yyyy-MM). Keys stay the same when amounts change.</summary>
   public sealed record Entitlement(
     string EmployeeUserId, string Key, string Month, decimal Amount, string Category, string Label,
-    Guid? OrderId, string? OrderNumber, bool Online, string? Detail);
+    Guid? OrderId, string? OrderNumber, bool Online, string? Detail, string? MainUserId = null);
 
   /// <param name="Month">The order's latest activity month (start, receipt or school payment); before the payroll start month the pay
   /// sheets settled the order, so the payroll page leaves the issue out.</param>
@@ -26,6 +26,10 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
       _rules.FirstOrDefault(x => x.Kind == kind && x.EmployeeUserId == employeeUserId && x.Key == key && x.EffectiveFrom.Date <= date.Date)?.Value;
 
     public bool IsSet(string kind, string? employeeUserId, DateTime date) => Get(kind, employeeUserId, null, date) is 1m;
+
+    /// <summary>The rule row in force on a date, for its note (a monthly deduction's name).</summary>
+    public FinanceRule? Find(string kind, string? employeeUserId, DateTime date) =>
+      _rules.FirstOrDefault(x => x.Kind == kind && x.EmployeeUserId == employeeUserId && x.Key == null && x.EffectiveFrom.Date <= date.Date);
 
     /// <summary>The first payroll month the backend computes; earlier months were paid from the spreadsheet.</summary>
     public string StartMonth(DateTime today) =>
@@ -112,7 +116,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
             assistantAmount = Math.Round(per4.Value * weeks / 4m, 2);
             items.Add(new Entitlement(order.AssistantUserId, $"offline-assistant:{order.Id}", RuleBook.Month(start), cancelled ? 0 : assistantAmount,
               "线下助理提成", $"{order.OrderNumber ?? "未编号"} {name}", order.Id, order.OrderNumber, false,
-              $"{weeks} 周 × ¥{per4.Value:0.##}/4 周{(cancelled ? "（已取消）" : "")}"));
+              $"{weeks} 周 × ¥{per4.Value:0.##}/4 周{(cancelled ? "（已取消）" : "")}", order.ConsultantUserId));
           }
         }
 
@@ -252,7 +256,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
             assistantAmount = Math.Round(received * assistantRate.Value * factor, 2);
             items.Add(new Entitlement(order.AssistantUserId, $"online-assistant:{order.Id}", month, cancelled ? 0 : assistantAmount,
               "线上课程提成", $"{label} 助理", order.Id, order.OrderNumber, true,
-              $"实收 ¥{received:#,0.##} × {assistantRate.Value:0.##%}{(factor != 1m ? $" × {factor:0.##}" : "")}"));
+              $"实收 ¥{received:#,0.##} × {assistantRate.Value:0.##%}{(factor != 1m ? $" × {factor:0.##}" : "")}", order.ConsultantUserId));
           }
         }
 

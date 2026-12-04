@@ -1992,6 +1992,18 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     /// <summary>The <see cref="ImportedIssue.Sheet"/> of 待顾问确认 items.</summary>
     public const string OrderCheckSheet = "订单核对";
 
+    /// <summary>The employees in an online order's commission split.</summary>
+    public static IEnumerable<string> OnlineSplitUserIds(string? json)
+    {
+      if (string.IsNullOrWhiteSpace(json)) return Array.Empty<string>();
+      try
+      {
+        return (JsonSerializer.Deserialize<List<CommissionSplitDTO>>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? new())
+          .Select(x => x.UserId).Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
+      }
+      catch (JsonException) { return Array.Empty<string>(); }
+    }
+
     /// <summary>
     /// Asks an order's 顾问 to confirm something (owner request 2026-12-04), such as a name or a date the registration list gives
     /// differently. Each item is shown in 异常待办 as 待顾问确认 to the order's 主顾问 and 助理顾问 (and any employee named), who get a
@@ -2004,43 +2016,117 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (items == null || items.Count == 0 || items.Count > 200) return BadRequest("请提供 1 到 200 条待确认。");
       var now = DateTime.UtcNow;
       var results = new List<ConsultantCheckResultDTO>();
-      var notices = new List<(StudentApplication Order, ImportedIssue Check, List<string> Also)>();
+      var notices = new List<(RecipientQuery To, string Title, ImportedIssue Check, string Link)>();
       foreach (var item in items)
       {
         var type = Limit(TrimToNull(item.IssueType), 80);
         var message = Limit(TrimToNull(item.Message), 1000);
-        var application = await _context.StudentApplications.FirstOrDefaultAsync(x => x.Id == item.ApplicationId, cancellationToken);
-        if (application == null || type == null || message == null)
+        var result = new ConsultantCheckResultDTO { ApplicationId = item.ApplicationId, OnlineOrderId = item.OnlineOrderId, UserId = item.UserId };
+        results.Add(result);
+        if (type == null || message == null) { result.Skipped = "缺类型或说明"; continue; }
+        var also = Recipients.Users(item.AlsoNotifyUserIds.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToArray());
+        ImportedIssue check;
+        if (item.ApplicationId is Guid applicationId)
         {
-          results.Add(new ConsultantCheckResultDTO { ApplicationId = item.ApplicationId, Skipped = application == null ? "订单不存在" : "缺类型或说明" });
-          continue;
+          var application = await _context.StudentApplications.FirstOrDefaultAsync(x => x.Id == applicationId, cancellationToken);
+          if (application == null) { result.Skipped = "订单不存在"; continue; }
+          if (await _context.ImportedIssues.AnyAsync(x => x.Sheet == OrderCheckSheet && !x.Resolved && x.StudentApplicationId == application.Id
+            && x.IssueType == type && x.Suggestion == message, cancellationToken)) { result.Skipped = "已有同样的待确认"; continue; }
+          check = new ImportedIssue
+          {
+            Id = Guid.NewGuid(), Sheet = OrderCheckSheet, Reference = application.OrderNumber,
+            StudentName = Limit($"{application.StudentFirstName} {application.StudentLastName}".Trim(), 120),
+            IssueType = type, Suggestion = message, Status = "待顾问确认", StudentApplicationId = application.Id, ImportedAt = now,
+          };
+          new ChangeLog(_context, User).Field(LogApplication, application.Id.ToString(), application.Id, "待顾问确认", null, $"{type}：{message}");
+          notices.Add((Recipients.Combine(Recipients.OrderTeam(application.ConsultantUserId, application.AssistantUserId), also),
+            $"{NoticeText.Order(application)} 有信息请你确认", check, AdminLinks.OrderChecks));
         }
-        var open = await _context.ImportedIssues.AnyAsync(x => x.Sheet == OrderCheckSheet && !x.Resolved && x.StudentApplicationId == application.Id
-          && x.IssueType == type && x.Suggestion == message, cancellationToken);
-        if (open)
+        else if (item.OnlineOrderId is Guid onlineId)
         {
-          results.Add(new ConsultantCheckResultDTO { ApplicationId = application.Id, Skipped = "已有同样的待确认" });
-          continue;
+          // An online order (owner request 2026-12-04): its 负责顾问, 助理 and everyone in its commission split are asked.
+          var online = await _context.OnlineOrders.Include(x => x.StudentProfile).FirstOrDefaultAsync(x => x.Id == onlineId, cancellationToken);
+          if (online == null) { result.Skipped = "订单不存在"; continue; }
+          if (await _context.ImportedIssues.AnyAsync(x => x.Sheet == OrderCheckSheet && !x.Resolved && x.OnlineOrderId == online.Id
+            && x.IssueType == type && x.Suggestion == message, cancellationToken)) { result.Skipped = "已有同样的待确认"; continue; }
+          check = new ImportedIssue
+          {
+            Id = Guid.NewGuid(), Sheet = OrderCheckSheet, Reference = online.OrderNumber,
+            StudentName = Limit(online.StudentProfile == null ? null : StudentProfilesController.DisplayName(online.StudentProfile), 120),
+            IssueType = type, Suggestion = message, Status = "待顾问确认", OnlineOrderId = online.Id, ImportedAt = now,
+          };
+          var team = new List<string?> { online.ConsultantUserId, online.AssistantUserId };
+          team.AddRange(OnlineSplitUserIds(online.CommissionSplitsJson));
+          notices.Add((Recipients.Combine(Recipients.Users(team.ToArray()), also), $"线上订单 {online.OrderNumber} {check.StudentName} 有信息请你确认", check,
+            AdminLinks.OrderChecks));
         }
-        var check = new ImportedIssue
+        else
         {
-          Id = Guid.NewGuid(), Sheet = OrderCheckSheet, Reference = application.OrderNumber,
-          StudentName = Limit($"{application.StudentFirstName} {application.StudentLastName}".Trim(), 120),
-          IssueType = type, Suggestion = message, Status = "待顾问确认", StudentApplicationId = application.Id, ImportedAt = now,
-        };
+          // No order in the backend yet: the question goes to the named employee (should an order be made?).
+          var userId = TrimToNull(item.UserId);
+          if (userId == null || await _userManager.FindByIdAsync(userId) == null) { result.Skipped = "没有订单时请指定要问的员工"; continue; }
+          var student = Limit(TrimToNull(item.StudentName), 120);
+          if (await _context.ImportedIssues.AnyAsync(x => x.Sheet == OrderCheckSheet && !x.Resolved && x.AssignedUserId == userId
+            && x.StudentApplicationId == null && x.OnlineOrderId == null && x.IssueType == type && x.Suggestion == message, cancellationToken))
+          { result.Skipped = "已有同样的待确认"; continue; }
+          check = new ImportedIssue
+          {
+            Id = Guid.NewGuid(), Sheet = OrderCheckSheet, StudentName = student, IssueType = type, Suggestion = message, Status = "待顾问确认",
+            AssignedUserId = userId, ImportedAt = now,
+          };
+          notices.Add((Recipients.Combine(Recipients.Users(userId), also), $"{student ?? "学生"} 有信息请你确认", check, AdminLinks.OrderChecks));
+        }
         _context.ImportedIssues.Add(check);
-        new ChangeLog(_context, User).Field(LogApplication, application.Id.ToString(), application.Id, "待顾问确认", null, $"{type}：{message}");
-        notices.Add((application, check, item.AlsoNotifyUserIds.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList()));
-        results.Add(new ConsultantCheckResultDTO { ApplicationId = application.Id, CheckId = check.Id });
+        result.CheckId = check.Id;
       }
       await _context.SaveChangesAsync(cancellationToken);
-      foreach (var (order, check, also) in notices)
+      foreach (var (to, title, check, link) in notices)
       {
-        _notifier.Send(Recipients.Combine(Recipients.OrderTeam(order.ConsultantUserId, order.AssistantUserId), Recipients.Users(also.ToArray())),
-          new Notice(NoticeCategory.Order, "order-check", $"{NoticeText.Order(order)} 有信息请你确认", $"{check.IssueType}：{check.Suggestion}",
-            AdminLinks.OrderChecks, Topics.OrderCheck(check.Id)), User);
+        _notifier.Send(to, new Notice(NoticeCategory.Order, "order-check", title, $"{check.IssueType}：{check.Suggestion}", link, Topics.OrderCheck(check.Id)), User);
       }
       return Ok(results);
+    }
+
+    /// <summary>
+    /// Confirms any 待顾问确认 item: on an offline or online order the employee can see, or one addressed to them with no order
+    /// (owner request 2026-12-04). 老板 and 管理 are told what they said.
+    /// </summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    [HttpPost("order-checks/{checkId:guid}/confirm")]
+    public async Task<IActionResult> ConfirmAnyOrderCheck(Guid checkId, [FromBody] ConsultantCheckConfirmDTO request, CancellationToken cancellationToken)
+    {
+      var check = await _context.ImportedIssues.FirstOrDefaultAsync(x => x.Id == checkId && x.Sheet == OrderCheckSheet, cancellationToken);
+      if (check == null) return NotFound();
+      if (check.StudentApplicationId is Guid applicationId) return await ConfirmOrderCheck(applicationId, checkId, request, cancellationToken);
+      var note = Limit(TrimToNull(request?.Note), 500);
+      if (note == null) return BadRequest("请写一句确认结果，例如：已新建订单 OL-0135。");
+      var me = await GetCurrentUserIdAsync();
+      string link;
+      if (check.OnlineOrderId is Guid onlineId)
+      {
+        var online = await _context.OnlineOrders.AsNoTracking().FirstOrDefaultAsync(x => x.Id == onlineId, cancellationToken);
+        if (online == null) return NotFound();
+        var team = new List<string?> { online.ConsultantUserId, online.AssistantUserId };
+        team.AddRange(OnlineSplitUserIds(online.CommissionSplitsJson));
+        if (!SeesAllStudents() && (online.ConsultantUserId != null && !team.Contains(me))) return Forbid();
+        link = AdminLinks.OnlineOrder(online.Id);
+      }
+      else
+      {
+        if (!SeesAllStudents() && check.AssignedUserId != me) return Forbid();
+        link = AdminLinks.OrderChecks;
+      }
+      if (check.Resolved) return NoContent();
+      check.Resolved = true;
+      check.ResolvedAt = DateTime.UtcNow;
+      check.ResolvedByName = Limit(CurrentUserName(), 256);
+      check.Status = "顾问已确认";
+      check.Note = note;
+      await _context.SaveChangesAsync(cancellationToken);
+      _notifier.Resolve(Topics.OrderCheck(check.Id), User);
+      _notifier.Send(Recipients.Publishers, new Notice(NoticeCategory.Order, "order-check-done",
+        $"{(check.Reference != null ? check.Reference + " " : "")}{check.StudentName} 的待确认已处理", $"{check.IssueType}：{note}（{check.ResolvedByName}）", link), User);
+      return NoContent();
     }
 
     /// <summary>The order's 顾问 (or 管理) confirms a 待顾问确认 item with a short note; 老板 and 管理 are told what they said.</summary>

@@ -30,6 +30,9 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public string? Note { get; set; }
     public Guid? StudentApplicationId { get; set; }
     public Guid? OnlineOrderId { get; set; }
+    /// <summary>The employee a 待顾问确认 item without an order is addressed to (a student with no order yet: should one be made?).</summary>
+    [MaxLength(255)]
+    public string? AssignedUserId { get; set; }
     public bool Resolved { get; set; }
     [MaxLength(256)]
     public string? ResolvedByName { get; set; }

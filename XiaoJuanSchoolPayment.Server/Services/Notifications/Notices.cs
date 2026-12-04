@@ -7,6 +7,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Notifications
   {
     public const string Reviews = "/admin/reviews";
     public const string Payroll = "/admin/payroll";
+    public static string PayrollMonth(string month) => $"/admin/payroll?month={month}";
     public const string Invitations = "/admin/invitations";
     public const string StaffPermissions = "/admin/staff-permissions";
     public const string OrderChecks = "/admin/anomalies?type=待顾问确认";

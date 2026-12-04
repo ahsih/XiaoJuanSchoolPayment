@@ -340,6 +340,9 @@ export const FINANCE_RULE_KINDS: FinanceRuleKindInfo[] = [
   { kind: 'PartnerCostRate', label: '合作方成本比例', scope: 'key', unit: 'percent', keys: ['11 Talk/固定课程', '11 Talk/自由预约', 'CPILS'], hint: '学生实收 × 比例' },
   { kind: 'FloorPrice', label: '自营课底价（每节）', scope: 'key', unit: 'yuan', keys: ['25', '50'], hint: '按每节分钟数' },
   { kind: 'PayrollStart', label: '后台开始算工资的月份', scope: 'global', unit: 'date', hint: '之前的月份已在财务总表发过，不再计算' },
+  { kind: 'MonthlyDeduction', label: '每月代扣（元）', scope: 'employee', unit: 'yuan', hint: '例如社保个人部分（Lemon ¥319）；备注写名称，填 0 停扣' },
+  { kind: 'SimCardFee', label: '手机卡报销默认金额', scope: 'global', unit: 'yuan', hint: '员工填手机卡单号时勾选报销，默认 ¥36.80，可逐笔修改' },
+  { kind: 'EntryQrFee', label: '入境二维码代填默认金额', scope: 'global', unit: 'yuan', hint: '上传入境二维码时勾选报销，默认 ¥2，可逐笔修改' },
 ];
 
 export interface SchoolPaymentDTO {
@@ -375,7 +378,72 @@ export interface PayrollLineDTO {
   orderNumber?: string;
   online: boolean;
   adjustmentId?: string;
+  expenseClaimId?: string;
+  /** Commission lines are checked by the employee, an assistant's also by the order's main consultant (2026-12-04). */
+  needsCheck?: boolean;
+  checkStatus?: '待核对' | '已核对' | '有异议';
+  checkNote?: string;
+  claimedAmount?: number;
+  mainUserId?: string;
+  mainName?: string;
+  mainStatus?: '待核对' | '已核对' | '有异议';
+  mainNote?: string;
+  mainClaimedAmount?: number;
+  resolution?: string;
+  resolvedByName?: string;
 }
+
+export interface PayrollCheckItemDTO {
+  key: string;
+  amount: number;
+  status: '已核对' | '有异议';
+  claimedAmount?: number | null;
+  note?: string;
+}
+
+/** An assistant's line on one of my orders, waiting for my check as main consultant. */
+export interface PayrollMainCheckDTO {
+  employeeUserId: string;
+  employeeName: string;
+  line: PayrollLineDTO;
+}
+
+/** 报销 (2026-12-04): SIM cards, entry-QR fees and office costs an employee paid, paid back with the payroll once approved. */
+export interface ExpenseClaimDTO {
+  id: string;
+  number?: string;
+  employeeUserId: string;
+  employeeName?: string;
+  kind: string;
+  amount: number;
+  spentOn: string;
+  studentApplicationId?: string;
+  orderNumber?: string;
+  studentName?: string;
+  platformOrderNumber?: string;
+  proofFileName?: string;
+  proofUrl?: string;
+  note?: string;
+  duplicateReason?: string;
+  status: '待审核' | '已批准' | '已退回' | '已发';
+  reviewNote?: string;
+  reviewedByName?: string;
+  payrollMonth?: string;
+  createdAt: string;
+}
+
+export interface SaveExpenseClaim {
+  kind: string;
+  amount: number;
+  spentOn?: string;
+  studentApplicationId?: string;
+  platformOrderNumber?: string;
+  note?: string;
+  duplicateReason?: string;
+  proof?: File | null;
+}
+
+export const EXPENSE_CLAIM_KINDS = ['手机卡', '入境二维码', '行政', '其他'];
 
 export interface PayrollSummaryDTO {
   userId: string;
@@ -386,7 +454,12 @@ export interface PayrollSummaryDTO {
   offlineAssistant: number;
   online: number;
   adjustments: number;
+  reimbursements: number;
   total: number;
+  /** 无需核对, 待核对, 有异议 or 已核对 (待发工资明细，请核对). */
+  checkState?: string;
+  checkWaiting: number;
+  checkDisputed: number;
   paidAmount?: number;
   paidAt?: string;
   paidByName?: string;
@@ -411,6 +484,9 @@ export interface PayrollMonthDTO {
   employees: PayrollSummaryDTO[];
   issues: { orderId?: string; orderNumber?: string; online: boolean; message: string }[];
   referralFees: { orderId: string; orderNumber?: string; studentName: string; referrerName?: string; fee: number; paid: boolean; startDate?: string }[];
+  mainChecks: PayrollMainCheckDTO[];
+  withoutRules: string[];
+  pendingClaims: number;
 }
 
 /** Finance phase 3: balances, expenses, anomalies and the monthly overview. */

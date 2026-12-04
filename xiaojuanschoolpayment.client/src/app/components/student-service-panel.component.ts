@@ -18,6 +18,11 @@ import { chinaToday } from '../../services/exchange-rate-rules';
 import { BRAND } from '../pages/about-sida/about/brand-facts';
 import { FileDropDirective } from './file-drop.directive';
 import { FilePreviewService } from './file-preview.component';
+import { FinanceService } from '../../services/finance.service';
+import { ExpenseClaimDTO } from '../../interfaces/student-order.dto';
+
+/** A reimbursement ticked beside the SIM tracking number or the entry QR code (owner decision 2026-12-04). */
+interface ClaimDraft { on: boolean; again: boolean; amount: number | null; platform: string; proof: File | null; }
 
 /**
  * 学生服务 of one order (user decisions 2026-12-02, docs/agents/student-portal.md): red-flag checks, the student's own link, booking
@@ -99,6 +104,22 @@ import { FilePreviewService } from './file-preview.component';
             </span>
             <small *ngIf="tracking?.needsPhoneDigits">顺丰会要寄件人或收件人手机后 4 位</small>
           </label>
+          <div class="ss-wide ss-claim">
+            <ng-container *ngIf="claimOf('手机卡') as claim">
+              <small>手机卡报销 {{ claim.number }} ¥{{ claim.amount }} · {{ claim.status }}（{{ claim.employeeName }}）</small>
+              <button *ngIf="!sim.again" type="button" class="ss-link" (click)="sim.again = true; sim.on = true">再报一张</button>
+            </ng-container>
+            <ng-container *ngIf="!claimOf('手机卡') || sim.again">
+              <label class="ss-check"><input type="checkbox" [(ngModel)]="sim.on" />我垫付了手机卡，要报销</label>
+              <span class="ss-claim-fields" *ngIf="sim.on">
+                <label>金额（元）<input type="number" step="0.01" min="0" [(ngModel)]="sim.amount" /></label>
+                <label>平台订单号<input [(ngModel)]="sim.platform" maxlength="80" placeholder="淘宝、拼多多等" /></label>
+                <label>付款截图<input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" (change)="sim.proof = fileOf($event)" /></label>
+                <button type="button" (click)="submitClaim('手机卡', sim)" [disabled]="busy">只提交报销</button>
+                <small>保存出行信息时会一起提交；截图和订单号至少填一个，老板批准后随工资发</small>
+              </span>
+            </ng-container>
+          </div>
           <label>航班号<input [(ngModel)]="travel.arrivalFlight" maxlength="30" placeholder="如 PR337" /></label>
           <label>起飞时间（北京时间）<input type="datetime-local" [(ngModel)]="departureLocal" /><small>当天会出现在“今日待办”</small></label>
           <label>到达时间（当地）<input type="datetime-local" [(ngModel)]="arrivalLocal" /></label>
@@ -115,6 +136,22 @@ import { FilePreviewService } from './file-preview.component';
             <input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" [disabled]="busy" />
           </label>
           <button type="button" *ngIf="v.travel.entryQrUrl" (click)="openQr()">查看二维码</button>
+        </div>
+        <div class="ss-claim">
+          <ng-container *ngIf="claimOf('入境二维码') as claim">
+            <small>入境二维码代填费报销 {{ claim.number }} ¥{{ claim.amount }} · {{ claim.status }}（{{ claim.employeeName }}）</small>
+            <button *ngIf="!qr.again" type="button" class="ss-link" (click)="qr.again = true; qr.on = true">再报一次</button>
+          </ng-container>
+          <ng-container *ngIf="!claimOf('入境二维码') || qr.again">
+            <label class="ss-check"><input type="checkbox" [(ngModel)]="qr.on" />代填入境二维码有费用，要报销</label>
+            <span class="ss-claim-fields" *ngIf="qr.on">
+              <label>金额（元）<input type="number" step="0.01" min="0" [(ngModel)]="qr.amount" /></label>
+              <label>平台订单号<input [(ngModel)]="qr.platform" maxlength="80" placeholder="可选" /></label>
+              <label>付款截图<input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" (change)="qr.proof = fileOf($event)" /></label>
+              <button type="button" (click)="submitClaim('入境二维码', qr)" [disabled]="busy">只提交报销</button>
+              <small>上传入境二维码时会一起提交；截图和订单号至少填一个</small>
+            </span>
+          </ng-container>
         </div>
 
         <ng-container *ngIf="v.followUps.length">
@@ -229,12 +266,20 @@ import { FilePreviewService } from './file-preview.component';
     .ss-bind p { margin: 3px 0; }
     .ss-code { font-family: ui-monospace, Menlo, monospace; font-size: 20px; letter-spacing: 2px; color: #101828; }
     .ss-msg { background: #f2f4f7; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+    .ss-claim { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 6px 0; font-size: 13px; }
+    .ss-claim > small { color: #475467; }
+    .ss-claim-fields { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: flex-end; }
+    .ss-claim-fields label { display: grid; gap: 2px; font-size: 12px; color: #475467; }
+    .ss-claim-fields input[type=number] { width: 90px; }
+    .ss-claim-fields small { flex-basis: 100%; color: #667085; font-size: 12px; }
+    .ss-link { padding: 0; border: 0; background: none; color: #006b4f; font-size: 12px; text-decoration: underline; cursor: pointer; }
   `],
 })
 export class StudentServicePanelComponent implements OnChanges {
   private readonly api = inject(StudentServiceService);
   private readonly ask = inject(AdminAskService);
   private readonly preview = inject(FilePreviewService);
+  private readonly finance = inject(FinanceService);
   @Input({ required: true }) applicationId = '';
   @Input() studentName = '';
   @Input() schoolName = '';
@@ -267,6 +312,11 @@ export class StudentServicePanelComponent implements OnChanges {
   linkNeedsRegistration = false;
   busy = false;
   message = '';
+  /** Claims on this order (anyone's), so a SIM card or QR fee is not claimed twice. */
+  claims: ExpenseClaimDTO[] = [];
+  private defaults = { simCard: 36.8, entryQr: 2 };
+  sim: ClaimDraft = this.draft(36.8);
+  qr: ClaimDraft = this.draft(2);
 
   /** 查物流: 快递100's query page for the number typed above (no API, nothing read back). */
   get tracking(): CourierTracking | null {
@@ -282,6 +332,61 @@ export class StudentServicePanelComponent implements OnChanges {
     this.bind = null;
     this.reviewText = '';
     this.load();
+    this.finance.expenseClaimDefaults().subscribe({
+      next: (defaults) => {
+        this.defaults = defaults;
+        this.sim = this.draft(defaults.simCard);
+        this.qr = this.draft(defaults.entryQr);
+      },
+    });
+    this.loadClaims();
+  }
+
+  claimOf(kind: string): ExpenseClaimDTO | undefined {
+    return this.claims.find((claim) => claim.kind === kind && claim.status !== '已退回');
+  }
+
+  fileOf(event: Event): File | null {
+    return (event.target as HTMLInputElement).files?.[0] ?? null;
+  }
+
+  /** Submits a ticked claim; a second one of the same kind for this student asks for the reason. */
+  submitClaim(kind: '手机卡' | '入境二维码', draft: ClaimDraft, reason?: string): void {
+    const problem = this.claimProblem(draft);
+    if (problem) { this.message = problem; return; }
+    this.finance.addExpenseClaim({
+      kind, amount: Number(draft.amount), studentApplicationId: this.applicationId, platformOrderNumber: draft.platform, proof: draft.proof,
+      duplicateReason: reason, note: this.studentName ? `${this.studentName}${kind === '手机卡' ? ' 手机卡' : ' 代填入境二维码'}` : undefined,
+    }).subscribe({
+      next: (claim) => {
+        this.message = `${this.message ? this.message + '；' : ''}${kind}报销 ${claim.number} 已提交，老板批准后随工资发`;
+        if (kind === '手机卡') this.sim = this.draft(this.defaults.simCard); else this.qr = this.draft(this.defaults.entryQr);
+        this.loadClaims();
+      },
+      error: (error) => {
+        if (error?.status === 409) {
+          const why = window.prompt(`${typeof error.error === 'string' ? error.error : '这个学生已经报销过'}\n\n请写原因：`)?.trim();
+          if (why) this.submitClaim(kind, draft, why);
+          return;
+        }
+        this.message = serviceErrorText(error, '报销提交失败');
+      },
+    });
+  }
+
+  private claimProblem(draft: ClaimDraft): string {
+    if (!draft.on) return '';
+    if (!(Number(draft.amount) > 0)) return '请填写报销金额。';
+    if (!draft.proof && !draft.platform.trim()) return '报销要上传付款截图，或填写平台订单号。';
+    return '';
+  }
+
+  private draft(amount: number): ClaimDraft {
+    return { on: false, again: false, amount, platform: '', proof: null };
+  }
+
+  private loadClaims(): void {
+    this.finance.expenseClaims({ applicationId: this.applicationId }).subscribe({ next: (claims) => (this.claims = claims), error: () => (this.claims = []) });
   }
 
   redCount(view: StudentServiceDTO): number {
@@ -321,12 +426,19 @@ export class StudentServicePanelComponent implements OnChanges {
       arrivalAt: this.arrivalLocal ? `${this.arrivalLocal}:00` : null,
       departureAt: this.departureLocal ? `${this.departureLocal}:00` : null,
     };
-    this.run(this.api.saveTravel(this.applicationId, travel), '出行信息已保存，学生链接里马上能看到');
+    const problem = this.claimProblem(this.sim);
+    if (problem) { this.message = problem; return; }
+    this.run(this.api.saveTravel(this.applicationId, travel), '出行信息已保存，学生链接里马上能看到',
+      this.sim.on ? () => this.submitClaim('手机卡', this.sim) : undefined);
   }
 
   uploadQr(files: File[]): void {
     const file = files[0];
-    if (file) this.run(this.api.uploadEntryQr(this.applicationId, file), '入境二维码已上传，学生链接里会大图显示');
+    if (!file) return;
+    const problem = this.claimProblem(this.qr);
+    if (problem) { this.message = problem; return; }
+    this.run(this.api.uploadEntryQr(this.applicationId, file), '入境二维码已上传，学生链接里会大图显示',
+      this.qr.on ? () => this.submitClaim('入境二维码', this.qr) : undefined);
   }
 
   openQr(): void {
@@ -447,10 +559,10 @@ export class StudentServicePanelComponent implements OnChanges {
     });
   }
 
-  private run(request: Observable<unknown>, done: string): void {
+  private run(request: Observable<unknown>, done: string, after?: () => void): void {
     this.busy = true;
     request.subscribe({
-      next: () => { this.busy = false; this.message = done; this.load(); this.changed.emit(); },
+      next: () => { this.busy = false; this.message = done; this.load(); this.changed.emit(); after?.(); },
       error: (error) => this.fail(error, '保存失败'),
     });
   }

@@ -48,9 +48,9 @@ export class AdminAnomaliesComponent implements OnInit {
 
   confirmCheck(item: AnomalyDTO): void {
     const note = this.note.trim();
-    if (!item.orderId || !item.orderCheckId || !note || this.saving) return;
+    if (!item.orderCheckId || !note || this.saving) return;
     this.saving = true;
-    this.finance.confirmOrderCheck(item.orderId, item.orderCheckId, note).subscribe({
+    this.finance.confirmOrderCheck(item.orderCheckId, note).subscribe({
       next: () => {
         this.saving = false;
         this.confirming = null;

@@ -2,9 +2,12 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
-import { PAYROLL_SHEET_IMPORTER, PayrollLineDTO, PayrollMonthDTO, PayrollOverviewDTO, PayrollSummaryDTO } from '../../../interfaces/student-order.dto';
+import {
+  ExpenseClaimDTO, PAYROLL_SHEET_IMPORTER, PayrollLineDTO, PayrollMonthDTO, PayrollOverviewDTO, PayrollSummaryDTO,
+} from '../../../interfaces/student-order.dto';
+import { FilePreviewService } from '../../components/file-preview.component';
 import { AuthService } from '../../../services/auth.service';
 import { FinanceService } from '../../../services/finance.service';
 import { currentMonth } from '../admin-ledger/admin-ledger.component';
@@ -50,11 +53,165 @@ export class AdminPayrollComponent implements OnInit {
   /** The year at a glance for the open employee (the employee themself when not the owner). */
   overview: PayrollOverviewDTO | null = null;
   readonly sheetImporter = PAYROLL_SHEET_IMPORTER;
+  private readonly preview = inject(FilePreviewService);
+  notice = '';
+
+  /** A line being disputed (提交异常): by the employee, or by the main consultant for an assistant's line. */
+  disputing: PayrollLineDTO | null = null;
+  private disputeEmployee: string | undefined;
+  disputeForm = { amount: null as number | null, note: '' };
+  /** The owner's answer to a dispute. */
+  resolving: PayrollLineDTO | null = null;
+  private resolveRow: PayrollSummaryDTO | null = null;
+  resolveForm = { amount: null as number | null, note: '' };
+
+  /** 报销 (2026-12-04): the owner reviews everyone's, an employee sees and adds their own. */
+  claims: ExpenseClaimDTO[] = [];
+  showReviewed = false;
+  claimForm = this.emptyClaim();
 
   constructor() {
     if (this.canManage) {
       inject(ReceivingAccountService).list().subscribe({ next: (accounts) => (this.accounts = accounts.filter((a) => a.active).map((a) => a.name)) });
     }
+    const query = inject(ActivatedRoute).snapshot.queryParamMap;
+    const month = query.get('month');
+    if (month && /^\d{4}-\d{2}$/.test(month)) this.month = month;
+    if (query.get('claims')) this.showReviewed = false;
+  }
+
+  get pendingClaims(): ExpenseClaimDTO[] {
+    return this.claims.filter((claim) => claim.status === '待审核');
+  }
+
+  get visibleClaims(): ExpenseClaimDTO[] {
+    return this.canManage && !this.showReviewed ? this.pendingClaims : this.claims;
+  }
+
+  /** Assistant lines on my orders that I have not checked yet. */
+  get mainWaiting() {
+    return (this.data?.mainChecks ?? []).filter((item) => item.line.mainStatus === '待核对' && !item.line.resolution);
+  }
+
+  ownWaiting(row: PayrollSummaryDTO): PayrollLineDTO[] {
+    return row.lines.filter((line) => line.needsCheck && line.checkStatus === '待核对' && !line.resolution);
+  }
+
+  disputed(line: PayrollLineDTO): boolean {
+    return line.checkStatus === '有异议' || line.mainStatus === '有异议';
+  }
+
+  checkLabel(row: PayrollSummaryDTO): string {
+    switch (row.checkState) {
+      case '已核对': return '已核对 · 请核对后发';
+      case '有异议': return `有异议 ${row.checkDisputed}`;
+      case '待核对': return `待核对 ${row.checkWaiting}`;
+      default: return '无需核对';
+    }
+  }
+
+  /** 已核对 one line: my own, or (with employeeUserId) an assistant's as the order's main consultant. */
+  check(line: PayrollLineDTO, status: '已核对', employeeUserId?: string): void {
+    this.run(this.finance.checkPayroll(this.month, [{ key: line.key, amount: line.amount, status }], employeeUserId, !!employeeUserId));
+  }
+
+  checkAll(row: PayrollSummaryDTO): void {
+    const items = this.ownWaiting(row).map((line) => ({ key: line.key, amount: line.amount, status: '已核对' as const }));
+    if (!items.length || !window.confirm(`确认这 ${items.length} 项提成的计算都对？`)) return;
+    this.run(this.finance.checkPayroll(this.month, items));
+  }
+
+  checkAllMain(): void {
+    const groups = new Map<string, PayrollLineDTO[]>();
+    for (const item of this.mainWaiting) groups.set(item.employeeUserId, [...(groups.get(item.employeeUserId) ?? []), item.line]);
+    if (!groups.size || !window.confirm(`确认这 ${this.mainWaiting.length} 项助理提成都对？`)) return;
+    for (const [employee, lines] of groups) {
+      this.run(this.finance.checkPayroll(this.month, lines.map((line) => ({ key: line.key, amount: line.amount, status: '已核对' as const })), employee, true));
+    }
+  }
+
+  startDispute(line: PayrollLineDTO, employeeUserId?: string): void {
+    this.disputing = line;
+    this.disputeEmployee = employeeUserId;
+    this.disputeForm = { amount: null, note: '' };
+  }
+
+  submitDispute(): void {
+    const line = this.disputing;
+    const note = this.disputeForm.note.trim();
+    if (!line || !note) return;
+    const amount = this.disputeForm.amount === null || this.disputeForm.amount === undefined || `${this.disputeForm.amount}` === '' ? null : Number(this.disputeForm.amount);
+    this.run(this.finance.checkPayroll(this.month, [{ key: line.key, amount: line.amount, status: '有异议', claimedAmount: amount, note }],
+      this.disputeEmployee, !!this.disputeEmployee), () => {
+      this.disputing = null;
+      this.notice = '异常已提交给老板，答复后会通知你。';
+    });
+  }
+
+  startResolve(row: PayrollSummaryDTO, line: PayrollLineDTO): void {
+    this.resolving = line;
+    this.resolveRow = row;
+    this.resolveForm = { amount: line.claimedAmount ?? line.mainClaimedAmount ?? null, note: '' };
+  }
+
+  submitResolve(): void {
+    const line = this.resolving;
+    const row = this.resolveRow;
+    const note = this.resolveForm.note.trim();
+    if (!line || !row || !note) return;
+    const correct = this.resolveForm.amount === null || `${this.resolveForm.amount}` === '' ? null : Number(this.resolveForm.amount);
+    this.run(this.finance.resolvePayrollCheck({ employeeUserId: row.userId, month: this.month, key: line.key, amount: line.amount, resolution: note, correctAmount: correct }),
+      () => (this.resolving = null));
+  }
+
+  askCheck(): void {
+    this.busy = true;
+    this.finance.askPayrollCheck(this.month).subscribe({
+      next: (result) => { this.busy = false; this.notice = result.asked ? `已提醒 ${result.asked} 人核对 ${this.month} 工资明细。` : '没有待核对的提成。'; },
+      error: () => { this.busy = false; window.alert('发送提醒失败，请稍后重试。'); },
+    });
+  }
+
+  loadClaims(): void {
+    this.finance.expenseClaims().subscribe({ next: (claims) => (this.claims = claims), error: () => (this.claims = []) });
+  }
+
+  fileOf(event: Event): File | null {
+    return (event.target as HTMLInputElement).files?.[0] ?? null;
+  }
+
+  addClaim(): void {
+    const form = this.claimForm;
+    const amount = Number(form.amount);
+    if (!amount || !form.note.trim()) return;
+    if (!form.proof && !form.platformOrderNumber.trim()) {
+      window.alert('请上传发票或付款截图，或者填写平台订单号。');
+      return;
+    }
+    this.run(this.finance.addExpenseClaim({ ...form, amount }), () => {
+      this.claimForm = this.emptyClaim();
+      this.notice = '报销已提交，老板批准后随当月工资一起发。';
+    });
+  }
+
+  reviewClaim(claim: ExpenseClaimDTO, approve: boolean): void {
+    const note = approve ? '' : (window.prompt(`退回 ${claim.number} 的原因（员工能看到）：`) ?? '').trim();
+    if (!approve && !note) return;
+    if (approve && !window.confirm(`批准 ${claim.employeeName} 的${claim.kind}报销 ${this.money(claim.amount)}？批准后随工资一起发。`)) return;
+    this.run(this.finance.reviewExpenseClaim(claim.id, approve, note || undefined));
+  }
+
+  withdrawClaim(claim: ExpenseClaimDTO): void {
+    if (!window.confirm(`撤回 ${claim.number}？`)) return;
+    this.run(this.finance.deleteExpenseClaim(claim.id));
+  }
+
+  openProof(claim: ExpenseClaimDTO): void {
+    this.preview.open(this.finance.expenseClaimProof(claim.id), claim.proofFileName || `${claim.number}-凭证`);
+  }
+
+  private emptyClaim() {
+    return { kind: '行政', amount: null as number | null, spentOn: new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10), note: '', platformOrderNumber: '', proof: null as File | null };
   }
 
   export(): void {
@@ -70,6 +227,7 @@ export class AdminPayrollComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    this.loadClaims();
     if (!this.canManage) this.loadOverview();
   }
 
@@ -79,6 +237,17 @@ export class AdminPayrollComponent implements OnInit {
       next: (overview) => (this.overview = overview),
       error: () => (this.overview = null),
     });
+  }
+
+  /** The year the overview shows, so typing a month of another year reloads it too. */
+  shownYear = this.month.slice(0, 4);
+
+  monthChanged(): void {
+    const yearChanged = this.month.slice(0, 4) !== this.shownYear;
+    if (!this.canManage) this.openId = null;
+    this.load();
+    if (yearChanged && this.overview) this.loadOverview(this.canManage ? this.overview.userId : undefined);
+    this.shownYear = this.month.slice(0, 4);
   }
 
   pickMonth(month: string): void {
@@ -114,6 +283,7 @@ export class AdminPayrollComponent implements OnInit {
   }
 
   toggle(row: PayrollSummaryDTO): void {
+    this.disputing = this.resolving = null;
     this.openId = this.openId === row.userId ? null : row.userId;
     if (this.canManage) {
       if (this.openId) this.loadOverview(this.openId);
@@ -123,7 +293,7 @@ export class AdminPayrollComponent implements OnInit {
   }
 
   categories(row: PayrollSummaryDTO): { name: string; lines: PayrollLineDTO[]; total: number }[] {
-    const names = ['底薪', '线下主顾问提成', '线下助理提成', '线上课程提成', '调整'];
+    const names = ['底薪', '线下主顾问提成', '线下助理提成', '线上课程提成', '报销', '代扣', '调整'];
     return names
       .map((name) => {
         const lines = row.lines.filter((line) => line.category === name);
@@ -133,7 +303,9 @@ export class AdminPayrollComponent implements OnInit {
   }
 
   pay(row: PayrollSummaryDTO): void {
-    const note = row.total < 0 ? `\n合计是负数，这个月实发 0，${this.money(-row.total)} 结转到下个月扣。` : '';
+    const unchecked = row.checkState === '有异议' ? `\n还有 ${row.checkDisputed} 项异议没答复。`
+      : row.checkState === '待核对' ? `\n还有 ${row.checkWaiting} 项提成员工或主顾问没核对。` : '';
+    const note = (row.total < 0 ? `\n合计是负数，这个月实发 0，${this.money(-row.total)} 结转到下个月扣。` : '') + unchecked;
     if (!window.confirm(`确认 ${row.name} ${this.month} 的工资已发 ${this.money(Math.max(0, row.total))}？发出后这个月锁定，只有 Admin 能解锁。${note}`)) return;
     this.run(this.finance.payPayroll(row.userId, this.month, this.payAccount || undefined));
   }
@@ -167,6 +339,7 @@ export class AdminPayrollComponent implements OnInit {
         this.busy = false;
         after?.();
         this.load();
+        this.loadClaims();
         if (this.overview) this.loadOverview(this.canManage ? this.overview.userId : undefined);
       },
       error: (error) => {

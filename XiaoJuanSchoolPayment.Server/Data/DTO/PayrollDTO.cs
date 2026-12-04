@@ -109,6 +109,65 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? OrderNumber { get; set; }
     public bool Online { get; set; }
     public Guid? AdjustmentId { get; set; }
+    public Guid? ExpenseClaimId { get; set; }
+
+    // Checks (owner decision 2026-12-04): commission lines are checked by the employee, an assistant's also by the main consultant.
+    public bool NeedsCheck { get; set; }
+    /// <summary>The employee's check: 待核对, 已核对 or 有异议.</summary>
+    public string? CheckStatus { get; set; }
+    public string? CheckNote { get; set; }
+    public decimal? ClaimedAmount { get; set; }
+    /// <summary>The order's main consultant, who also checks an assistant line.</summary>
+    public string? MainUserId { get; set; }
+    public string? MainName { get; set; }
+    /// <summary>The main consultant's check: 待核对, 已核对 or 有异议.</summary>
+    public string? MainStatus { get; set; }
+    public string? MainNote { get; set; }
+    public decimal? MainClaimedAmount { get; set; }
+    /// <summary>The owner's answer to a dispute.</summary>
+    public string? Resolution { get; set; }
+    public string? ResolvedByName { get; set; }
+  }
+
+  /// <summary>An assistant's line on one of the current user's orders, waiting for their check as main consultant.</summary>
+  public class PayrollMainCheckDTO
+  {
+    public required string EmployeeUserId { get; set; }
+    public required string EmployeeName { get; set; }
+    public required PayrollLineDTO Line { get; set; }
+  }
+
+  public class PayrollCheckItemDTO
+  {
+    public required string Key { get; set; }
+    public decimal Amount { get; set; }
+    /// <summary>已核对 or 有异议.</summary>
+    public required string Status { get; set; }
+    public decimal? ClaimedAmount { get; set; }
+    [MaxLength(500)]
+    public string? Note { get; set; }
+  }
+
+  public class PayrollCheckDTO
+  {
+    public required string Month { get; set; }
+    /// <summary>Whose lines; the current user's own when empty. Another employee's only with AsMain.</summary>
+    public string? EmployeeUserId { get; set; }
+    /// <summary>Checking an assistant's line as the order's main consultant.</summary>
+    public bool AsMain { get; set; }
+    public List<PayrollCheckItemDTO> Items { get; set; } = new();
+  }
+
+  public class PayrollResolveDTO
+  {
+    public required string EmployeeUserId { get; set; }
+    public required string Month { get; set; }
+    public required string Key { get; set; }
+    public decimal Amount { get; set; }
+    [MaxLength(500)]
+    public required string Resolution { get; set; }
+    /// <summary>The right amount when the dispute is accepted; the difference becomes an adjustment in the month.</summary>
+    public decimal? CorrectAmount { get; set; }
   }
 
   public class PayrollSummaryDTO
@@ -122,7 +181,12 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public decimal OfflineAssistant { get; set; }
     public decimal Online { get; set; }
     public decimal Adjustments { get; set; }
+    public decimal Reimbursements { get; set; }
     public decimal Total { get; set; }
+    /// <summary>无需核对, 待核对, 有异议 or 已核对 (every commission line checked: 待发工资明细，请核对).</summary>
+    public string? CheckState { get; set; }
+    public int CheckWaiting { get; set; }
+    public int CheckDisputed { get; set; }
     public decimal? PaidAmount { get; set; }
     public DateTime? PaidAt { get; set; }
     public string? PaidByName { get; set; }
@@ -155,6 +219,65 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public IList<PayrollSummaryDTO> Employees { get; set; } = new List<PayrollSummaryDTO>();
     public IList<CommissionIssueDTO> Issues { get; set; } = new List<CommissionIssueDTO>();
     public IList<ReferralFeeDTO> ReferralFees { get; set; } = new List<ReferralFeeDTO>();
+    /// <summary>Assistants' lines on the current user's orders, for their check as main consultant.</summary>
+    public IList<PayrollMainCheckDTO> MainChecks { get; set; } = new List<PayrollMainCheckDTO>();
+    /// <summary>Employees without any pay rule yet (a new account), for the owner to set up.</summary>
+    public IList<string> WithoutRules { get; set; } = new List<string>();
+    /// <summary>Expense claims waiting for the owner's approval.</summary>
+    public int PendingClaims { get; set; }
+  }
+
+  public class ExpenseClaimDTO
+  {
+    public Guid Id { get; set; }
+    public string? Number { get; set; }
+    public required string EmployeeUserId { get; set; }
+    public string? EmployeeName { get; set; }
+    public required string Kind { get; set; }
+    public decimal Amount { get; set; }
+    public DateTime SpentOn { get; set; }
+    public Guid? StudentApplicationId { get; set; }
+    public string? OrderNumber { get; set; }
+    public string? StudentName { get; set; }
+    public string? PlatformOrderNumber { get; set; }
+    public string? ProofFileName { get; set; }
+    public string? ProofUrl { get; set; }
+    public string? Note { get; set; }
+    public string? DuplicateReason { get; set; }
+    /// <summary>待审核, 已批准, 已退回 or 已发 (approved and paid with a payroll).</summary>
+    public required string Status { get; set; }
+    public string? ReviewNote { get; set; }
+    public string? ReviewedByName { get; set; }
+    public string? PayrollMonth { get; set; }
+    public DateTime CreatedAt { get; set; }
+  }
+
+  public class SaveExpenseClaimDTO
+  {
+    [MaxLength(20)]
+    public string Kind { get; set; } = "";
+    public decimal Amount { get; set; }
+    public DateTime? SpentOn { get; set; }
+    public Guid? StudentApplicationId { get; set; }
+    [MaxLength(80)]
+    public string? PlatformOrderNumber { get; set; }
+    [MaxLength(500)]
+    public string? Note { get; set; }
+    [MaxLength(300)]
+    public string? DuplicateReason { get; set; }
+  }
+
+  public class ReviewExpenseClaimDTO
+  {
+    public bool Approve { get; set; }
+    [MaxLength(500)]
+    public string? Note { get; set; }
+  }
+
+  public class ExpenseClaimDefaultsDTO
+  {
+    public decimal SimCard { get; set; }
+    public decimal EntryQr { get; set; }
   }
 
   /// <summary>One month already paid from an employee's own pay sheet, before the backend computed payroll (owner request 2026-12-04).</summary>

@@ -9,7 +9,10 @@ import {
   FinanceOverviewDTO,
   FinanceRuleDTO,
   PayrollMonthDTO,
+  PayrollCheckItemDTO,
   PayrollOverviewDTO,
+  ExpenseClaimDTO,
+  SaveExpenseClaim,
   PayrollSummaryDTO,
   SchoolPaymentDTO,
   LedgerEntryDTO,
@@ -203,8 +206,58 @@ export class FinanceService {
     return this.http.post<void>(`/finance/imported-issues/${id}/resolve`, {}, { headers: this.authHeaders() });
   }
 
-  confirmOrderCheck(applicationId: string, checkId: string, note: string): Observable<void> {
-    return this.http.post<void>(`/student-applications/${applicationId}/order-checks/${checkId}/confirm`, { note }, { headers: this.authHeaders() });
+  /** Confirms a 待顾问确认 item on an offline or online order, or one with no order yet. */
+  confirmOrderCheck(checkId: string, note: string): Observable<void> {
+    return this.http.post<void>(`/student-applications/order-checks/${checkId}/confirm`, { note }, { headers: this.authHeaders() });
+  }
+
+  /** The employee checks their lines; with asMain, a main consultant checks an assistant's lines. */
+  checkPayroll(month: string, items: PayrollCheckItemDTO[], employeeUserId?: string, asMain = false): Observable<PayrollSummaryDTO> {
+    return this.http.post<PayrollSummaryDTO>('/finance/payroll/checks', { month, items, employeeUserId, asMain }, { headers: this.authHeaders() });
+  }
+
+  resolvePayrollCheck(item: { employeeUserId: string; month: string; key: string; amount: number; resolution: string; correctAmount?: number | null }): Observable<PayrollSummaryDTO> {
+    return this.http.post<PayrollSummaryDTO>('/finance/payroll/checks/resolve', item, { headers: this.authHeaders() });
+  }
+
+  askPayrollCheck(month: string): Observable<{ asked: number }> {
+    return this.http.post<{ asked: number }>(`/finance/payroll/${month}/ask-check`, {}, { headers: this.authHeaders() });
+  }
+
+  expenseClaims(params: { applicationId?: string; status?: string } = {}): Observable<ExpenseClaimDTO[]> {
+    const query: Record<string, string> = {};
+    if (params.applicationId) query['applicationId'] = params.applicationId;
+    if (params.status) query['status'] = params.status;
+    return this.http.get<ExpenseClaimDTO[]>('/finance/expense-claims', { headers: this.authHeaders(), params: query });
+  }
+
+  expenseClaimDefaults(): Observable<{ simCard: number; entryQr: number }> {
+    return this.http.get<{ simCard: number; entryQr: number }>('/finance/expense-claims/defaults', { headers: this.authHeaders() });
+  }
+
+  addExpenseClaim(claim: SaveExpenseClaim): Observable<ExpenseClaimDTO> {
+    const form = new FormData();
+    form.append('kind', claim.kind);
+    form.append('amount', String(claim.amount));
+    if (claim.spentOn) form.append('spentOn', claim.spentOn);
+    if (claim.studentApplicationId) form.append('studentApplicationId', claim.studentApplicationId);
+    if (claim.platformOrderNumber?.trim()) form.append('platformOrderNumber', claim.platformOrderNumber.trim());
+    if (claim.note?.trim()) form.append('note', claim.note.trim());
+    if (claim.duplicateReason?.trim()) form.append('duplicateReason', claim.duplicateReason.trim());
+    if (claim.proof) form.append('proof', claim.proof, claim.proof.name);
+    return this.http.post<ExpenseClaimDTO>('/finance/expense-claims', form, { headers: this.authHeaders() });
+  }
+
+  reviewExpenseClaim(id: string, approve: boolean, note?: string): Observable<ExpenseClaimDTO> {
+    return this.http.post<ExpenseClaimDTO>(`/finance/expense-claims/${id}/review`, { approve, note }, { headers: this.authHeaders() });
+  }
+
+  deleteExpenseClaim(id: string): Observable<void> {
+    return this.http.delete<void>(`/finance/expense-claims/${id}`, { headers: this.authHeaders() });
+  }
+
+  expenseClaimProof(id: string): Observable<Blob> {
+    return this.http.get(`/finance/expense-claims/${id}/proof`, { headers: this.authHeaders(), responseType: 'blob' });
   }
 
   anomalies(): Observable<AnomalyDTO[]> {

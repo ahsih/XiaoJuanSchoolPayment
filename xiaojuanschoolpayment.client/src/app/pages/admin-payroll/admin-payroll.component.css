@@ -37,3 +37,36 @@ td small { display: block; color: #73817c; font-size: 12px; }
 .year .month.growing { border-color: #9fd3bf; background: #f3faf7; }
 .year .month.on { border-color: #006b4f; box-shadow: 0 0 0 1px #006b4f inset; }
 .year .hint { margin: 8px 0 0; }
+.tag.bad { background: #fdecea; color: #b42318; }
+.state.notice { color: #006b4f; }
+.rules-hint { margin: 0; color: #7a4a00; font-size: 14px; }
+.group li .check, .lines li .check { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: -2px; font-size: 12px; }
+.chip { padding: 2px 8px; border-radius: 99px; background: #fff4e5; color: #9a4a12; font-weight: 700; white-space: nowrap; }
+.chip.ok { background: #edf7f3; color: #006b4f; }
+.chip.bad { background: #fdecea; color: #b42318; }
+.check .why { color: #b42318; }
+.check .answer { color: #10233d; font-weight: 650; }
+button.small { padding: 3px 10px; font-size: 12px; min-height: 0; }
+.form-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.form-row input[type=number] { width: 150px; }
+.form-row input:not([type]) { flex: 1; min-width: 180px; }
+.form-row small { color: #697782; font-size: 12px; }
+.lines { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lines li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 8px 10px; border: 1px solid #e8ecee; border-radius: 10px; font-size: 14px; }
+.lines .label small { display: block; color: #73817c; font-size: 12px; }
+.lines .label a { color: #10233d; font-weight: 650; }
+.check-all { margin-top: 8px; }
+.claims .show-all { display: inline-flex; gap: 6px; align-items: center; margin-bottom: 6px; font-size: 13px; color: #4b5b66; }
+.claims table { width: 100%; }
+.claims td small { display: block; }
+.claims .actions-cell { white-space: nowrap; }
+.claims .actions-cell button + button { margin-left: 6px; }
+button.link { padding: 0; border: 0; background: none; color: #006b4f; font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; }
+.claim-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #e3e8eb; }
+.claim-form input[type=number] { width: 110px; }
+.claim-form input:not([type]) { flex: 1; min-width: 160px; }
+.claim-form .file { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: #4b5b66; }
+.claim-form small { flex-basis: 100%; color: #697782; font-size: 12px; }
+@media (max-width: 640px) {
+  .form-row input, .claim-form input, .claim-form select { flex: 1 1 100%; width: 100% !important; }
+}

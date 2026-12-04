@@ -63,12 +63,19 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public const string FloorPrice = "FloorPrice";
     /// <summary>Global: the first payroll month the backend computes (earlier months were paid from the spreadsheet).</summary>
     public const string PayrollStart = "PayrollStart";
+    /// <summary>Yuan the company deducts from the employee's pay every month, such as their social insurance share (Lemon ¥319); the note names it.</summary>
+    public const string MonthlyDeduction = "MonthlyDeduction";
+    /// <summary>Global: the default amount of a SIM card claim (¥36.80); the employee can change it per claim.</summary>
+    public const string SimCardFee = "SimCardFee";
+    /// <summary>Global: the default amount of an entry-QR-code claim (¥2); the employee can change it per claim.</summary>
+    public const string EntryQrFee = "EntryQrFee";
 
     public static readonly string[] PerEmployee =
-      { OfflineRate, OnlinePartnerRate, Staged, AssistantPer4Weeks, AssistantOnlineRate, AssistantFixedCourseRate, AssistantOnlineFactor, BaseSalary, NoCommission };
+      { OfflineRate, OnlinePartnerRate, Staged, AssistantPer4Weeks, AssistantOnlineRate, AssistantFixedCourseRate, AssistantOnlineFactor, BaseSalary, NoCommission, MonthlyDeduction };
     public static readonly string[] Keyed = { PartnerCostRate, FloorPrice };
     public static readonly string[] All =
-      { OfflineRate, OnlinePartnerRate, Staged, AssistantPer4Weeks, AssistantOnlineRate, AssistantFixedCourseRate, AssistantOnlineFactor, BaseSalary, NoCommission, PartnerCostRate, FloorPrice, PayrollStart };
+      { OfflineRate, OnlinePartnerRate, Staged, AssistantPer4Weeks, AssistantOnlineRate, AssistantFixedCourseRate, AssistantOnlineFactor, BaseSalary, NoCommission, PartnerCostRate, FloorPrice, PayrollStart,
+        MonthlyDeduction, SimCardFee, EntryQrFee };
   }
 
   /// <summary>

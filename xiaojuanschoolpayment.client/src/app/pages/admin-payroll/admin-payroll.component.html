@@ -6,7 +6,8 @@
       <p>选的月份显示到这个月为止还没发的项目：底薪、线下提成、助理提成、线上提成和手工项目，每一项都能点到订单。发出后这个月锁定，以后订单有变化，差额自动进下一个还没发的月份。{{ data ? data.startMonth + ' 之前的月份按员工工资表记为已发，不再计算。' : '' }}</p>
     </div>
     <div class="toolbar">
-      <label>月份<input type="month" [(ngModel)]="month" (change)="openId = null; load()" /></label>
+      <label>月份<input type="month" [(ngModel)]="month" (focus)="shownYear = month.slice(0, 4)" (change)="monthChanged()" /></label>
+      <button *ngIf="canManage" type="button" class="secondary" [disabled]="busy || !data?.employees?.length" (click)="askCheck()" title="给还有提成没核对的员工和主顾问发提醒"><mat-icon>notifications</mat-icon>通知员工核对</button>
       <button type="button" class="secondary" [disabled]="!data?.employees?.length" (click)="export()"><mat-icon>download</mat-icon>导出 Excel</button>
     </div>
   </header>
@@ -15,6 +16,12 @@
   <p class="state error" *ngIf="error" role="alert">{{ error }}</p>
 
   <ng-container *ngIf="!loading && data">
+    <p class="state notice" *ngIf="notice">{{ notice }}</p>
+    <section class="card issues" *ngIf="canManage && data.withoutRules.length">
+      <h2><mat-icon>person_add</mat-icon>还没设置工资规则的员工 <small>{{ data.withoutRules.length }}</small></h2>
+      <p class="rules-hint">{{ data.withoutRules.join('、') }}：注册后在 <a routerLink="/admin/finance-rules">提成规则</a> 里给她们加底薪、提成比例等（选员工、填数值和生效日期），工资单就会自动按规则算。</p>
+    </section>
+
     <section class="card issues" *ngIf="canManage && data.issues.length">
       <h2><mat-icon>report</mat-icon>算不出来或要注意的订单 <small>{{ data.issues.length }}</small></h2>
       <ul>
@@ -44,12 +51,43 @@
       <p class="hint">{{ overview.startMonth }} 起由后台按订单计算：学生交定金、入学、尾款付清后，对应月份的工资自动增加；上个月的工资次月月初发放。之前的月份按员工工资表记录。</p>
     </section>
 
+    <section class="card main-checks" *ngIf="data.mainChecks.length">
+      <h2><mat-icon>fact_check</mat-icon>助理提成待我核对 <small>我是主顾问的订单 · 都对上就点已核对</small></h2>
+      <ul class="lines">
+        <li *ngFor="let item of data.mainChecks">
+          <span class="label">
+            <strong>{{ item.employeeName }}</strong> ·
+            <a *ngIf="item.line.orderId && !item.line.online" routerLink="/admin/student-applications" [queryParams]="{ applicationId: item.line.orderId }">{{ item.line.label }}</a>
+            <a *ngIf="item.line.orderId && item.line.online" routerLink="/admin/online-orders" [queryParams]="{ orderId: item.line.orderId }">{{ item.line.label }}</a>
+            <small>{{ item.line.month }}{{ item.line.detail ? ' · 计算：' + item.line.detail : '' }}</small>
+          </span>
+          <b [class.negative]="item.line.amount < 0">{{ money(item.line.amount) }}</b>
+          <div class="check">
+            <span class="chip" [class.ok]="item.line.mainStatus === '已核对'" [class.bad]="item.line.mainStatus === '有异议'">我：{{ item.line.mainStatus }}</span>
+            <span class="why" *ngIf="item.line.mainStatus === '有异议'">{{ item.line.mainClaimedAmount != null ? '我认为应是 ' + money(item.line.mainClaimedAmount) + ' · ' : '' }}{{ item.line.mainNote }}</span>
+            <span class="answer" *ngIf="item.line.resolution">老板答复：{{ item.line.resolution }}</span>
+            <button *ngIf="item.line.mainStatus !== '已核对'" type="button" class="primary small" [disabled]="busy" (click)="check(item.line, '已核对', item.employeeUserId)">已核对</button>
+            <button *ngIf="item.line.mainStatus !== '有异议'" type="button" class="secondary small" [disabled]="busy" (click)="startDispute(item.line, item.employeeUserId)">提交异常</button>
+          </div>
+          <div class="form-row" *ngIf="disputing === item.line">
+            <input type="number" [(ngModel)]="disputeForm.amount" placeholder="你认为正确的金额（元）" aria-label="正确金额" />
+            <input [(ngModel)]="disputeForm.note" maxlength="500" placeholder="说明哪里不对" aria-label="说明" />
+            <button type="button" class="primary small" [disabled]="busy || !disputeForm.note.trim()" (click)="submitDispute()">提交</button>
+            <button type="button" class="secondary small" (click)="disputing = null">取消</button>
+          </div>
+        </li>
+      </ul>
+      <div class="check-all" *ngIf="mainWaiting.length">
+        <button type="button" class="primary" [disabled]="busy" (click)="checkAllMain()">剩下 {{ mainWaiting.length }} 项全部核对无误</button>
+      </div>
+    </section>
+
     <section class="card">
       <h2><mat-icon>payments</mat-icon>{{ data.month }} 工资 <small *ngIf="canManage">合计 {{ money(totals) }}</small></h2>
       <p class="empty" *ngIf="!data.employees.length">这个月没有待发的工资。</p>
       <table class="payroll" *ngIf="data.employees.length">
         <thead>
-          <tr><th>员工</th><th class="num">底薪</th><th class="num">线下提成</th><th class="num">助理提成</th><th class="num">线上提成</th><th class="num">调整</th><th class="num">合计</th><th>状态</th></tr>
+          <tr><th>员工</th><th class="num">底薪</th><th class="num">线下提成</th><th class="num">助理提成</th><th class="num">线上提成</th><th class="num">调整/代扣</th><th class="num">报销</th><th class="num">合计</th><th>核对</th><th>状态</th></tr>
         </thead>
         <tbody>
           <ng-container *ngFor="let row of data.employees">
@@ -60,20 +98,23 @@
               <td class="num">{{ money(row.offlineAssistant) }}</td>
               <td class="num">{{ money(row.online) }}</td>
               <td class="num">{{ money(row.adjustments) }}</td>
+              <td class="num">{{ money(row.reimbursements) }}</td>
               <td class="num" [class.negative]="row.total < 0"><strong>{{ money(row.total) }}</strong></td>
+              <td><span *ngIf="row.status === '待发'" class="tag" [class.on]="row.checkState === '已核对'" [class.bad]="row.checkState === '有异议'">{{ checkLabel(row) }}</span></td>
               <td><span class="tag" [class.on]="row.status === '已发'">{{ row.status }}</span></td>
             </tr>
             <tr class="detail" *ngIf="openId === row.userId">
-              <td colspan="8">
+              <td colspan="10">
                 <div class="detail-head">
                   <span *ngIf="row.status === '已发' && row.paidByName === sheetImporter">按员工工资表已发，实发 {{ money(row.paidAmount ?? 0) }}</span>
                   <span *ngIf="row.status === '已发' && row.paidByName !== sheetImporter">{{ row.paidByName }} {{ row.paidAt | date: 'yyyy-MM-dd HH:mm' }} 记为已发，实发 {{ money(row.paidAmount ?? 0) }}</span>
-                  <span *ngIf="row.status === '待发'">还没发</span>
+                  <span *ngIf="row.status === '待发'">还没发{{ row.checkState === '已核对' ? ' · 提成明细都已核对，待发工资明细，请核对' : '' }}{{ !canManage && row.checkWaiting ? ' · 每一项都写了计算方式：对就点已核对，不对就提交异常' : '' }}</span>
                   <span class="actions">
                     <select *ngIf="canManage && row.status === '待发' && row.lines.length && accounts.length" [(ngModel)]="payAccount" (click)="$event.stopPropagation()" aria-label="发工资的账户">
                       <option value="">发放账户</option>
                       <option *ngFor="let name of accounts" [value]="name">{{ name }}</option>
                     </select>
+                    <button *ngIf="!canManage && row.status === '待发' && ownWaiting(row).length" type="button" class="primary" [disabled]="busy" (click)="checkAll(row)">剩下 {{ ownWaiting(row).length }} 项全部核对无误</button>
                     <button *ngIf="canManage && row.status === '待发' && row.lines.length" type="button" class="primary" [disabled]="busy" (click)="pay(row)">记为已发</button>
                     <button *ngIf="isAdmin && row.status === '已发'" type="button" class="secondary" [disabled]="busy" (click)="unlock(row)">解锁</button>
                   </span>
@@ -90,6 +131,31 @@
                       </span>
                       <b [class.negative]="line.amount < 0">{{ money(line.amount) }}</b>
                       <button *ngIf="canManage && line.adjustmentId && row.status === '待发' && line.label !== '上月结转'" type="button" class="icon" aria-label="删除这个项目" (click)="removeAdjustment(line)"><mat-icon>delete</mat-icon></button>
+                      <div class="check" *ngIf="line.needsCheck && row.status === '待发'">
+                        <span class="chip" [class.ok]="line.checkStatus === '已核对'" [class.bad]="line.checkStatus === '有异议'">{{ canManage ? row.name : '我' }}：{{ line.checkStatus }}</span>
+                        <span class="chip" *ngIf="line.mainUserId" [class.ok]="line.mainStatus === '已核对'" [class.bad]="line.mainStatus === '有异议'">主顾问 {{ line.mainName }}：{{ line.mainStatus }}</span>
+                        <span class="why" *ngIf="line.checkStatus === '有异议'">{{ line.claimedAmount != null ? '认为应是 ' + money(line.claimedAmount) + ' · ' : '' }}{{ line.checkNote }}</span>
+                        <span class="why" *ngIf="line.mainStatus === '有异议'">主顾问：{{ line.mainClaimedAmount != null ? '认为应是 ' + money(line.mainClaimedAmount) + ' · ' : '' }}{{ line.mainNote }}</span>
+                        <span class="answer" *ngIf="line.resolution">老板答复：{{ line.resolution }}</span>
+                        <ng-container *ngIf="!canManage">
+                          <button *ngIf="line.checkStatus !== '已核对'" type="button" class="primary small" [disabled]="busy" (click)="check(line, '已核对')">已核对</button>
+                          <button *ngIf="line.checkStatus !== '有异议'" type="button" class="secondary small" [disabled]="busy" (click)="startDispute(line)">提交异常</button>
+                        </ng-container>
+                        <button *ngIf="canManage && disputed(line) && !line.resolution" type="button" class="primary small" (click)="startResolve(row, line)">答复异议</button>
+                      </div>
+                      <div class="form-row" *ngIf="disputing === line">
+                        <input type="number" [(ngModel)]="disputeForm.amount" placeholder="你认为正确的金额（元）" aria-label="正确金额" />
+                        <input [(ngModel)]="disputeForm.note" maxlength="500" placeholder="说明哪里不对，例如定金是 11 月 2 日退的" aria-label="说明" />
+                        <button type="button" class="primary small" [disabled]="busy || !disputeForm.note.trim()" (click)="submitDispute()">提交</button>
+                        <button type="button" class="secondary small" (click)="disputing = null">取消</button>
+                      </div>
+                      <div class="form-row" *ngIf="resolving === line">
+                        <input type="number" [(ngModel)]="resolveForm.amount" placeholder="正确金额（不改就留空）" aria-label="正确金额" />
+                        <input [(ngModel)]="resolveForm.note" maxlength="500" placeholder="答复，例如：按她说的改 / 维持原金额，因为……" aria-label="答复" />
+                        <button type="button" class="primary small" [disabled]="busy || !resolveForm.note.trim()" (click)="submitResolve()">提交答复</button>
+                        <button type="button" class="secondary small" (click)="resolving = null">取消</button>
+                        <small>填了正确金额，差额会作为调整加到这个月。</small>
+                      </div>
                     </li>
                   </ul>
                 </div>
@@ -105,6 +171,53 @@
           </ng-container>
         </tbody>
       </table>
+    </section>
+
+    <section class="card claims" id="claims">
+      <h2><mat-icon>receipt_long</mat-icon>{{ canManage ? '报销审核' : '我的报销' }}
+        <small *ngIf="canManage">{{ pendingClaims.length }} 条待审核 · 批准后随工资发放</small>
+        <small *ngIf="!canManage">手机卡和入境二维码在学生订单的“出行”里勾选报销；行政等费用在这里提交</small>
+      </h2>
+      <label class="show-all" *ngIf="canManage"><input type="checkbox" [(ngModel)]="showReviewed" />显示已审核</label>
+      <p class="empty" *ngIf="!visibleClaims.length">{{ canManage ? '没有待审核的报销。' : '还没有报销记录。' }}</p>
+      <table *ngIf="visibleClaims.length">
+        <thead><tr><th>编号 · 类型</th><th *ngIf="canManage">员工</th><th>学生 · 说明</th><th class="num">金额</th><th>凭证</th><th>状态</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let claim of visibleClaims">
+            <td><strong>{{ claim.kind }}</strong><small>{{ claim.number }} · {{ claim.spentOn | date: 'yyyy-MM-dd' }}</small></td>
+            <td *ngIf="canManage">{{ claim.employeeName }}</td>
+            <td>
+              <a *ngIf="claim.studentApplicationId" routerLink="/admin/student-applications" [queryParams]="{ applicationId: claim.studentApplicationId }">{{ claim.orderNumber }} {{ claim.studentName }}</a>
+              <small>{{ claim.note }}{{ claim.duplicateReason ? ' · 重复报销原因：' + claim.duplicateReason : '' }}</small>
+            </td>
+            <td class="num">{{ money(claim.amount) }}</td>
+            <td>
+              <button *ngIf="claim.proofUrl" type="button" class="link" (click)="openProof(claim)">查看凭证</button>
+              <small *ngIf="claim.platformOrderNumber">平台单号 {{ claim.platformOrderNumber }}</small>
+            </td>
+            <td><span class="tag" [class.on]="claim.status === '已批准' || claim.status === '已发'" [class.bad]="claim.status === '已退回'">{{ claim.status }}</span>
+              <small *ngIf="claim.payrollMonth && claim.status !== '已退回'">随 {{ claim.payrollMonth }} 工资</small>
+              <small *ngIf="claim.reviewNote">{{ claim.reviewNote }}</small></td>
+            <td class="actions-cell">
+              <ng-container *ngIf="canManage && claim.status === '待审核'">
+                <button type="button" class="primary small" [disabled]="busy" (click)="reviewClaim(claim, true)">批准</button>
+                <button type="button" class="secondary small" [disabled]="busy" (click)="reviewClaim(claim, false)">退回</button>
+              </ng-container>
+              <button *ngIf="!canManage && (claim.status === '待审核' || claim.status === '已退回')" type="button" class="secondary small" [disabled]="busy" (click)="withdrawClaim(claim)">撤回</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="claim-form" *ngIf="!canManage">
+        <select [(ngModel)]="claimForm.kind" aria-label="报销类型"><option value="行政">行政费用</option><option value="其他">其他</option></select>
+        <input type="number" [(ngModel)]="claimForm.amount" placeholder="金额（元）" aria-label="金额" />
+        <input type="date" [(ngModel)]="claimForm.spentOn" aria-label="支出日期" />
+        <input [(ngModel)]="claimForm.note" maxlength="500" placeholder="买了什么、用在哪里" aria-label="说明" />
+        <input [(ngModel)]="claimForm.platformOrderNumber" maxlength="80" placeholder="淘宝等平台订单号（可选）" aria-label="平台订单号" />
+        <label class="file">发票或付款截图<input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" (change)="claimForm.proof = fileOf($event)" /></label>
+        <button type="button" class="primary" [disabled]="busy || !claimForm.amount || !claimForm.note.trim()" (click)="addClaim()">提交报销</button>
+        <small>凭证和平台订单号至少填一个；同一个订单号或同一张截图只能报一次。老板批准后随当月工资一起发。</small>
+      </div>
     </section>
 
     <section class="card" *ngIf="canManage && data.referralFees.length">
