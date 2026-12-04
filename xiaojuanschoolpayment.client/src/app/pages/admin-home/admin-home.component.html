@@ -37,7 +37,7 @@
   <section class="panel" *ngIf="anomalyCount">
     <h2><mat-icon>report</mat-icon>异常待办</h2>
     <ul class="review-counts">
-      <li><a routerLink="/admin/anomalies">{{ isPublisher ? '订单资料或账目有问题' : '你的订单有资料待补' }} <b>{{ anomalyCount }}</b></a></li>
+      <li><a routerLink="/admin/anomalies">{{ isPublisher ? '影响钱款的问题' : '你的订单有钱款问题' }} <b>{{ anomalyCount }}</b></a></li>
     </ul>
   </section>
 
