@@ -3,6 +3,8 @@
 /artifacts
 /xiaojuanschoolpayment.client/.chrome-cdp-preview
 /xiaojuanschoolpayment.client/obj
+# MSBuild on a Mac writes obj\Debug as one folder name with a backslash; the Linux Angular build then fails on it.
+/xiaojuanschoolpayment.client/obj\\*
 /XiaoJuanSchoolPayment.Server/bin
 ng-serve-iu.err.log
 ng-serve-iu.out.log
