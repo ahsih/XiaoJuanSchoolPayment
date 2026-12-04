@@ -322,8 +322,16 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       ["固定推荐费"] = profile.ReferralFeeAmount is decimal fee ? ChangeLog.Money(fee, "CNY") : null,
     };
 
-    public static string DisplayName(StudentProfile profile) =>
-      string.IsNullOrWhiteSpace(profile.ChineseName) ? profile.PassportName : $"{profile.ChineseName} {profile.PassportName}";
+    /// <summary>Chinese name, then the passport name only when it adds something: "王若语 Esther" typed in both fields
+    /// showed as "王若语 Esther 王若语 Esther" (2026-12-04).</summary>
+    public static string DisplayName(StudentProfile profile)
+    {
+      var chinese = profile.ChineseName?.Trim() ?? "";
+      var passport = profile.PassportName?.Trim() ?? "";
+      if (chinese.Length == 0) return passport;
+      if (passport.Length == 0 || chinese.Contains(passport, StringComparison.OrdinalIgnoreCase)) return chinese;
+      return $"{chinese} {passport}";
+    }
 
     public static string NameKey(string value) =>
       new string(value.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
