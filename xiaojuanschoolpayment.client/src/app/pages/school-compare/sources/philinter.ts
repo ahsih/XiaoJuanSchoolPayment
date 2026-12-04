@@ -55,7 +55,7 @@ export function createPhilinterCompareSource(): CompareSchoolSource {
       speaking: { ids: ['intensive-power-speaking', 'speaking'] },
       ielts: { ids: ['ielts-intensive'] },
       'ielts-guarantee': { ids: ['ielts-guarantee-12-weeks', 'ielts-guarantee-8-weeks'] },
-      toeic: { ids: ['toeic-regular', 'toeic-guarantee-12-weeks'] },
+      toeic: { ids: ['toeic-regular'] },
       business: { ids: ['basic-business', 'advanced-business'] },
     },
   });

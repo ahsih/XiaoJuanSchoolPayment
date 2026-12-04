@@ -36,7 +36,7 @@ export const PHILINTER_QUICK_INFO = [
   { icon: 'history_edu', title: '2003年创办', text: '宿务的老牌语言学校' },
   { icon: 'flight_land', title: '近宿务机场', text: '在麦克坦岛拉普拉普市，步行约5分钟到商场' },
   { icon: 'rule', title: '斯巴达／半斯巴达', text: '按所选课程，斯巴达课程有必修晚自习' },
-  { icon: 'workspace_premium', title: '雅思和托业保分班', text: '校内可考官方雅思（学术类纸笔考试）' },
+  { icon: 'workspace_premium', title: '雅思保分班', text: '校内可考官方雅思（学术类纸笔考试）' },
   { icon: 'support_agent', title: 'Buddy Teacher', text: '一位一对一老师跟进出勤、请假和换课' },
   { icon: 'bed', title: '2类住宿', text: '校内宿舍单人到三人间，校外 Azon 公寓' },
 ];
@@ -46,7 +46,7 @@ export const PHILINTER_OVERVIEW_FACTS: ReadonlyArray<{ icon: string; label: stri
   { icon: 'location_on', label: '位置', value: '宿务麦克坦岛拉普拉普市，离宿务机场很近' },
   { icon: 'rule', label: '管理', value: '斯巴达课程周一至周四19:00–21:00必修晚自习；半斯巴达课后自由安排' },
   { icon: 'menu_book', label: '课程', value: 'ESL、口语、雅思、托业、商务英语、PTE和青少年课程' },
-  { icon: 'workspace_premium', label: '考试', value: '雅思、托业保分班；每周雅思和托业模考；校内可考官方雅思' },
+  { icon: 'workspace_premium', label: '考试', value: '雅思保分班；每周雅思和托业模考；校内可考官方雅思' },
   { icon: 'event', label: '入学', value: '每周日入住，周一入学测验，周二开课' },
   { icon: 'bed', label: '住宿', value: '校内单人、双人、三人间；校外 Azon 公寓没有门禁' },
   { icon: 'schedule', label: '门禁', value: '校内宿舍周日至周四22:00，周五、周六和假日前一天24:00' },
@@ -62,7 +62,7 @@ export const PHILINTER_BASIC_INFO: BasicInfoRow[] = [
 ];
 
 export const PHILINTER_SUITABLE_FOR = [
-  '想考雅思或托业、需要保分班的学生',
+  '想考雅思或托业的学生，雅思可以报保分班',
   '希望有老师跟进出勤和学习的成人',
   '想住得离机场近、周末方便出行的学生',
   '想住校外公寓、自己安排生活的成人',
@@ -396,21 +396,6 @@ export const PHILINTER_COURSE_DETAIL_GUIDES: CourseDetailGuide[] = [
     points: [
       '不是保分班，不含免费官方考试；可自费在校内参加官方雅思。',
       '雅思阶段和雅思强化一样：周一至周四晚自习，每周六上午模考。',
-    ],
-  },
-  {
-    icon: 'fact_check',
-    title: '托业保分班',
-    subtitle: 'TOEIC Guarantee 12周',
-    courseIds: ['toeic-guarantee-12-weeks'],
-    facts: [
-      { label: '入学与目标', value: '托业550→700、670→800、800→900（入学成绩须是开课前1年内的官方成绩）' },
-      { label: '入学日期', value: '按官方托业考试日期倒推，报名时确认' },
-      { label: '模考', value: '每周五上午托业模考' },
-    ],
-    points: [
-      '保分班只受理病假；出勤率低于90%不发结业证书和成绩单。',
-      '托业常规课程每周五也有模考，最多3节托业课可改为商务课。',
     ],
   },
   {

@@ -56,7 +56,7 @@ const PHILINTER_COPY: PhPageCopy = {
     tags: [
       { icon: 'flight_land', text: '麦克坦岛·近机场' },
       { icon: 'rule', text: '斯巴达／半斯巴达' },
-      { icon: 'workspace_premium', text: '雅思·托业保分班' },
+      { icon: 'workspace_premium', text: '雅思保分班' },
       { icon: 'history_edu', text: '2003年创办' },
     ],
     quoteLabel: '获取 Philinter 最新报价',
@@ -88,7 +88,7 @@ const PHILINTER_COPY: PhPageCopy = {
     fitLabel: '适合人群',
     noteLabel: '课程说明',
     detailSummaryTitle: '查看课程细节与每日作息',
-    detailSummaryHint: '雅思和托业保分班、雅思16周、精品口语、青少年、分级与换课',
+    detailSummaryHint: '雅思保分班、雅思16周、精品口语、青少年、分级与换课',
     guideTitle: '报名前值得确认的课程细节',
   },
   studyModes: {
@@ -247,7 +247,7 @@ export const PHILINTER_PAGE_PROFILE: PhSchoolProfile = {
       icon: 'workspace_premium', title: '雅思与PTE', text: '保分班、强化班、16周课程和PTE',
       courseIds: ['ielts-guarantee-8-weeks', 'ielts-guarantee-12-weeks', 'ielts-intensive', 'ielts-16-weeks-6-5', 'ielts-16-weeks-5-5', 'pte'],
     },
-    { icon: 'fact_check', title: '托业 TOEIC', text: '保分班和常规班', courseIds: ['toeic-guarantee-12-weeks', 'toeic-regular'] },
+    { icon: 'fact_check', title: '托业 TOEIC', text: '托业常规班', courseIds: ['toeic-regular'] },
     { icon: 'business_center', title: '商务英语', text: '基础和进阶', courseIds: ['basic-business', 'advanced-business', 'focus-industry'] },
     {
       icon: 'family_restroom', title: '青少年', text: '须与监护人同住，监护人报轻松ESL',

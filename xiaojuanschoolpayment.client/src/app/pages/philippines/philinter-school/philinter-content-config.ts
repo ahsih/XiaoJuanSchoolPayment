@@ -26,10 +26,12 @@ const copyJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
  * 2 = the school's 2027 price notice (received 2026-12-04): students registered from 2027-01-01 pay the 2027
  *     registration fee and room prices, earlier registrations the 2026 ones; Light ESL's new class mix, the
  *     Booster Speaking and PTE class lines, PTE for 4–8 weeks and the optional Weekend Special Program.
- * 3 = 2026-12-04 (user decision: every price question follows the 2027 price list): TOEIC Guarantee, which has no
- *     row on the 2027 list, takes the list's TOEIC price, 1,100 dollars, instead of 1,260.
+ * 3 = 2026-12-04: TOEIC Guarantee at 1,100 dollars (replaced by 4 the same day).
+ * 4 = 2026-12-04 (user decision: write only what the school's files give): TOEIC Guarantee, which has no row on the
+ *     2027 price list, is removed; PTE starts at 4 weeks and can be quoted longer (the price list prices it for
+ *     1–24 weeks), its note keeps the brochure's 4–8-week course period and says to confirm a longer stay first.
  */
-export const PHILINTER_POLICY_VERSION = 3;
+export const PHILINTER_POLICY_VERSION = 4;
 
 /** Registrations from this date pay the 2027 price list (rooms `fee2027`, registrationFee2027); earlier ones 2026. */
 export const PHILINTER_2027_PRICE_REGISTRATION_START = '2027-01-01';
@@ -65,7 +67,6 @@ export const PHILINTER_FIXED_WEEKS: Readonly<Record<string, readonly number[]>> 
   speaking: [8],
   'junior-speaking': [4, 5, 6],
   'booster-speaking': [4],
-  pte: [4, 5, 6, 7, 8],
 };
 
 const course = (
@@ -107,7 +108,8 @@ const LIGHT_ESL_NOTE = '半斯巴达课程；2027年起由1节小组课 + 2节�
 const BOOSTER_LINE = '4节一对一 + 4节小组课 + 2节晚间口语任务课';
 const BOOSTER_NOTE = '2027年新课程，固定4周，可单独报名；入学当天分级，每周六有课外英语实践，以学校实际安排为准。';
 const PTE_LINE = '4节一对一 + 3节小组课 + 1节大班课 + 周一至周四2节任务课 + 每周五上午模考';
-const PTE_NOTE = '2027年新课程，报名4–8周；学生须自备笔记本电脑和耳机。';
+const PTE_NOTE = '2027年新课程，课程周期4–8周，每周日入学；学生须自备笔记本电脑和耳机。想读8周以上，报名前先和学校确认。';
+const PTE_NOTE_V2 = '2027年新课程，报名4–8周；学生须自备笔记本电脑和耳机。';
 
 const createCourses = (): CiaCourseContent[] => [
   course('intensive-esl', '强化ESL Intensive ESL', 1030, `4节一对一 + 3节小组课 + 1节大班课 + ${EVENING}`,
@@ -135,9 +137,7 @@ const createCourses = (): CiaCourseContent[] => [
     '雅思2.0分左右、基础较弱、想用16周冲5.5分的学生', '固定16周：先上8周强化ESL打基础，再上8周雅思课程；不是保分班；16周学费合计4,260美元。', 10,
     { feeByWeeks: { '16': 4260 } }),
   course('pte', 'PTE 备考 Pearson Test of English', 1170, PTE_LINE,
-    '准备参加PTE学术类考试的学生', PTE_NOTE, 11),
-  course('toeic-guarantee-12-weeks', '托业12周保分班 TOEIC Guarantee', 1100, TOEIC_LINE,
-    '托业550／670／800分起、想12周达到700／800／900分的学生', '至少12周，入学日期按官方托业考试日期倒推安排；条件见课程说明。', 12, { minimumWeeks: 12 }),
+    '准备参加PTE学术类考试的学生', PTE_NOTE, 11, { minimumWeeks: 4 }),
   course('toeic-regular', '托业常规 TOEIC Regular', 1100, TOEIC_LINE,
     '托业225分起、想提高托业分数的学生', '半斯巴达课程；最多3节托业课可改为商务课。', 13),
   course('basic-business', '基础商务英语 Basic Business', 1150, BUSINESS_LINE,
@@ -333,9 +333,13 @@ function upgradePhilinterPolicy(clone: CiaContentConfig, defaults: CiaContentCon
       if (weekend) clone.localFees.push(copyJson(weekend));
     }
   }
-  if (savedVersion < 3) {
-    const toeic = clone.courses.find(item => item.id === 'toeic-guarantee-12-weeks');
-    if (toeic && toeic.tuition === 1260) Object.assign(toeic, { tuition: 1100, tuition2027: 1100 });
+  if (savedVersion < 4) {
+    clone.courses = clone.courses.filter(item => item.id !== 'toeic-guarantee-12-weeks');
+    const pte = clone.courses.find(item => item.id === 'pte');
+    if (pte) {
+      pte.minimumWeeks ??= 4;
+      if (pte.note === PTE_NOTE_V2) pte.note = PTE_NOTE;
+    }
   }
   settings.philinterPolicyVersion = PHILINTER_POLICY_VERSION;
   return savedVersion;

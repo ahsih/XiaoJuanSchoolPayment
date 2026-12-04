@@ -58,7 +58,7 @@ export const philinterRegistersAt2027Prices = (
 export const PHILINTER_COMPARE_COURSE_GROUPS = [
   { id: 'esl', label: 'ESL／口语', courseIds: ['intensive-esl', 'general-esl', 'light-esl', 'intensive-power-speaking'] },
   { id: 'ielts', label: '雅思', courseIds: ['ielts-intensive', 'ielts-guarantee-12-weeks'] },
-  { id: 'toeic', label: '托业', courseIds: ['toeic-regular', 'toeic-guarantee-12-weeks'] },
+  { id: 'toeic', label: '托业', courseIds: ['toeic-regular'] },
   { id: 'business', label: '商务英语', courseIds: ['basic-business', 'advanced-business'] },
 ] as const;
 
