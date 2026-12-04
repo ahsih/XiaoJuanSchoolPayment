@@ -115,8 +115,7 @@ Not a source for the page. Course fees match. Accommodation 1, 2, 3, 4, 8 and 12
 
 ## Still unknown (internal; not asked)
 
-- Whether students of 15–17 may join English and Volunteer or the internship (asked 2026-12-04).
-- Whether volunteering at elderly homes and orphanages is part of English and Volunteer (280 a week) or a 50-a-week work experience.
+- ~~Whether students of 15–17 may join English and Volunteer or the internship; whether volunteering at elderly homes and orphanages is part of English and Volunteer or a paid work experience.~~ Not pursued (user, 2026-12-04): internship details are confirmed with the school for each student.
 
 - Courtyard Hotel room type for the 700-dollar 4-week price (the 2019 sheet had Superior/Deluxe Executive/Premier at 500/600/700 a month); the page says "具体房型以学校确认为准".
 - Homestay distance: walking distance (homestay sheet) versus up to 20 minutes' drive (e-brochure); the page says distance varies by family.
