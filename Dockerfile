@@ -15,7 +15,11 @@ ENV SIDA_PRERENDER_API_ORIGIN=https://sidaqihang.com
 # server: "Worker terminated due to reaching memory limit: JS heap out of memory" (2026-11-27). The limit
 # applies to the compiler's worker threads too, and only to this build stage, not to the running site.
 ENV NODE_OPTIONS=--max-old-space-size=4096
-RUN npm run build
+# `ng build` copies public/ into dist, which stored every photo and video once more. The runtime stage takes
+# public/assets straight from this stage instead, so the build's copy is removed in the same step and never
+# kept: with 9.25 GB of media the deploy ran out of disk on 2026-12-04 (no space left on device).
+RUN npm run build \
+ && rm -rf dist/xiaojuanschoolpayment.client/browser/assets
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS server-build
 WORKDIR /src
@@ -49,6 +53,7 @@ COPY --from=server-build /app/publish ./
 # five copies during a build, which filled the server's disk (2026-11-27). The server reads wwwroot from disk
 # at run time (UseStaticFiles, SpaSeoHtmlRenderer), so it does not need these files when it is published.
 COPY --from=client-build /src/xiaojuanschoolpayment.client/dist/xiaojuanschoolpayment.client/browser ./wwwroot
+COPY --from=client-build /src/xiaojuanschoolpayment.client/public/assets ./wwwroot/assets
 
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "XiaoJuanSchoolPayment.Server.dll"]
