@@ -34,19 +34,16 @@ Received from the school by WeChat on 2026-12-04 (user message):
   | 24+ | 1,800 | 600 |
 
   Other room types get the base amount only (they pay their own room price). Local fees are extra. No quota, registration deadline or stacking rule is given.
-- The announcement is agency information (user rule 2026-11-24) and never goes public. The page never showed a 思达启航 discount for MINT; the user confirmed on 2026-12-04 that agency discounts still exist in December 2026 but that from 2027 there is no 思达启航 discount for MINT. Never add one for 2027 quotes.
+- The announcement is agency information (user rule 2026-11-24) and never goes public. The page never showed a 思达启航 discount for MINT.
 
 Decisions taken while updating (2026-12-04):
 
 - 入学日期 2027/01/04 is a Monday and 06/18 a Friday, so the quote treats them as class days: the Sunday arrivals 2027-01-03 to 2027-06-13 qualify (the week tier comes from the student's own total course weeks). The card and FAQ hide from 2027-06-19.
-- The Deluxe Twin extra applies only when every room row of the plan is Deluxe Twin; a plan that mixes room types gets the base amount only. Junior ESL and family packages are outside the offer; a plan that mixes in a non-listed course gets no offer.
+- User decision 2026-12-04: in a stay that mixes room types, only the Deluxe Twin weeks count for the extra (tier by those weeks, so fewer than 4 twin weeks give no extra); the offer stacks with the school's other offers. Junior ESL and family packages are outside the offer; a plan that mixes in a non-listed course gets no offer.
 - The offer is two editable content-document rules (`mint-2027h1-base`, `mint-2027h1-deluxe-twin`, `ruleKind: 'mint-2027h1'`): switching the base rule off also hides the card.
 - The poster and the school's message are kept in `~/Documents/学校资料/菲律宾/薄荷岛/English MINT/`; the poster is a promotional composite and is not shown on the page.
 
-Open questions (2026-12-04):
-
-- Does a plan that mixes Deluxe Twin with another room type get a part of the Deluxe Twin extra?
-- Does the offer stack with returning-student terms or any later school offer?
+- 思达启航 discount (user, 2026-12-04): students who register before 2027-01-01 may still get one; from 2027-01-01 none. Its amount and conditions are not recorded yet, so nothing is shown; ask the user before adding it.
 
 ## What changed on 2026-11-30
 

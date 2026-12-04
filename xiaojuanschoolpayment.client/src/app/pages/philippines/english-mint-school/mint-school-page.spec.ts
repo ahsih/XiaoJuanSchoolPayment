@@ -144,6 +144,20 @@ describe('English MINT page on the shared template', () => {
     expect(localTotal()).toBe(52350);
   });
 
+  it('2027 offer: a mixed stay counts only its Deluxe Twin weeks for the twin amount', () => {
+    page.selectedStartDate = '2027-03-07';
+    page.selectedWeeks = 12;
+    const plan = student().quotePlan;
+    plan.rooms = [
+      { id: 90, optionId: 'deluxe-twin', weeks: 4, startDate: '2027-03-07' },
+      { id: 91, optionId: 'premium-twin', weeks: 8, startDate: '2027-04-04' },
+    ];
+    expect(student().quoteError).toBe('');
+    // 100 + 2,550 + 950 + 2,000 − 900 (12 course weeks) − 100 (4 twin weeks)
+    expect(page.quote.quoteUsd).toBe(4600);
+    expect(student().paymentLines.map(line => line.value)).toEqual([-900, -100]);
+  });
+
   it('2027 offer: Speaking Master in a Deluxe Twin, 24 weeks from the last arrival 2027-06-13', () => {
     page.selectedStartDate = '2027-06-13';
     page.selectedCourseId = 'speaking-master';

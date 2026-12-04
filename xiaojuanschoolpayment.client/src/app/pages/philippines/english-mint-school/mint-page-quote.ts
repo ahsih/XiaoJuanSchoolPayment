@@ -180,8 +180,9 @@ export class MintPageStudent implements PhPageStudent {
 
   /**
    * The 2027 first-half offer rule `id` when this plan qualifies: an enabled rule, only its courses (never a family
-   * package), and the first class week inside its Sunday arrival window. The Deluxe Twin rule also needs every room
-   * row in its room. Its week tier comes from the student's own total course weeks.
+   * package), and the first class week inside its Sunday arrival window. The base tier comes from the student's own
+   * total course weeks; the Deluxe Twin tier from the weeks in a Deluxe Twin only (user decision 2026-12-04: in a
+   * mixed stay only the twin period counts).
    */
   private offerRule(id: string): CiaPromotionRule | undefined {
     const rule = this.pricing.promotions.find(item => item.id === id && item.enabled);
@@ -190,20 +191,27 @@ export class MintPageStudent implements PhPageStudent {
     if (rule.eligibleCourseIds?.length && plan.courses.some(row => !rule.eligibleCourseIds!.includes(row.optionId))) return undefined;
     const start = plan.courses.map(row => row.startDate).sort()[0] ?? '';
     if (!start || (rule.arrivalStart && start < rule.arrivalStart) || (rule.arrivalEnd && start > rule.arrivalEnd)) return undefined;
-    if (rule.eligibleRoomIds?.length && (!plan.rooms.length || plan.rooms.some(row => !rule.eligibleRoomIds!.includes(row.optionId)))) return undefined;
     return rule;
+  }
+
+  /** Weeks the offer's tier counts: room weeks in the rule's rooms, or the total course weeks. */
+  private offerWeeks(rule: CiaPromotionRule): number {
+    const rooms = rule.eligibleRoomIds;
+    if (!rooms?.length) return this.quotePlan.courseWeeks;
+    return this.quotePlan.rooms.filter(row => rooms.includes(row.optionId)).reduce((sum, row) => sum + row.weeks, 0);
   }
 
   private offerLines(): SchoolPaymentLine[] {
     const weeks = this.quotePlan.courseWeeks;
     return [MINT_2027H1_OFFER.baseId, MINT_2027H1_OFFER.twinId].flatMap(id => {
       const rule = this.offerRule(id);
-      const amount = rule ? mintTierAmount(rule.discountTiers, weeks) : 0;
+      const counted = rule ? this.offerWeeks(rule) : 0;
+      const amount = rule ? mintTierAmount(rule.discountTiers, counted) : 0;
       if (!rule || amount <= 0) return [];
       const twin = id === MINT_2027H1_OFFER.twinId;
       return [{
         icon: '减', label: rule.name, value: -amount, promotionKey: rule.id,
-        note: twin ? '全程住标准双人间（Deluxe Twin）' : `2027/01/04–06/18入学，按${weeks}周减免学费和住宿费`,
+        note: twin ? `住标准双人间（Deluxe Twin）${counted}周` : `2027/01/04–06/18入学，按${weeks}周减免学费和住宿费`,
       }];
     });
   }

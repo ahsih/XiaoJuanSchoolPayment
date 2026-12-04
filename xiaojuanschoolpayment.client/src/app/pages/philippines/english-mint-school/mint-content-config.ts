@@ -25,7 +25,7 @@ const offerRule = (id: string, name: string, description: string, tiers: Record<
 
 const defaultPromotions = (): CiaPromotionRule[] => [
   offerRule(MINT_2027H1_OFFER.baseId, '2027上半年优惠', '2027/01/04–06/18入学的Adult ESL、Speaking Master、Lite ESL按报名周数减免学费和住宿费', MINT_2027H1_BASE_TIERS, 0),
-  offerRule(MINT_2027H1_OFFER.twinId, '标准双人间额外减免', '同一优惠下全程住标准双人间（Deluxe Twin）再减', MINT_2027H1_TWIN_TIERS, 1, [MINT_2027H1_OFFER.roomId]),
+  offerRule(MINT_2027H1_OFFER.twinId, '标准双人间额外减免', '同一优惠下按住标准双人间（Deluxe Twin）的周数再减；混住时只算双人间的周数', MINT_2027H1_TWIN_TIERS, 1, [MINT_2027H1_OFFER.roomId]),
 ];
 
 const imageSettings = (): CiaQuoteImageSettings => ({
