@@ -54,6 +54,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
   public class ReferralsController : ControllerBase
   {
     private const string Cancelled = "已取消";
+    /// <summary>An agency's fee is paid only by a settlement on the 代理 page (also refused in the order editor).</summary>
+    public const string AgencyFeeMessage = "代理的推荐费请在“代理”页结算（要上传转账截图），代理那边也会看到。";
     private readonly AppDbContext _context;
 
     public ReferralsController(AppDbContext context)
@@ -112,7 +114,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var application = await _context.StudentApplications.FirstOrDefaultAsync(x => x.Id == applicationId, cancellationToken);
       if (application == null) return NotFound();
       if (application.ReferralFee is not > 0) return BadRequest("这张订单没有推荐费。");
-      if (application.ReferralAgentId != null) return BadRequest("代理的推荐费请在“代理”页结算（要上传转账截图），代理那边也会看到。");
+      if (application.ReferralAgentId != null) return BadRequest(AgencyFeeMessage);
       if (application.ReferralFeePaid == request.Paid) return NoContent();
       var name = User.Identity?.Name ?? User.FindFirstValue(ClaimTypes.Email);
       new ChangeLog(_context, User).Field("StudentApplication", application.Id.ToString(), application.Id, "推荐费",

@@ -37,6 +37,7 @@ Partner agencies (`ReferralAgent`, see "Referrer types" in `finance.md`) log in 
 - The agents table shows 返佣规则, 学生, 待结算 (number of students), 未到结算, 已结算 and accounts; 结算 opens the settle box with every payable student ticked. Deep link `?agent=<id>&settle=1` (the 推荐费 page links agency rows there instead of 标记已付, and the server refuses `PUT /finance/referrals/{id}/paid` for agency orders).
 - 确认已付 sends the ticked orders, the total the screen showed, date (not in the future), method (银行转账, 微信, 支付宝, 现金, 其他), a note the agency sees, and the screenshot. The server refuses orders that are not this agency's or not payable now and a total that changed meanwhile (409). Each line writes a ledger row: 推荐费付款 (money out) or 推荐费退回 (money in, a 扣回), account = method, counterparty = agency. The order's `ReferralFeePaid` follows (paid when something is owed), so the 推荐费 page, the anomaly list and payroll stay right. The agency's active 负责人 get an email.
 - The owner may undo a settlement (`DELETE`): its ledger rows and lines are removed and the orders go back to 待结算.
+- Nothing else marks an agency fee paid (2026-12-04). The 推荐费 page links agency rows here, and in the 线下订单 order editor the 推荐费已付 box of an agency order is locked: it shows the saved state with a link 去代理页结算 (`?agent=<id>&settle=1`, opens in a new tab) or 看代理结算 when paid, and the editor sends the saved value back. The save path (`ApplyOrderAsync` in `StudentApplicationsController`) keeps an agency order's `ReferralFeePaid` as the settlements set it and refuses a create or update that asks to change it, with `ReferralsController.AgencyFeeMessage` (the 推荐费 page's message). An empty 推荐费 on an agency order no longer clears its 已付. Linking an order already marked 已付 to an agency is still allowed: that is the opening-line case for fees paid before settlements existed. Orders of a person referrer keep the box as before.
 - Staff see the statement of their own orders only (`StudentOwnership.VisibleTo`) and no settlements.
 
 ## API
@@ -47,10 +48,10 @@ Partner agencies (`ReferralAgent`, see "Referrer types" in `finance.md`) log in 
 
 ## Verified
 
+- Order editor lock, locally 2026-12-04: 11 API checks (agency order ticked on create or edit refused, unticking a settled one refused, other edits and an empty fee keep 已付, person referrer ticks and unticks, 推荐费 page still refuses) and the editor at 375 px and desktop.
 - Locally 2026-12-04: 86 API checks (invitations by Staff, 负责人 vs 员工 visibility, other agency hidden, no leaked fields, agents refused on employee and student endpoints, Staff statement scope, settle validations, ledger rows, opening lines, undo, account switch and deactivation, archived agency) and the desktop and 375 px layouts of `/agent` and the 代理 page.
 
 ## Not done yet
 
-- The order editor's 推荐费已付 checkbox (in `StudentApplicationsController`, owned by the 线下订单 work) can still tick an agency order without a settlement; such an order then counts as settled with an opening line. Settle agency orders on the 代理 page.
 - Moving a settled order to another agency is not handled: its settlement lines stay with the first agency.
 - No agent login in the WeChat mini program.

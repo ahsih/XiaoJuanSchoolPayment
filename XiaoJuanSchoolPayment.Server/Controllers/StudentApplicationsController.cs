@@ -2727,14 +2727,23 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (order.ReferralFee.HasValue && application.ReferrerName == null) return "填写推荐费时请同时填写推荐人。";
       // An empty fee takes the referrer's own rule: a fixed amount or a percentage of the quoted school fees in yuan.
       application.ReferralFee = order.ReferralFee ?? defaultFee;
-      // Paying a referral fee is a finance step (管理 or the owner, also on the 推荐费 page); a 顾问 cannot tick it here.
-      var paid = order.ReferralFee.HasValue && (SeesAllStudents() ? order.ReferralFeePaid : application.ReferralFeePaid);
-      if (paid != application.ReferralFeePaid)
+      // An agency's fee is paid only by a settlement on the 代理 page, which writes the ledger row and the screenshot the agency sees
+      // (2026-12-04); here its 已付 stays as the settlements set it, and a request to change it is refused.
+      if (application.ReferralAgentId != null)
       {
-        application.ReferralFeePaidAt = paid ? DateTime.UtcNow : null;
-        application.ReferralFeePaidByName = paid ? Limit(CurrentUserName(), 256) : null;
+        if (SeesAllStudents() && order.ReferralFeePaid != application.ReferralFeePaid) return ReferralsController.AgencyFeeMessage;
       }
-      application.ReferralFeePaid = paid;
+      else
+      {
+        // Paying a referral fee is a finance step (管理 or the owner, also on the 推荐费 page); a 顾问 cannot tick it here.
+        var paid = order.ReferralFee.HasValue && (SeesAllStudents() ? order.ReferralFeePaid : application.ReferralFeePaid);
+        if (paid != application.ReferralFeePaid)
+        {
+          application.ReferralFeePaidAt = paid ? DateTime.UtcNow : null;
+          application.ReferralFeePaidByName = paid ? Limit(CurrentUserName(), 256) : null;
+        }
+        application.ReferralFeePaid = paid;
+      }
 
       if (application.Status == "已取消")
       {

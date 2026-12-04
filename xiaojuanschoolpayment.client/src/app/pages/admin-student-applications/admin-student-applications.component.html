@@ -863,7 +863,14 @@
             <mat-label>推荐费（人民币）</mat-label>
             <input matInput type="number" min="0" formControlName="referralFee" />
           </mat-form-field>
-          <label class="check-field" *ngIf="canPublish; else referralPaidNote"><input type="checkbox" formControlName="referralFeePaid" />推荐费已付</label>
+          <span class="check-field agency-paid" *ngIf="orderGroup.controls.referralAgentId.value as agentId; else referralPaidField"
+            title="代理的推荐费请在“代理”页结算（要上传转账截图），代理那边也会看到。">
+            <label><input type="checkbox" [checked]="savedReferralFeePaid" disabled />推荐费已付</label>
+            <a target="_blank" [routerLink]="['/admin/referral-agents']" [queryParams]="{ agent: agentId, settle: savedReferralFeePaid ? null : 1 }">{{ savedReferralFeePaid ? '看代理结算' : canPublish ? '去代理页结算' : '代理结算' }}</a>
+          </span>
+          <ng-template #referralPaidField>
+            <label class="check-field" *ngIf="canPublish; else referralPaidNote"><input type="checkbox" formControlName="referralFeePaid" />推荐费已付</label>
+          </ng-template>
           <ng-template #referralPaidNote><span class="check-field">{{ orderGroup.controls.referralFeePaid.value ? "推荐费已付" : "推荐费由管理付款后确认" }}</span></ng-template>
         </div>
       </section>

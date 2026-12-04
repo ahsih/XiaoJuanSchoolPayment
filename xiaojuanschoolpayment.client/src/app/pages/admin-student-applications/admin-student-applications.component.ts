@@ -9,7 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { SchoolDTO } from '../../../interfaces/school.dto';
 import {
   ChangeLogEntryDTO,
@@ -134,6 +134,7 @@ export function looksLikeAgencyFile(...names: (string | null | undefined)[]): bo
     MatSelectModule,
     MatDatepickerModule,
     MatSnackBarModule,
+    RouterLink,
     OrderAlertBoardComponent,
     OrderTodoListComponent,
     StudentProfilePickerComponent,
@@ -314,6 +315,9 @@ export class AdminStudentApplicationsComponent implements OnInit {
   editingOrderNumber = '';
   profileLabel = '';
   referrerLabel = '';
+  /** The saved 推荐费已付 of the record being edited. An agency's fee is paid only by a settlement on the 代理 page (2026-12-04),
+   *  so for an agency order the editor shows this value locked and sends it back unchanged. */
+  savedReferralFeePaid = false;
   /** Courses and rooms of the chosen school (published page content, else the price tables), grouped as on the school page. */
   libraryCourses: LibraryCourse[] = [];
   libraryRooms: LibraryRoom[] = [];
@@ -761,7 +765,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       referrerProfileId: order.referrerProfileId || undefined,
       referrerName: order.referrerProfileId ? undefined : order.referrerName?.trim() || undefined,
       referralFee: hasFee ? Number(order.referralFee) : undefined,
-      referralFeePaid: hasFee && !!order.referralFeePaid,
+      referralFeePaid: order.referralAgentId ? this.savedReferralFeePaid : hasFee && !!order.referralFeePaid,
       cancelReason: this.isCancelling ? order.cancelReason?.trim() || undefined : undefined,
       holdUntil: this.isHolding ? order.holdUntil || undefined : undefined,
       schoolPending: !!order.schoolPending,
@@ -2740,6 +2744,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       referralAgentId: order.referralAgentId ?? '',
     }, { emitEvent: false });
     this.editingOrderNumber = order.orderNumber ?? '';
+    this.savedReferralFeePaid = !!order.referralFeePaid;
     this.profileLabel = order.studentProfileName ?? '';
     this.referrerLabel = order.referrerProfileId ? order.referrerName ?? '' : '';
     this.loadedQuoteKey = `${Number(order.quoteAmount ?? NaN)}|${order.quoteCurrencyCode || 'USD'}`;
@@ -2810,6 +2815,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       order: { quoteCurrencyCode: 'USD', referralFeePaid: false },
     });
     this.editingOrderNumber = '';
+    this.savedReferralFeePaid = false;
     this.profileLabel = '';
     this.referrerLabel = '';
     this.feeItemsArray.clear();

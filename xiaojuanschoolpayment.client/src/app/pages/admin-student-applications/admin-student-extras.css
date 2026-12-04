@@ -254,6 +254,10 @@
 .plan-info small { color: #7b8a85; font-size: 12px; }
 .quote-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .quote-grid .check-field { align-self: center; }
+/* An agency's fee is settled on the 代理 page: the box is locked and links there. */
+.agency-paid { flex-wrap: wrap; column-gap: 12px; row-gap: 2px; }
+.agency-paid label { display: inline-flex; align-items: center; gap: 8px; color: #73817c; }
+.agency-paid a { color: #006b4f; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 560px) {
   .plan-card { grid-template-columns: minmax(0, 1fr); padding: 48px 12px 4px; }
