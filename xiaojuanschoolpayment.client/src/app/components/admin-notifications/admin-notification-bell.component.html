@@ -27,15 +27,18 @@
     <ng-template #settingsHead>
       <button type="button" class="icon-button" (click)="backToList()" aria-label="返回提醒列表" title="返回提醒列表"><mat-icon>arrow_back</mat-icon></button>
       <h2>提醒设置</h2>
-      <div class="view-switch push" role="tablist" *ngIf="canManage">
-        <button type="button" role="tab" [class.active]="settingsView === 'mine'" [attr.aria-selected]="settingsView === 'mine'" (click)="setSettingsView('mine')">我的提醒</button>
-        <button type="button" role="tab" [class.active]="settingsView === 'company'" [attr.aria-selected]="settingsView === 'company'" (click)="setSettingsView('company')">全员设置</button>
-      </div>
     </ng-template>
-    <button type="button" class="icon-button" [class.push]="mode === 'settings' && !canManage" (click)="close()" aria-label="关闭提醒"><mat-icon>close</mat-icon></button>
+    <button type="button" class="icon-button" [class.push]="mode === 'settings'" (click)="close()" aria-label="关闭提醒"><mat-icon>close</mat-icon></button>
   </header>
 
   <ng-container *ngIf="mode === 'settings'">
+    <!-- A row of its own, so the header fits a narrow phone. -->
+    <div class="settings-tabs" *ngIf="canManage">
+      <div class="view-switch" role="tablist">
+        <button type="button" role="tab" [class.active]="settingsView === 'mine'" [attr.aria-selected]="settingsView === 'mine'" (click)="setSettingsView('mine')">我的提醒</button>
+        <button type="button" role="tab" [class.active]="settingsView === 'company'" [attr.aria-selected]="settingsView === 'company'" (click)="setSettingsView('company')">全员设置</button>
+      </div>
+    </div>
     <p class="settings-note">
       {{ settingsView === 'company'
         ? '关掉“发送”，谁都收不到这类提醒；打开“员工可关”，每个人可以在“我的提醒”里自己关掉。'

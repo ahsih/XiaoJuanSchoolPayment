@@ -378,6 +378,14 @@ li.unread .read-toggle .dot {
 }
 
 /* 提醒设置: one line per kind, grouped like the filter chips. */
+.settings-tabs {
+  padding: 0 16px 8px;
+}
+
+.settings-tabs .view-switch {
+  margin-left: 0;
+}
+
 .settings-note {
   margin: 0;
   padding: 0 16px 8px;
