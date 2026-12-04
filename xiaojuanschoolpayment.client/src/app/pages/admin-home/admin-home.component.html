@@ -79,9 +79,9 @@
         </select>
       </label>
     </div>
-    <p class="rule">一位学生一行，红色是已逾期。跟进完直接在这一行改学生状态和签证，点学生姓名或“编辑”修改其他资料，关掉后回到这里；点任务打开“资料、付款与提醒”，办完点“标记”。尾款：CIA 和菲律宾以外的学校开课前 4 周、其他菲律宾学校开课前 3 周的周一到周五每天提醒，周五截止。</p>
+    <p class="rule">一位学生一行，红色是已逾期。跟进完直接在这一行改学生状态和签证，点学生姓名或“编辑”修改其他资料，关掉后回到这里。回访、生日办完直接点旁边的“标记已回访”“标记已祝福”；其他任务点它会打开订单并跳到对应那一条，办完点“标记”。不标记就一直留在这里。尾款：CIA 和菲律宾以外的学校开课前 4 周、其他菲律宾学校开课前 3 周的周一到周五每天提醒，周五截止。</p>
     <p class="action-error" *ngIf="actionError" role="alert">{{ actionError }}</p>
-    <p class="action-notice" *ngIf="actionNotice" role="status">{{ actionNotice }}</p>
+    <p class="action-notice" *ngIf="actionNotice" role="status">{{ actionNotice }}<button type="button" class="undo" *ngIf="lastMark" [disabled]="!!actionBusy" (click)="undoMark()">撤销</button></p>
     <p class="state" *ngIf="!filteredRows.length">这位顾问今天没有要跟进的学生。</p>
     <ol class="student-todo">
       <li *ngFor="let row of visibleRows; trackBy: trackRow" [class.overdue]="row.overdueCount > 0">
@@ -95,20 +95,21 @@
         </div>
         <div class="work">
           <div class="tasks">
-            <ng-container *ngFor="let task of row.tasks">
+            <span class="task-item" *ngFor="let task of row.tasks">
               <a class="task" [class.overdue]="task.overdue" [title]="task.text"
-                 [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: row.applicationId, open: task.section, from: 'home' }">
+                 [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: row.applicationId, open: task.section, item: task.focus, from: 'home' }">
                 <b>{{ task.label }}</b><span>{{ task.text }}</span>
               </a>
               <span class="task-actions" *ngIf="task.action">
                 <button type="button" class="go" *ngIf="task.action === 'arrived'" [disabled]="actionBusy === row.applicationId" (click)="markArrived(row)"><mat-icon>where_to_vote</mat-icon>确认已到校</button>
+                <button type="button" class="go" *ngIf="task.action === 'follow-up'" [disabled]="actionBusy === row.applicationId" (click)="markFollowUp(row, task)"><mat-icon>done</mat-icon>标记{{ task.markText }}</button>
                 <ng-container *ngIf="task.action === 'review'">
                   <a *ngIf="task.link" [href]="task.link" target="_blank" rel="noopener noreferrer"><mat-icon>open_in_new</mat-icon>打开链接</a>
                   <button type="button" class="go" [disabled]="actionBusy === row.applicationId" (click)="checkReview(row, true)">还在，送 3 节课</button>
                   <button type="button" [disabled]="actionBusy === row.applicationId" (click)="checkReview(row, false)">链接没了</button>
                 </ng-container>
               </span>
-            </ng-container>
+            </span>
           </div>
           <div class="row-edit" *ngIf="row.application as application">
             <label>状态

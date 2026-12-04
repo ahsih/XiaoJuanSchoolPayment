@@ -899,7 +899,7 @@
       <section id="order-section-follow-ups" class="follow-up-panel" *ngIf="followUps(selectedApplication) as items">
         <h3><mat-icon>notifications_active</mat-icon>提醒学员<small>办完点“标记”记下；改期后会重新提醒</small></h3>
         <div class="follow-up-list">
-          <div class="follow-up-item" *ngFor="let item of items" [attr.data-status]="item.status">
+          <div class="follow-up-item" *ngFor="let item of items" [id]="'order-remind-' + item.kind" [attr.data-status]="item.status">
             <mat-icon>{{ item.icon }}</mat-icon>
             <strong>{{ item.label }}<span class="follow-up-state">{{ followUpStateLabel(item) }}</span></strong>
             <small>{{ item.hint }}</small>

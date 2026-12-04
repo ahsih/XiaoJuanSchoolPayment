@@ -21,11 +21,29 @@ export interface StudentTodoTask {
   /** Days to the deadline (negative when overdue), null when there is none. */
   days: number | null;
   section: StudentTodoSection;
-  /** A one-click button beside the chip (user request 2026-12-03): 确认已到校, or the 小红书 one-month check. */
-  action?: 'arrived' | 'review';
+  /**
+   * A one-click button beside the chip (user requests 2026-12-03/04): 确认已到校, the 小红书 one-month check, or 标记已回访 /
+   * 标记已祝福 for a 回访 or 生日 (followUpKey).
+   */
+  action?: 'arrived' | 'review' | 'follow-up';
   /** The 小红书 link to open before the check. */
   link?: string;
+  /** The follow-up's key for the follow-up action. */
+  followUpKey?: string;
+  /** The button's word after 标记: 已回访 or 已祝福. */
+  markText?: string;
+  /**
+   * Where in the order window a click on the chip lands (user request 2026-12-04, "点击这个跟进，就自动弹到订单里面对应这个跟进的内容"):
+   * follow-<key> (that 回访 line), travel, review, feedback in 学生服务, or remind-<kind> in 提醒学员. Empty: the part's top.
+   */
+  focus?: string;
 }
+
+/** 学生服务 to-do kinds and the part of the panel they are about. */
+const SERVICE_FOCUS: Record<string, string> = {
+  手机卡: 'travel', 入境二维码: 'travel', 航班: 'travel', 回程机票: 'travel', 今天出发: 'travel', 到校确认: 'travel',
+  小红书: 'review', 学生反馈: 'feedback',
+};
 
 export interface StudentTodoRow {
   applicationId: string;
@@ -104,6 +122,7 @@ export function studentTodoRows(input: {
     rowFor(todo.application.id).tasks.push({
       key: `follow-${todo.item.kind}`, label: todo.item.short, text: todo.item.hint,
       overdue: todo.item.status === 'overdue', days: todo.item.status === 'overdue' ? -1 : null, section: 'follow-ups',
+      focus: `remind-${todo.item.kind}`,
     });
   }
   for (const item of input.departures) {
@@ -116,11 +135,15 @@ export function studentTodoRows(input: {
   }
   for (const item of input.service) {
     const days = item.due ? daysBetween(input.today, item.due) : null;
+    const followUpKey = item.action === 'follow-up' && item.key ? item.key : undefined;
+    const focus = item.key ? `follow-${item.key}` : SERVICE_FOCUS[item.kind];
     rowFor(item.applicationId, item.studentName, item.orderNumber).tasks.push({
       key: `service-${item.kind}-${item.text}`, label: item.kind, text: item.text,
       overdue: days != null && days < 0, days, section: 'service',
-      ...(item.action ? { action: item.action } : {}),
+      ...(item.action && (item.action !== 'follow-up' || followUpKey) ? { action: item.action } : {}),
       ...(item.link ? { link: item.link } : {}),
+      ...(followUpKey ? { followUpKey, markText: item.kind === '生日' ? '已祝福' : '已回访' } : {}),
+      ...(focus ? { focus } : {}),
     });
   }
 

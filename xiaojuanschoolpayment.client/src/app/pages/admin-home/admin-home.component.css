@@ -56,6 +56,8 @@ li.overdue .due b { color: #b42318; }
 .student-todo .who strong { color: #17324a; }
 .student-todo .who small { color: #697782; font-size: 12.5px; line-height: 1.45; }
 .student-todo .tasks { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+/* A chip and its button stay together when the row wraps (phones), so a 标记 button never sits beside another chip. */
+.student-todo .task-item { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; min-width: 0; }
 .student-todo .task { display: inline-flex; align-items: baseline; gap: 6px; max-width: 100%; padding: 4px 10px; border-radius: 9px; background: #f2f6f8; color: #24394d; font-size: 13px; text-decoration: none; }
 .student-todo .task b { flex-shrink: 0; color: #0f5f49; }
 .student-todo .task span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -73,6 +75,8 @@ li.overdue .due b { color: #b42318; }
 .consultant-filter, .row-edit label { display: inline-flex; align-items: center; gap: 5px; color: #4b5a66; font-size: 13px; }
 .consultant-filter select, .row-edit select { padding: 4px 8px; border: 1px solid #cfd9e0; border-radius: 8px; background: #fff; color: #17324a; font: inherit; font-size: 13px; }
 .action-notice { margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; background: #e9f6ef; color: #0f5f49; font-size: 13px; }
+.action-notice .undo { margin-left: 10px; padding: 1px 10px; border: 1px solid #0f5f49; border-radius: 8px; background: #fff; color: #0f5f49; font: inherit; font-weight: 600; cursor: pointer; }
+.action-notice .undo:disabled { opacity: .5; cursor: default; }
 .student-todo .who .name { display: inline-flex; align-items: center; gap: 4px; color: inherit; text-decoration: none; }
 .student-todo .who .name mat-icon { width: 15px; height: 15px; font-size: 15px; color: #8a9aa6; }
 .student-todo .who .name:hover strong { color: #006b4f; text-decoration: underline; }

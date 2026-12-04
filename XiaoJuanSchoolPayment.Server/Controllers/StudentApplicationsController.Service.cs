@@ -35,6 +35,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       ("home", "结课前 2 天：确认回程航班和送机，祝一路平安", -2, true),
       ("after", "结课后：请学生评价，邀请发小红书（发布满 1 个月送 3 节一对一线上课），发推荐码", 1, true),
     ];
+    /// <summary>
+    /// Follow-ups stay on 我的待办 until someone marks them (user decision 2026-12-04, "不点不能消失，确保顾问都跟进了"). Only those due
+    /// before the list went live (2026-12-03, which then reached 21 days back) are left out, so older orders do not flood it.
+    /// </summary>
+    private static readonly DateTime FollowUpsFrom = new(2026, 11, 12);
     private static readonly TimeSpan SocialReviewHold = TimeSpan.FromDays(30);
     private static readonly TimeSpan LinkGracePeriod = TimeSpan.FromDays(92);
 
@@ -427,6 +432,24 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return NoContent();
     }
 
+    /// <summary>撤销 a follow-up mark made by mistake (user request 2026-12-04): the follow-up is open again and back on 我的待办.</summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    [HttpDelete("{id:guid}/service/follow-ups/{key}")]
+    public async Task<IActionResult> UnmarkFollowUp(Guid id, string key, CancellationToken cancellationToken)
+    {
+      var application = await BaseQuery().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (application == null) return NotFound();
+      if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
+      if (FollowUpPlan.All(x => x.Key != key) && !IsBirthdayKey(key)) return BadRequest("没有这个回访节点。");
+      var done = ReadFollowUps(application);
+      if (done.Remove(key))
+      {
+        application.FollowUpsJson = done.Count > 0 ? JsonSerializer.Serialize(done) : null;
+        await _context.SaveChangesAsync(cancellationToken);
+      }
+      return NoContent();
+    }
+
     /// <summary>确认已到校 in one click (from 我的待办 or the panel), without sending the whole travel form.</summary>
     [Authorize(Roles = "Admin,Manager,Staff")]
     [HttpPost("{id:guid}/service/arrived")]
@@ -670,7 +693,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
             .ToListAsync(cancellationToken)
         : [];
       var result = new List<StudentServiceTodoDTO>();
-      void Add(StudentApplication a, string kind, string text, DateTime? due, string? action = null, string? link = null) => result.Add(new StudentServiceTodoDTO
+      void Add(StudentApplication a, string kind, string text, DateTime? due, string? action = null, string? link = null, string? key = null) => result.Add(new StudentServiceTodoDTO
       {
         ApplicationId = a.Id,
         OrderNumber = a.OrderNumber,
@@ -680,6 +703,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         Due = due,
         Action = action,
         Link = link,
+        Key = key,
       });
       foreach (var a in orders)
       {
@@ -700,9 +724,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         else if (a.ArrivedAt == null && days is <= -1 and >= -7) Add(a, "到校确认", "开学已过，还没有确认学生安全到校", start, "arrived");
         foreach (var followUp in FollowUps(a, today, includeAll: false))
         {
-          if (followUp.Key.StartsWith("birthday-", StringComparison.Ordinal)) Add(a, "生日", followUp.Label, followUp.Due);
+          if (followUp.Key.StartsWith("birthday-", StringComparison.Ordinal)) Add(a, "生日", followUp.Label, followUp.Due, "follow-up", key: followUp.Key);
           else if (followUp.Key == "review-check") Add(a, "小红书", followUp.Label, followUp.Due, "review", a.SocialReviewLink);
-          else Add(a, "回访", followUp.Label, followUp.Due);
+          else Add(a, "回访", followUp.Label, followUp.Due, "follow-up", key: followUp.Key);
         }
         if (days >= 0 && a.StudentProfile?.PassportExpiry is DateTime expiry && expiry.Date < start.Date.AddYears(1))
         {
@@ -826,9 +850,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     }
 
     /// <summary>
-    /// The follow-up calls of an order: all of them for the panel, or only those due and not done for 我的待办. Besides the fixed
-    /// plan: the student's birthday from 7 days before (user request 2026-12-03, around the stay only) and the 小红书 review check a
-    /// month after posting.
+    /// The follow-up calls of an order: all of them for the panel, or only those due and not done for 我的待办, where they stay until
+    /// marked (FollowUpsFrom). Besides the fixed plan: the student's birthdays around the stay from 7 days before (user request
+    /// 2026-12-03; a missed one stays too) and the 小红书 review check a month after posting.
     /// </summary>
     private static List<StudentFollowUpDTO> FollowUps(StudentApplication a, DateTime today, bool includeAll)
     {
@@ -841,15 +865,16 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         if (anchor is not DateTime baseDate) continue;
         var due = key == "day2" ? FirstMonday(start.Date) : baseDate.Date.AddDays(offset);
         done.TryGetValue(key, out var doneText);
-        var isDue = doneText == null && due <= today && due >= today.AddDays(-21);
+        var isDue = doneText == null && due <= today && due >= FollowUpsFrom;
         if (includeAll || isDue) result.Add(new StudentFollowUpDTO { Key = key, Label = label, Due = due, DoneText = doneText });
       }
-      if (a.Status != "已完成" && NextBirthday(a, today) is var (birthday, age))
+      foreach (var (birthday, age) in StayBirthdays(a, today))
       {
         var key = $"birthday-{birthday.Year}";
         var due = birthday.AddDays(-7);
         done.TryGetValue(key, out var doneText);
-        if (includeAll || (doneText == null && due <= today))
+        var open = doneText == null && due <= today && birthday >= FollowUpsFrom;
+        if (open || (includeAll && (doneText != null || birthday >= today)))
         {
           result.Add(new StudentFollowUpDTO { Key = key, Label = $"{birthday:M月d日}生日（满 {age} 岁）：提前准备祝福，看情况送小礼物", Due = due, DoneText = doneText });
         }
@@ -881,16 +906,23 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     /// <summary>The first Monday on or after the start date: the first day of classes.</summary>
     private static DateTime FirstMonday(DateTime day) => day.AddDays(((int)DayOfWeek.Monday - (int)day.DayOfWeek + 7) % 7);
 
-    /// <summary>The student's next birthday from today, when it falls between 60 days before the start and the course end.</summary>
-    private static (DateTime Day, int Age)? NextBirthday(StudentApplication a, DateTime today)
+    /// <summary>
+    /// The student's birthdays between 60 days before the start and the course end: the past ones of this and last year (a missed
+    /// one stays on 我的待办 until marked), then the next one. A 已完成 order gets no new ones.
+    /// </summary>
+    private static IEnumerable<(DateTime Day, int Age)> StayBirthdays(StudentApplication a, DateTime today)
     {
-      if (a.StudentProfile?.BirthDate is not DateTime birth || a.StartDate is not DateTime start) return null;
+      if (a.StudentProfile?.BirthDate is not DateTime birth || a.StartDate is not DateTime start) yield break;
       static DateTime In(DateTime birth, int year) =>
         birth.Month == 2 && birth.Day == 29 && !DateTime.IsLeapYear(year) ? new DateTime(year, 2, 28) : new DateTime(year, birth.Month, birth.Day);
-      var day = In(birth, today.Year);
-      if (day < today) day = In(birth, today.Year + 1);
-      if (day < start.Date.AddDays(-60) || (a.EndDate is DateTime end && day > end.Date)) return null;
-      return (day, day.Year - birth.Year);
+      for (var year = today.Year - 1; year <= today.Year + 1; year++)
+      {
+        var day = In(birth, year);
+        if (day < start.Date.AddDays(-60) || (a.EndDate is DateTime end && day > end.Date)) continue;
+        if (day >= today && a.Status == "已完成") yield break;
+        yield return (day, year - birth.Year);
+        if (day >= today) yield break;
+      }
     }
 
     private static bool IsBirthdayKey(string key) =>

@@ -24,7 +24,7 @@ import {
   returnedPayments,
   unsubmittedDrafts,
 } from './admin-todo';
-import { StudentTodoRow, rowsForConsultant, studentTodoRows, studyPeriodText } from './student-todo-rows';
+import { StudentTodoRow, StudentTodoTask, rowsForConsultant, studentTodoRows, studyPeriodText } from './student-todo-rows';
 import { STUDENT_APPLICATION_STATUSES, STUDENT_VISA_STATUSES } from '../../../interfaces/student-application.dto';
 import { StaffPermissionService } from '../../../services/staff-permission.service';
 import { EmployeeDirectoryEntryDTO } from '../../../interfaces/staff-permission.dto';
@@ -62,9 +62,11 @@ export class AdminHomeComponent implements OnInit {
   private readonly referrals = inject(ReferralService);
   private readonly service = inject(StudentServiceService);
   private readonly ask = inject(AdminAskService);
-  /** The order whose 确认已到校 or 小红书 button is running. */
+  /** The order whose 确认已到校, 小红书 or 标记已回访 button is running. */
   actionBusy: string | null = null;
   actionError = '';
+  /** The last 标记已回访 / 标记已祝福 on this page, for its 撤销 button in the notice. */
+  lastMark: { row: StudentTodoRow; key: string; label: string } | null = null;
   /** Registration-service to-dos (user decisions 2026-12-02): SIM card, flight, entry QR, arrival, follow-ups, feedback, pending schools. */
   serviceTodo: StudentServiceTodoDTO[] = [];
   /** 今天要跟进的学生: every task above, one row per student (user request 2026-12-03). */
@@ -203,11 +205,37 @@ export class AdminHomeComponent implements OnInit {
     if (ok) this.runAction(row, this.service.checkSocialReview(row.applicationId, rewarded));
   }
 
-  private runAction(row: StudentTodoRow, request: Observable<unknown>): void {
+  /**
+   * 标记已回访 / 标记已祝福 right on the row (user request 2026-12-04): the chip goes away, and the row once nothing is left. Follow-ups
+   * never leave the list by themselves, so this mark (here or in the order's 学生服务) is the only way they close.
+   */
+  markFollowUp(row: StudentTodoRow, task: StudentTodoTask): void {
+    const key = task.followUpKey;
+    if (!key) return;
+    const label = task.text.split('：')[0];
+    this.runAction(row, this.service.markFollowUp(row.applicationId, key), () => {
+      this.lastMark = { row, key, label };
+      this.actionNotice = `${row.name}：「${label}」标记${task.markText ?? '已回访'}`;
+    });
+  }
+
+  /** 撤销 the last mark: the follow-up comes back on the row. */
+  undoMark(): void {
+    const mark = this.lastMark;
+    if (!mark) return;
+    this.runAction(mark.row, this.service.unmarkFollowUp(mark.row.applicationId, mark.key), () => {
+      this.lastMark = null;
+      this.actionNotice = `${mark.row.name}：已撤销「${mark.label}」的标记`;
+    });
+  }
+
+  private runAction(row: StudentTodoRow, request: Observable<unknown>, saved?: () => void): void {
     this.actionBusy = row.applicationId;
     this.actionError = '';
+    this.actionNotice = '';
+    this.lastMark = null;
     request.subscribe({
-      next: () => { this.actionBusy = null; this.loadServiceTodo(); },
+      next: () => { this.actionBusy = null; saved?.(); this.loadServiceTodo(); },
       error: (error) => {
         this.actionBusy = null;
         this.actionError = `${row.name}：${serviceErrorText(error, '没有保存成功，请稍后再试。')}`;
@@ -294,6 +322,7 @@ export class AdminHomeComponent implements OnInit {
     this.actionBusy = row.applicationId;
     this.actionError = '';
     this.actionNotice = '';
+    this.lastMark = null;
     this.students.quickStatus(application.id, { [field]: value, cancelReason }).subscribe({
       next: (saved) => {
         this.actionBusy = null;

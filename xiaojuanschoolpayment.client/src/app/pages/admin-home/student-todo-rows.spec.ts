@@ -65,6 +65,25 @@ describe('studentTodoRows', () => {
     expect(rows[0].tasks[0].link).toBe('https://xhslink.com/a');
   });
 
+  it('gives 回访 and 生日 a 标记 button and every chip the line it opens in the order', () => {
+    const rows = studentTodoRows({
+      today, applications: [a], balance: [], departures: [],
+      followUps: [{ application: a, item: { kind: 'visa', short: '签证', hint: '还没获签', status: 'due' } } as never],
+      service: [
+        { applicationId: 'a', studentName: '王小明', kind: '回访', text: '到校第 2 周回访', due: '2026-11-15', action: 'follow-up', key: 'week2' },
+        { applicationId: 'a', studentName: '王小明', kind: '生日', text: '12月20日生日（满 20 岁）：提前准备祝福', due: '2026-12-13', action: 'follow-up', key: 'birthday-2026' },
+        { applicationId: 'a', studentName: '王小明', kind: '航班', text: '还没有航班信息', due: '2026-12-10' },
+        { applicationId: 'a', studentName: '王小明', kind: '回访', text: '没有 key 的旧数据', due: '2026-12-01', action: 'follow-up' },
+      ],
+    });
+    const byLabel = (text: string) => rows[0].tasks.find((task) => task.text.startsWith(text))!;
+    expect(byLabel('到校第 2 周')).toEqual(jasmine.objectContaining({ action: 'follow-up', followUpKey: 'week2', markText: '已回访', focus: 'follow-week2', overdue: true }));
+    expect(byLabel('12月20日')).toEqual(jasmine.objectContaining({ action: 'follow-up', followUpKey: 'birthday-2026', markText: '已祝福', focus: 'follow-birthday-2026' }));
+    expect(byLabel('还没有航班').focus).toBe('travel');
+    expect(byLabel('还没获签')).toEqual(jasmine.objectContaining({ section: 'follow-ups', focus: 'remind-visa' }));
+    expect(byLabel('没有 key').action).toBeUndefined();
+  });
+
   it('carries the 学习周期, 顾问 and 助理 of the order to the row, and filters by either', () => {
     const withStaff = { ...a, studyWeeks: 12, endDate: '2027-03-06', consultantUserId: 'u1', assistantUserId: 'u2' } as StudentApplicationDTO;
     const other = { ...b, consultantUserId: 'u3' } as StudentApplicationDTO;
