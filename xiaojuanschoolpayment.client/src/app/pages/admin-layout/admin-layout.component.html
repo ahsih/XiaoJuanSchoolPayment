@@ -26,6 +26,7 @@
         <a *ngIf="canReviewSchools" routerLink="/admin/reviews" routerLinkActive="active">
           <mat-icon>fact_check</mat-icon>
           <span>审核与发布</span>
+          <b class="nav-count" *ngIf="reviewCount" [attr.aria-label]="reviewCount + ' 项待审核'">{{ reviewCount > 99 ? '99+' : reviewCount }}</b>
         </a>
         <a *ngIf="isPublisher" routerLink="/admin/commission-policies" routerLinkActive="active">
           <mat-icon>lock</mat-icon>

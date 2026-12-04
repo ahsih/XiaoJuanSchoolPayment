@@ -33,7 +33,7 @@ app-order-alert-board { display: block; margin-bottom: 14px; }
 .due { display: grid; justify-items: end; gap: 2px; white-space: nowrap; }
 .due b { color: #9a4a12; }
 li.today .due b { color: #b42318; }
-li.overdue a { border-color: #f1c4bb; background: #fff8f6; }
+.items li.overdue a { border-color: #f1c4bb; background: #fff8f6; }
 li.overdue .due b { color: #b42318; }
 .review-counts { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .review-counts a { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 10px; background: #f0faf6; color: #006b4f; font-weight: 700; text-decoration: none; }
@@ -50,12 +50,11 @@ li.overdue .due b { color: #b42318; }
 /* 今天要跟进的学生 (2026-12-03): one row per student, tasks as chips. */
 .panel h2 small { margin-left: 4px; color: #697782; font-size: 13px; font-weight: 600; }
 .student-todo { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.student-todo li { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); align-items: start; gap: 12px; padding: 9px 12px; border: 1px solid #e8ecee; border-left: 4px solid #e8ecee; border-radius: 11px; }
+.student-todo li { display: grid; grid-template-columns: minmax(180px, 250px) minmax(0, 1fr); align-items: start; gap: 12px; padding: 9px 12px; border: 1px solid #e8ecee; border-left: 4px solid #e8ecee; border-radius: 11px; }
 .student-todo li.overdue { border-left-color: #d92d20; }
 .student-todo .who { display: grid; gap: 2px; color: inherit; text-decoration: none; }
 .student-todo .who strong { color: #17324a; }
 .student-todo .who small { color: #697782; font-size: 12.5px; line-height: 1.45; }
-.student-todo .who:hover strong { color: #006b4f; text-decoration: underline; }
 .student-todo .tasks { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .student-todo .task { display: inline-flex; align-items: baseline; gap: 6px; max-width: 100%; padding: 4px 10px; border-radius: 9px; background: #f2f6f8; color: #24394d; font-size: 13px; text-decoration: none; }
 .student-todo .task b { flex-shrink: 0; color: #0f5f49; }
@@ -69,6 +68,22 @@ li.overdue .due b { color: #b42318; }
 .student-todo .task-actions button:disabled { opacity: .5; cursor: default; }
 .action-error { margin: 0 0 8px; color: #b42318; font-size: 13px; font-weight: 600; }
 .student-todo .task-actions mat-icon { width: 16px; height: 16px; font-size: 16px; }
+.student-rows .rows-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.student-rows .rows-head h2 { margin-bottom: 0; }
+.consultant-filter, .row-edit label { display: inline-flex; align-items: center; gap: 5px; color: #4b5a66; font-size: 13px; }
+.consultant-filter select, .row-edit select { padding: 4px 8px; border: 1px solid #cfd9e0; border-radius: 8px; background: #fff; color: #17324a; font: inherit; font-size: 13px; }
+.action-notice { margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; background: #e9f6ef; color: #0f5f49; font-size: 13px; }
+.student-todo .who .name { display: inline-flex; align-items: center; gap: 4px; color: inherit; text-decoration: none; }
+.student-todo .who .name mat-icon { width: 15px; height: 15px; font-size: 15px; color: #8a9aa6; }
+.student-todo .who .name:hover strong { color: #006b4f; text-decoration: underline; }
+.student-todo .who .school { color: #24394d; font-weight: 600; }
+.student-todo .who .staff { color: #0f5f49; }
+.student-todo .work { display: grid; gap: 6px; min-width: 0; }
+.row-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.row-edit select:disabled { opacity: .6; }
+.row-edit .edit-link { display: inline-flex; align-items: center; gap: 3px; color: #0f5f49; font-size: 13px; font-weight: 600; text-decoration: none; }
+.row-edit .edit-link:hover { text-decoration: underline; }
+.row-edit .edit-link mat-icon { width: 17px; height: 17px; font-size: 17px; }
 .more-rows { margin-top: 8px; padding: 6px 12px; border: 1px solid #d6e0e7; border-radius: 9px; background: #fff; color: #24394d; font: inherit; cursor: pointer; }
 @media (max-width: 720px) {
   .student-todo li { grid-template-columns: 1fr; gap: 6px; }

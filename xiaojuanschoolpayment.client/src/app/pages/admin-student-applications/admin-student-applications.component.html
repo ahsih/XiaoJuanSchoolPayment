@@ -364,7 +364,10 @@
         <p class="section-label">{{ editingId ? '线下订单 · 所有内容都可以修改' : '线下订单 · 先建档，其他以后补' }}</p>
         <h2>{{ editingId ? '编辑订单' : '新建订单' }}<small class="order-no" *ngIf="editingOrderNumber">{{ editingOrderNumber }}</small></h2>
       </div>
-      <button type="button" class="icon-button" aria-label="关闭" (click)="closeEditor()"><mat-icon>close</mat-icon></button>
+      <span class="editor-close">
+        <button type="button" class="back-home" *ngIf="returnHome" (click)="closeEditor()"><mat-icon>arrow_back</mat-icon>回我的待办</button>
+        <button type="button" class="icon-button" [attr.aria-label]="returnHome ? '关闭并回到我的待办' : '关闭'" [title]="returnHome ? '关闭并回到我的待办' : '关闭'" (click)="closeEditor()"><mat-icon>close</mat-icon></button>
+      </span>
     </header>
 
     <div class="quick-tip" *ngIf="!editingId">
@@ -860,10 +863,10 @@
   </aside>
 </div>
 
-<div class="modal-backdrop" *ngIf="selectedApplication && !editorOpen" (click)="closeDocuments()">
+<div class="modal-backdrop" *ngIf="selectedApplication && !editorOpen" (click)="closeWindow()">
   <mat-card class="document-modal" (click)="$event.stopPropagation()">
     <div class="window-top">
-    <header class="document-header">
+    <header class="document-header" [class.with-back]="returnHome">
       <div class="dh-main">
         <p class="section-label">资料、付款与提醒</p>
         <h2>{{ selectedApplication.studentName }}<small class="order-no" *ngIf="selectedApplication.order?.orderNumber">{{ selectedApplication.order?.orderNumber }}</small>
@@ -880,7 +883,8 @@
       </div>
       <div class="dh-actions">
         <button mat-stroked-button type="button" (click)="edit(selectedApplication)"><mat-icon>edit</mat-icon>编辑订单</button>
-        <button class="icon-button" type="button" aria-label="关闭" (click)="closeDocuments()"><mat-icon>close</mat-icon></button>
+        <button type="button" class="back-home" *ngIf="returnHome" (click)="closeWindow()"><mat-icon>arrow_back</mat-icon>回我的待办</button>
+        <button class="icon-button" type="button" [attr.aria-label]="returnHome ? '关闭并回到我的待办' : '关闭'" [title]="returnHome ? '关闭并回到我的待办' : '关闭'" (click)="closeWindow()"><mat-icon>close</mat-icon></button>
       </div>
     </header>
     <nav class="window-sections" aria-label="跳到">

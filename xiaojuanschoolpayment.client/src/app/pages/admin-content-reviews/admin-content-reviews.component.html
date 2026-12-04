@@ -21,10 +21,10 @@
   <div *ngIf="errorMessage" class="message error">{{ errorMessage }}</div>
   <div *ngIf="isLoading" class="state-card">正在加载待审核修改…</div>
 
-  <section *ngIf="!isLoading && !reviews.length && !studentReviews.length && !paymentReviews.length && !schoolPaymentRequests.length && !refunds.length" class="state-card empty">
+  <section *ngIf="!isLoading && isEmpty" class="state-card empty">
     <mat-icon>task_alt</mat-icon>
     <h2>目前没有待审核内容</h2>
-    <p>顾问提交审核后，会自动出现在这里。</p>
+    <p>这里会出现：助理顾问提交的学生订单修改、顾问提交的学校内容、待确认到账的收款（线下和线上）、付学校申请、退款申请和在校佣金。主顾问改自己学生的订单可以直接同步给学生，不经过这里，记录在订单的修改历史里。</p>
   </section>
 
   <section *ngIf="!isLoading && reviews.length" class="review-list review-section">
@@ -83,6 +83,7 @@
           <li *ngFor="let line of review.pendingChanges">{{ line }}</li>
           <li class="quiet" *ngIf="!review.pendingChanges?.length">学生看到的内容没有变化</li>
         </ul>
+        <p class="cancel-reason" *ngIf="review.status === '已取消' && review.order?.cancelReason">取消原因（内部）：{{ review.order?.cancelReason }}</p>
       </div>
 
       <a
@@ -127,6 +128,37 @@
         [queryParams]="{ applicationId: payment.studentApplicationId, paymentId: payment.id }"
       >
         查看凭证并审核
+        <mat-icon>arrow_forward</mat-icon>
+      </a>
+    </article>
+  </section>
+
+  <section *ngIf="!isLoading && onlinePaymentReviews.length" class="review-list review-section payment-review-list">
+    <div class="list-heading">
+      <div><h2>线上收款待确认</h2><span>{{ onlinePaymentReviews.length }} 笔</span></div>
+      <small>线上英语课的收款，在“线上订单”核对凭证后确认到账</small>
+    </div>
+
+    <article *ngFor="let payment of onlinePaymentReviews" class="review-card payment-card">
+      <div class="school-block">
+        <span class="version payment-version">{{ payment.stage }}</span>
+        <h3>{{ payment.studentName || payment.payerName }}</h3>
+        <p *ngIf="payment.orderNumber"><mat-icon>laptop_chromebook</mat-icon>{{ payment.orderNumber }}</p>
+        <p><mat-icon>schedule</mat-icon>{{ payment.submittedAt | date:'yyyy-MM-dd HH:mm' }}</p>
+      </div>
+
+      <div class="change-block">
+        <span class="label">{{ payment.submittedByName || '顾问' }} 提交的收款</span>
+        <strong class="payment-total">{{ money(payment.amount, payment.currencyCode) }}</strong>
+        <div class="section-tags">
+          <span class="account-warning" *ngIf="payment.warning">{{ payment.warning }}</span>
+          <span>付款人：{{ payment.payerName }}</span>
+          <span>付款时间：{{ time(payment.paidAt) }}</span>
+        </div>
+      </div>
+
+      <a [routerLink]="['/admin/online-orders']" [queryParams]="{ filter: 'pending', orderId: payment.onlineOrderId }">
+        查看凭证并确认
         <mat-icon>arrow_forward</mat-icon>
       </a>
     </article>

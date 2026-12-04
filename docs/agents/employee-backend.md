@@ -28,7 +28,7 @@ The user found the school back office confusing: page content, quote image, scho
 
 ## Menu (user request 2026-12-03)
 
-学校管理 no longer lists 学校资料库: each school's files are the 资料 tab of its workspace (the `/admin/school-library` page stays for the review links in 我的待办). Under 学生与订单, 报名订单 is renamed 线下订单 with the sub-label 游学 · 留学, and 线上订单 has the sub-label 线上英语课; sub-labels are hidden in the one-row phone menu. Order page details: `finance.md` ("线下订单 tidy-up").
+学校管理 no longer lists 学校资料库: each school's files are the 资料 tab of its workspace (the `/admin/school-library` page stays for the review links in 我的待办). Under 学生与订单, 报名订单 is renamed 线下订单 with the sub-label 游学 · 留学, and 线上订单 has the sub-label 线上英语课; sub-labels are hidden in the one-row phone menu. Order page details: `finance.md` ("线下订单 tidy-up"). 审核与发布 carries a red number of everything waiting there (`AdminReviewQueueService`, details in `finance.md`, "我的待办 rows you can edit").
 
 ## Times and time zones (fixed 2026-12-04)
 

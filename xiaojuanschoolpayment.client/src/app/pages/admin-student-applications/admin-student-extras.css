@@ -298,3 +298,13 @@
   .month-view { flex-direction: column; }
   .month-chips button { flex: 1 1 calc(50% - 8px); min-width: 0; }
 }
+
+/* 回我的待办 (opened from 我的待办, user request 2026-12-03). */
+.editor-close { display: inline-flex; align-items: center; gap: 6px; }
+.back-home { display: inline-flex; align-items: center; gap: 3px; padding: 4px 10px; border: 1px solid #b9d8cb; border-radius: 9px; background: #eef8f3; color: #0f5f49; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.back-home mat-icon { width: 16px; height: 16px; font-size: 16px; }
+@media (max-width: 720px) {
+  /* The window's buttons sit over the section label on phones; with 回我的待办 they need its whole width. */
+  .document-header.with-back .section-label { visibility: hidden; }
+}
+.order-no { white-space: nowrap; }

@@ -273,3 +273,6 @@
     padding: 24px 16px 40px;
   }
 }
+
+/* Pending count on 审核与发布 (user request 2026-12-03). */
+.sidebar-navigation a .nav-count { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: #d92d20; color: #fff; font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }

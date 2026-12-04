@@ -1,5 +1,5 @@
 import type { StudentApplicationDTO } from '../../../interfaces/student-application.dto';
-import { studentTodoRows } from './student-todo-rows';
+import { rowsForConsultant, studentTodoRows, studyPeriodText } from './student-todo-rows';
 
 describe('studentTodoRows', () => {
   const today = new Date(2026, 11, 3);
@@ -63,5 +63,31 @@ describe('studentTodoRows', () => {
     });
     expect(rows[0].tasks.map((task) => task.action)).toEqual(['review', 'arrived']);
     expect(rows[0].tasks[0].link).toBe('https://xhslink.com/a');
+  });
+
+  it('carries the 学习周期, 顾问 and 助理 of the order to the row, and filters by either', () => {
+    const withStaff = { ...a, studyWeeks: 12, endDate: '2027-03-06', consultantUserId: 'u1', assistantUserId: 'u2' } as StudentApplicationDTO;
+    const other = { ...b, consultantUserId: 'u3' } as StudentApplicationDTO;
+    const unassigned = app('c', '李华', '2027-03-01');
+    const rows = studentTodoRows({
+      today,
+      applications: [withStaff, other, unassigned],
+      balance: [],
+      followUps: [],
+      departures: [],
+      service: [
+        { applicationId: 'a', studentName: '王小明', kind: '航班', text: '还没有航班信息', due: '2026-12-10' },
+        { applicationId: 'b', studentName: '陈思雨', kind: '签证', text: '签证未确认', due: '2026-12-20' },
+        { applicationId: 'c', studentName: '李华', kind: '签证', text: '签证未确认', due: '2026-12-25' },
+      ],
+    });
+
+    expect(studyPeriodText(rows[0])).toBe('2026-12-14 入学 · 12 周 · 至 2027-03-06');
+    expect(rows[0].application?.id).toBe('a');
+    expect(rowsForConsultant(rows, '').length).toBe(3);
+    expect(rowsForConsultant(rows, 'u2').map((row) => row.name)).toEqual(['王小明']);
+    expect(rowsForConsultant(rows, 'u3').map((row) => row.name)).toEqual(['陈思雨']);
+    expect(rowsForConsultant(rows, 'none').map((row) => row.name)).toEqual(['李华']);
+    expect(studyPeriodText({})).toBe('入学日期未定');
   });
 });

@@ -1897,8 +1897,28 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       // The automatic summary of an order already waiting for review, so it can follow the new change list (a typed note stays).
       var autoSummaryBefore = application.ReviewStatus == PendingReviewStatus
         ? StudentChangeList.Summary(ToDto(application, includeInternalNotes: true).PendingChanges.ToList()) : null;
+      var statusBefore = application.Status;
       if (status != null) application.Status = NormalizeStatus(status);
       if (visa != null) application.VisaStatus = NormalizeVisaStatus(visa);
+      // The editor's rules for 已取消 and 保留 hold here too: a cancellation needs its reason (user request 2026-12-03), and 保留
+      // keeps the deposit one year from today unless a date was already set.
+      if (application.Status != statusBefore)
+      {
+        if (application.Status == "已取消")
+        {
+          var cancelReason = TrimToNull(request.CancelReason);
+          if (cancelReason == null) return BadRequest("取消订单请填写取消原因和退款处理（退款金额，或定金不退）。");
+          application.CancelReason = Limit(cancelReason, 500);
+          application.CancelledAt = DateTime.UtcNow;
+        }
+        else if (statusBefore == "已取消")
+        {
+          application.CancelReason = null;
+          application.CancelledAt = null;
+        }
+        if (application.Status == "保留") application.HoldUntil ??= DateTime.UtcNow.Date.AddYears(1);
+        else application.HoldUntil = null;
+      }
       var after = await LoggedFieldsAsync(application);
       if (before.All(field => field.Value == after[field.Key])) return Ok(ToDto(application, includeInternalNotes: true));
 

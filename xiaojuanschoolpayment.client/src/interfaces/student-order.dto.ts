@@ -70,9 +70,29 @@ export interface StudentProfileOrderDTO {
   orderNumber?: string;
   schoolName: string;
   startDate?: string;
+  endDate?: string;
   status: string;
+  /** Offline orders: 签证, 主顾问 and 助理顾问 (2026-12-03). */
+  visaStatus?: string;
+  consultantUserId?: string;
+  assistantUserId?: string;
   /** An online (OL) order, opened on the online orders page. */
   online?: boolean;
+}
+
+/** An offline order with no 学生档案 yet, listed on 学生档案 so every student can be found (user request 2026-12-03). */
+export interface UnlinkedStudentOrderDTO {
+  id: string;
+  studentName: string;
+  phone?: string;
+  orderNumber?: string;
+  schoolName: string;
+  startDate?: string;
+  endDate?: string;
+  status: string;
+  visaStatus?: string;
+  consultantUserId?: string;
+  assistantUserId?: string;
 }
 
 export interface StudentProfileDTO {

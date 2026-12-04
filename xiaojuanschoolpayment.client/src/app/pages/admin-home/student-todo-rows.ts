@@ -33,6 +33,14 @@ export interface StudentTodoRow {
   orderNumber?: string;
   school?: string;
   startDate?: string;
+  /** 学习周期 (user request 2026-12-03): weeks and the last day. */
+  weeks?: number;
+  endDate?: string;
+  /** 主顾问 and 助理顾问, for the 顾问 line and the 按顾问筛选 dropdown that 管理 and the owner see. */
+  consultantUserId?: string;
+  assistantUserId?: string;
+  /** The order itself, for the in-row 学生状态 and 签证 selects; missing when the order is not in the list. */
+  application?: StudentApplicationDTO;
   tasks: StudentTodoTask[];
   /** Where a click on the student opens: the most urgent task's part. */
   section: StudentTodoSection;
@@ -70,6 +78,11 @@ export function studentTodoRows(input: {
         orderNumber: application?.order?.orderNumber || fallbackOrder,
         school: application?.schoolName,
         startDate: application?.startDate?.slice(0, 10),
+        weeks: application?.studyWeeks || undefined,
+        endDate: application?.endDate?.slice(0, 10),
+        consultantUserId: application?.consultantUserId || undefined,
+        assistantUserId: application?.assistantUserId || undefined,
+        application,
         tasks: [],
         section: 'follow-ups',
         overdueCount: 0,
@@ -129,4 +142,20 @@ export function studentTodoRows(input: {
     row.section = row.tasks[0]?.section ?? 'follow-ups';
   }
   return result.sort((a, b) => urgency(a.tasks[0]) - urgency(b.tasks[0]) || (a.startDate ?? '9999').localeCompare(b.startDate ?? '9999'));
+}
+
+/** 学习周期 on a row: 入学 date, weeks and the last day, as much as the order has. */
+export function studyPeriodText(row: Pick<StudentTodoRow, 'startDate' | 'weeks' | 'endDate'>): string {
+  return [
+    row.startDate ? `${row.startDate} 入学` : '入学日期未定',
+    row.weeks ? `${row.weeks} 周` : '',
+    row.endDate ? `至 ${row.endDate}` : '',
+  ].filter(Boolean).join(' · ');
+}
+
+/** 按顾问筛选: '' is everyone, 'none' the rows with no 主顾问, otherwise a user who is the 主顾问 or the 助理顾问. */
+export function rowsForConsultant(rows: StudentTodoRow[], consultant: string): StudentTodoRow[] {
+  if (!consultant) return rows;
+  if (consultant === 'none') return rows.filter((row) => !row.consultantUserId);
+  return rows.filter((row) => row.consultantUserId === consultant || row.assistantUserId === consultant);
 }

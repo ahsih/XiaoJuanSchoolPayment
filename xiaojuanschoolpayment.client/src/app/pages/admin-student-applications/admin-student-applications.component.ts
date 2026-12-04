@@ -59,6 +59,7 @@ import { DAY_STRING_DATE_PROVIDERS } from '../../components/day-string-date-adap
 import { FOLLOW_UP_KINDS, FollowUpItem, OrderAlertKey, OrderAlertTile, followUpsFor, localMonth, orderAlertTiles } from './order-follow-ups';
 import { OrderAlertBoardComponent } from './order-alert-board.component';
 import { AdminAskService } from '../../components/admin-ask.service';
+import type { QuickStatusChange } from './quick-status';
 
 /** Parts of the 资料、付款与提醒 window that links can open directly (?open=…). */
 export type OrderWindowSection = 'sync' | 'follow-ups' | 'money' | 'service' | 'files' | 'school';
@@ -903,6 +904,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
   ) {}
 
   private readonly ask = inject(AdminAskService);
+  /** Opened from 我的待办 (?from=home): closing the editor or the window goes back there (user request 2026-12-03). */
+  returnHome = false;
 
   /** Standard receiving accounts in use; once 管理 sets any up, payments must pick one (user decision 2026-11-30). */
   receivingAccountNames: string[] = [];
@@ -1404,6 +1407,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
           // ?open=<part> (from 我的待办, 异常待办 and 审核与发布) opens the order where the work is: the editor (edit), or the
           // 资料、付款与提醒 window at that part (sync, follow-ups, money, service, files, school). User request 2026-12-03.
           const open = this.route.snapshot.queryParamMap.get('open');
+          this.returnHome = !!target && !!open && this.route.snapshot.queryParamMap.get('from') === 'home';
           if (target && open === 'edit') this.edit(target);
           else if (target && open && ['sync', 'follow-ups', 'money', 'service', 'files', 'school'].includes(open)) this.selectApplication(target, open as OrderWindowSection);
           else if (target && (this.targetPaymentId || this.targetSubmissionId)) this.selectApplication(target);
@@ -2011,12 +2015,14 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   /** 签证 or 学生状态 changed in a to-do row: saved at once; the row leaves the list when nothing is left to do. */
-  quickChange(event: { application: StudentApplicationDTO; field: 'status' | 'visaStatus'; value: string }, undoing = false): void {
+  quickChange(event: QuickStatusChange, undoing = false): void {
     if (this.followUpBusy) return;
     const { application, field, value } = event;
     const previous = field === 'status' ? application.status : application.visaStatus || '未确认';
+    // Undoing a change away from 已取消 restores the reason it had.
+    const previousReason = application.order?.cancelReason ?? undefined;
     this.followUpBusy = application.id;
-    this.applicationService.quickStatus(application.id, { [field]: value }).subscribe({
+    this.applicationService.quickStatus(application.id, { [field]: value, cancelReason: event.cancelReason }).subscribe({
       next: (saved) => {
         this.followUpBusy = '';
         this.replaceApplication(saved);
@@ -2026,7 +2032,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
           : saved.reviewStatus === 'PendingReview' ? `（已交给${this.reviewerLabel(saved)}审核，通过后学生那边更新）`
           : saved.reviewStatus === 'Draft' ? `（还没交给${this.reviewerLabel(saved)}：打开订单，处理标红项或其他修改后提交审核）` : '';
         if (undoing) this.notify(`${application.studentName}：${label}已改回 ${value}`);
-        else this.notifyWithUndo(`${application.studentName}：${label}改为 ${value}${draft}`, () => this.quickChange({ application: saved, field, value: previous }, true));
+        else this.notifyWithUndo(`${application.studentName}：${label}改为 ${value}${draft}`, () => this.quickChange({ application: saved, field, value: previous, cancelReason: previousReason }, true));
       },
       error: (error) => {
         this.followUpBusy = '';
@@ -2215,15 +2221,24 @@ export class AdminStudentApplicationsComponent implements OnInit {
     }
     this.editorOpen = false;
     this.resetForm();
+    if (!this.selectedApplication) this.backHome();
   }
 
-  /** Closes the 资料、付款与提醒 window, asking first when a receipt or a file is half entered. */
-  closeDocuments(): void {
+  /** Closes the 资料、付款与提醒 window, asking first when a receipt or a file is half entered; from 我的待办 that goes back there. */
+  closeWindow(): void {
     if (this.modalHasUnsaved) {
       this.leavePrompt = { kind: 'modal' };
       return;
     }
     this.selectedApplication = null;
+    this.backHome();
+  }
+
+  /** Back to 我的待办 when the order was opened from there; otherwise nothing. */
+  backHome(force = false): void {
+    if (!this.returnHome && !force) return;
+    this.returnHome = false;
+    void this.router.navigate(['/admin']);
   }
 
   private get editorHasUnsaved(): boolean {
@@ -2262,7 +2277,10 @@ export class AdminStudentApplicationsComponent implements OnInit {
       this.selectedFile = null;
       this.closePaymentForm();
       this.documentForm.reset({ documentType: '学生报价单', displayName: '', isVisibleToStudent: true });
-      if (prompt?.kind === 'modal') this.selectedApplication = null;
+      if (prompt?.kind === 'modal') {
+        this.selectedApplication = null;
+        if (!prompt.nextUrl) this.backHome();
+      }
     }
     if (prompt?.nextUrl) void this.router.navigateByUrl(prompt.nextUrl);
   }
