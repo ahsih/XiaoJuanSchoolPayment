@@ -40,12 +40,12 @@
     </div>
 
     <div class="details">
-      <div><span>报名形式</span><strong>{{ application.enrollmentType }} · {{ application.members.length + 1 }} 人</strong></div>
+      <div><span>报名形式</span><strong>{{ application.enrollmentType }}{{ sees(application, 'personal') ? ' · ' + (application.members.length + 1) + ' 人' : '' }}</strong></div>
       <div><span>报名日期</span><strong>{{ (application.enrollmentDate || application.createdAt) | date:'yyyy-MM-dd' }}</strong></div>
-      <div><span>签证进度</span><strong>{{ application.visaStatus || '未确认' }}</strong></div>
-      <div><span>课程</span><strong>{{ application.courseName || '待确认' }}</strong></div>
-      <div><span>住宿</span><strong>{{ application.accommodationName || '待确认' }}</strong></div>
-      <div><span>学习周期</span><strong>{{ application.studyWeeks ? application.studyWeeks + ' 周' : '待确认' }}</strong></div>
+      <div *ngIf="sees(application, 'visa')"><span>签证进度</span><strong>{{ application.visaStatus || '未确认' }}</strong></div>
+      <div *ngIf="sees(application, 'plans')"><span>课程</span><strong>{{ application.courseName || '待确认' }}</strong></div>
+      <div *ngIf="sees(application, 'plans')"><span>住宿</span><strong>{{ application.accommodationName || '待确认' }}</strong></div>
+      <div *ngIf="sees(application, 'plans')"><span>学习周期</span><strong>{{ application.studyWeeks ? application.studyWeeks + ' 周' : '待确认' }}</strong></div>
       <div><span>整体日期</span><strong>{{ application.startDate ? (application.startDate | date:'yyyy-MM-dd') : '待确认' }} 至 {{ application.endDate ? (application.endDate | date:'yyyy-MM-dd') : '待确认' }}</strong></div>
     </div>
 

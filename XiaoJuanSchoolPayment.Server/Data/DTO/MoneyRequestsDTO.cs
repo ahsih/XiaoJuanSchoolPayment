@@ -162,52 +162,9 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
   {
     public IList<SchoolPaymentRequestDTO> SchoolPaymentRequests { get; set; } = [];
     public IList<StudentRefundDTO> Refunds { get; set; } = [];
-    public IList<SchoolHeldCommissionDTO> HeldCommissions { get; set; } = [];
   }
 
-  /// <summary>在校佣金 on one order (user decision 2026-12-03).</summary>
-  public class SchoolHeldCommissionDTO
-  {
-    public Guid Id { get; set; }
-    public Guid StudentApplicationId { get; set; }
-    public string? OrderNumber { get; set; }
-    public string? StudentName { get; set; }
-    public string? SchoolName { get; set; }
-    public decimal Amount { get; set; }
-    public required string CurrencyCode { get; set; }
-    public string? Note { get; set; }
-    public required string Status { get; set; }
-    public decimal? CnyAmount { get; set; }
-    public string? BalanceNumber { get; set; }
-    public decimal? BalanceRemaining { get; set; }
-    public string? SubmittedByName { get; set; }
-    public DateTime SubmittedAt { get; set; }
-    public string? ReviewedByName { get; set; }
-    public DateTime? ReviewedAt { get; set; }
-    public string? ReviewNote { get; set; }
-  }
-
-  public class SubmitSchoolHeldCommissionDTO
-  {
-    [Range(0.01, 100000000)]
-    public decimal Amount { get; set; }
-    [Required, MaxLength(10)]
-    public required string CurrencyCode { get; set; }
-    [MaxLength(500)]
-    public string? Note { get; set; }
-  }
-
-  public class ConfirmSchoolHeldCommissionDTO
-  {
-    /// <summary>Yuan value at the day's rate, required for a foreign currency.</summary>
-    [Range(0.01, 100000000)]
-    public decimal? CnyAmount { get; set; }
-    public DateTime? RateDate { get; set; }
-    [MaxLength(500)]
-    public string? Note { get; set; }
-  }
-
-  /// <summary>在校佣金 held by one school in one currency: what it holds, what it sent us, what paid other students' fees.</summary>
+  /// <summary>Money one school holds for us in one currency: what it holds, what it sent us, what paid students' school fees.</summary>
   public class SchoolHeldSummaryDTO
   {
     public required string Holder { get; set; }
@@ -231,6 +188,18 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public decimal Amount { get; set; }
     public decimal Remaining { get; set; }
     public DateTime Date { get; set; }
+    public string? Kind { get; set; }
+    /// <summary>Where the money came from: the student's payment type (学生直付学校) or the balance note.</summary>
+    public string? Source { get; set; }
+    /// <summary>Where it went: which student's school fee it paid, or sent to us.</summary>
+    public IList<SchoolHeldUseDTO> Uses { get; set; } = [];
+  }
+
+  public class SchoolHeldUseDTO
+  {
+    public DateTime Date { get; set; }
+    public decimal Amount { get; set; }
+    public required string Text { get; set; }
   }
 
   public class SchoolCommissionReceiptDTO

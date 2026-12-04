@@ -56,6 +56,18 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [MaxLength(2000)]
     public string? StudentVisibleNotes { get; set; }
 
+    /// <summary>
+    /// Sections the student does not see (user decision 2026-12-03), comma separated: personal, plans, fees, visa, notes, requested.
+    /// Each file has its own switch (StudentApplicationDocument.IsVisibleToStudent). Like every edit, a change reaches the student
+    /// when the order is published.
+    /// </summary>
+    [MaxLength(200)]
+    public string? StudentHiddenSections { get; set; }
+
+    /// <summary>The employee who last changed the order (its draft), shown in the 草稿 lists.</summary>
+    [MaxLength(256)]
+    public string? LastEditedByName { get; set; }
+
     [MaxLength(2000)]
     public string? InternalNotes { get; set; }
 
@@ -193,13 +205,6 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     /// <summary>An agency (代理) that referred the student; ReferrerProfileId stays for students who refer friends.</summary>
     public Guid? ReferralAgentId { get; set; }
     public ReferralAgent? ReferralAgent { get; set; }
-
-    /// <summary>The student confirmed the booking (school, course, room, dates, fees) in the student link, or the consultant recorded a WeChat confirmation.</summary>
-    public DateTime? BookingConfirmedAt { get; set; }
-    [MaxLength(2000)]
-    public string? BookingConfirmedText { get; set; }
-    [MaxLength(100)]
-    public string? BookingConfirmedBy { get; set; }
 
     /// <summary>Who checked the red flags (OrderChecks) and which flags they accepted as correct.</summary>
     public DateTime? CheckedAt { get; set; }

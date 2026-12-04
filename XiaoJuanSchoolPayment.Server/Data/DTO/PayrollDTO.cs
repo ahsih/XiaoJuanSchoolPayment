@@ -61,7 +61,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public DateTime Date { get; set; }
     [Required, MaxLength(20)]
     public required string Stage { get; set; }
-    [Range(0.01, 100000000)]
+    /// <summary>The bank transfer; 0 when the whole payment comes from balances (Offsets).</summary>
     public decimal Amount { get; set; }
     [Required, MaxLength(10)]
     public required string CurrencyCode { get; set; }
@@ -75,6 +75,19 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? Note { get; set; }
     /// <summary>Pay from this balance (余额抵扣) instead of cash: no cash ledger row, a balance use instead.</summary>
     public Guid? FinanceBalanceId { get; set; }
+    /// <summary>
+    /// JSON list of SchoolPaymentOffsetDTO (user decision 2026-12-03): parts paid from money schools hold for us, each in its
+    /// balance's currency, on top of the bank transfer (Amount). Each part becomes its own school payment row.
+    /// </summary>
+    public string? Offsets { get; set; }
+  }
+
+  public class SchoolPaymentOffsetDTO
+  {
+    public Guid FinanceBalanceId { get; set; }
+    public decimal Amount { get; set; }
+    /// <summary>Yuan at today's rate, needed only when the balance has no yuan value of its own.</summary>
+    public decimal? CnyEstimate { get; set; }
   }
 
   public class PayPayrollDTO

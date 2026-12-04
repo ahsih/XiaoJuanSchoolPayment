@@ -103,10 +103,6 @@ export class StudentLinkComponent implements OnInit, OnDestroy {
     return this.view?.application ?? null;
   }
 
-  get confirmed(): boolean {
-    return !!this.view?.bookingConfirmedAt;
-  }
-
   get watermarked(): boolean {
     return WATERMARKED_TYPES.has(this.uploadType);
   }
@@ -116,7 +112,6 @@ export class StudentLinkComponent implements OnInit, OnDestroy {
     const v = this.view;
     const a = v?.application;
     if (!v || !a) return '';
-    if (!this.confirmed) return '请先核对下面的报名内容，没问题点“确认报名内容”。';
     const missing = a.requestedDocuments?.filter((item) => item.uploadStatus === '未上传' || item.uploadStatus === '需重新上传') ?? [];
     if (missing.length) return `请上传：${missing.map((item) => item.documentType).join('、')}。`;
     const next = a.feeSummaries?.find((item) => item.nextDueAmount);
@@ -124,14 +119,6 @@ export class StudentLinkComponent implements OnInit, OnDestroy {
     if (v.travel.entryQrUrl && !v.travel.arrived) return '入境二维码已经准备好，请截图保存到相册，入境时出示。';
     if (!v.travel.arrivalFlight && a.startDate) return '买好机票后，请把机票行程单发给顾问或在下面上传。';
     return '';
-  }
-
-  confirm(): void {
-    this.busy = true;
-    this.api.linkConfirm(this.token).subscribe({
-      next: () => { this.busy = false; this.message = '已确认，谢谢！'; this.load(); },
-      error: (error) => this.fail(error, '确认失败，请稍后再试'),
-    });
   }
 
   upload(event: Event): void {

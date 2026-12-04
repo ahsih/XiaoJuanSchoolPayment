@@ -27,3 +27,6 @@ h1 { margin: 5px 0 6px; font-size: 32px; }
 .section-tags span.due-soon { background: #fff4e5; color: #8a4b00; font-weight: 700; }
 .change-lines { margin: 2px 0 0; padding-left: 18px; color: #24394d; font-size: 13.5px; line-height: 1.6; }
 .change-lines .quiet { margin-left: -18px; list-style: none; color: #6b7c8c; }
+
+.copy-account { display: inline-flex; align-items: center; gap: 4px; align-self: center; padding: 7px 12px; border: 1px solid #c9d4da; border-radius: 8px; background: #fff; color: #344b43; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.copy-account mat-icon { width: 18px; height: 18px; font-size: 18px; }

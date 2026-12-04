@@ -15,8 +15,7 @@ import {
   StudentPaymentDTO,
   StudentSubmissionDTO,
   studentCurrencyName,
-  studentMoney,
-} from '../../../interfaces/student-application.dto';
+  studentMoney, studentSees } from '../../../interfaces/student-application.dto';
 import { AuthService } from '../../../services/auth.service';
 import { StudentApplicationService } from '../../../services/student-application.service';
 import { SchoolLibraryService, StudentLibraryGroupDTO, libraryFileSize } from '../../../services/school-library.service';
@@ -53,6 +52,9 @@ interface UploadDraft {
   styleUrl: './student-portal.component.css',
 })
 export class StudentPortalComponent implements OnInit {
+  /** Sections the order hides from the student (user decision 2026-12-03). */
+  readonly sees = studentSees;
+
   private readonly fb = inject(FormBuilder);
   readonly statuses = STUDENT_APPLICATION_STATUSES.filter((status) => !['已取消', '保留'].includes(status));
   readonly submissionTypes = STUDENT_SUBMISSION_TYPES;

@@ -12,17 +12,25 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public Guid Id { get; set; }
     [MaxLength(20)]
     public required string Number { get; set; }
-    /// <summary>学校可抵扣余额, 在校佣金, 待结算佣金, 个人代付余额 or 员工借款.</summary>
+    /// <summary>学校可抵扣余额, 在校佣金, 学校代收, 待结算佣金, 个人代付余额 or 员工借款.</summary>
     [MaxLength(20)]
     public required string Kind { get; set; }
     /// <summary>The school or person holding the money.</summary>
     [MaxLength(150)]
     public required string Holder { get; set; }
     public Guid? StudentApplicationId { get; set; }
+    /// <summary>
+    /// 学校代收 (user decision 2026-12-03): the 学生直付学校 receipt this balance came from. Confirming such a receipt opens the
+    /// balance; a 付学校款 for any student of that school can then use it, and what is left is our 在校佣金.
+    /// </summary>
+    public Guid? StudentPaymentId { get; set; }
     [MaxLength(10)]
     public required string CurrencyCode { get; set; }
     [Column(TypeName = "decimal(18,2)")]
     public decimal OriginalAmount { get; set; }
+    /// <summary>Yuan value of OriginalAmount when it is known (学校代收: the receipt's yuan at the day's rate); a use is valued pro rata.</summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? CnyValue { get; set; }
     [WallClockTime]
     public DateTime Date { get; set; }
     /// <summary>A balance closed by hand (written off or settled outside the backend).</summary>

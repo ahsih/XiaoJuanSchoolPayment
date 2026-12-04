@@ -5,7 +5,7 @@ import { formatDay, parseDay, reminderWeek } from '../admin-home/admin-todo';
 
 /**
  * 提醒学员 (user requests 2026-12-03): what a consultant has to do for each student before departure. This module works out, for one
- * order and today, whether each item is due, and writes the WeChat message the consultant copies. A mark (标记已提醒 / 已寄出) is
+ * order and today, whether each item is due. A mark (标记已提醒 / 已寄出) is
  * stored on the order (POST /student-applications/{id}/reminders). Pure functions, no Angular.
  *
  * - 提醒收款: the balance-reminder week (CIA and overseas 4 weeks, other Philippine schools 3 weeks before the course Monday, Monday
@@ -41,8 +41,6 @@ export interface FollowUpItem {
   reminded?: OrderReminderMarkDTO;
   /** The latest mark even when it no longer counts (a visa reminder of 10 days ago), for the 上次提醒 line. */
   lastMark?: OrderReminderMarkDTO;
-  /** WeChat text for the consultant to copy; empty when there is nothing to remind. */
-  message: string;
 }
 
 export const FOLLOW_UP_KINDS: ReadonlyArray<{ kind: OrderReminderKind; label: string; short: string; icon: string; done: string }> = [
@@ -123,7 +121,6 @@ export function followUpsFor(application: StudentApplicationDTO, today: Date): F
   const startText = application.startDate?.slice(0, 10) ?? '';
   const start = application.startDate ? parseDay(application.startDate) : null;
   const daysLeft = start ? daysBetween(day, start) : null;
-  const name = application.studentFirstName || application.studentName || '同学';
   const country = orderCountry(application);
   const fees = application.feeSummaries ?? [];
   const owing = fees.filter((summary) => summary.remaining > 0);
@@ -132,16 +129,18 @@ export function followUpsFor(application: StudentApplicationDTO, today: Date): F
   return FOLLOW_UP_KINDS.map(({ kind, label, short, icon, done }) => {
     const lastMark = (application.order?.reminderMarks ?? []).find((item) => item.kind === kind);
     const reminded = currentMark(lastMark, kind, startText, day);
-    const item = (status: FollowUpStatus, hint: string, message = ''): FollowUpItem => {
+    const item = (status: FollowUpStatus, hint: string): FollowUpItem => {
       const open = status === 'due' || status === 'overdue';
       const earlier = !reminded && lastMark && open && kind !== 'sim' ? `（上次${done.replace('已', '')} ${md(markDay(lastMark))}）` : '';
       return {
-        kind, label, short, icon, done, hint: hint + earlier, message, reminded, lastMark,
+        kind, label, short, icon, done, hint: hint + earlier, reminded, lastMark,
         status: open && reminded ? 'reminded' : status,
         actionable: open && !reminded,
       };
     };
     if (closed) return item('none', application.status === '保留' ? '保留中，暂不提醒' : `${application.status}，不用提醒`);
+    // A student who has started is done for reminders (user decision 2026-12-03): only students not yet at school are followed up.
+    if (arrived) return item('none', '已入学，不用提醒');
 
     if (kind === 'payment') {
       if (!anyFees) return item('none', '还没有登记应付费用');
@@ -150,20 +149,15 @@ export function followUpsFor(application: StudentApplicationDTO, today: Date): F
       // A payment the consultant has entered but 管理 has not confirmed yet: nothing to remind, it is waiting in 付款待确认.
       const pending = (application.payments ?? []).filter((payment) => payment.reviewStatus === 'PendingReview');
       if (pending.length) return item('waiting', `已登记 ${pending.map((payment) => moneyText(payment.amount, payment.currencyCode)).join(' 和 ')}，等确认到账`);
-      if (arrived) {
-        return item('overdue', `已入学，还欠 ${amount}`, '');
-      }
       const week = start ? reminderWeek(start, application.schoolName) : null;
       const soonest = owing.map((s) => s.nextDueDate?.slice(0, 10)).filter((value): value is string => !!value).sort()[0];
       const soonestDate = soonest ? parseDay(soonest) : null;
       // A fee item due before the balance week (a deposit) sets its own deadline; otherwise the balance week's Friday does.
       const deadline = soonestDate && (!week || soonestDate < week.friday) ? soonestDate : week?.friday ?? null;
       const balanceFriday = !!week && !!deadline && deadline.getTime() === week.friday.getTime();
-      // No ready message for 收款 and 签证 (user decision 2026-12-03): consultants write these themselves.
-      const message = '';
-      if (deadline && day > deadline) return item('overdue', `${md(deadline)} 已截止，还欠 ${amount}`, message);
-      if (balanceFriday && day >= week!.monday) return item('due', `尾款提醒周，${mdw(week!.friday)} 截止 · ${amount}`, message);
-      if (deadline && daysBetween(day, deadline) <= 7) return item('due', `${mdw(deadline)} 截止 · ${amount}`, message);
+      if (deadline && day > deadline) return item('overdue', `${md(deadline)} 已截止，还欠 ${amount}`);
+      if (balanceFriday && day >= week!.monday) return item('due', `尾款提醒周，${mdw(week!.friday)} 截止 · ${amount}`);
+      if (deadline && daysBetween(day, deadline) <= 7) return item('due', `${mdw(deadline)} 截止 · ${amount}`);
       if (week) return item('upcoming', `${md(week.monday)} 起提醒，${md(week.friday)} 截止`);
       return item('upcoming', '填了入学日期后自动算截止日');
     }
@@ -175,10 +169,9 @@ export function followUpsFor(application: StudentApplicationDTO, today: Date): F
       if (application.order?.arrived) return item('none', '已到校');
       if (!start || daysLeft == null) return item('upcoming', '填了入学日期后自动提醒');
       if (daysLeft < 0) return item('none', '已过入学日期');
-      const message = '';
       const hint = `还有 ${daysLeft} 天到校，签证${visa}`;
-      if (daysLeft <= 14) return item('overdue', hint, message);
-      if (daysLeft <= VISA_LEAD_DAYS) return item('due', hint, message);
+      if (daysLeft <= 14) return item('overdue', hint);
+      if (daysLeft <= VISA_LEAD_DAYS) return item('due', hint);
       return item('upcoming', `${md(addDays(start, -VISA_LEAD_DAYS))} 起提醒（入学前 90 天）`);
     }
 
@@ -193,19 +186,16 @@ export function followUpsFor(application: StudentApplicationDTO, today: Date): F
       const arrival = (arrivalText ? parseDay(arrivalText) : null) ?? start;
       const arrivalLeft = daysBetween(day, arrival);
       if (arrivalLeft < 0) return item('none', '已到达');
-      const message = `${name}您好，您 ${mdw(arrival)} 到达${card.country}。请在到达前 72 小时内填写${card.name}（${card.how}），填完把二维码截图发给我，入境时出示给海关。有问题随时问我！`;
       const sunday = addDays(weekMonday(day), 6);
-      if (arrival <= sunday) return item(arrivalLeft <= 1 ? 'overdue' : 'due', `${mdw(arrival)} 到达 · 到达前 72 小时内填写`, message);
+      if (arrival <= sunday) return item(arrivalLeft <= 1 ? 'overdue' : 'due', `${mdw(arrival)} 到达 · 到达前 72 小时内填写`);
       return item('upcoming', `${md(weekMonday(arrival))} 那周提醒（到达当周）`);
     }
 
-    const topUp = TOP_UP_COUNTRIES.includes(country) ? `到了以后号码要充值，可以用思达启航小程序里的“话费充值”。` : '';
-    const message = `${name}您好，这里是思达启航。您的费用已经付清，谢谢！我们会把${country}手机卡快递给您，请把收件人姓名、电话和地址发给我。${topUp}`;
     if (application.order?.simShipped) return item('done', '已填快递单号');
     if (!anyFees) return item('upcoming', '登记费用并收齐尾款后寄出');
     if (owing.length) return item('upcoming', '收齐尾款后寄出');
-    if (daysLeft <= 7) return item('overdue', `费用已付清，${mdw(start)} 出发，尽快寄出`, message);
-    return item('due', `费用已付清，${mdw(start)} 出发前寄到`, message);
+    if (daysLeft <= 7) return item('overdue', `费用已付清，${mdw(start)} 出发，尽快寄出`);
+    return item('due', `费用已付清，${mdw(start)} 出发前寄到`);
   });
 }
 

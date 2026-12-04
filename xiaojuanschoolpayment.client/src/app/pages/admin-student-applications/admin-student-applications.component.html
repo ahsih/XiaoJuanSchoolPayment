@@ -46,6 +46,28 @@
         <option *ngFor="let school of schoolFilterOptions" [value]="school.id">{{ school.name }}</option>
       </select>
     </label>
+    <label class="filter-select" [class.set]="!!startFilter">
+      <mat-icon>event</mat-icon>
+      <select [(ngModel)]="startFilter" [ngModelOptions]="{ standalone: true }" aria-label="入学时间">
+        <option value="">全部入学时间</option>
+        <option value="upcoming">待入学（{{ startFilterCount('upcoming') }}）</option>
+        <option value="next-30">30天内入学（{{ startFilterCount('next-30') }}）</option>
+        <option value="this-month">本月入学（{{ startFilterCount('this-month') }}）</option>
+        <option value="next-month">下月入学（{{ startFilterCount('next-month') }}）</option>
+        <option *ngFor="let option of startMonthOptions; trackBy: trackStartMonth" [value]="option.month">{{ option.label }}（{{ option.count }}）</option>
+        <option value="none">还没填入学日期（{{ startFilterCount('none') }}）</option>
+      </select>
+    </label>
+    <label class="filter-select" [class.set]="!!paymentFilter">
+      <mat-icon>payments</mat-icon>
+      <select [(ngModel)]="paymentFilter" [ngModelOptions]="{ standalone: true }" aria-label="付款情况">
+        <option value="">全部付款情况</option>
+        <option value="owing">还有未付</option>
+        <option value="overdue">已过付款日未付</option>
+        <option value="paid">已付清</option>
+        <option value="overpaid">多收了</option>
+      </select>
+    </label>
     <label class="filter-select" [class.set]="visaFilter !== 'all'">
       <mat-icon>badge</mat-icon>
       <select [(ngModel)]="visaFilter" [ngModelOptions]="{ standalone: true }" aria-label="签证">
@@ -59,7 +81,7 @@
     </label>
     <div class="progress-pills" aria-label="办理进度">
       <button type="button" [class.active]="activeFilter === 'incomplete'" (click)="setFilter('incomplete')">资料待补<b>{{ incompleteCount }}</b></button>
-      <button type="button" [class.active]="activeFilter === 'draft'" (click)="setFilter('draft')">{{ isAssistant ? '待我提交' : '待发布' }}<b>{{ draftCount }}</b></button>
+      <button type="button" [class.active]="activeFilter === 'draft'" (click)="setFilter('draft')">{{ canPublish ? '全部草稿' : '我的草稿' }}<b>{{ draftCount }}</b></button>
       <button type="button" [class.active]="activeFilter === 'review'" (click)="setFilter('review')">待审核<b>{{ reviewCount }}</b></button>
       <button type="button" [class.active]="activeFilter === 'payment-review'" [class.alert]="pendingPaymentCount > 0" (click)="setFilter('payment-review')">付款待确认<b>{{ pendingPaymentCount }}</b></button>
       <button type="button" [class.active]="activeFilter === 'uploads'" [class.alert]="pendingUploadCount > 0" (click)="setFilter('uploads')">学员上传待确认<b>{{ pendingUploadCount }}</b></button>
@@ -88,6 +110,7 @@
   <div class="result-bar" *ngIf="!loading">
     <p><strong>{{ filterTitle }}</strong> · {{ todoMode ? todoRows.length + ' 人' : filteredApplications.length + ' 单' }}<small class="todo-tip" *ngIf="todoMode && todoRows.length">最急的在前；处理好的会自动从这里去掉，上面的数字跟着减少</small></p>
     <button *ngIf="hasRecordFilters" mat-button type="button" (click)="resetFilters()"><mat-icon>{{ todoMode ? 'arrow_back' : 'restart_alt' }}</mat-icon>{{ todoMode ? '返回全部订单' : '清空筛选' }}</button>
+    <button *ngIf="filteredApplications.length > 0 && !todoMode" mat-button type="button" (click)="exportList()" title="按现在的筛选导出，Excel 可以直接打开"><mat-icon>download</mat-icon>导出列表</button>
     <div class="view-switch" *ngIf="filteredApplications.length > 0 && !todoMode" role="group" aria-label="显示方式">
       <button type="button" [class.active]="viewMode === 'table'" (click)="viewMode = 'table'"><mat-icon>table_rows</mat-icon>明细表</button>
       <button type="button" [class.active]="viewMode === 'cards'" (click)="viewMode = 'cards'"><mat-icon>view_agenda</mat-icon>卡片</button>
@@ -106,7 +129,7 @@
 
   <app-order-todo-list *ngIf="!loading && todoMode && todoRows.length > 0" [rows]="todoRows" [kind]="$any(followUpKind)"
     [busy]="followUpBusy.split(':')[0]" [statuses]="statuses" [visaStatuses]="visaStatuses"
-    (edit)="edit($event)" (open)="openTodo($event)" (copy)="copyTodo($event)" (mark)="markTodo($event)" (quick)="quickChange($event)"></app-order-todo-list>
+    (edit)="edit($event)" (open)="openTodo($event)" (mark)="markTodo($event)" (quick)="quickChange($event)"></app-order-todo-list>
 
   <div class="ledger-groups" *ngIf="!loading && filteredApplications.length > 0 && viewMode === 'table' && !todoMode">
     <section class="ledger-group" *ngFor="let group of applicationGroups; trackBy: trackGroup">
@@ -210,11 +233,14 @@
         <li class="flag-warn" *ngFor="let text of application.order?.warnings"><mat-icon>warning</mat-icon>{{ text }}</li>
       </ul>
 
-      <div class="completion-row">
+      <div class="completion-row" *ngIf="!isSettled(application); else settledRow">
         <span>资料完整度</span>
         <div class="completion-track"><i [style.width.%]="completion(application)"></i></div>
         <strong>{{ completion(application) }}%</strong>
       </div>
+      <ng-template #settledRow>
+        <div class="completion-row settled"><mat-icon>task_alt</mat-icon><span>{{ application.status === '已取消' ? '已取消，不用再跟进' : application.status === '已完成' ? '已结课，订单已完成' : '已入学，不用再提醒' }}</span></div>
+      </ng-template>
 
       <dl>
         <div><dt>报名形式</dt><dd>{{ application.enrollmentType }} · {{ personCount(application) }} 人</dd></div>
@@ -802,6 +828,13 @@
           <textarea matInput rows="4" formControlName="studentVisibleNotes" placeholder="例如：学校已收到申请，下一步等待入学通知书"></textarea>
           <mat-hint>审核发布后才会同步到学生账号；发布后会给已注册的学员发邮件</mat-hint>
         </mat-form-field>
+        <fieldset class="student-sections">
+          <legend>学生能看到 <small>关掉的内容学生在网站、专属链接和小程序里都看不到；文件在“资料”里单独设置；发布后生效</small></legend>
+          <label *ngFor="let section of studentSections">
+            <input type="checkbox" [checked]="sectionShown(section.key)" (change)="toggleSection(section.key, $any($event.target).checked)" />
+            <span>{{ section.label }}<small *ngIf="section.hint">{{ section.hint }}</small></span>
+          </label>
+        </fieldset>
       </section>
 
       <footer class="drawer-actions">
@@ -815,8 +848,11 @@
         <div class="drawer-buttons">
           <span class="dirty-note" *ngIf="applicationForm.dirty">有修改还没保存</span>
           <button mat-stroked-button type="button" (click)="closeEditor()">取消</button>
-          <button mat-flat-button color="primary" type="submit" [disabled]="saving">
-            <mat-icon>save</mat-icon>{{ saving ? '保存中…' : editingId ? '保存修改' : '建立订单' }}
+          <button mat-stroked-button color="primary" type="submit" [disabled]="saving" title="没做完也可以先存草稿，学生看不到">
+            <mat-icon>save</mat-icon>{{ saving ? '保存中…' : editingId ? '保存草稿' : '建立订单（草稿）' }}
+          </button>
+          <button mat-flat-button color="primary" type="button" (click)="saveAndSend()" [disabled]="saving" title="保存后马上看要同步给学生的变化">
+            <mat-icon>{{ editorReviewer ? 'publish' : 'send' }}</mat-icon>{{ editorReviewer ? '保存并同步给学生' : '保存并提交审核' }}
           </button>
         </div>
       </footer>
@@ -824,7 +860,7 @@
   </aside>
 </div>
 
-<div class="modal-backdrop" *ngIf="selectedApplication && !editorOpen" (click)="selectedApplication = null">
+<div class="modal-backdrop" *ngIf="selectedApplication && !editorOpen" (click)="closeDocuments()">
   <mat-card class="document-modal" (click)="$event.stopPropagation()">
     <div class="window-top">
     <header class="document-header">
@@ -844,7 +880,7 @@
       </div>
       <div class="dh-actions">
         <button mat-stroked-button type="button" (click)="edit(selectedApplication)"><mat-icon>edit</mat-icon>编辑订单</button>
-        <button class="icon-button" type="button" aria-label="关闭" (click)="selectedApplication = null"><mat-icon>close</mat-icon></button>
+        <button class="icon-button" type="button" aria-label="关闭" (click)="closeDocuments()"><mat-icon>close</mat-icon></button>
       </div>
     </header>
     <nav class="window-sections" aria-label="跳到">
@@ -899,8 +935,7 @@
             <mat-icon>{{ item.icon }}</mat-icon>
             <strong>{{ item.label }}<span class="follow-up-state">{{ followUpStateLabel(item) }}</span></strong>
             <small>{{ item.hint }}</small>
-            <div class="follow-up-actions" *ngIf="item.message || item.actionable || item.reminded">
-              <button type="button" *ngIf="item.message" [class.primary]="item.actionable" (click)="copyFollowUp(item)"><mat-icon>content_copy</mat-icon>复制提醒话术</button>
+            <div class="follow-up-actions" *ngIf="item.actionable || item.reminded">
               <button type="button" *ngIf="item.actionable" [disabled]="!!followUpBusy" (click)="markFollowUp(selectedApplication, item, true)"><mat-icon>done</mat-icon>标记{{ item.done }}</button>
               <button type="button" *ngIf="item.reminded" [disabled]="!!followUpBusy" (click)="markFollowUp(selectedApplication, item, false)"><mat-icon>undo</mat-icon>撤销</button>
             </div>
@@ -969,6 +1004,10 @@
                 <span class="payment-chip" *ngIf="payment.paidToSchool">学生直付学校</span>
               </div>
               <p>{{ payment.paymentMethod }}<ng-container *ngIf="payment.paidToSchool"> · 直接付给学校，不经过公司账户<ng-container *ngIf="payment.cnyAmount && payment.currencyCode !== 'CNY'"> · 折合 {{ money(payment.cnyAmount, 'CNY') }}</ng-container></ng-container><ng-container *ngIf="payment.receivingAccount"> · 收款账户：{{ payment.receivingAccount }}</ng-container></p>
+              <p class="payment-direct-split" *ngIf="payment.paidToSchool && payment.reviewStatus !== 'Returned'" [class.missing]="payment.schoolNetAmount == null">
+                {{ directSplit(payment) }}
+                <button mat-button type="button" (click)="editSchoolNet(payment)" [disabled]="paymentBusyId === payment.id">{{ payment.schoolNetAmount == null ? '填中介金额' : '改中介金额' }}</button>
+              </p>
               <p class="payment-group" *ngIf="payment.paymentGroupId">同一笔转账共 {{ money(payment.groupTotal ?? payment.amount, payment.currencyCode) }}：{{ payment.groupParts?.join('；') }}</p>
               <p class="payment-warning" *ngIf="payment.warning"><mat-icon>warning</mat-icon>{{ payment.warning }}</p>
               <p *ngIf="payment.referenceNumber">流水号／备注号：{{ payment.referenceNumber }}</p>
@@ -977,7 +1016,8 @@
               <small>{{ payment.submittedByName || '顾问' }} 于 {{ payment.submittedAt | date:'yyyy-MM-dd HH:mm' }} 提交</small>
             </div>
             <div class="payment-actions">
-              <button mat-stroked-button type="button" (click)="downloadPaymentReceipt(payment)"><mat-icon>receipt_long</mat-icon>查看凭证</button>
+              <button *ngIf="payment.sizeBytes > 0; else importedReceipt" mat-stroked-button type="button" (click)="downloadPaymentReceipt(payment)"><mat-icon>receipt_long</mat-icon>查看凭证</button>
+              <ng-template #importedReceipt><span class="payment-imported">财务登记表导入</span></ng-template>
               <button *ngIf="payment.reviewStatus !== 'Confirmed'" mat-button type="button" (click)="openPaymentForm(payment)">修改</button>
               <button *ngIf="payment.reviewStatus !== 'Confirmed'" mat-button color="warn" type="button" (click)="deletePayment(payment)" [disabled]="paymentBusyId === payment.id">删除</button>
               <button *ngIf="moneyRights.receipts && payment.reviewStatus === 'PendingReview'" mat-stroked-button type="button" (click)="returnPayment(payment)" [disabled]="paymentBusyId === payment.id">退回</button>
@@ -1002,7 +1042,15 @@
           <mat-form-field appearance="outline"><mat-label>付款日期</mat-label><input matInput [matDatepicker]="datePicker8" formControlName="paidAt" /><mat-datepicker-toggle matIconSuffix [for]="datePicker8"></mat-datepicker-toggle><mat-datepicker #datePicker8></mat-datepicker></mat-form-field>
           <mat-form-field appearance="outline"><mat-label>付款时间</mat-label><input matInput type="time" formControlName="paidTime" /></mat-form-field>
           <mat-form-field appearance="outline"><mat-label>付款方式</mat-label><mat-select formControlName="paymentMethod"><mat-option *ngFor="let method of paymentMethods" [value]="method">{{ method }}</mat-option></mat-select></mat-form-field>
-          <label class="payment-direct wide"><input type="checkbox" formControlName="paidToSchool" />学生直接付给学校（例如到校交比索），钱不经过公司账户</label>
+          <label class="payment-direct wide"><input type="checkbox" formControlName="paidToSchool" (change)="fillSchoolNet()" />学生直接付给学校（例如到校交比索），钱不经过公司账户</label>
+          <ng-container *ngIf="paymentForm.controls.paidToSchool.value && !sharedOpen">
+            <mat-form-field appearance="outline">
+              <mat-label>其中应付学校的中介金额</mat-label>
+              <input matInput type="number" min="0" step="0.01" formControlName="schoolNetAmount" />
+              <mat-hint>学校给我们的价格；不确定可以先空着，之后在这笔付款上补填</mat-hint>
+            </mat-form-field>
+            <p class="payment-direct-split wide" *ngIf="schoolNetPreview as preview">{{ preview }}</p>
+          </ng-container>
           <ng-container *ngIf="!paymentForm.controls.paidToSchool.value">
           <mat-form-field appearance="outline" *ngIf="receivingAccountNames.length; else freeAccount">
             <mat-label>收款账户</mat-label>
@@ -1057,8 +1105,6 @@
       <app-school-payments-panel *ngIf="!isAssistant" [applicationId]="selectedApplication.id" [schoolId]="selectedApplication.schoolId"
         [canPay]="moneyRights.schoolPayments" [canManage]="canPublish"></app-school-payments-panel>
 
-      <app-school-held-commissions-panel *ngIf="!isAssistant" [applicationId]="selectedApplication.id" [hasDirectPayments]="hasDirectPayments(selectedApplication)"
-        [canConfirm]="moneyRights.schoolPayments" (changed)="loadApplications()"></app-school-held-commissions-panel>
 
 
       <app-student-library-panel id="order-section-school" [applicationId]="selectedApplication.id" (changed)="onLibraryChanged($event)"></app-student-library-panel>
@@ -1123,6 +1169,7 @@
           </div>
           <div class="document-actions">
             <button mat-button (click)="download(selectedApplication, document)">下载</button>
+            <button mat-button (click)="toggleDocumentVisibility(selectedApplication, document)">{{ document.isVisibleToStudent ? '不给学生看' : '给学生看' }}</button>
             <button mat-button color="warn" *ngIf="!isAssistant || !mainConsultantDocumentTypes.includes(document.documentType)" (click)="deleteDocument(selectedApplication, document)">删除</button>
           </div>
         </div>
@@ -1149,11 +1196,23 @@
           <input type="file" accept=".pdf,.png,.jpg,.jpeg,.docx" />
           <strong *ngIf="selectedFile">{{ selectedFile.name }}</strong>
         </label>
-        <label class="visibility"><input type="checkbox" formControlName="isVisibleToStudent" /> 审核发布后允许学生查看</label>
+        <label class="visibility"><input type="checkbox" formControlName="isVisibleToStudent" /> 学生可以看这个文件（订单发布后生效，之后也能改）</label>
         <div class="form-actions">
           <button mat-flat-button color="primary" type="submit"><mat-icon>cloud_upload</mat-icon>上传到草稿</button>
         </div>
       </form>
     </mat-card-content>
   </mat-card>
+</div>
+
+<div class="leave-backdrop" *ngIf="leavePrompt">
+  <div class="leave-dialog" role="alertdialog" aria-modal="true" aria-labelledby="leave-title">
+    <h3 id="leave-title">{{ leavePrompt.kind === 'editor' ? '这张订单有修改还没保存' : '收款或文件还没提交' }}</h3>
+    <p>{{ leavePrompt.kind === 'editor' ? '要先保存为草稿吗？草稿学生看不到，同步给学生以后才看得到。' : '填了一半的收款或选好的文件还没提交，不保存的话会丢掉。' }}</p>
+    <div class="leave-buttons">
+      <button mat-flat-button color="primary" type="button" *ngIf="leavePrompt.kind === 'editor'" (click)="leaveSave()">保存草稿</button>
+      <button mat-stroked-button color="warn" type="button" (click)="leaveDiscard()">不保存</button>
+      <button mat-button type="button" (click)="leavePrompt = null">继续编辑</button>
+    </div>
+  </div>
 </div>

@@ -12,11 +12,15 @@ import { FileDropDirective } from './file-drop.directive';
 import { MoneyService } from '../../services/money.service';
 import { AdminAskService } from './admin-ask.service';
 
+/** Money a school holds for us that a 付学校款 may use (user decision 2026-12-03). */
+const SCHOOL_HELD_KINDS = ['在校佣金', '学校可抵扣余额'];
+
 /**
  * 付学校款 for one offline order (finance phase 2). Since 2026-12-03 (user decision) the owner, 管理 and the order's 主顾问 see it; the
  * 主顾问 asks for payments with 付学校申请, and only the owner, or an employee the owner opened 付学校款 to, pays (canPay). The original amount is required; a foreign-currency payment carries a
  * yuan estimate at today's live rate (暂估) until the actual deduction is filled in. A 尾款 or 全款 payment means the school is paid
- * in full, which lets the order's final commission be computed.
+ * in full, which lets the order's final commission be computed. Schools are paid once in full; a payment may first use money schools
+ * hold for us (在校佣金, also from students' direct payments, and 学校可抵扣余额, any student's), and the rest is a bank transfer with its proof.
  */
 @Component({
   selector: 'app-school-payments-panel',
@@ -32,7 +36,7 @@ import { AdminAskService } from './admin-ask.service';
         <li *ngFor="let payment of payments">
           <div>
             <strong>{{ payment.stage }} {{ money(abs(payment.amount), payment.currencyCode) }}<em *ngIf="payment.amount < 0" class="sp-in">退回我们</em></strong>
-            <small>{{ payment.date | date: 'yyyy-MM-dd' }} · {{ payment.balanceNumber ? '余额抵扣 ' + payment.balanceNumber : (payment.account || '未填账户') + ' · 流水 ' + payment.ledgerNumber }}{{ payment.note ? ' · ' + payment.note : '' }}</small>
+            <small>{{ payment.date | date: 'yyyy-MM-dd' }} · {{ payment.balanceNumber ? '在校佣金抵扣 ' + payment.balanceNumber : (payment.account || '未填账户') + ' · 流水 ' + payment.ledgerNumber }}{{ payment.note ? ' · ' + payment.note : '' }}</small>
           </div>
           <div class="sp-cny" *ngIf="canPay && payment.currencyCode !== 'CNY'">
             <span *ngIf="payment.cnyActual != null">{{ payment.amount < 0 ? '实收' : '实扣' }} {{ money(abs(payment.cnyActual), 'CNY') }}</span>
@@ -45,7 +49,6 @@ import { AdminAskService } from './admin-ask.service';
             <label class="sp-file" *ngIf="canPay && !payment.balanceNumber" appFileDrop="self" [fileDropAccept]="accept" [fileDropMaxBytes]="maxBytes" [fileDropDisabled]="busy" (filesSelected)="replaceProof(payment, $event)" (fileDropError)="error = $event">
               <mat-icon>upload_file</mat-icon>{{ payment.proofUrl ? '换凭证' : '补凭证' }}<input type="file" [accept]="accept" [disabled]="busy" />
             </label>
-            <span class="sp-missing" *ngIf="!payment.proofUrl && !payment.balanceNumber">缺凭证</span>
           </div>
           <button type="button" class="sp-delete" *ngIf="canPay" (click)="remove(payment)" [disabled]="busy" aria-label="删除这笔付学校款"><mat-icon>delete</mat-icon></button>
         </li>
@@ -76,32 +79,49 @@ import { AdminAskService } from './admin-ask.service';
       <div class="sp-form" *ngIf="canPay" (keydown.enter)="$event.preventDefault()">
         <label>日期<input type="date" [(ngModel)]="draft.date" /></label>
         <label>款项
-          <select [(ngModel)]="draft.stage"><option *ngFor="let stage of stages" [value]="stage">{{ stage }}</option></select>
+          <select [(ngModel)]="draft.stage"><option *ngFor="let stage of stageOptions" [value]="stage">{{ stage }}</option></select>
         </label>
-        <label>金额<input type="number" min="0" [(ngModel)]="draft.amount" (ngModelChange)="estimate()" /></label>
+        <div class="sp-offsets" *ngIf="draft.stage !== refundStage">
+          <strong>用在校佣金抵扣 <small>学校手里我们的钱，可以用任何学生的，可多笔</small></strong>
+          <div class="sp-offset" *ngFor="let offset of offsets; let i = index; trackBy: trackIndex">
+            <select [(ngModel)]="offset.balanceId" (ngModelChange)="pickBalance(offset)" aria-label="抵扣哪笔余额">
+              <option value="">请选择余额</option>
+              <optgroup label="本校" *ngIf="ownBalances.length">
+                <option *ngFor="let balance of ownBalances; trackBy: trackById" [value]="balance.id">{{ balanceLabel(balance) }}</option>
+              </optgroup>
+              <optgroup label="其他" *ngIf="otherBalances.length">
+                <option *ngFor="let balance of otherBalances; trackBy: trackById" [value]="balance.id">{{ balanceLabel(balance) }}</option>
+              </optgroup>
+            </select>
+            <input type="number" min="0" [(ngModel)]="offset.amount" [placeholder]="offsetCurrency(offset) ? '抵扣（' + currencyName(offsetCurrency(offset)) + '）' : '抵扣金额'" aria-label="抵扣金额" />
+            <button type="button" class="sp-delete" (click)="offsets.splice(i, 1)" aria-label="去掉这笔抵扣"><mat-icon>close</mat-icon></button>
+          </div>
+          <button type="button" class="sp-link sp-quick" *ngIf="ownSameCurrency.length && transfer > 0" (click)="useOwnBalances()">
+            <mat-icon>bolt</mat-icon>一键用本校在校佣金抵扣（可用 {{ money(ownSameTotal, draft.currencyCode) }}）
+          </button>
+          <button type="button" class="sp-link" (click)="offsets.push({ balanceId: '', amount: null })" [disabled]="!ownBalances.length && !otherBalances.length">
+            <mat-icon>add</mat-icon>{{ ownBalances.length || otherBalances.length ? '添加一笔抵扣' : '学校手里没有我们的钱' }}
+          </button>
+        </div>
+        <label>{{ draft.stage === refundStage ? '退回金额' : '银行转账金额' }}<input type="number" min="0" [(ngModel)]="draft.amount" (ngModelChange)="estimate()" [placeholder]="offsets.length ? '全部抵扣就留空' : ''" /></label>
         <label>币种
           <select [(ngModel)]="draft.currencyCode" (ngModelChange)="estimate()"><option *ngFor="let code of currencies" [value]="code">{{ currencyName(code) }}</option></select>
         </label>
-        <label *ngIf="draft.currencyCode !== 'CNY'">暂估人民币<input type="number" min="0" [(ngModel)]="draft.cnyEstimate" /></label>
-        <label *ngIf="draft.currencyCode !== 'CNY'">实际扣款（已知时填）<input type="number" min="0" [(ngModel)]="draft.cnyActual" /></label>
-        <label>付款来源
-          <select [(ngModel)]="draft.balanceId" aria-label="付款来源">
-            <option value="">现金付款</option>
-            <option *ngFor="let balance of usableBalances" [value]="balance.id">余额抵扣 {{ balance.number }} · {{ balance.holder }}（剩 {{ money(balance.remaining, balance.currencyCode) }}）</option>
-          </select>
-        </label>
-        <label *ngIf="!draft.balanceId">{{ draft.stage === refundStage ? '收款账户' : '付款账户' }}
+        <label *ngIf="draft.currencyCode !== 'CNY' && transfer > 0">暂估人民币<input type="number" min="0" [(ngModel)]="draft.cnyEstimate" /></label>
+        <label *ngIf="draft.currencyCode !== 'CNY' && transfer > 0">实际扣款（已知时填）<input type="number" min="0" [(ngModel)]="draft.cnyActual" /></label>
+        <label *ngIf="transfer > 0">{{ draft.stage === refundStage ? '收款账户' : '付款账户' }}
           <select *ngIf="accounts.length; else freeAccount" [(ngModel)]="draft.account"><option value="">请选择</option><option *ngFor="let name of accounts" [value]="name">{{ name }}</option></select>
           <ng-template #freeAccount><input [(ngModel)]="draft.account" maxlength="150" /></ng-template>
         </label>
         <label class="wide">备注<input [(ngModel)]="draft.note" maxlength="500" /></label>
-        <div class="sp-upload wide" *ngIf="!draft.balanceId" appFileDrop="form" [fileDropAccept]="accept" [fileDropMaxBytes]="maxBytes" [fileDropDisabled]="busy" (filesSelected)="proof = $event[0] ?? null" (fileDropError)="error = $event">
+        <div class="sp-upload wide" *ngIf="transfer > 0" appFileDrop="form" [fileDropAccept]="accept" [fileDropMaxBytes]="maxBytes" [fileDropDisabled]="busy" (filesSelected)="proof = $event[0] ?? null" (fileDropError)="error = $event">
           <label class="sp-file"><mat-icon>upload_file</mat-icon>{{ draft.stage === refundStage ? '学校退款到账凭证' : '银行付款凭证' }}（必传）
             <input type="file" [accept]="accept" [disabled]="busy" />
           </label>
           <span class="sp-chosen" *ngIf="proof">{{ proof.name }}</span>
           <small class="file-drop-hint">PDF 或图片，最多 15MB；也可以拖进来或 Ctrl/⌘+V 粘贴</small>
         </div>
+        <p class="sp-total" *ngIf="totalText">{{ totalText }}</p>
         <button type="button" class="sp-add" (click)="add()" [disabled]="busy">{{ draft.stage === refundStage ? '登记学校退款' : '登记付学校款' }}</button>
       </div>
       <p class="sp-hint" *ngIf="canPay && draft.stage === refundStage">学校退回：学校把钱退给公司（例如学生取消），金额填正数，记作收入并抵减这单的学校成本。</p>
@@ -144,11 +164,16 @@ import { AdminAskService } from './admin-ask.service';
     .sp-proof-row button, .sp-file { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; border: 1px solid #d8e0e4; border-radius: 8px; background: #fff; color: #344b43; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
     .sp mat-icon { width: 18px; height: 18px; font-size: 18px; }
     .sp-file input { position: absolute; inset: 0; width: 100%; min-height: 0; opacity: 0; cursor: pointer; }
-    .sp-missing { color: #b42318; font-size: 12px; font-weight: 700; }
+    .sp-offsets { grid-column: 1 / -1; display: grid; gap: 6px; padding: 8px 10px; border: 1px dashed #c9d4da; border-radius: 8px; background: #fff; }
+    .sp-offsets strong { color: #4b5b66; font-size: 13px; }
+    .sp-offsets strong small { margin-left: 6px; color: #697782; font-weight: 500; }
+    .sp-offset { display: grid; grid-template-columns: minmax(0, 1fr) 140px 32px; gap: 6px; align-items: center; }
+    .sp button.sp-link { justify-self: start; display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 0; background: transparent; }
+    .sp-total { grid-column: 1 / -1; margin: 0; color: #1f3a32; font-size: 13px; font-weight: 700; }
     .sp-upload { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border: 1px dashed #c9d4da; border-radius: 8px; }
     .sp-chosen { font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
     .sp-upload small { flex-basis: 100%; color: #697782; font-size: 12px; }
-    @media (max-width: 640px) { .sp-list li { grid-template-columns: 1fr auto; } .sp-cny, .sp-proof-row { grid-column: 1 / -1; } .sp-form .wide { grid-column: auto; } }
+    @media (max-width: 640px) { .sp-list li { grid-template-columns: 1fr auto; } .sp-cny, .sp-proof-row { grid-column: 1 / -1; } .sp-form .wide { grid-column: auto; } .sp-offset { grid-template-columns: 1fr 110px 32px; } }
   `],
 })
 export class SchoolPaymentsPanelComponent implements OnChanges {
@@ -170,7 +195,8 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
 
   /** 学校退回 (2026-12-03): money a school sends back; the server stores it negative. */
   readonly refundStage = '学校退回';
-  readonly stages = ['定金', '尾款', '全款', '违约金', '其他', '学校退回'];
+  /** Schools are paid once in full (user decision 2026-12-03); older 定金/尾款 rows keep their names. */
+  readonly stageOptions = ['全款', '违约金', '其他', '学校退回'];
   readonly accept = '.pdf,.png,.jpg,.jpeg,.webp';
   readonly maxBytes = 15 * 1024 * 1024;
   /** The bank slip for the payment being added; required unless it is paid from a balance. */
@@ -180,6 +206,13 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
   readonly money = studentMoney;
   payments: SchoolPaymentDTO[] = [];
   balances: FinanceBalanceDTO[] = [];
+  /** Open balances with money left: this school's first (在校佣金, 学校可抵扣余额), then every other. */
+  ownBalances: FinanceBalanceDTO[] = [];
+  otherBalances: FinanceBalanceDTO[] = [];
+  /** Parts of this payment taken from those balances, each in its balance's currency. */
+  offsets: { balanceId: string; amount: number | null }[] = [];
+  /** The school's default receiving account currency, the form's default (user decision 2026-12-03). */
+  private schoolCurrency = 'USD';
   bill = { amount: null as number | null, currencyCode: 'USD' };
   accounts: string[] = [];
   rates: CnyRates | null = null;
@@ -199,7 +232,19 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
       this.payerDataLoaded = true;
       this.receivingAccounts.list().subscribe({ next: (accounts) => (this.accounts = accounts.filter((a) => a.active).map((a) => a.name)) });
       this.finance.cnyRates().subscribe({ next: (rates) => (this.rates = rates) });
-      this.finance.balances().subscribe({ next: (balances) => (this.balances = balances), error: () => (this.balances = []) });
+      this.loadBalances();
+      this.moneyService.schoolAccounts(this.schoolId).subscribe({
+        next: (accounts) => {
+          const currency = (accounts.find((a) => a.isDefault) ?? accounts[0])?.currencyCode?.toUpperCase();
+          if (currency && this.currencies.includes(currency)) {
+            this.schoolCurrency = currency;
+            if (!this.paying && this.draft.amount == null) {
+              this.draft.currencyCode = currency;
+              this.estimate();
+            }
+          }
+        },
+      });
     }
     this.loadBill();
   }
@@ -232,12 +277,93 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
   cancelPay(): void {
     this.paying = null;
     this.draft = this.empty();
+    this.offsets = [];
     this.proof = null;
   }
 
-  /** Open balances in the payment's currency with money left (余额抵扣). */
-  get usableBalances(): FinanceBalanceDTO[] {
-    return this.balances.filter((b) => !b.closed && b.remaining > 0 && b.currencyCode === this.draft.currencyCode);
+  private loadBalances(): void {
+    this.finance.balances().subscribe({
+      next: (balances) => {
+        this.balances = balances;
+        const open = balances.filter((b) => !b.closed && b.remaining > 0 && SCHOOL_HELD_KINDS.includes(b.kind));
+        this.ownBalances = open.filter((b) => b.schoolId === this.schoolId);
+        this.otherBalances = open.filter((b) => b.schoolId !== this.schoolId);
+      },
+      error: () => (this.balances = this.ownBalances = this.otherBalances = []),
+    });
+  }
+
+  balanceLabel(balance: FinanceBalanceDTO): string {
+    const who = [balance.orderNumber, balance.studentName].filter(Boolean).join(' ');
+    return `${balance.number} · ${balance.holder}${who ? ' · ' + who : ''} · ${balance.kind} · 剩 ${studentMoney(balance.remaining, balance.currencyCode)}`;
+  }
+
+  private balance(id: string): FinanceBalanceDTO | undefined {
+    return this.balances.find((b) => b.id === id);
+  }
+
+  offsetCurrency(offset: { balanceId: string }): string {
+    return this.balance(offset.balanceId)?.currencyCode ?? '';
+  }
+
+  /** A picked balance covers what it can of the transfer in its currency, and the transfer shrinks by that (no sums by hand). */
+  pickBalance(offset: { balanceId: string; amount: number | null }): void {
+    const balance = this.balance(offset.balanceId);
+    if (!balance || offset.amount != null) return;
+    const due = this.transfer;
+    if (due > 0 && balance.currencyCode.toUpperCase() === this.draft.currencyCode.toUpperCase()) {
+      offset.amount = Math.min(balance.remaining, due);
+      this.draft.amount = this.max0(due - offset.amount) || null;
+      this.estimate();
+    } else {
+      offset.amount = balance.remaining;
+    }
+  }
+
+  /** This school's 在校佣金 in the payment's currency that is not used in this form yet, oldest first. */
+  get ownSameCurrency(): FinanceBalanceDTO[] {
+    const currency = this.draft.currencyCode.toUpperCase();
+    return this.ownBalances
+      .filter((b) => b.currencyCode.toUpperCase() === currency && !this.offsets.some((o) => o.balanceId === b.id))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  get ownSameTotal(): number {
+    return this.ownSameCurrency.reduce((sum, b) => sum + b.remaining, 0);
+  }
+
+  /** 一键抵扣 (user request 2026-12-03: 不重复操作): this school's own 在校佣金 pays as much of the fee as it can, oldest first. */
+  useOwnBalances(): void {
+    let due = this.transfer;
+    for (const balance of this.ownSameCurrency) {
+      if (due <= 0) break;
+      const amount = Math.min(balance.remaining, due);
+      this.offsets.push({ balanceId: balance.id, amount });
+      due = this.max0(due - amount);
+    }
+    this.draft.amount = due > 0 ? due : null;
+    this.estimate();
+  }
+
+  get transfer(): number {
+    return Number(this.draft.amount) || 0;
+  }
+
+  /** "本次付学校：抵扣 300 美元 + 转账 400 美元". */
+  get totalText(): string {
+    if (this.draft.stage === this.refundStage) return '';
+    const parts = this.offsets.filter((o) => o.balanceId && Number(o.amount) > 0)
+      .map((o) => `抵扣 ${studentMoney(Number(o.amount), this.offsetCurrency(o))}`);
+    if (this.transfer > 0) parts.push(`转账 ${studentMoney(this.transfer, this.draft.currencyCode)}`);
+    return parts.length > 1 ? `本次付学校：${parts.join(' + ')}` : '';
+  }
+
+  trackIndex(index: number): number {
+    return index;
+  }
+
+  trackById(_: number, item: { id: string }): string {
+    return item.id;
   }
 
   saveBill(): void {
@@ -272,34 +398,48 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
   }
 
   add(): void {
-    const amount = Number(this.draft.amount);
-    if (!(amount > 0) || !this.draft.date) {
-      this.error = '请填写日期和金额。';
+    const amount = this.transfer;
+    const refund = this.draft.stage === this.refundStage;
+    const offsets = refund ? [] : this.offsets.filter((o) => o.balanceId || o.amount != null);
+    if (offsets.some((o) => !o.balanceId || !(Number(o.amount) > 0))) {
+      this.error = '每笔抵扣都要选余额并填金额。';
       return;
     }
-    if (!this.draft.balanceId && !this.proof) {
-      this.error = this.draft.stage === this.refundStage ? '请上传学校退款的到账凭证。' : '请上传银行付款凭证（转账回单或截图）。';
+    if (!this.draft.date || (!(amount > 0) && !offsets.length)) {
+      this.error = '请填写日期和转账金额，或选择要抵扣的余额。';
       return;
     }
+    if (amount > 0 && !this.proof) {
+      this.error = refund ? '请上传学校退款的到账凭证。' : '请上传银行付款凭证（转账回单或截图）。';
+      return;
+    }
+    const parts = offsets.map((o) => {
+      const balance = this.balance(o.balanceId)!;
+      const rate = this.rates?.cnyPer[balance.currencyCode];
+      // Balances without a yuan value of their own (entered by hand) are valued at today's rate.
+      const cnyEstimate = balance.cnyValue == null && balance.currencyCode !== 'CNY' && rate ? Math.round(Number(o.amount) * rate * 100) / 100 : undefined;
+      return { financeBalanceId: o.balanceId, amount: Number(o.amount), cnyEstimate };
+    });
     this.run(this.finance.addSchoolPayment({
       studentApplicationId: this.applicationId,
       date: this.draft.date,
       stage: this.draft.stage,
       amount,
       currencyCode: this.draft.currencyCode,
-      cnyEstimate: this.draft.cnyEstimate ?? undefined,
-      rateDate: this.draft.currencyCode === 'CNY' ? undefined : this.rates?.date,
-      cnyActual: this.draft.cnyActual ?? undefined,
-      account: this.draft.balanceId ? undefined : this.draft.account || undefined,
+      cnyEstimate: amount > 0 ? this.draft.cnyEstimate ?? undefined : undefined,
+      rateDate: this.rates?.date,
+      cnyActual: amount > 0 ? this.draft.cnyActual ?? undefined : undefined,
+      account: amount > 0 ? this.draft.account || undefined : undefined,
       note: this.draft.note.trim() || undefined,
-      financeBalanceId: this.draft.balanceId || undefined,
+      offsets: parts.length ? JSON.stringify(parts) : undefined,
       schoolPaymentRequestId: this.paying?.id,
-    }, this.draft.balanceId ? null : this.proof), () => {
+    }, amount > 0 ? this.proof : null), () => {
       this.draft = this.empty();
+      this.offsets = [];
       this.proof = null;
       this.paying = null;
       this.requestsPanel?.load();
-      this.finance.balances().subscribe({ next: (balances) => (this.balances = balances) });
+      this.loadBalances();
     });
   }
 
@@ -341,6 +481,6 @@ export class SchoolPaymentsPanelComponent implements OnChanges {
   private empty() {
     const today = new Date();
     const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    return { date: day, stage: '尾款', amount: null as number | null, currencyCode: 'USD', cnyEstimate: null as number | null, cnyActual: null as number | null, account: '', note: '', balanceId: '' };
+    return { date: day, stage: '全款', amount: null as number | null, currencyCode: this.schoolCurrency ?? 'USD', cnyEstimate: null as number | null, cnyActual: null as number | null, account: '', note: '' };
   }
 }

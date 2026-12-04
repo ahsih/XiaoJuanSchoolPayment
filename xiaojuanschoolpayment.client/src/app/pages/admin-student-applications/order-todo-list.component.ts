@@ -20,7 +20,7 @@ export type OrderTodoSection = 'payment' | 'travel';
 /**
  * The 提醒 to-do list (user request 2026-12-03): a click on a reminder tile lists exactly its students, most urgent first, each with
  * the reason and the fix in the same row — 签证 and 学生状态 change here, 登记收款 / 填快递单号 / 上传二维码 open the order's window at
- * that spot, 复制话术 (its notice offers 标记已提醒 in one tap) and 标记已提醒. Once a student is done the row leaves the list and the
+ * that spot and 标记已提醒. Once a student is done the row leaves the list and the
  * tile counts one fewer. A 助理顾问's 签证 / 状态 change goes to the 主顾问's review by itself.
  */
 @Component({
@@ -56,7 +56,6 @@ export type OrderTodoSection = 'payment' | 'travel';
           <button type="button" *ngIf="kind === 'payment'" (click)="open.emit({ application: row.application, section: 'payment' })"><mat-icon>add_card</mat-icon>登记收款</button>
           <button type="button" *ngIf="kind === 'sim'" (click)="open.emit({ application: row.application, section: 'travel' })"><mat-icon>local_shipping</mat-icon>填快递单号</button>
           <button type="button" *ngIf="kind === 'entry'" (click)="open.emit({ application: row.application, section: 'travel' })"><mat-icon>upload</mat-icon>上传二维码</button>
-          <button type="button" *ngIf="row.item.message" (click)="copy.emit(row)"><mat-icon>content_copy</mat-icon>复制话术</button>
           <button type="button" class="todo-done" [disabled]="!!busy" (click)="mark.emit(row)"><mat-icon>done</mat-icon>标记{{ row.item.done }}</button>
         </div>
       </li>
@@ -74,7 +73,6 @@ export class OrderTodoListComponent {
   @Input() visaStatuses: readonly string[] = [];
   @Output() readonly edit = new EventEmitter<StudentApplicationDTO>();
   @Output() readonly open = new EventEmitter<{ application: StudentApplicationDTO; section: OrderTodoSection }>();
-  @Output() readonly copy = new EventEmitter<OrderTodoRow>();
   @Output() readonly mark = new EventEmitter<OrderTodoRow>();
   @Output() readonly quick = new EventEmitter<{ application: StudentApplicationDTO; field: 'status' | 'visaStatus'; value: string }>();
 

@@ -9,7 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { SchoolDTO } from '../../../interfaces/school.dto';
 import {
   ChangeLogEntryDTO,
@@ -31,8 +31,7 @@ import {
   StudentSubmissionDTO,
   UpdateStudentApplicationDTO,
   studentCurrencyName,
-  studentMoney,
-} from '../../../interfaces/student-application.dto';
+  studentMoney, STUDENT_SECTIONS } from '../../../interfaces/student-application.dto';
 import { SchoolService } from '../../../services/school.service';
 import { StudentApplicationService } from '../../../services/student-application.service';
 import { AuthService } from '../../../services/auth.service';
@@ -45,7 +44,6 @@ import { CnyRates, FinanceService } from '../../../services/finance.service';
 import { MoneyService } from '../../../services/money.service';
 import { MoneyRightsDTO, moneyTime, nowParts } from '../../../interfaces/money.dto';
 import { StudentRefundsPanelComponent } from '../../components/student-refunds-panel.component';
-import { SchoolHeldCommissionsPanelComponent } from '../../components/school-held-commissions-panel.component';
 import { SchoolContentService } from '../../../services/school-content.service';
 import { takeQuoteOrderDraft } from '../../../services/quote-order-draft';
 import { ReferralAgentDTO, StudentServiceService } from '../../../services/student-service.service';
@@ -108,7 +106,6 @@ import { FileDropDirective } from '../../components/file-drop.directive';
     SearchSelectComponent,
     FileDropDirective,
     StudentRefundsPanelComponent,
-    SchoolHeldCommissionsPanelComponent,
   ],
   templateUrl: './admin-student-applications.component.html',
   styleUrls: ['./admin-student-applications.component.css', './admin-student-extras.css', './admin-student-orders.css'],
@@ -116,6 +113,7 @@ import { FileDropDirective } from '../../components/file-drop.directive';
   providers: [...DAY_STRING_DATE_PROVIDERS],
 })
 export class AdminStudentApplicationsComponent implements OnInit {
+  private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
   readonly statuses = STUDENT_APPLICATION_STATUSES;
   readonly visaStatuses = STUDENT_VISA_STATUSES;
@@ -193,6 +191,13 @@ export class AdminStudentApplicationsComponent implements OnInit {
   visaFilter: StudentVisaFilter = 'all';
   /** 顾问: '' all, '__none' orders without a linked 主顾问, or an employee's user id (as 主顾问 or 助理). */
   consultantFilter = '';
+  /**
+   * 入学时间 (user decision 2026-12-03): '' all, 'upcoming' 待入学 (starts after today), 'this-month', 'next-month',
+   * a month 'yyyy-MM', or 'none' (no start date yet).
+   */
+  startFilter = '';
+  /** 付款情况: '' all, 'owing' 还有未付, 'overdue' 已过付款日, 'paid' 已付清, 'overpaid' 多收. */
+  paymentFilter: '' | 'owing' | 'overdue' | 'paid' | 'overpaid' = '';
   /** 明细表 (one row per order, grouped by 主顾问) for going through students together; 卡片 is the detailed card list. */
   viewMode: 'table' | 'cards' = 'table';
 
@@ -210,6 +215,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
     status: ['已注册', Validators.required],
     visaStatus: ['未确认', Validators.required],
     studentVisibleNotes: [''],
+    /** Sections hidden from the student (user decision 2026-12-03). */
+    studentHiddenSections: [[] as string[]],
     internalNotes: [''],
     consultantName: [''],
     consultantUserId: [''],
@@ -779,7 +786,78 @@ export class AdminStudentApplicationsComponent implements OnInit {
     note: [''],
     /** 学生直付学校 (user decision 2026-12-03): the student paid the school itself, so no company account received it. */
     paidToSchool: [false],
+    /** Of that, the school's own price (中介金额); the rest is our 在校佣金, recorded at the school by itself. */
+    schoolNetAmount: [null as number | null, Validators.min(0)],
   });
+
+  /** 学生直付学校 ticked: the 中介金额 starts from the school's bill when it fits this payment (user request 2026-12-03: 不重复填). */
+  fillSchoolNet(): void {
+    const form = this.paymentForm.controls;
+    if (!form.paidToSchool.value || (form.schoolNetAmount.value != null && `${form.schoolNetAmount.value}` !== '')) return;
+    const bill = this.schoolBillFor(form.currencyCode.value, Number(form.amount.value));
+    if (bill != null) form.schoolNetAmount.setValue(bill);
+  }
+
+  /** The order's school bill, when it is in this currency and not more than the student paid the school. */
+  private schoolBillFor(currency: string | null | undefined, amount: number): number | null {
+    const order = this.selectedApplication?.order;
+    if (order?.schoolBillAmount == null || !currency || order.schoolBillCurrency?.toUpperCase() !== currency.toUpperCase()) return null;
+    return order.schoolBillAmount <= amount ? order.schoolBillAmount : null;
+  }
+
+  /** The form's live line: student paid − school's price = our 在校佣金, and where it goes. */
+  get schoolNetPreview(): string | null {
+    const form = this.paymentForm.controls;
+    const raw = form.schoolNetAmount.value;
+    const amount = Number(form.amount.value);
+    if (!form.paidToSchool.value || raw == null || `${raw}` === '' || !(amount > 0)) return null;
+    const net = Number(raw);
+    const currency = form.currencyCode.value || 'CNY';
+    if (net > amount) return '应付学校的金额不能大于学生付给学校的钱';
+    return `在校佣金 = ${studentMoney(amount, currency)} − ${studentMoney(net, currency)} = ${studentMoney(amount - net, currency)}。`
+      + `老板确认后自动记到「${this.selectedApplication?.schoolName || '学校'}」的在校佣金，并记一笔付学校款 ${studentMoney(net, currency)}，不用再另外登记。`;
+  }
+
+  /** A direct payment's split, on its row and in the confirm dialog. */
+  directSplit(payment: StudentPaymentDTO): string {
+    const school = this.selectedApplication?.schoolName || '学校';
+    if (payment.schoolNetAmount == null) return '还没填应付学校的中介金额';
+    const currency = payment.currencyCode;
+    return `应付学校 ${studentMoney(payment.schoolNetAmount, currency)} · 在校佣金 ${studentMoney(payment.amount - payment.schoolNetAmount, currency)}`
+      + (payment.reviewStatus === 'Confirmed' ? `（已记到「${school}」）` : '（确认后自动记到学校名下）');
+  }
+
+  /** 填中介金额 / 改中介金额 on a 学生直付学校 row, also after it was confirmed. */
+  async editSchoolNet(payment: StudentPaymentDTO): Promise<void> {
+    if (!this.selectedApplication || this.paymentBusyId) return;
+    const currency = payment.currencyCode.toUpperCase();
+    const school = this.selectedApplication.schoolName || '学校';
+    const start = payment.schoolNetAmount ?? this.schoolBillFor(currency, payment.amount);
+    const typed = await this.ask.prompt({
+      title: `学生直付学校 ${studentMoney(payment.amount, currency)}，其中应付学校多少？`,
+      message: `填学校给我们的价格（中介金额）。差价就是在校佣金，${payment.reviewStatus === 'Confirmed' ? '保存后' : '老板确认到账后'}自动记到「${school}」名下，付学校款也自动记好。`,
+      input: { label: `应付学校（${this.currencyName(currency)}）`, value: start == null ? '' : `${start}`, multiline: false },
+      okText: '保存',
+    });
+    if (typed == null || !this.selectedApplication) return;
+    const net = Number(typed.replace(/[,，\s]/g, ''));
+    if (typed.trim() === '' || !Number.isFinite(net) || net < 0 || net > payment.amount) {
+      this.notify(`请填 0 到 ${studentMoney(payment.amount, currency)} 之间的金额`);
+      return;
+    }
+    this.paymentBusyId = payment.id;
+    this.applicationService.setSchoolNet(this.selectedApplication.id, payment.id, net).subscribe({
+      next: (saved) => {
+        this.paymentBusyId = null;
+        this.replaceApplication(saved);
+        this.notify(`在校佣金 ${studentMoney(payment.amount - net, currency)}${payment.reviewStatus === 'Confirmed' ? `，已记到「${school}」` : '，确认后自动记到学校名下'}`);
+      },
+      error: (error) => {
+        this.paymentBusyId = null;
+        this.notify(this.errorMessage(error));
+      },
+    });
+  }
 
   /** One transfer that also paid other students' fees (2026-12-03): the other orders and their parts; this order's part is the form. */
   sharedOpen = false;
@@ -1252,6 +1330,9 @@ export class AdminStudentApplicationsComponent implements OnInit {
   ngOnInit(): void {
     // 我的待办 links an order by its number or the student's name (user decision 2026-12-02).
     this.search = this.route.snapshot.queryParamMap.get('q') ?? '';
+    // A link to one student or order opens the whole list; otherwise the filters of the last visit come back.
+    const query = this.route.snapshot.queryParamMap;
+    if (!this.search && !query.get('applicationId') && !query.get('paymentId') && !query.get('submissionId')) this.restoreFilters();
     this.studentServiceApi.agents().subscribe({ next: (agents) => (this.referralAgents = agents.filter((agent) => !agent.archived)), error: () => (this.referralAgents = []) });
     const roles = this.authService.getRoles().map((role) => role.toLowerCase());
     this.canPublish = roles.includes('admin') || roles.includes('manager');
@@ -1342,9 +1423,10 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   get filteredApplications(): StudentApplicationDTO[] {
+    this.rememberFilters();
     const query = this.search.trim().toLocaleLowerCase();
     return this.applications.filter((application) => {
-      if (this.activeFilter === 'incomplete' && this.completion(application) >= 100) return false;
+      if (this.activeFilter === 'incomplete' && !this.needsInfo(application)) return false;
       if (this.activeFilter === 'draft' && application.reviewStatus !== 'Draft') return false;
       if (this.activeFilter === 'review' && application.reviewStatus !== 'PendingReview') return false;
       if (this.activeFilter === 'published' && application.reviewStatus !== 'Published') return false;
@@ -1358,6 +1440,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
       if (this.schoolFilter && application.schoolId !== this.schoolFilter) return false;
       if (!this.matchesVisaFilter(application, this.visaFilter)) return false;
       if (!this.matchesConsultant(application)) return false;
+      if (!this.matchesStart(application, this.startFilter)) return false;
+      if (!this.matchesPayment(application, this.paymentFilter)) return false;
       if (!query) return true;
       return [
         application.order?.orderNumber,
@@ -1367,6 +1451,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
         application.schoolName,
         application.courseName,
         application.accommodationName,
+        this.employeeName(application.consultantUserId) || application.consultantName,
+        this.employeeName(application.assistantUserId),
         ...(application.members ?? []).flatMap((member) => [member.name, member.relationship, member.email, member.phoneNumber]),
         ...(application.coursePlans ?? []).map((plan) => plan.name),
         ...(application.accommodationPlans ?? []).map((plan) => plan.name),
@@ -1642,7 +1728,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   get hasRecordFilters(): boolean {
-    return this.activeFilter !== 'all' || this.recordStateFilter !== 'all' || !!this.monthCategory || !!this.schoolFilter || this.visaFilter !== 'all' || !!this.consultantFilter || !!this.search;
+    return this.activeFilter !== 'all' || this.recordStateFilter !== 'all' || !!this.monthCategory || !!this.schoolFilter || this.visaFilter !== 'all'
+      || !!this.consultantFilter || !!this.startFilter || !!this.paymentFilter || !!this.search;
   }
 
   get draftCount(): number {
@@ -1789,7 +1876,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   get incompleteCount(): number {
-    return this.applications.filter((application) => this.completion(application) < 100).length;
+    return this.applications.filter((application) => this.needsInfo(application)).length;
   }
 
   get filterTitle(): string {
@@ -1852,23 +1939,6 @@ export class AdminStudentApplicationsComponent implements OnInit {
     }
     const labels: Record<string, string> = { due: item.kind === 'sim' ? '该寄了' : '该提醒了', overdue: '已逾期', upcoming: '还没到时间', done: '已完成', waiting: '办理中', none: '不需要' };
     return labels[item.status] ?? '';
-  }
-
-  copyFollowUp(item: FollowUpItem, copied?: () => void): void {
-    if (!item.message) return;
-    const done = copied ?? (() => this.notify(`提醒话术已复制，粘贴到微信发给学员；办完点“标记${item.done}”。`));
-    const fallback = () => {
-      const area = document.createElement('textarea');
-      area.value = item.message;
-      area.style.position = 'fixed';
-      area.style.opacity = '0';
-      document.body.appendChild(area);
-      area.select();
-      const ok = document.execCommand('copy');
-      area.remove();
-      if (ok) done(); else void this.ask.prompt({ title: '复制下面的提醒话术', input: { value: item.message, required: false }, okText: '关闭' });
-    };
-    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(item.message).then(done, fallback); else fallback();
   }
 
   markFollowUp(application: StudentApplicationDTO, item: FollowUpItem, reminded: boolean): void {
@@ -1969,13 +2039,6 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.markFollowUp(row.application, row.item, true);
   }
 
-  /** 复制话术 in a to-do row: the notice offers 标记已提醒 at once, so sending the message and ticking it off is one more tap. */
-  copyTodo(row: OrderTodoRow): void {
-    this.copyFollowUp(row.item, () =>
-      this.snackBar.open(`话术已复制，发给 ${row.application.studentName} 后点这里`, `标记${row.item.done}`, { duration: 10000 })
-        .onAction().subscribe(() => this.markTodo(row)));
-  }
-
   /** A 学生服务 save (tracking number, entry QR, arrival) may close a reminder: reload without hiding the list. */
   onServiceChanged(): void {
     this.loadApplications(true);
@@ -2008,7 +2071,130 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.schoolFilter = '';
     this.visaFilter = 'all';
     this.consultantFilter = '';
+    this.startFilter = '';
+    this.paymentFilter = '';
     this.search = '';
+  }
+
+  /**
+   * A student who has not started yet and whose order still misses information. Students at school or finished, and
+   * cancelled orders, are done (user decision 2026-12-03): no 资料待补 for them.
+   */
+  needsInfo(application: StudentApplicationDTO): boolean {
+    return !this.isSettled(application) && this.completion(application) < 100;
+  }
+
+  /** 已入学, 已完成 or 已取消: shown as done, with no reminders or checks. */
+  isSettled(application: StudentApplicationDTO): boolean {
+    return ['已入学', '已完成', '已取消'].includes(application.status);
+  }
+
+  private matchesStart(application: StudentApplicationDTO, filter: string): boolean {
+    if (!filter) return true;
+    const start = application.startDate?.slice(0, 10) ?? '';
+    if (filter === 'none') return !start;
+    if (!start) return false;
+    if (filter === 'upcoming') return start > this.todayInput() && !['已取消', '保留'].includes(application.status);
+    if (filter === 'next-30') return start > this.todayInput() && start <= this.daysFromToday(30) && !['已取消', '保留'].includes(application.status);
+    const month = filter === 'this-month' ? localMonth(new Date()) : filter === 'next-month' ? this.nextMonth() : filter;
+    return start.slice(0, 7) === month;
+  }
+
+  /**
+   * 导出当前列表 (user request 2026-12-03): the orders as filtered now, as a CSV that Excel opens, for counting arrivals or
+   * sending a school its list. Only what this employee can already see.
+   */
+  exportList(): void {
+    const rows = this.filteredApplications;
+    if (!rows.length) return;
+    const header = ['订单号', '学生', '电话', '邮箱', '主顾问', '学校', '课程', '房型', '入学', '结束', '周数', '状态', '签证', '未收', '学生报价'];
+    const lines = rows.map((application) => {
+      const money = this.moneyLine(application);
+      return [
+        application.order?.orderNumber ?? '', application.studentName, application.studentPhone ?? '', application.studentEmail ?? '',
+        this.employeeName(application.consultantUserId) || application.consultantName || '', application.schoolName ?? '',
+        application.courseName ?? '', application.accommodationName ?? '', application.startDate?.slice(0, 10) ?? '',
+        application.endDate?.slice(0, 10) ?? '', application.studyWeeks ?? '', application.status, this.visaStatusLabel(application),
+        money.settled ? '已付清' : money.owing.map((item) => `${item.amount} ${studentCurrencyName(item.currency)}`).join(' + '),
+        money.due != null ? `${money.due} ${studentCurrencyName(money.currency)}` : '',
+      ];
+    });
+    const cell = (value: unknown) => {
+      const text = String(value ?? '');
+      return /[",\n\r]/.test(text) || /^[=+\-@]/.test(text) ? `"${text.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : text;
+    };
+    const csv = '\ufeff' + [header, ...lines].map((line) => line.map(cell).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `学生订单-${this.filterTitle.replace(/[\\/:*?"<>|\s]+/g, '')}-${this.todayInput()}.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  trackStartMonth = (_: number, option: { month: string }): string => option.month;
+
+  private nextMonth(): string {
+    const today = new Date();
+    return localMonth(new Date(today.getFullYear(), today.getMonth() + 1, 1));
+  }
+
+  private matchesPayment(application: StudentApplicationDTO, filter: AdminStudentApplicationsComponent['paymentFilter']): boolean {
+    if (!filter) return true;
+    const summaries = this.feeSummaries(application);
+    if (filter === 'owing') return summaries.some((summary) => summary.remaining > 0);
+    if (filter === 'overdue') {
+      const today = this.todayInput();
+      return summaries.some((summary) => summary.remaining > 0 && !!summary.nextDueDate && summary.nextDueDate.slice(0, 10) < today);
+    }
+    if (filter === 'overpaid') return summaries.some((summary) => (summary.overpaid ?? 0) > 0);
+    return summaries.length > 0 && summaries.every((summary) => summary.remaining <= 0);
+  }
+
+  /** The months students start in, newest last, with how many orders each; for the 入学时间 filter. */
+  get startMonthOptions(): Array<{ month: string; label: string; count: number }> {
+    const counts = new Map<string, number>();
+    for (const application of this.applications) {
+      const month = application.startDate?.slice(0, 7);
+      if (month) counts.set(month, (counts.get(month) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort(([a], [b]) => b.localeCompare(a))
+      .map(([month, count]) => ({ month, label: `${month.slice(0, 4)}年${Number(month.slice(5))}月入学`, count }));
+  }
+
+  startFilterCount(filter: string): number {
+    return this.applications.filter((application) => this.matchesStart(application, filter)).length;
+  }
+
+  private static readonly FILTER_STORE = 'sida.orders.filters';
+  private savedFilterKey = '';
+
+  /** Keeps the list filters for the next visit (user decision 2026-12-03); the search and the 待办 pills are not kept. */
+  private rememberFilters(): void {
+    const value = JSON.stringify({
+      state: this.recordStateFilter, school: this.schoolFilter, visa: this.visaFilter, consultant: this.consultantFilter,
+      start: this.startFilter, payment: this.paymentFilter, view: this.viewMode,
+    });
+    if (value === this.savedFilterKey) return;
+    this.savedFilterKey = value;
+    try { localStorage.setItem(AdminStudentApplicationsComponent.FILTER_STORE, value); } catch { /* private mode */ }
+  }
+
+  private restoreFilters(): void {
+    try {
+      const saved = JSON.parse(localStorage.getItem(AdminStudentApplicationsComponent.FILTER_STORE) ?? 'null');
+      if (!saved || typeof saved !== 'object') return;
+      const states: StudentRecordStateFilter[] = ['all', 'not-enrolled', 'studying', 'finished', 'on-hold', 'cancelled'];
+      const visas: StudentVisaFilter[] = ['all', 'not-started', 'in-progress', 'approved', 'not-required', 'rework'];
+      if (states.includes(saved.state)) this.recordStateFilter = saved.state;
+      if (visas.includes(saved.visa)) this.visaFilter = saved.visa;
+      if (typeof saved.school === 'string') this.schoolFilter = saved.school;
+      if (typeof saved.consultant === 'string') this.consultantFilter = saved.consultant;
+      if (typeof saved.start === 'string' && /^(|upcoming|next-30|this-month|next-month|none|\d{4}-\d{2})$/.test(saved.start)) this.startFilter = saved.start;
+      if (['', 'owing', 'overdue', 'paid', 'overpaid'].includes(saved.payment)) this.paymentFilter = saved.payment;
+      if (saved.view === 'table' || saved.view === 'cards') this.viewMode = saved.view;
+    } catch { /* nothing saved */ }
   }
 
   openCreate(): void {
@@ -2017,21 +2203,81 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.markQuoteBaseline();
   }
 
-  async closeEditor(): Promise<void> {
-    if (this.hasUnsavedChanges && !(await this.ask.confirm({
-      title: '关闭这张订单？',
-      message: '有修改还没有保存，关闭后会丢失。',
-      okText: '不保存，直接关闭',
-      cancelText: '回去继续改',
-      danger: true,
-    }))) return;
+  /** 保存草稿 / 不保存 / 继续编辑 (user decision 2026-12-03), asked in the page: closing the editor, the 资料与付款 window or leaving. */
+  leavePrompt: { kind: 'editor' | 'modal'; nextUrl?: string } | null = null;
+  /** Where to go once the draft asked for in leavePrompt is saved. */
+  private pendingLeaveUrl: string | null = null;
+
+  closeEditor(): void {
+    if (this.editorHasUnsaved) {
+      this.leavePrompt = { kind: 'editor' };
+      return;
+    }
     this.editorOpen = false;
     this.resetForm();
   }
 
-  /** The record editor is open with edits that are not saved yet. */
-  get hasUnsavedChanges(): boolean {
+  /** Closes the 资料、付款与提醒 window, asking first when a receipt or a file is half entered. */
+  closeDocuments(): void {
+    if (this.modalHasUnsaved) {
+      this.leavePrompt = { kind: 'modal' };
+      return;
+    }
+    this.selectedApplication = null;
+  }
+
+  private get editorHasUnsaved(): boolean {
     return this.editorOpen && this.applicationForm.dirty && !this.saving;
+  }
+
+  private get modalHasUnsaved(): boolean {
+    return !!this.selectedApplication && !this.editorOpen
+      && ((this.paymentFormOpen && (this.paymentForm.dirty || !!this.selectedPaymentFile)) || !!this.selectedFile || this.documentForm.dirty);
+  }
+
+  /** The record editor, or a receipt or file form, holds edits that are not saved yet. */
+  get hasUnsavedChanges(): boolean {
+    return this.editorHasUnsaved || this.modalHasUnsaved;
+  }
+
+  /** The router guard asks here instead of window.confirm. */
+  blockLeave(nextUrl: string): void {
+    this.leavePrompt = { kind: this.editorHasUnsaved ? 'editor' : 'modal', nextUrl };
+  }
+
+  leaveSave(): void {
+    this.pendingLeaveUrl = this.leavePrompt?.nextUrl ?? null;
+    this.leavePrompt = null;
+    this.submitApplication();
+  }
+
+  leaveDiscard(): void {
+    const prompt = this.leavePrompt;
+    this.leavePrompt = null;
+    if (this.editorOpen) {
+      this.editorOpen = false;
+      this.resetForm();
+    }
+    if (prompt?.kind === 'modal' || prompt?.nextUrl) {
+      this.selectedFile = null;
+      this.closePaymentForm();
+      this.documentForm.reset({ documentType: '学生报价单', displayName: '', isVisibleToStudent: true });
+      if (prompt?.kind === 'modal') this.selectedApplication = null;
+    }
+    if (prompt?.nextUrl) void this.router.navigateByUrl(prompt.nextUrl);
+  }
+
+  /** 保存并提交审核 / 保存并同步给学生 (user decision 2026-12-03): saves the draft, then the 同步 step with its change list. */
+  saveAndSend(): void {
+    this.submitApplication('sync');
+  }
+
+  /** The editor's second button: whoever reviews this order syncs it, others submit it. */
+  get editorReviewer(): boolean {
+    if (this.canPublish) return true;
+    if (this.isAssistant) return false;
+    const current = this.editingId ? this.applications.find((item) => item.id === this.editingId) : null;
+    return current ? this.canReview(current) : true;
   }
 
   /** Closing or reloading the tab with unsaved edits asks first (the router guard covers in-app navigation). */
@@ -2041,7 +2287,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
 
-  submitApplication(): void {
+  submitApplication(then?: 'sync'): void {
     if (this.applicationForm.invalid || this.saving) {
       this.applicationForm.markAllAsTouched();
       if (!this.saving) {
@@ -2102,6 +2348,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       schoolId: value.schoolId!,
       status: value.status!,
       studentVisibleNotes: value.studentVisibleNotes || undefined,
+      studentHiddenSections: value.studentHiddenSections ?? [],
       internalNotes: value.internalNotes || undefined,
       order: this.orderPayload(),
     };
@@ -2120,9 +2367,16 @@ export class AdminStudentApplicationsComponent implements OnInit {
           : `订单已建立。学生还看不到，${saved && this.canReview(saved) ? '点“同步给学生”' : '点“提交审核”'}就行`);
         this.editorOpen = false;
         this.resetForm();
-        // The next step is syncing it to the student: open the order's window at its 同步 card (user request 2026-12-03).
-        if (saved?.id) this.selectApplication(saved, 'sync');
+        const next = this.pendingLeaveUrl;
+        this.pendingLeaveUrl = null;
         this.loadApplications(true);
+        if (next) {
+          void this.router.navigateByUrl(next);
+        } else if (saved?.id) {
+          // The next step is syncing it to the student: open the order's window at its 同步 card (user request 2026-12-03).
+          this.selectApplication(saved, 'sync');
+          if (then === 'sync') void this.syncToStudent(saved);
+        }
       },
       error: (error) => {
         this.saving = false;
@@ -2190,6 +2444,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       status: application.status,
       visaStatus: application.visaStatus || '未确认',
       studentVisibleNotes: application.studentVisibleNotes ?? '',
+      studentHiddenSections: application.studentHiddenSections ?? [],
       internalNotes: application.internalNotes ?? '',
       consultantName: application.consultantName ?? '',
       consultantUserId: application.consultantUserId ?? '',
@@ -2433,6 +2688,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       referenceNumber: payment?.referenceNumber ?? '',
       note: payment?.note ?? '',
       paidToSchool: payment?.paidToSchool ?? false,
+      schoolNetAmount: payment?.schoolNetAmount ?? null,
     });
     this.sharedOpen = false;
     this.sharedParts = [];
@@ -2484,6 +2740,11 @@ export class AdminStudentApplicationsComponent implements OnInit {
 
     const value = this.paymentForm.getRawValue();
     const paidToSchool = !!value.paidToSchool;
+    const schoolNet = paidToSchool && value.schoolNetAmount != null && `${value.schoolNetAmount}` !== '' ? Number(value.schoolNetAmount) : undefined;
+    if (schoolNet != null && schoolNet > Number(value.amount)) {
+      this.notify('应付学校的金额不能大于学生付给学校的钱');
+      return;
+    }
     const request: StudentPaymentSubmissionDTO = {
       payerName: value.payerName!.trim(),
       paymentType: value.paymentType!,
@@ -2495,6 +2756,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       referenceNumber: value.referenceNumber?.trim() || undefined,
       note: value.note?.trim() || undefined,
       paidToSchool,
+      schoolNetAmount: shared ? undefined : schoolNet,
       confirmWarnings,
     };
     const applicationId = this.selectedApplication.id;
@@ -2537,7 +2799,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     const currency = payment.currencyCode.toUpperCase();
     let cny: { cnyAmount: number; rateDate?: string; rateSource?: string } | undefined;
     if (payment.paidToSchool && currency === 'CNY') {
-      if (!(await this.ask.confirm({ title: `确认学生已直接付给学校 ${studentMoney(payment.amount, currency)}？`, message: '会计入学生已付款，但不生成公司收款流水。', okText: '确认' }))) return;
+      if (!(await this.ask.confirm({ title: `确认学生已直接付给学校 ${studentMoney(payment.amount, currency)}？`, message: `会计入学生已付款，但不生成公司收款流水。${this.directSplit(payment)}。`, okText: '确认' }))) return;
     } else if (currency === 'CNY') {
       if (!(await this.ask.confirm({ title: `确认已收到 ${studentMoney(payment.amount, currency)}？`, message: '确认后会计入学生已付款金额，并生成一条收款流水。', okText: '确认到账' }))) return;
     } else if (payment.paidToSchool) {
@@ -2546,7 +2808,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       const suggested = rate ? Math.round(payment.amount * rate * 100) / 100 : '';
       const typed = await this.ask.prompt({
         title: `确认学生已直接付给学校 ${studentMoney(payment.amount, currency)}`,
-        message: `请填写折合人民币${rate ? `（按 ${this.rates!.date} 汇率约 ${suggested} 元）` : ''}。`,
+        message: `${this.directSplit(payment)}。请填写折合人民币${rate ? `（按 ${this.rates!.date} 汇率约 ${suggested} 元）` : ''}。`,
         input: { label: '折合人民币（元）', value: `${suggested}`, multiline: false },
         okText: '确认',
       });
@@ -2738,6 +3000,31 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.applicationService.downloadDocument(application.id, document);
   }
 
+  readonly studentSections = STUDENT_SECTIONS;
+
+  sectionShown(key: string): boolean {
+    return !(this.applicationForm.controls.studentHiddenSections.value ?? []).includes(key);
+  }
+
+  /** A section switch in the editor; saved with the order and shown to the student once it is published. */
+  toggleSection(key: string, shown: boolean): void {
+    const control = this.applicationForm.controls.studentHiddenSections;
+    const hidden = (control.value ?? []).filter((item) => item !== key);
+    control.setValue(shown ? hidden : [...hidden, key]);
+    control.markAsDirty();
+  }
+
+  /** A file's own switch (user decision 2026-12-03): changeable any time; reaches the student when the order is published. */
+  toggleDocumentVisibility(application: StudentApplicationDTO, document: StudentApplicationDocumentDTO): void {
+    this.applicationService.setDocumentVisibility(application.id, document.id, !document.isVisibleToStudent).subscribe({
+      next: (saved) => {
+        this.replaceApplication(saved);
+        this.notify(`${saved.documents.find((item) => item.id === document.id)?.isVisibleToStudent ? '已设为学生可见' : '已设为仅员工可见'}，同步给学生以后学生那边才会变`);
+      },
+      error: () => this.notify('保存失败，请稍后重试'),
+    });
+  }
+
   async deleteDocument(application: StudentApplicationDTO, document: StudentApplicationDocumentDTO): Promise<void> {
     if (!(await this.ask.confirm({ title: `删除“${document.displayName}”？`, message: '学生已经能看到的文件，要等同步后才会从学生端去掉。', okText: '删除', danger: true }))) return;
     this.applicationService.deleteDocument(application.id, document.id).subscribe({
@@ -2892,7 +3179,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   reviewLabel(application: StudentApplicationDTO): string {
     if (application.reviewStatus === 'PendingReview') return this.canReview(application) ? '待你审核' : `等待${this.reviewerLabel(application)}审核`;
     if (application.reviewStatus === 'Published') return '已同步学生账号';
-    return '草稿未提交';
+    return `草稿未提交${application.lastEditedByName ? ' · ' + application.lastEditedByName + ' 改的' : ''}`;
   }
 
   monthLabel(month: string): string {

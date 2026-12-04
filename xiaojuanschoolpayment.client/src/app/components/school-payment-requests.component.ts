@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, OnChanges, Output, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
+import { accountSnapshot, copyText, payeeCopyText } from './copy-text';
 import { studentCurrencyName, studentMoney } from '../../interfaces/student-application.dto';
 import { SchoolPayeeAccountDTO, SchoolPaymentRequestDTO, moneyTime, nowParts } from '../../interfaces/money.dto';
 import { MoneyService } from '../../services/money.service';
@@ -41,6 +42,7 @@ import { SchoolInvoicePanelComponent } from './school-invoice-panel.component';
             <small *ngIf="request.status === 'Paid'">{{ request.reviewedByName }} 已付 {{ time(request.reviewedAt) }}</small>
           </div>
           <div class="rq-actions">
+            <button type="button" (click)="copyRequest(request)"><mat-icon>content_copy</mat-icon>{{ copied === request.id ? '已复制' : '复制账户' }}</button>
             <button type="button" class="rq-primary" *ngIf="canPay && request.status === 'Pending'" (click)="pay.emit(request)">按申请付款</button>
             <button type="button" *ngIf="canPay && request.status === 'Pending'" (click)="sendBack(request)" [disabled]="busy">退回</button>
             <button type="button" *ngIf="request.status !== 'Paid'" (click)="withdraw(request)" [disabled]="busy">撤回</button>
@@ -67,7 +69,7 @@ import { SchoolInvoicePanelComponent } from './school-invoice-panel.component';
           </div>
           <p class="rq-hint" *ngIf="!accounts.length && !accountFormOpen">这所学校还没有存收款账户，请按发票新增。</p>
           <label class="rq-option" *ngFor="let account of accounts; trackBy: trackById" [class.selected]="draft.accountId === account.id">
-            <input type="radio" name="rq-account" [value]="account.id" [(ngModel)]="draft.accountId" />
+            <input type="radio" name="rq-account" [value]="account.id" [(ngModel)]="draft.accountId" (ngModelChange)="followAccountCurrency()" />
             <span class="rq-option-text">
               <strong>{{ account.bankName }} · {{ account.accountNumber }}</strong>
               <small>{{ account.accountName }}{{ account.swiftCode ? ' · SWIFT ' + account.swiftCode : '' }}{{ account.currencyCode ? ' · ' + currencyName(account.currencyCode) : '' }}{{ account.note ? ' · ' + account.note : '' }}</small>
@@ -77,6 +79,7 @@ import { SchoolInvoicePanelComponent } from './school-invoice-panel.component';
               <i class="badge ok" *ngIf="account.verifiedAt">已付过款</i>
               <i class="badge new" *ngIf="!account.verifiedAt">未付过款</i>
             </span>
+            <button type="button" class="rq-copy" (click)="copyAccount(account, $event)"><mat-icon>content_copy</mat-icon>{{ copied === account.id ? '已复制' : '复制' }}</button>
             <span class="rq-admin" *ngIf="canManageAccounts">
               <button type="button" *ngIf="!account.isDefault" (click)="makeDefault(account, $event)" [disabled]="busy">设为常用</button>
               <button type="button" (click)="archive(account, $event)" [disabled]="busy">停用</button>
@@ -144,7 +147,7 @@ import { SchoolInvoicePanelComponent } from './school-invoice-panel.component';
     .rq-check input { width: auto !important; min-height: 0 !important; }
     .rq input, .rq select { width: 100%; min-height: 36px; box-sizing: border-box; padding: 6px 9px; border: 1px solid #d8e0e4; border-radius: 8px; font: inherit; background: #fff; }
     .rq-accounts { display: grid; gap: 6px; padding: 10px; border: 1px solid #d0e0da; border-radius: 10px; background: #fff; }
-    .rq-option { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px !important; padding: 8px 10px; border: 1px solid #e1ebe7; border-radius: 9px; font-weight: 500 !important; cursor: pointer; }
+    .rq-option { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 10px !important; padding: 8px 10px; border: 1px solid #e1ebe7; border-radius: 9px; font-weight: 500 !important; cursor: pointer; }
     .rq-option.selected { border-color: #0a7357; background: #f1faf6; }
     .rq-option input { width: auto; min-height: 0; }
     .rq-option-text { display: grid; gap: 2px; min-width: 0; }
@@ -159,7 +162,7 @@ import { SchoolInvoicePanelComponent } from './school-invoice-panel.component';
       .rq-list li { grid-template-columns: 1fr; }
       .rq-actions { justify-content: flex-start; max-width: none; }
       .rq-option { grid-template-columns: auto minmax(0, 1fr) !important; }
-      .rq-badges, .rq-admin { grid-column: 2; }
+      .rq-badges, .rq-admin, .rq-copy { grid-column: 2; justify-self: start; }
     }
   `],
 })
@@ -177,7 +180,10 @@ export class SchoolPaymentRequestsComponent implements OnChanges {
   /** A request was submitted, returned or withdrawn: the school bill follows the requests (user request 2026-12-03). */
   @Output() readonly changed = new EventEmitter<void>();
 
-  readonly stages = ['定金', '尾款', '全款', '违约金', '其他'];
+  /** Schools are paid once in full (user decision 2026-12-03). */
+  readonly stages = ['全款', '违约金', '其他'];
+  /** The request or account just copied, to show 已复制 for a moment. */
+  copied = '';
   readonly currencies = ['USD', 'PHP', 'CNY', 'EUR', 'GBP', 'SGD', 'MYR'];
   readonly money = studentMoney;
   readonly currencyName = studentCurrencyName;
@@ -325,12 +331,38 @@ export class SchoolPaymentRequestsComponent implements OnChanges {
     return item.id;
   }
 
+  /** The request's currency follows the chosen account's (schools are paid in their own currency, 美元, 比索 or other). */
+  followAccountCurrency(): void {
+    const currency = this.accounts.find((account) => account.id === this.draft.accountId)?.currencyCode?.toUpperCase();
+    if (currency && this.currencies.includes(currency)) this.draft.currencyCode = currency;
+  }
+
+  /** The account, amount and transfer note, ready to send to whoever goes to the bank (user decision 2026-12-03). */
+  copyRequest(request: SchoolPaymentRequestDTO): void {
+    this.copy(request.id, payeeCopyText(request.payeeAccountSnapshot, request.amount, request.currencyCode, request.studentName, request.orderNumber));
+  }
+
+  copyAccount(account: SchoolPayeeAccountDTO, event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.copy(account.id, payeeCopyText(accountSnapshot(account)));
+  }
+
+  private copy(id: string, text: string): void {
+    copyText(text).then((ok) => {
+      if (!ok) return;
+      this.copied = id;
+      setTimeout(() => { if (this.copied === id) this.copied = ''; }, 2000);
+    });
+  }
+
   private loadAccounts(): void {
     this.money$.schoolAccounts(this.schoolId).subscribe({
       next: (accounts) => {
         this.accounts = accounts;
         if (!this.draft.accountId || !accounts.some((account) => account.id === this.draft.accountId)) {
           this.draft.accountId = accounts.find((account) => account.isDefault)?.id ?? accounts[0]?.id ?? '';
+          this.followAccountCurrency();
         }
       },
       error: () => (this.accounts = []),
@@ -369,7 +401,7 @@ export class SchoolPaymentRequestsComponent implements OnChanges {
   }
 
   private emptyDraft() {
-    return { stage: '尾款', amount: null as number | null, currencyCode: 'USD', hasDue: false, dueDate: '', accountId: '', note: '' };
+    return { stage: '全款', amount: null as number | null, currencyCode: 'USD', hasDue: false, dueDate: '', accountId: '', note: '' };
   }
 
   private emptyAccount() {

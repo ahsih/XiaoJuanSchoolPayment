@@ -19,6 +19,8 @@ namespace XiaoJuanSchoolPayment.Server.Services
     public static List<OrderCheckDTO> For(StudentApplication a, bool returning)
     {
       var list = new List<OrderCheckDTO>();
+      // Checks are for students not yet at school; a student who has started is done (user decision 2026-12-03).
+      if (Controllers.StudentApplicationsController.HasStarted(a)) return list;
       void Add(string key, string level, string text) => list.Add(new OrderCheckDTO { Key = key, Level = level, Text = text });
       var p = a.StudentProfile;
       if (a.SchoolPending) Add("school-pending", Info, "定金已交，学校和日期待定：学生只看到公司通用资料。");
@@ -70,7 +72,6 @@ namespace XiaoJuanSchoolPayment.Server.Services
         a.Submissions.Any(s => s.DocumentType == "护照首页" && s.ReviewStatus != "Returned");
       if (!hasPassport) Add("passport-file", Red, "还没有护照首页（顾问上传，或学生用专属链接上传）。");
       if (returning) Add("returning", Info, "老生：学校规定老生免注册费的，报价里请选老生。");
-      if (a.BookingConfirmedAt == null && !a.SchoolPending) Add("booking", Info, "学生还没有确认报名内容（专属链接里点确认，或记录微信确认）。");
       return list;
     }
 

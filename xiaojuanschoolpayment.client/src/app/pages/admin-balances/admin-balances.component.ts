@@ -77,6 +77,11 @@ export class AdminBalancesComponent implements OnInit {
     });
   }
 
+  /** Days a school has held this money (user request 2026-12-03); past 90 it shows in red. */
+  heldDays(date: string): number {
+    return Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 86_400_000));
+  }
+
   trackHeld(_: number, row: SchoolHeldSummaryDTO): string {
     return `${row.holder}|${row.currencyCode}`;
   }

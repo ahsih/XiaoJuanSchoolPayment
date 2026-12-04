@@ -37,6 +37,24 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       "已签合同", "已发入学通知", "签证办理中", "行前准备", "已入学", "已完成",
     };
     /// <summary>Names used before 2026-12-01; migration RenameApplicationStatuses renames rows, this maps old published snapshots.</summary>
+    /// <summary>
+    /// The status as it stands today (user decision 2026-12-03): once the start date has passed the order shows 已入学, once the end
+    /// date has passed 已完成, whatever was saved earlier; 保留 and 已取消 stay. Saving the order keeps the status shown.
+    /// </summary>
+    internal static string EffectiveStatus(string? status, DateTime? start, DateTime? end)
+    {
+      var current = CurrentStatus(status);
+      if (current is "保留" or "已取消" or "已完成") return current;
+      var today = DateTime.UtcNow.AddHours(8).Date;
+      if (end is DateTime last && last.Date < today) return "已完成";
+      if (start is DateTime first && first.Date <= today) return "已入学";
+      return current;
+    }
+
+    /// <summary>A student who has started (or finished): no more checks, reminders or anomalies (user decision 2026-12-03).</summary>
+    internal static bool HasStarted(StudentApplication application) =>
+      EffectiveStatus(application.Status, application.StartDate, application.EndDate) is "已入学" or "已完成";
+
     internal static string CurrentStatus(string? status) => status switch
     {
       "资料准备" => "已注册",
@@ -214,7 +232,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var visibleApplications = applications
         .Select(StudentView)
         .Where(view => view != null)
-        .Select(view => view!)
+        .Select(view => ForStudent(view!))
         .ToList();
       return Ok(visibleApplications);
     }
@@ -236,11 +254,65 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       }
       if (view == null) return null;
 
-      view.Status = CurrentStatus(view.Status);
+      view.Status = EffectiveStatus(view.Status, view.StartDate, view.EndDate);
       view.Payments = ConfirmedPayments(application);
       view.Submissions = StudentSubmissions(application);
       view.FeeSummaries = ComputeFeeSummaries(view.FeeItems, view.Payments);
       ApplyUploadStatuses(view.RequestedDocuments, application.Submissions);
+      return view;
+    }
+
+    /// <summary>Student-visibility sections (user decision 2026-12-03) and their names in the change log and the order editor.</summary>
+    internal static readonly Dictionary<string, string> HiddenSectionNames = new()
+    {
+      ["personal"] = "个人信息", ["plans"] = "课程住宿", ["fees"] = "费用与付款", ["visa"] = "签证进度", ["notes"] = "顾问留言", ["requested"] = "待上传资料",
+    };
+
+    private static string? JoinHiddenSections(IEnumerable<string>? keys)
+    {
+      var list = (keys ?? []).Select(x => x.Trim()).Where(HiddenSectionNames.ContainsKey).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
+      return list.Count == 0 ? null : string.Join(',', list);
+    }
+
+    private static List<string> SplitHiddenSections(string? value) =>
+      (value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(HiddenSectionNames.ContainsKey).ToList();
+
+    private static string HiddenSectionsText(string? value)
+    {
+      var hidden = SplitHiddenSections(value);
+      return hidden.Count == 0 ? "全部可见" : "不给学生看：" + string.Join("、", hidden.Select(x => HiddenSectionNames[x]));
+    }
+
+    /// <summary>
+    /// What a student is sent (website, link, mini program): the published view without the sections the order hides from them.
+    /// Notifications keep using StudentView.
+    /// </summary>
+    internal static StudentApplicationDTO ForStudent(StudentApplicationDTO view)
+    {
+      var hidden = view.StudentHiddenSections ?? [];
+      if (hidden.Contains("personal"))
+      {
+        view.StudentEmail = null;
+        view.StudentPhone = null;
+        view.Members = [];
+      }
+      if (hidden.Contains("plans"))
+      {
+        view.CourseName = null;
+        view.AccommodationName = null;
+        view.StudyWeeks = null;
+        view.CoursePlans = [];
+        view.AccommodationPlans = [];
+      }
+      if (hidden.Contains("fees"))
+      {
+        view.FeeItems = [];
+        view.FeeSummaries = [];
+        view.Payments = [];
+      }
+      if (hidden.Contains("visa")) view.VisaStatus = "";
+      if (hidden.Contains("notes")) view.StudentVisibleNotes = null;
+      if (hidden.Contains("requested")) view.RequestedDocuments = [];
       return view;
     }
 
@@ -512,6 +584,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         EndDate = LatestEnd(coursePlans, accommodationPlans) ?? request.EndDate,
         Status = NormalizeStatus(request.Status),
         StudentVisibleNotes = TrimToNull(request.StudentVisibleNotes),
+        StudentHiddenSections = JoinHiddenSections(request.StudentHiddenSections),
+        LastEditedByName = Limit(CurrentUserName(), 256),
         InternalNotes = TrimToNull(request.InternalNotes),
         FeeItemsJson = SerializeDetails(feeItems),
         RequestedDocumentsJson = SerializeDetails(requestedDocuments),
@@ -637,6 +711,13 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       application.EndDate = LatestEnd(coursePlans, accommodationPlans) ?? request.EndDate;
       application.Status = NormalizeStatus(request.Status);
       application.StudentVisibleNotes = TrimToNull(request.StudentVisibleNotes);
+      var hiddenSections = JoinHiddenSections(request.StudentHiddenSections);
+      if (hiddenSections != application.StudentHiddenSections)
+      {
+        new ChangeLog(_context, User).Field(LogApplication, application.Id.ToString(), application.Id, "学生能看到",
+          HiddenSectionsText(application.StudentHiddenSections), HiddenSectionsText(hiddenSections));
+        application.StudentHiddenSections = hiddenSections;
+      }
       application.InternalNotes = TrimToNull(request.InternalNotes);
       application.FeeItemsJson = SerializeDetails(feeItems);
       application.RequestedDocumentsJson = SerializeDetails(requestedDocuments);
@@ -772,6 +853,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var validationError = ValidatePayment(request, requireFile: true);
       if (validationError != null) return BadRequest(validationError);
       if (request.PaidToSchool) request.ReceivingAccount = null;
+      if (request.PaidToSchool && request.SchoolNetAmount > request.Amount) return BadRequest("学校的中介金额不能大于学生付给学校的钱。");
       var accountError = request.PaidToSchool ? null : await ValidateReceivingAccountAsync(request.ReceivingAccount, null, cancellationToken);
       if (accountError != null) return BadRequest(accountError);
       var sha = await MoneyFiles.HashAsync(request.File!, cancellationToken);
@@ -798,6 +880,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         ReferenceNumber = Limit(TrimToNull(request.ReferenceNumber), 100),
         Note = Limit(TrimToNull(request.Note), 500),
         PaidToSchool = request.PaidToSchool,
+        SchoolNetAmount = request.PaidToSchool && request.SchoolNetAmount != null ? decimal.Round(request.SchoolNetAmount.Value, 2) : null,
         FileSha256 = sha,
         Warning = warnings.Count == 0 ? null : Limit(string.Join("；", warnings), 500),
         ReviewStatus = PendingPaymentStatus,
@@ -1048,6 +1131,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var validationError = ValidatePayment(request, requireFile: false);
       if (validationError != null) return BadRequest(validationError);
       if (request.PaidToSchool) request.ReceivingAccount = null;
+      if (request.PaidToSchool && request.SchoolNetAmount > request.Amount) return BadRequest("学校的中介金额不能大于学生付给学校的钱。");
       var accountError = request.PaidToSchool ? null : await ValidateReceivingAccountAsync(request.ReceivingAccount, payment.ReceivingAccount, cancellationToken);
       if (accountError != null) return BadRequest(accountError);
       var sha = request.File != null ? await MoneyFiles.HashAsync(request.File, cancellationToken) : payment.FileSha256;
@@ -1074,6 +1158,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       payment.ReferenceNumber = Limit(TrimToNull(request.ReferenceNumber), 100);
       payment.Note = Limit(TrimToNull(request.Note), 500);
       payment.PaidToSchool = request.PaidToSchool;
+      payment.SchoolNetAmount = request.PaidToSchool && request.SchoolNetAmount != null ? decimal.Round(request.SchoolNetAmount.Value, 2) : null;
       payment.FileSha256 = sha;
       payment.Warning = warnings.Count == 0 ? null : Limit(string.Join("；", warnings), 500);
       payment.ReviewStatus = PendingPaymentStatus;
@@ -1192,10 +1277,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var now = DateTime.UtcNow;
       if (payment.PaidToSchool)
       {
-        // 学校直收: the school has the money, so there is no cash ledger row; the yuan value counts as received and as school cost.
+        // 学校直收: the school has the money, so there is no cash ledger row; the yuan value counts as received. With its 中介金额
+        // the school's part is recorded as paid and the rest as our 在校佣金 at that school (user decision 2026-12-03).
         payment.CnyAmount = decimal.Round(cnyAmount.Value, 2);
         payment.RateDate = currency == "CNY" ? null : (request?.RateDate?.Date ?? now.Date);
         payment.RateSource = currency == "CNY" ? null : Limit(TrimToNull(request?.RateSource) ?? "当天汇率", 50);
+        if (payment.SchoolNetAmount != null) await ApplySchoolNetAsync(application, payment, cancellationToken);
       }
       else
       {
@@ -1235,6 +1322,126 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       payment.LastUpdated = now;
       application.LastUpdated = now;
       return null;
+    }
+
+    /// <summary>What a school keeps for us from a student's direct payment, above its own price (FinanceBalance.Kind).</summary>
+    public const string SchoolCollectedKind = "在校佣金";
+
+    /// <summary>
+    /// 学生直付学校 with its 中介金额 (user decision 2026-12-03): the order's school fee is recorded as paid from the student's money
+    /// (a 付学校款 without slip or cash row: 定金 for a deposit, 尾款 for a balance, otherwise 全款), and what the student paid above it
+    /// is our 在校佣金 at that school, saying which student and why. Yuan values are the receipt's, pro rata.
+    /// </summary>
+    private async Task ApplySchoolNetAsync(StudentApplication application, StudentPayment payment, CancellationToken cancellationToken,
+      IReadOnlyCollection<SchoolPaymentRequest>? reopened = null)
+    {
+      var net = payment.SchoolNetAmount ?? 0;
+      var cny = payment.CnyAmount ?? 0;
+      var schoolCny = payment.Amount == 0 ? 0 : decimal.Round(cny * net / payment.Amount, 2);
+      var studentName = $"{application.StudentFirstName} {application.StudentLastName}".Trim();
+      var now = DateTime.UtcNow;
+      var currency = payment.CurrencyCode.ToUpperInvariant();
+      if (net > 0)
+      {
+        var schoolPayment = new SchoolPayment
+        {
+          Id = Guid.NewGuid(), StudentApplicationId = application.Id, Date = payment.PaidAt.Date,
+          Stage = payment.PaymentType is "定金" or "尾款" ? payment.PaymentType : "全款",
+          Amount = net, CurrencyCode = currency, CnyEstimate = schoolCny, CnyActual = schoolCny, RateDate = payment.RateDate,
+          Account = "学生直付学校", StudentPaymentId = payment.Id,
+          Note = Limit($"学生直接付给学校 {ChangeLog.Money(payment.Amount, currency)}，其中学校的中介金额 {ChangeLog.Money(net, currency)}", 500),
+          CreatedByName = CurrentUserName(), CreatedAt = now,
+        };
+        _context.SchoolPayments.Add(schoolPayment);
+        // The 付学校申请 for this fee is paid by the student's own money: it leaves the queue, so nobody transfers it again.
+        bool Open(SchoolPaymentRequest x) => x.StudentApplicationId == application.Id && x.Stage == schoolPayment.Stage
+          && x.CurrencyCode.Equals(currency, StringComparison.OrdinalIgnoreCase);
+        var request = reopened?.FirstOrDefault(Open);
+        if (request == null)
+        {
+          var pending = await _context.SchoolPaymentRequests.Where(x => x.StudentApplicationId == application.Id && x.Status == "Pending").ToListAsync(cancellationToken);
+          request = pending.FirstOrDefault(Open);
+        }
+        if (request != null)
+        {
+          request.Status = "Paid";
+          request.SchoolPaymentId = schoolPayment.Id;
+          request.ReviewedByName = "学生直付学校";
+          request.ReviewedAt = now;
+        }
+      }
+      var commission = payment.Amount - net;
+      if (commission > 0)
+      {
+        _context.FinanceBalances.Add(new FinanceBalance
+        {
+          Id = Guid.NewGuid(), Number = await NextBalanceNumberAsync(cancellationToken), Kind = SchoolCollectedKind,
+          Holder = Limit(application.School?.Name ?? "学校", 150)!, StudentApplicationId = application.Id, StudentPaymentId = payment.Id,
+          CurrencyCode = currency, OriginalAmount = commission, CnyValue = cny - schoolCny, Date = payment.PaidAt.Date,
+          Note = Limit($"{application.OrderNumber} {studentName}".Trim() + $"：学生直付学校 {ChangeLog.Money(payment.Amount, currency)}（{payment.PaymentType}）"
+            + $" − 学校中介金额 {ChangeLog.Money(net, currency)} = 在校佣金 {ChangeLog.Money(commission, currency)}".Trim(), 500),
+          CreatedByName = CurrentUserName(), CreatedAt = now,
+        });
+      }
+    }
+
+    /// <summary>
+    /// Fills in or corrects the 中介金额 of a 学生直付学校 receipt (user decision 2026-12-03), also after it was confirmed: the
+    /// automatic 付学校款 and 在校佣金 are made again from it, unless that 在校佣金 was already used or sent to us.
+    /// </summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    [HttpPost("{applicationId:guid}/payments/{paymentId:guid}/school-net")]
+    public async Task<ActionResult<StudentApplicationDTO>> SetSchoolNet(Guid applicationId, Guid paymentId, [FromBody] SchoolNetDTO request, CancellationToken cancellationToken)
+    {
+      var application = await BaseQuery().FirstOrDefaultAsync(item => item.Id == applicationId, cancellationToken);
+      if (application == null) return NotFound();
+      if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
+      var payment = application.Payments.FirstOrDefault(item => item.Id == paymentId);
+      if (payment == null) return NotFound();
+      if (!payment.PaidToSchool) return BadRequest("只有学生直接付给学校的付款才填中介金额。");
+      var net = decimal.Round(request.SchoolNetAmount, 2);
+      if (net > payment.Amount) return BadRequest($"中介金额不能大于学生付给学校的 {ChangeLog.Money(payment.Amount, payment.CurrencyCode)}。");
+      if (net == payment.SchoolNetAmount) return Ok(ToDto(application, includeInternalNotes: true));
+      var confirmed = payment.ReviewStatus == ConfirmedPaymentStatus;
+      List<SchoolPaymentRequest>? reopened = null;
+      if (confirmed)
+      {
+        var closedError = await MoneyRights.ClosedMonthCheckAsync(_context, User, payment.PaidAt, cancellationToken);
+        if (closedError != null) return StatusCode(403, closedError);
+        var balances = await _context.FinanceBalances.Include(x => x.Uses).Where(x => x.StudentPaymentId == payment.Id).ToListAsync(cancellationToken);
+        if (balances.Any(x => x.Uses.Count > 0))
+        {
+          return BadRequest("这笔在校佣金已经用过（抵扣了学校款或学校已打回），不能再改中介金额；请先删掉那次使用。");
+        }
+        _context.FinanceBalances.RemoveRange(balances);
+        var automatic = await _context.SchoolPayments.Where(x => x.StudentPaymentId == payment.Id).ToListAsync(cancellationToken);
+        var automaticIds = automatic.Select(x => x.Id).ToList();
+        // Its 付学校申请 goes back to the queue unless the new amount pays it again.
+        reopened = await _context.SchoolPaymentRequests.Where(x => x.SchoolPaymentId != null && automaticIds.Contains(x.SchoolPaymentId.Value)).ToListAsync(cancellationToken);
+        foreach (var queued in reopened)
+        {
+          queued.Status = "Pending";
+          queued.SchoolPaymentId = null;
+          queued.ReviewedByName = null;
+          queued.ReviewedAt = null;
+        }
+        _context.SchoolPayments.RemoveRange(automatic);
+      }
+      new ChangeLog(_context, User).Field(LogPayment, payment.Id.ToString(), application.Id, "学校中介金额",
+        payment.SchoolNetAmount == null ? null : ChangeLog.Money(payment.SchoolNetAmount.Value, payment.CurrencyCode), ChangeLog.Money(net, payment.CurrencyCode));
+      payment.SchoolNetAmount = net;
+      payment.LastUpdated = DateTime.UtcNow;
+      if (confirmed) await ApplySchoolNetAsync(application, payment, cancellationToken, reopened);
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(ToDto(application, includeInternalNotes: true));
+    }
+
+    /// <summary>Balance numbers handed out in this request but not saved yet count too (several parts of one transfer).</summary>
+    private async Task<string> NextBalanceNumberAsync(CancellationToken cancellationToken)
+    {
+      var saved = await OrderNumbers.NextAsync(_context.FinanceBalances.Select(x => (string?)x.Number), "BAL-", 4, cancellationToken);
+      var pending = _context.ChangeTracker.Entries<FinanceBalance>().Where(x => x.State == EntityState.Added).Select(x => (string?)x.Entity.Number).ToList();
+      return pending.Count == 0 ? saved : OrderNumbers.Next(pending.Append(saved), "BAL-", 4);
     }
 
     /// <summary>
@@ -1478,6 +1685,30 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       MarkDraft(application);
       await _context.SaveChangesAsync(cancellationToken);
       return NoContent();
+    }
+
+    /// <summary>
+    /// Shows a file to the student or keeps it for employees (user decision 2026-12-03): any time, not only at upload. Like every
+    /// edit it puts the order back in draft, and the student sees the change once it is published.
+    /// </summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    [HttpPost("{applicationId:guid}/documents/{documentId:guid}/visibility")]
+    public async Task<ActionResult<StudentApplicationDTO>> SetDocumentVisibility(Guid applicationId, Guid documentId, [FromBody] DocumentVisibilityDTO request, CancellationToken cancellationToken)
+    {
+      var application = await BaseQuery().FirstOrDefaultAsync(item => item.Id == applicationId, cancellationToken);
+      if (application == null) return NotFound();
+      var document = application.Documents.FirstOrDefault(item => item.Id == documentId && !item.IsPendingDeletion);
+      if (document == null) return NotFound();
+      if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
+      if (document.IsVisibleToStudent == request.IsVisibleToStudent) return Ok(ToDto(application, includeInternalNotes: true));
+      EnsurePublishedSnapshot(application);
+      new ChangeLog(_context, User).Field(LogApplication, application.Id.ToString(), application.Id, $"文件 {document.DisplayName}",
+        document.IsVisibleToStudent ? "学生可见" : "仅员工可见", request.IsVisibleToStudent ? "学生可见" : "仅员工可见");
+      document.IsVisibleToStudent = request.IsVisibleToStudent;
+      application.LastUpdated = DateTime.UtcNow;
+      MarkDraft(application);
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(ToDto(application, includeInternalNotes: true));
     }
 
     private IQueryable<StudentApplication> BaseQuery() => _context.StudentApplications
@@ -2095,8 +2326,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         AccommodationName = application.AccommodationName,
         StartDate = application.StartDate,
         EndDate = application.EndDate,
-        Status = application.Status,
+        Status = EffectiveStatus(application.Status, application.StartDate, application.EndDate),
         StudentVisibleNotes = application.StudentVisibleNotes,
+        StudentHiddenSections = SplitHiddenSections(application.StudentHiddenSections),
+        LastEditedByName = includeInternalNotes ? application.LastEditedByName : null,
         InternalNotes = includeInternalNotes ? application.InternalNotes : null,
         CreatedAt = application.CreatedAt,
         LastUpdated = application.LastUpdated,
@@ -2168,6 +2401,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         DownloadUrl = $"student-applications/{payment.StudentApplicationId}/payments/{payment.Id}/receipt",
         OrderNumber = employeeView ? application?.OrderNumber : null,
         PaidToSchool = payment.PaidToSchool,
+        SchoolNetAmount = payment.SchoolNetAmount,
         CnyAmount = employeeView ? payment.CnyAmount : null,
         PaymentGroupId = employeeView ? payment.PaymentGroupId : null,
         Warning = employeeView ? payment.Warning : null,
@@ -2183,6 +2417,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       Country = application.Country,
       PreviousApplicationId = application.PreviousApplicationId,
       QuoteAmount = application.QuoteAmount,
+      SchoolBillAmount = application.SchoolInvoiceAmount,
+      SchoolBillCurrency = application.SchoolInvoiceCurrency,
       QuoteCurrencyCode = application.QuoteCurrencyCode,
       QuoteCnyAmount = application.QuoteCnyAmount,
       QuoteRateDate = application.QuoteRateDate,
@@ -2203,7 +2439,6 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       QuoteDifferenceReason = application.QuoteDifferenceReason,
       ReferralAgentId = application.ReferralAgentId,
       ReferralAgentName = application.ReferralAgent?.Name,
-      BookingConfirmedAt = application.BookingConfirmedAt,
       // Every employee who can open the order sees its open red flags and warnings (user decision 2026-12-02).
       OpenChecks = OrderChecks.Open(application, returning: false).Select(x => x.Text).ToList(),
       Warnings = OrderChecks.For(application, returning: false).Where(x => x.Level == OrderChecks.Warn).Select(x => x.Text).ToList(),
@@ -2646,8 +2881,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     private string CurrentUserName() =>
       User.FindFirstValue(ClaimTypes.Name) ?? User.Identity?.Name ?? "员工";
 
-    private static void MarkDraft(StudentApplication application)
+    /// <summary>Every edit puts the order back in draft and records who made it (the 草稿 lists show whose draft it is).</summary>
+    private void MarkDraft(StudentApplication application)
     {
+      application.LastEditedByName = Limit(CurrentUserName(), 256);
       application.ReviewStatus = DraftReviewStatus;
       application.ChangeSummary = null;
       application.SubmittedByUserId = null;

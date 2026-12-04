@@ -48,12 +48,16 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     {
       var balances = await _context.FinanceBalances.AsNoTracking().Include(x => x.Uses).OrderByDescending(x => x.Date).ToListAsync(cancellationToken);
       var orderIds = balances.SelectMany(x => x.Uses.Select(u => u.StudentApplicationId).Append(x.StudentApplicationId)).Where(x => x != null).Select(x => x!.Value).Distinct().ToList();
-      var numbers = await _context.StudentApplications.AsNoTracking().Where(x => orderIds.Contains(x.Id))
-        .ToDictionaryAsync(x => x.Id, x => x.OrderNumber ?? x.StudentFirstName ?? "", cancellationToken);
+      var orders = await _context.StudentApplications.AsNoTracking().Where(x => orderIds.Contains(x.Id))
+        .Select(x => new { x.Id, x.OrderNumber, x.StudentFirstName, x.StudentLastName, x.SchoolId }).ToDictionaryAsync(x => x.Id, cancellationToken);
+      var numbers = orders.ToDictionary(x => x.Key, x => x.Value.OrderNumber ?? x.Value.StudentFirstName ?? "");
       return Ok(balances.Select(x => new FinanceBalanceDTO
       {
         Id = x.Id, Number = x.Number, Kind = x.Kind, Holder = x.Holder, StudentApplicationId = x.StudentApplicationId,
         OrderNumber = x.StudentApplicationId is Guid id ? numbers.GetValueOrDefault(id) : null, CurrencyCode = x.CurrencyCode,
+        StudentName = x.StudentApplicationId is Guid sid && orders.TryGetValue(sid, out var order) ? $"{order.StudentFirstName} {order.StudentLastName}".Trim() : null,
+        SchoolId = x.StudentApplicationId is Guid schoolOrderId && orders.TryGetValue(schoolOrderId, out var schoolOrder) ? schoolOrder.SchoolId : null,
+        CnyValue = x.CnyValue,
         OriginalAmount = x.OriginalAmount, Used = x.Uses.Sum(u => u.Amount), Remaining = x.OriginalAmount - x.Uses.Sum(u => u.Amount),
         Date = x.Date, Closed = x.Closed, Note = x.Note, CreatedByName = x.CreatedByName,
         Uses = x.Uses.OrderBy(u => u.Date).Select(u => new FinanceBalanceUseDTO
@@ -274,10 +278,6 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var ledgered = (await _context.LedgerEntries.AsNoTracking().Where(x => x.StudentPaymentId != null).Select(x => x.StudentPaymentId!.Value).ToListAsync(cancellationToken)).ToHashSet();
       var schoolPayments = (await _context.SchoolPayments.AsNoTracking().ToListAsync(cancellationToken)).GroupBy(x => x.StudentApplicationId).ToDictionary(g => g.Key, g => g.ToList());
       var today = DateTime.UtcNow.AddHours(8).Date;
-      // 在校佣金 per order (confirmed, in its own currency) and which orders have one at all, for 学校直收 checks.
-      var heldRows = await _context.SchoolHeldCommissions.AsNoTracking().Where(x => x.Status != "Returned")
-        .Select(x => new { x.StudentApplicationId, x.Status, x.Amount, x.CurrencyCode }).ToListAsync(cancellationToken);
-      var isAssistant = !seesAll && await MoneyRights.IsAssistantAsync(_context, User, cancellationToken);
       var refundedByPayment = (await _context.StudentRefunds.AsNoTracking().Where(x => x.Status == "Confirmed")
         .Select(x => new { x.StudentPaymentId, x.Amount }).ToListAsync(cancellationToken))
         .GroupBy(x => x.StudentPaymentId).ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
@@ -294,7 +294,16 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         var confirmed = order.Payments.Where(x => x.ReviewStatus == "Confirmed").ToList();
         var paid = schoolPayments.GetValueOrDefault(order.Id) ?? new List<SchoolPayment>();
         if (order.Payments.Any(x => x.ReviewStatus == "PendingReview")) Add("待确认收款", order.Id, order.OrderNumber, name, "有顾问提交的收款等待确认到账", managerOnly: true);
-        if (confirmed.Count == 0) continue;
+        // A student who has started is done (user decision 2026-12-03): no anomalies, only the 推荐费 still to pay.
+        var started = StudentApplicationsController.HasStarted(order);
+        if (confirmed.Count == 0 || started)
+        {
+          if (started && order.ReferralFee > 0 && !order.ReferralFeePaid && order.StartDate is DateTime begun && today >= new DateTime(begun.Year, begun.Month, 1).AddMonths(2))
+          {
+            Add("推荐费未付", order.Id, order.OrderNumber, name, $"推荐人 {order.ReferrerName} ¥{order.ReferralFee:#,0.##}，应在 {new DateTime(begun.Year, begun.Month, 1).AddMonths(1):yyyy-MM} 付", managerOnly: true);
+          }
+          continue;
+        }
         if (order.StudentProfileId == null) Add("缺学生档案", order.Id, order.OrderNumber, name, "订单还没关联学生档案");
         if (order.QuoteAmount == null) Add("缺学生报价", order.Id, order.OrderNumber, name, "没有填学生报价（原币和人民币）");
         foreach (var payment in order.Payments.Where(x => x.ReviewStatus != "Returned" && x.FileSha256 != null && duplicateShas.Contains(x.FileSha256)))
@@ -323,22 +332,22 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         {
           Add("学校付款暂估", order.Id, order.OrderNumber, name, $"{payment.Stage} {ChangeLog.Money(payment.Amount, payment.CurrencyCode)} 还是暂估 ¥{payment.CnyEstimate:#,0.##}，实际扣款待补", managerOnly: true);
         }
-        var schoolFull = CommissionEngine.SchoolPaidInFull(paid, confirmed) != null;
-        var direct = confirmed.Where(x => x.PaidToSchool).ToList();
-        if (direct.Count > 0 && !heldRows.Any(x => x.StudentApplicationId == order.Id) && (seesAll || (!isAssistant && order.ConsultantUserId == userId)))
-        {
-          Add("直付缺在校佣金", order.Id, order.OrderNumber, name, "学生直接付给学校的订单，请按学校发票登记在校佣金");
-        }
-        if (confirmed.Any(x => x.PaymentType is "尾款" or "学费/住宿费") && !schoolFull)
+        var schoolFull = CommissionEngine.SchoolPaidInFull(paid) != null;
+        if (confirmed.Any(x => x.PaymentType is "尾款" or "学费/住宿费" or "全款") && !schoolFull)
         {
           Add("已收尾款未付学校", order.Id, order.OrderNumber, name, $"学生尾款已到账，学校尾款还没登记{(order.StartDate is DateTime s ? $"（{ChangeLog.Date(s)} 入学）" : "")}", managerOnly: true);
         }
-        if (order.SchoolInvoiceAmount is decimal invoice && order.SchoolInvoiceCurrency is string billCurrency && (schoolFull || paid.Count > 0))
+        // 学生直付学校 without the school's own price: its 付学校款 and 在校佣金 are recorded by themselves once it is filled in.
+        var noNet = confirmed.Where(x => x.PaidToSchool && x.SchoolNetAmount == null).ToList();
+        if (noNet.Count > 0)
         {
-          // What the school kept for itself: what we paid plus what the student paid it directly, less the 在校佣金 it holds for us.
-          var sameCurrency = paid.Where(x => x.CurrencyCode.Equals(billCurrency, StringComparison.OrdinalIgnoreCase)).Sum(x => x.Amount)
-            + direct.Where(x => x.CurrencyCode.Equals(billCurrency, StringComparison.OrdinalIgnoreCase)).Sum(x => x.Amount)
-            - heldRows.Where(x => x.StudentApplicationId == order.Id && x.Status == "Confirmed" && x.CurrencyCode.Equals(billCurrency, StringComparison.OrdinalIgnoreCase)).Sum(x => x.Amount);
+          Add("直付学校缺中介金额", order.Id, order.OrderNumber, name, $"学生直接付给学校 {string.Join("、", noNet.Select(x => ChangeLog.Money(x.Amount, x.CurrencyCode)))}，还没填应付学校的中介金额；填好后自动记付学校款和在校佣金");
+        }
+        // What we paid the school (by transfer or from money it holds for us) against its bill; only comparable in one currency.
+        if (order.SchoolInvoiceAmount is decimal invoice && order.SchoolInvoiceCurrency is string billCurrency && (schoolFull || paid.Count > 0)
+          && paid.All(x => x.CurrencyCode.Equals(billCurrency, StringComparison.OrdinalIgnoreCase)))
+        {
+          var sameCurrency = paid.Sum(x => x.Amount);
           var diff = sameCurrency - invoice;
           if ((schoolFull || diff > 0) && Math.Abs(diff) > OneDollar.GetValueOrDefault(billCurrency, 1))
           {
@@ -383,9 +392,21 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
             Message = string.Join("；", new[] { issue.Reference, issue.Suggestion, issue.Status, issue.Note }.Where(x => !string.IsNullOrWhiteSpace(x))),
           });
         }
+        // Money a school has held for over 90 days without paying a school fee or coming back to us (user request 2026-12-03).
+        var heldSince = today.AddDays(-90);
+        var heldOld = await _context.FinanceBalances.AsNoTracking().Include(x => x.Uses)
+          .Where(x => !x.Closed && MoneyRequestsController.SchoolHeldKinds.Contains(x.Kind) && x.Date < heldSince).ToListAsync(cancellationToken);
+        foreach (var balance in heldOld.Where(x => x.OriginalAmount - x.Uses.Sum(u => u.Amount) > 0))
+        {
+          var left = balance.OriginalAmount - balance.Uses.Sum(u => u.Amount);
+          list.Add(new AnomalyDTO { Type = "在校佣金超90天", OrderId = balance.StudentApplicationId,
+            Message = $"{balance.Holder} {balance.Number} 还有 {ChangeLog.Money(left, balance.CurrencyCode)} 放在学校 {(today - balance.Date.Date).Days} 天，没抵扣学校款也没打回" });
+        }
         var rules = new RuleBook(await _context.FinanceRules.AsNoTracking().ToListAsync(cancellationToken));
         var (_, issues) = await CommissionEngine.ComputeAsync(_context, rules, cancellationToken);
-        foreach (var issue in issues)
+        // Started and finished students are done in this list (user decision 2026-12-03); the 工资 page still shows their issues.
+        var startedIds = orders.Where(StudentApplicationsController.HasStarted).Select(x => x.Id).ToHashSet();
+        foreach (var issue in issues.Where(x => x.Online || x.OrderId is not Guid id || !startedIds.Contains(id)))
         {
           list.Add(new AnomalyDTO { Type = "提成算不出", OrderId = issue.OrderId, OrderNumber = issue.OrderNumber, Online = issue.Online, Message = issue.Message });
         }
@@ -428,20 +449,17 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var starterIds = starters.Select(x => x.Id).ToList();
       var school = (await _context.SchoolPayments.AsNoTracking().Where(x => starterIds.Contains(x.StudentApplicationId)).ToListAsync(cancellationToken))
         .GroupBy(x => x.StudentApplicationId).ToDictionary(g => g.Key, g => g.ToList());
-      var held = await CommissionEngine.HeldCommissionCnyAsync(_context, cancellationToken);
       foreach (var order in starters)
       {
-        // 学校直收 receipts count as received and as school cost; the 在校佣金 comes off the cost (user decision 2026-12-03).
+        // 学校直收 receipts count as received; the school cost is what was paid to the school, by transfer, from 在校佣金 or as the 中介金额 part of a direct payment.
         var confirmedReceipts = order.Payments.Where(x => x.ReviewStatus == "Confirmed").ToList();
         var received = confirmedReceipts.Sum(x => CommissionEngine.PaymentCny(x, offlineCny) ?? 0) - refunds.GetValueOrDefault(order.Id);
         var payments = school.GetValueOrDefault(order.Id) ?? new List<SchoolPayment>();
-        var direct = confirmedReceipts.Where(x => x.PaidToSchool).Sum(x => x.CnyAmount ?? 0);
-        var schoolCost = payments.Sum(x => x.CnyActual ?? x.CnyEstimate) + direct - held.GetValueOrDefault(order.Id);
+        var schoolCost = payments.Sum(x => x.CnyActual ?? x.CnyEstimate);
         var commission = commissionByOrder.GetValueOrDefault(order.Id);
         var referral = order.ReferralFee ?? 0;
-        var realized = CommissionEngine.SchoolPaidInFull(payments, confirmedReceipts) != null
-          && payments.All(x => x.CnyActual != null || x.FinanceBalanceId != null || x.CurrencyCode == "CNY")
-          && (direct == 0 || held.ContainsKey(order.Id));
+        var realized = CommissionEngine.SchoolPaidInFull(payments) != null
+          && payments.All(x => x.CnyActual != null || x.FinanceBalanceId != null || x.CurrencyCode == "CNY");
         result.Orders.Add(new OverviewOrderDTO
         {
           OrderId = order.Id, OrderNumber = order.OrderNumber, StudentName = $"{order.StudentFirstName} {order.StudentLastName}".Trim(), Online = false,

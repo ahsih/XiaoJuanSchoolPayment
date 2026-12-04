@@ -29,7 +29,9 @@ Key endpoint groups use route prefixes without `/api`:
   - Refund confirm is multipart with a required `proof` (`{rid}/proof` GET). Refunds carry `kind` and `depositException`.
   - Receipts take `paidToSchool` and `confirmWarnings` and may answer 409 `{code:'warnings', warnings}`.
   - `POST student-applications/payments/shared` records one transfer for several orders (`parts` JSON); `payments/group/{groupId}/confirm` confirms it.
-  - `student-applications/{id}/held-commissions`: GET/POST, `{hid}/confirm|return`, DELETE.
-  - `GET finance/school-held-commissions`.
+  - `GET finance/school-held-commissions`: 在校佣金 by school, each balance with its order, student, why (the note's sum) and uses (Admin, Manager).
+  - `POST student-applications/{id}/payments/{pid}/school-net` (`{ schoolNetAmount }`, anyone who sees the order): the 中介金额 of a 学生直付学校 receipt; once confirmed, its automatic 付学校款 and 在校佣金 are remade (refused after that 在校佣金 was used). Receipts also take `schoolNetAmount` on submit and resubmit.
+  - `POST finance/school-payments` takes `offsets` (JSON `[{financeBalanceId, amount, cnyEstimate?}]`); `amount` may be 0 when fully offset.
+  - `POST student-applications/{id}/documents/{documentId}/visibility` `{isVisibleToStudent}` (Admin, Manager, Staff): a file's student switch; puts the order back in draft.
   - `POST finance/school-commission-receipts` (multipart with `proof`), `DELETE …/{id}` (Admin), `GET …/{id}/proof`.
   - Confirmations refuse the submitter's own record and records dated in a month whose pay is paid. The owner is exempt from both.

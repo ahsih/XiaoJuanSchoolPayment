@@ -28,8 +28,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     /// <summary>User decision 2026-12-03: 多付退回 (overpaid or paid twice), 改付对公退回 (paid again to the company account), 取消报名退款.</summary>
     private static readonly HashSet<string> RefundKinds = ["多付退回", "改付对公退回", "取消报名退款", "其他"];
     private static readonly HashSet<string> Currencies = new(StringComparer.OrdinalIgnoreCase) { "CNY", "USD", "PHP", "EUR", "GBP", "SGD", "MYR" };
-    private const string HeldKind = "在校佣金";
-    private const string LogHeld = "SchoolHeldCommission";
+    /// <summary>
+    /// Money a school holds for us (user decision 2026-12-03): 在校佣金 (also what a student paid the school above its 中介金额) and
+    /// 学校可抵扣余额. Any 付学校款 at that school may use it, and the school may send what is left to us.
+    /// </summary>
+    public static readonly string[] SchoolHeldKinds = ["在校佣金", "学校可抵扣余额"];
     private const string DepositRule = "按公司规定，报名定金不退（入学前 4 周以上申请的，可以改期或保留一年）。";
 
     private readonly AppDbContext _context;
@@ -75,15 +78,6 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           .Where(x => x.Status == Pending).OrderBy(x => x.SubmittedAt).ToListAsync(cancellationToken);
         var userId = CurrentUserId();
         result.Refunds = refunds.Where(x => SeesOrder(x.StudentApplication!, userId)).Select(ToDto).ToList();
-      }
-      if (rights.SchoolPayments)
-      {
-        var held = await _context.SchoolHeldCommissions.AsNoTracking().Include(x => x.StudentApplication).ThenInclude(x => x!.School)
-          .Where(x => x.Status == Pending).OrderBy(x => x.SubmittedAt).ToListAsync(cancellationToken);
-        foreach (var row in held)
-        {
-          if (await MoneyRights.CanSeeSchoolMoneyAsync(_context, User, row.StudentApplication!, cancellationToken)) result.HeldCommissions.Add(ToDto(row, null));
-        }
       }
       return Ok(result);
     }
@@ -353,137 +347,28 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return ProofFile(row.ProofFilePath, row.ProofContentType, row.ProofFileName);
     }
 
-    // ----- 在校佣金 -----
-
-    /// <summary>The order's 在校佣金: the owner, 管理 and the order's 主顾问 (as for school payments); 助理顾问 never.</summary>
-    [HttpGet("student-applications/{applicationId:guid}/held-commissions")]
-    public async Task<ActionResult<IList<SchoolHeldCommissionDTO>>> GetHeldCommissions(Guid applicationId, CancellationToken cancellationToken)
-    {
-      var order = await _context.StudentApplications.AsNoTracking().Include(x => x.School).FirstOrDefaultAsync(x => x.Id == applicationId, cancellationToken);
-      if (order == null) return NotFound();
-      if (!await MoneyRights.CanSeeSchoolMoneyAsync(_context, User, order, cancellationToken)) return Forbid();
-      var rows = await _context.SchoolHeldCommissions.AsNoTracking().Where(x => x.StudentApplicationId == applicationId)
-        .OrderByDescending(x => x.SubmittedAt).ToListAsync(cancellationToken);
-      var balanceIds = rows.Where(x => x.FinanceBalanceId != null).Select(x => x.FinanceBalanceId!.Value).ToList();
-      var balances = await _context.FinanceBalances.AsNoTracking().Include(x => x.Uses).Where(x => balanceIds.Contains(x.Id)).ToListAsync(cancellationToken);
-      foreach (var row in rows) row.StudentApplication = order;
-      return Ok(rows.Select(x => ToDto(x, balances.FirstOrDefault(b => b.Id == x.FinanceBalanceId))).ToList());
-    }
-
-    /// <summary>The 主顾问 (or 管理/the owner) enters the commission the school keeps, from the school's invoice.</summary>
-    [HttpPost("student-applications/{applicationId:guid}/held-commissions")]
-    public async Task<ActionResult<SchoolHeldCommissionDTO>> SubmitHeldCommission(Guid applicationId, [FromBody] SubmitSchoolHeldCommissionDTO request, CancellationToken cancellationToken)
-    {
-      var order = await _context.StudentApplications.Include(x => x.School).FirstOrDefaultAsync(x => x.Id == applicationId, cancellationToken);
-      if (order == null) return NotFound();
-      if (!await MoneyRights.CanSeeSchoolMoneyAsync(_context, User, order, cancellationToken)) return Forbid();
-      if (order.SchoolId == null || order.School == null) return BadRequest("订单还没选学校，不能登记在校佣金。");
-      var currency = (request.CurrencyCode ?? "").Trim().ToUpperInvariant();
-      if (!Currencies.Contains(currency)) return BadRequest("币种无效。");
-      if (request.Amount <= 0) return BadRequest("金额必须大于 0。");
-      var row = new SchoolHeldCommission
-      {
-        Id = Guid.NewGuid(), StudentApplicationId = order.Id, StudentApplication = order, Amount = decimal.Round(request.Amount, 2), CurrencyCode = currency,
-        Note = Clean(request.Note, 500), Status = Pending, SubmittedByUserId = CurrentUserId(), SubmittedByName = await CurrentUserNameAsync(), SubmittedAt = DateTime.UtcNow,
-      };
-      _context.SchoolHeldCommissions.Add(row);
-      new ChangeLog(_context, User).Field(LogHeld, row.Id.ToString(), order.Id, "登记在校佣金", null, HeldText(row));
-      await _context.SaveChangesAsync(cancellationToken);
-      return Ok(ToDto(row, null));
-    }
-
     /// <summary>
-    /// The owner (or an employee given school payments) confirms the amount with its yuan value; this opens a 在校佣金 balance held by
-    /// the school, which is later collected or used to pay that school for other students.
-    /// </summary>
-    [HttpPost("student-applications/{applicationId:guid}/held-commissions/{heldId:guid}/confirm")]
-    public async Task<ActionResult<SchoolHeldCommissionDTO>> ConfirmHeldCommission(
-      Guid applicationId, Guid heldId, [FromBody] ConfirmSchoolHeldCommissionDTO? request, CancellationToken cancellationToken)
-    {
-      if (!await MoneyRights.CanAsync(_context, User, MoneyRights.SchoolPayments, cancellationToken)) return StatusCode(403, MoneyRights.Denied);
-      var row = await _context.SchoolHeldCommissions.Include(x => x.StudentApplication).ThenInclude(x => x!.School)
-        .FirstOrDefaultAsync(x => x.Id == heldId && x.StudentApplicationId == applicationId, cancellationToken);
-      if (row == null) return NotFound();
-      if (!await MoneyRights.CanSeeSchoolMoneyAsync(_context, User, row.StudentApplication!, cancellationToken)) return Forbid();
-      if (row.Status != Pending) return BadRequest("只有待确认的在校佣金可以确认。");
-      var selfError = MoneyRights.SelfCheck(User, row.SubmittedByUserId, "在校佣金");
-      if (selfError != null) return StatusCode(403, selfError);
-      var cny = row.CurrencyCode == "CNY" ? row.Amount : request?.CnyAmount;
-      if (cny is not > 0) return BadRequest("外币在校佣金请填写折合人民币（按当天汇率）。");
-      var now = DateTime.UtcNow;
-      var name = await CurrentUserNameAsync();
-      var order = row.StudentApplication!;
-      var balance = new FinanceBalance
-      {
-        Id = Guid.NewGuid(), Number = await OrderNumbers.NextAsync(_context.FinanceBalances.Select(x => (string?)x.Number), "BAL-", 4, cancellationToken),
-        Kind = HeldKind, Holder = Limit(order.School?.Name ?? "未知学校", 150), StudentApplicationId = order.Id, CurrencyCode = row.CurrencyCode,
-        OriginalAmount = row.Amount, Date = ChinaNow().Date, Note = Limit($"{order.OrderNumber ?? "未编号"} {StudentName(order)} 在校佣金", 500),
-        CreatedByName = name, CreatedAt = now,
-      };
-      _context.FinanceBalances.Add(balance);
-      row.Status = "Confirmed";
-      row.CnyAmount = decimal.Round(cny.Value, 2);
-      row.RateDate = row.CurrencyCode == "CNY" ? null : (request?.RateDate?.Date ?? ChinaNow().Date);
-      row.FinanceBalanceId = balance.Id;
-      row.ReviewedByName = name;
-      row.ReviewedAt = now;
-      row.ReviewNote = Clean(request?.Note, 500);
-      new ChangeLog(_context, User) { Reason = row.ReviewNote }.Field(LogHeld, row.Id.ToString(), order.Id, "在校佣金状态", $"待确认 · {HeldText(row)}",
-        $"已确认 · ¥{row.CnyAmount:#,0.##} · {balance.Number}");
-      await _context.SaveChangesAsync(cancellationToken);
-      balance.Uses = new List<FinanceBalanceUse>();
-      return Ok(ToDto(row, balance));
-    }
-
-    [HttpPost("student-applications/{applicationId:guid}/held-commissions/{heldId:guid}/return")]
-    public async Task<ActionResult<SchoolHeldCommissionDTO>> ReturnHeldCommission(
-      Guid applicationId, Guid heldId, [FromBody] ReturnMoneyRequestDTO request, CancellationToken cancellationToken)
-    {
-      if (!await MoneyRights.CanAsync(_context, User, MoneyRights.SchoolPayments, cancellationToken)) return StatusCode(403, MoneyRights.Denied);
-      var row = await _context.SchoolHeldCommissions.Include(x => x.StudentApplication).ThenInclude(x => x!.School)
-        .FirstOrDefaultAsync(x => x.Id == heldId && x.StudentApplicationId == applicationId, cancellationToken);
-      if (row == null) return NotFound();
-      if (!await MoneyRights.CanSeeSchoolMoneyAsync(_context, User, row.StudentApplication!, cancellationToken)) return Forbid();
-      if (row.Status != Pending) return BadRequest("只有待确认的在校佣金可以退回。");
-      var reason = Clean(request.Reason, 500);
-      if (reason == null) return BadRequest("请填写退回原因。");
-      row.Status = Returned;
-      row.ReviewedByName = await CurrentUserNameAsync();
-      row.ReviewedAt = DateTime.UtcNow;
-      row.ReviewNote = reason;
-      new ChangeLog(_context, User) { Reason = reason }.Field(LogHeld, row.Id.ToString(), applicationId, "在校佣金状态", $"待确认 · {HeldText(row)}", "退回修改");
-      await _context.SaveChangesAsync(cancellationToken);
-      return Ok(ToDto(row, null));
-    }
-
-    [HttpDelete("student-applications/{applicationId:guid}/held-commissions/{heldId:guid}")]
-    public async Task<IActionResult> DeleteHeldCommission(Guid applicationId, Guid heldId, CancellationToken cancellationToken)
-    {
-      var row = await _context.SchoolHeldCommissions.Include(x => x.StudentApplication)
-        .FirstOrDefaultAsync(x => x.Id == heldId && x.StudentApplicationId == applicationId, cancellationToken);
-      if (row == null) return NotFound();
-      if (!await MoneyRights.CanSeeSchoolMoneyAsync(_context, User, row.StudentApplication!, cancellationToken)) return Forbid();
-      if (row.Status == "Confirmed") return BadRequest("已确认的在校佣金不能撤回。");
-      if (!SeesAll() && row.SubmittedByUserId != CurrentUserId()) return StatusCode(403, "只有提交人、管理或老板可以撤回。");
-      new ChangeLog(_context, User).Field(LogHeld, row.Id.ToString(), applicationId, "撤回在校佣金", HeldText(row), null);
-      _context.SchoolHeldCommissions.Remove(row);
-      await _context.SaveChangesAsync(cancellationToken);
-      return NoContent();
-    }
-
-    /// <summary>
-    /// Which schools hold commission for us (user decision 2026-12-03), per school and currency: every open 在校佣金 balance, what the
-    /// school sent us, what paid other students' fees and what is left. The owner, 管理 and employees given school payments.
+    /// Money each school holds for us (user decision 2026-12-03), per school and currency: every open 在校佣金 and
+    /// 学校可抵扣余额 balance with where it came from (which student paid what) and where it went (which student's school fee, or
+    /// sent to us), and what is left. The owner, 管理 and employees given school payments.
     /// </summary>
     [HttpGet("finance/school-held-commissions")]
     public async Task<ActionResult<IList<SchoolHeldSummaryDTO>>> GetSchoolHeld(CancellationToken cancellationToken)
     {
       if (!SeesAll() && !await MoneyRights.CanAsync(_context, User, MoneyRights.SchoolPayments, cancellationToken)) return StatusCode(403, MoneyRights.Denied);
-      var balances = await _context.FinanceBalances.AsNoTracking().Include(x => x.Uses).Where(x => x.Kind == HeldKind && !x.Closed)
+      var balances = await _context.FinanceBalances.AsNoTracking().Include(x => x.Uses).Where(x => SchoolHeldKinds.Contains(x.Kind) && !x.Closed)
         .OrderBy(x => x.Date).ThenBy(x => x.Number).ToListAsync(cancellationToken);
-      var orderIds = balances.Where(x => x.StudentApplicationId != null).Select(x => x.StudentApplicationId!.Value).Distinct().ToList();
+      var schoolPaymentIds = balances.SelectMany(x => x.Uses).Where(x => x.SchoolPaymentId != null).Select(x => x.SchoolPaymentId!.Value).ToList();
+      var stages = await _context.SchoolPayments.AsNoTracking().Where(x => schoolPaymentIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Stage, cancellationToken);
+      var orderIds = balances.SelectMany(x => x.Uses.Select(u => u.StudentApplicationId).Append(x.StudentApplicationId))
+        .Where(x => x != null).Select(x => x!.Value).Distinct().ToList();
       var orders = await _context.StudentApplications.AsNoTracking().Where(x => orderIds.Contains(x.Id))
         .Select(x => new { x.Id, x.OrderNumber, x.StudentFirstName, x.StudentLastName }).ToListAsync(cancellationToken);
+      string OrderText(Guid? id)
+      {
+        var order = orders.FirstOrDefault(o => o.Id == id);
+        return order == null ? "" : $"{order.OrderNumber} {order.StudentFirstName} {order.StudentLastName}".Trim();
+      }
       var receipts = await _context.SchoolCommissionReceipts.AsNoTracking().OrderByDescending(x => x.ReceivedAt).ToListAsync(cancellationToken);
       var ledgerIds = receipts.Where(x => x.LedgerEntryId != null).Select(x => x.LedgerEntryId!.Value).ToList();
       var numbers = await _context.LedgerEntries.AsNoTracking().Where(x => ledgerIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Number, cancellationToken);
@@ -506,7 +391,17 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           {
             BalanceId = x.Id, Number = x.Number, StudentApplicationId = x.StudentApplicationId, OrderNumber = order?.OrderNumber,
             StudentName = order == null ? null : $"{order.StudentFirstName} {order.StudentLastName}".Trim(),
-            Amount = x.OriginalAmount, Remaining = x.OriginalAmount - x.Uses.Sum(u => u.Amount), Date = x.Date,
+            Amount = x.OriginalAmount, Remaining = x.OriginalAmount - x.Uses.Sum(u => u.Amount), Date = x.Date, Kind = x.Kind,
+            // The note says why the school has it (学生直付学校 X − 中介金额 Y = 在校佣金 Z); the order and student have their own columns.
+            Source = order != null && x.Note?.TrimStart().StartsWith($"{order.OrderNumber} {order.StudentFirstName} {order.StudentLastName}".Trim() + "：") == true
+              ? x.Note.TrimStart()[($"{order.OrderNumber} {order.StudentFirstName} {order.StudentLastName}".Trim().Length + 1)..] : x.Note,
+            Uses = x.Uses.OrderBy(u => u.Date).ThenBy(u => u.CreatedAt).Select(u => new SchoolHeldUseDTO
+            {
+              Date = u.Date, Amount = u.Amount,
+              Text = u.SchoolCommissionReceiptId != null ? $"学校打给我们（{u.Note}）"
+                : u.SchoolPaymentId is Guid paymentId ? $"抵扣 {OrderText(u.StudentApplicationId)} 的{stages.GetValueOrDefault(paymentId) ?? "学校款"}"
+                : u.Note ?? "其他使用",
+            }).ToList(),
           };
         }).ToList();
         summary.Receipts = receipts.Where(x => x.Holder == group.Key.Holder && x.CurrencyCode == group.Key.Currency)
@@ -517,7 +412,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     }
 
     /// <summary>
-    /// A school sends us the commission it held (user decision 2026-12-03): taken from its open 在校佣金 balances of that currency,
+    /// A school sends us the commission it held (user decision 2026-12-03): taken from the money it holds for us in that currency,
     /// oldest first, with the yuan that arrived as a 学校佣金到账 ledger row. Needs the bank record.
     /// </summary>
     [HttpPost("finance/school-commission-receipts")]
@@ -535,11 +430,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var closedError = await MoneyRights.ClosedMonthCheckAsync(_context, User, receivedAt, cancellationToken);
       if (closedError != null) return StatusCode(403, closedError);
       var balances = await _context.FinanceBalances.Include(x => x.Uses)
-        .Where(x => x.Kind == HeldKind && !x.Closed && x.Holder == holder && x.CurrencyCode == currency)
+        .Where(x => SchoolHeldKinds.Contains(x.Kind) && !x.Closed && x.Holder == holder && x.CurrencyCode == currency)
         .OrderBy(x => x.Date).ThenBy(x => x.Number).ToListAsync(cancellationToken);
       var amount = decimal.Round(request.Amount, 2);
       var available = balances.Sum(x => x.OriginalAmount - x.Uses.Sum(u => u.Amount));
-      if (amount > available) return BadRequest($"{holder} 在校佣金只剩 {ChangeLog.Money(available, currency)}，不够这笔。");
+      if (amount > available) return BadRequest($"{holder} 手里我们的钱只剩 {ChangeLog.Money(available, currency)}，不够这笔。");
       var id = Guid.NewGuid();
       var (proofError, file) = await MoneyFiles.SaveAsync(_configuration, _environment, $"school-commission/{id:N}", proof, "到账截图或银行回单", cancellationToken);
       if (proofError != null) return BadRequest(proofError);
@@ -626,19 +521,6 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (!System.IO.File.Exists(path)) return NotFound();
       return PhysicalFile(path, contentType ?? "application/octet-stream", fileName ?? "proof");
     }
-
-    private static string HeldText(SchoolHeldCommission row) =>
-      $"{ChangeLog.Money(row.Amount, row.CurrencyCode)}{(row.Note == null ? "" : $" · {row.Note}")}";
-
-    private static SchoolHeldCommissionDTO ToDto(SchoolHeldCommission row, FinanceBalance? balance) => new()
-    {
-      Id = row.Id, StudentApplicationId = row.StudentApplicationId, OrderNumber = row.StudentApplication?.OrderNumber,
-      StudentName = StudentName(row.StudentApplication), SchoolName = row.StudentApplication?.School?.Name, Amount = row.Amount,
-      CurrencyCode = row.CurrencyCode, Note = row.Note, Status = row.Status, CnyAmount = row.CnyAmount, BalanceNumber = balance?.Number,
-      BalanceRemaining = balance == null ? null : balance.OriginalAmount - balance.Uses.Sum(x => x.Amount),
-      SubmittedByName = row.SubmittedByName, SubmittedAt = row.SubmittedAt, ReviewedByName = row.ReviewedByName,
-      ReviewedAt = row.ReviewedAt, ReviewNote = row.ReviewNote,
-    };
 
     private static SchoolCommissionReceiptDTO ToDto(SchoolCommissionReceipt row, string? ledgerNumber) => new()
     {

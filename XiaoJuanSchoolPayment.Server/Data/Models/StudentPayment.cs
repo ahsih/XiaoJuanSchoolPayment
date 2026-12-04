@@ -78,6 +78,14 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     /// as school cost, so only the 在校佣金 is profit, as for an ordinary order.
     /// </summary>
     public bool PaidToSchool { get; set; }
+
+    /// <summary>
+    /// 学生直付学校 (user decision 2026-12-03): the part of this payment that is the school's own price for us (中介金额, in the
+    /// payment's currency). On confirmation the order gets a 付学校款 of that amount (no slip, no cash) and the rest becomes our
+    /// 在校佣金 at the school, so nobody records the school payment or the commission by hand. Empty until the consultant knows it.
+    /// </summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? SchoolNetAmount { get; set; }
     /// <summary>Yuan value of a 学校直收 payment, set on confirmation at the day's rate (company receipts keep theirs on the ledger row).</summary>
     [Column(TypeName = "decimal(18,2)")]
     public decimal? CnyAmount { get; set; }

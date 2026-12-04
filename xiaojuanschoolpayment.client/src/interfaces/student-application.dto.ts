@@ -44,6 +44,8 @@ export interface StudentPaymentDTO {
   paidToSchool?: boolean;
   /** Yuan value of a confirmed 学校直收 payment. */
   cnyAmount?: number | null;
+  /** 学生直付学校: the school's own price (中介金额) within this payment; the rest is our 在校佣金 at that school. */
+  schoolNetAmount?: number | null;
   /** One transfer for several orders: its total and every part. */
   paymentGroupId?: string | null;
   groupTotal?: number | null;
@@ -69,6 +71,7 @@ export interface StudentPaymentSubmissionDTO {
   referenceNumber?: string;
   note?: string;
   paidToSchool?: boolean;
+  schoolNetAmount?: number;
   /** Submit despite the server's warnings (疑似重复, 多收). */
   confirmWarnings?: boolean;
 }
@@ -190,6 +193,10 @@ export interface StudentApplicationDTO {
   endDate?: string;
   status: string;
   studentVisibleNotes?: string;
+  /** Sections hidden from the student (user decision 2026-12-03): see STUDENT_SECTIONS. */
+  studentHiddenSections?: string[];
+  /** Employees only: who last changed the order (its draft). */
+  lastEditedByName?: string | null;
   internalNotes?: string;
   createdAt: string;
   lastUpdated: string;
@@ -235,6 +242,7 @@ export interface CreateStudentApplicationDTO {
   endDate?: string;
   status: string;
   studentVisibleNotes?: string;
+  studentHiddenSections?: string[];
   internalNotes?: string;
   feeItems: StudentFeeItemDTO[];
   requestedDocuments: StudentRequestedDocumentDTO[];
@@ -275,6 +283,7 @@ export interface UpdateStudentApplicationDTO {
   endDate?: string;
   status: string;
   studentVisibleNotes?: string;
+  studentHiddenSections?: string[];
   internalNotes?: string;
   feeItems: StudentFeeItemDTO[];
   requestedDocuments: StudentRequestedDocumentDTO[];
@@ -313,3 +322,18 @@ export const STUDENT_VISA_STATUSES = [
   '已获签',
   '被拒/重新办理',
 ] as const;
+
+/** What a student can be shown, each with its own switch in the order (user decision 2026-12-03); files have their own switch. */
+export const STUDENT_SECTIONS = [
+  { key: 'personal', label: '个人信息', hint: '邮箱、电话、同行人员' },
+  { key: 'plans', label: '课程住宿', hint: '课程、房型、周数' },
+  { key: 'fees', label: '费用与付款', hint: '费用明细、已付和待付' },
+  { key: 'visa', label: '签证进度', hint: '' },
+  { key: 'notes', label: '顾问留言', hint: '审核后给学生看的说明' },
+  { key: 'requested', label: '待上传资料', hint: '要学生上传的证件和资料' },
+] as const;
+
+/** Whether the student is shown a section of this order. */
+export function studentSees(application: { studentHiddenSections?: string[] }, key: string): boolean {
+  return !(application.studentHiddenSections ?? []).includes(key);
+}

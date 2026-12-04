@@ -21,7 +21,7 @@
   <div *ngIf="errorMessage" class="message error">{{ errorMessage }}</div>
   <div *ngIf="isLoading" class="state-card">正在加载待审核修改…</div>
 
-  <section *ngIf="!isLoading && !reviews.length && !studentReviews.length && !paymentReviews.length && !schoolPaymentRequests.length && !refunds.length && !heldCommissions.length" class="state-card empty">
+  <section *ngIf="!isLoading && !reviews.length && !studentReviews.length && !paymentReviews.length && !schoolPaymentRequests.length && !refunds.length" class="state-card empty">
     <mat-icon>task_alt</mat-icon>
     <h2>目前没有待审核内容</h2>
     <p>顾问提交审核后，会自动出现在这里。</p>
@@ -156,6 +156,7 @@
         </div>
       </div>
 
+      <button type="button" class="copy-account" (click)="copyAccount(request)"><mat-icon>content_copy</mat-icon>{{ copied === request.id ? '已复制' : '复制账户' }}</button>
       <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: request.studentApplicationId }">
         核对发票并付款
         <mat-icon>arrow_forward</mat-icon>
@@ -196,30 +197,4 @@
     </article>
   </section>
 
-  <section *ngIf="!isLoading && heldCommissions.length" class="review-list review-section payment-review-list">
-    <div class="list-heading">
-      <div><h2>在校佣金待确认</h2><span>{{ heldCommissions.length }} 笔</span></div>
-      <small>学生直付学校时学校留下的佣金；按学校账单核对，确认后记到这所学校名下</small>
-    </div>
-
-    <article *ngFor="let held of heldCommissions" class="review-card payment-card">
-      <div class="school-block">
-        <span class="version payment-version">在校佣金</span>
-        <h3>{{ held.studentName }}</h3>
-        <p><mat-icon>school</mat-icon>{{ held.schoolName }}{{ held.orderNumber ? ' · ' + held.orderNumber : '' }}</p>
-        <p><mat-icon>schedule</mat-icon>{{ time(held.submittedAt) }}</p>
-      </div>
-
-      <div class="change-block">
-        <span class="label">{{ held.submittedByName || '主顾问' }} 登记</span>
-        <strong class="payment-total">{{ money(held.amount, held.currencyCode) }}</strong>
-        <div class="section-tags" *ngIf="held.note"><span>{{ held.note }}</span></div>
-      </div>
-
-      <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: held.studentApplicationId }">
-        核对并确认
-        <mat-icon>arrow_forward</mat-icon>
-      </a>
-    </article>
-  </section>
 </div>

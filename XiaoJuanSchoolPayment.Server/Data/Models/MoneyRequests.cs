@@ -125,49 +125,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
   }
 
   /// <summary>
-  /// 在校佣金 (user decision 2026-12-03): on a 学校直收 order the school keeps our commission. The 主顾问 (or 管理/the owner) enters
-  /// it from the school's invoice; the owner (or an employee given CanPaySchools) confirms it with its yuan value, which opens a
-  /// 在校佣金 balance (FinanceBalance) held by the school. The balance is later collected (SchoolCommissionReceipt) or used to pay
-  /// that school for other students (SchoolPayment from a balance). Commissions treat the yuan value as the order's profit.
-  /// </summary>
-  public class SchoolHeldCommission
-  {
-    public Guid Id { get; set; }
-    public Guid StudentApplicationId { get; set; }
-    public StudentApplication? StudentApplication { get; set; }
-
-    [Column(TypeName = "decimal(18,2)")]
-    public decimal Amount { get; set; }
-    [MaxLength(10)]
-    public required string CurrencyCode { get; set; }
-    [MaxLength(500)]
-    public string? Note { get; set; }
-
-    /// <summary>Pending, Confirmed or Returned.</summary>
-    [MaxLength(20)]
-    public string Status { get; set; } = "Pending";
-    [Column(TypeName = "decimal(18,2)")]
-    public decimal? CnyAmount { get; set; }
-    [WallClockTime]
-    public DateTime? RateDate { get; set; }
-    /// <summary>The 在校佣金 balance opened on confirmation.</summary>
-    public Guid? FinanceBalanceId { get; set; }
-
-    [MaxLength(450)]
-    public string? SubmittedByUserId { get; set; }
-    [MaxLength(256)]
-    public string? SubmittedByName { get; set; }
-    public DateTime SubmittedAt { get; set; }
-    [MaxLength(256)]
-    public string? ReviewedByName { get; set; }
-    public DateTime? ReviewedAt { get; set; }
-    [MaxLength(500)]
-    public string? ReviewNote { get; set; }
-  }
-
-  /// <summary>
-  /// 学校转来佣金 (user decision 2026-12-03): a school sends us the commission it held. The amount is taken from that school's open
-  /// 在校佣金 balances of the same currency, oldest first (one FinanceBalanceUse each), and the yuan received is a ledger row.
+  /// 学校转来佣金 (user decision 2026-12-03): a school sends us money it holds for us. The amount is taken from that school's open
+  /// 学校代收 / 在校佣金 balances of the same currency, oldest first (one FinanceBalanceUse each), and the yuan received is a ledger row.
   /// </summary>
   public class SchoolCommissionReceipt
   {

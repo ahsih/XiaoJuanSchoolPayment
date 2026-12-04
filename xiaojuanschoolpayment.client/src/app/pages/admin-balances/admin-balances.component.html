@@ -48,11 +48,11 @@
 
   <section class="card" *ngIf="heldAllowed">
     <h2><mat-icon>school</mat-icon>在校佣金（按学校）</h2>
-    <p class="hint">学生直付学校时学校留下的佣金。订单里确认后记到学校名下；学校转给公司时在这里登记，会从最早的一笔开始扣减；抵其他学生学费在订单的“付学校款”里选余额抵扣。</p>
-    <p class="empty" *ngIf="!held.length">还没有学校留着在校佣金。</p>
+    <p class="hint">学校手里我们的钱。学生直接付给学校时，顾问在订单的收款上填“应付学校的中介金额”，确认到账后差价自动记到这所学校，写明是哪个学生、怎么算的。付学校款时可以抵扣任何学生的学校费用；学校转给公司时在这里登记，从最早的一笔开始扣减。</p>
+    <p class="empty" *ngIf="!held.length">学校手里现在没有我们的钱。</p>
     <div class="scroll" *ngIf="held.length">
       <table>
-        <thead><tr><th>学校</th><th class="num">在校佣金</th><th class="num">已转给公司</th><th class="num">抵学费</th><th class="num">其他使用</th><th class="num">还在学校</th><th>订单与到账</th></tr></thead>
+        <thead><tr><th>学校</th><th class="num">学校收到</th><th class="num">已转给公司</th><th class="num">抵学校费用</th><th class="num">其他使用</th><th class="num">还在学校</th><th>每笔钱从哪来、用到哪</th></tr></thead>
         <tbody>
           <tr *ngFor="let row of held; trackBy: trackHeld">
             <td><strong>{{ row.holder }}</strong><small>{{ currencyName(row.currencyCode) }}</small></td>
@@ -62,7 +62,10 @@
             <td class="num">{{ money(row.otherUsed, row.currencyCode) }}</td>
             <td class="num"><strong>{{ money(row.remaining, row.currencyCode) }}</strong></td>
             <td>
-              <small *ngFor="let balance of row.balances">{{ balance.number }} · {{ balance.orderNumber || '未编号' }} {{ balance.studentName }} · {{ money(balance.amount, row.currencyCode) }}（剩 {{ money(balance.remaining, row.currencyCode) }}）</small>
+              <div class="held-balance" *ngFor="let balance of row.balances">
+                <small><strong>{{ balance.number }}</strong> · {{ balance.orderNumber || '未编号' }} {{ balance.studentName }}{{ balance.source ? ' · ' + balance.source : '' }} · {{ money(balance.amount, row.currencyCode) }}（剩 {{ money(balance.remaining, row.currencyCode) }}）<em class="held-age" *ngIf="balance.remaining > 0" [class.old]="heldDays(balance.date) > 90" title="超过 90 天还没用掉，记得让学校打回或抵扣学校款">已在学校 {{ heldDays(balance.date) }} 天</em></small>
+                <small class="use" *ngFor="let use of balance.uses">{{ use.date | date: 'yyyy-MM-dd' }} {{ use.text }} {{ money(use.amount, row.currencyCode) }}</small>
+              </div>
               <small *ngFor="let receipt of row.receipts" class="receipt">
                 {{ receipt.receivedAt | date: 'yyyy-MM-dd HH:mm' }} 到账 {{ money(receipt.amount, receipt.currencyCode) }} = {{ money(receipt.cnyAmount, 'CNY') }}{{ receipt.ledgerNumber ? ' · ' + receipt.ledgerNumber : '' }}
                 <button type="button" class="link" *ngIf="receipt.proofUrl" (click)="openProof(receipt.proofUrl, receipt.proofFileName)">凭证</button>

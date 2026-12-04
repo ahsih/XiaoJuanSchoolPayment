@@ -41,9 +41,7 @@
       <div class="sl-rules">
         <p *ngFor="let rule of depositRules"><b>{{ rule.when }}</b>{{ rule.text }}</p>
       </div>
-      <p class="sl-done" *ngIf="confirmed">你已确认于 {{ view.bookingConfirmedAt | date: 'yyyy-MM-dd HH:mm' }}</p>
-      <button type="button" class="sl-primary" *ngIf="!confirmed" (click)="confirm()" [disabled]="busy">确认报名内容</button>
-      <p class="sl-hint" *ngIf="!confirmed">有不对的地方请直接告诉你的顾问。</p>
+      <p class="sl-hint">有不对的地方请直接告诉你的顾问。</p>
     </section>
 
     <section class="sl-card" *ngIf="application?.feeItems?.length">

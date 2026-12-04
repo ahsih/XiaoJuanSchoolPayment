@@ -9,7 +9,8 @@ import { StudentApplicationDTO, StudentPaymentDTO } from '../../../interfaces/st
 import { SchoolContentService } from '../../../services/school-content.service';
 import { StudentApplicationService } from '../../../services/student-application.service';
 import { MoneyService } from '../../../services/money.service';
-import { MoneyQueueDTO, SchoolHeldCommissionDTO, SchoolPaymentRequestDTO, StudentRefundDTO, moneyTime, schoolDueLabel } from '../../../interfaces/money.dto';
+import { MoneyQueueDTO, SchoolPaymentRequestDTO, StudentRefundDTO, moneyTime, schoolDueLabel } from '../../../interfaces/money.dto';
+import { copyText, payeeCopyText } from '../../components/copy-text';
 import { studentMoney } from '../../../interfaces/student-application.dto';
 
 @Component({
@@ -26,10 +27,20 @@ export class AdminContentReviewsComponent implements OnInit {
   /** 付学校申请 and 退款申请 waiting for the signed-in employee (only the kinds the owner lets them handle). */
   schoolPaymentRequests: SchoolPaymentRequestDTO[] = [];
   refunds: StudentRefundDTO[] = [];
-  heldCommissions: SchoolHeldCommissionDTO[] = [];
   readonly money = studentMoney;
   readonly time = moneyTime;
   readonly due = schoolDueLabel;
+  /** The request whose account was just copied (shows 已复制 for a moment). */
+  copied = '';
+
+  /** The school's account, amount and transfer note, ready to send to whoever goes to the bank (user decision 2026-12-03). */
+  copyAccount(request: SchoolPaymentRequestDTO): void {
+    copyText(payeeCopyText(request.payeeAccountSnapshot, request.amount, request.currencyCode, request.studentName, request.orderNumber)).then((ok) => {
+      if (!ok) return;
+      this.copied = request.id;
+      setTimeout(() => { if (this.copied === request.id) this.copied = ''; }, 2000);
+    });
+  }
   isLoading = true;
   errorMessage = '';
 
@@ -82,7 +93,6 @@ export class AdminContentReviewsComponent implements OnInit {
           this.schoolPaymentRequests = [...moneyQueue.schoolPaymentRequests].sort((a, b) =>
             (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || a.submittedAt.localeCompare(b.submittedAt));
           this.refunds = moneyQueue.refunds;
-          this.heldCommissions = moneyQueue.heldCommissions ?? [];
         },
         error: () => this.errorMessage = '审核列表加载失败，请稍后重试。',
       });

@@ -25,7 +25,6 @@ describe('order follow-ups (提醒学员)', () => {
       const visa = item(order({ startDate: '2027-02-20' }), 'visa');
       expect(visa.status).toBe('due');
       expect(visa.actionable).toBeTrue();
-      expect(visa.message).toBe('');
     });
 
     it('waits until 90 days before the start', () => {
@@ -93,7 +92,6 @@ describe('order follow-ups (提醒学员)', () => {
       const sim = item(order({ feeSummaries: [fee(0)] }), 'sim');
       expect(sim.status).toBe('due');
       expect(sim.label).toBe('快递手机卡');
-      expect(sim.message).toContain('地址');
       expect(item(order({ startDate: '2026-12-08', feeSummaries: [fee(0)] }), 'sim').status).toBe('overdue');
     });
 

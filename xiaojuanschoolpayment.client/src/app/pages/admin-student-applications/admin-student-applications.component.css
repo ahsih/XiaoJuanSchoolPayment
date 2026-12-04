@@ -1588,9 +1588,33 @@ dd {
 .payment-warning mat-icon { flex: none; width: 18px; height: 18px; font-size: 18px; }
 .fee-overpaid dd { color: #b42318; font-weight: 700; }
 .payment-direct { display: flex; align-items: center; gap: 8px; color: #4b5b66; font-size: 14px; font-weight: 700; }
+.payment-direct-split { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; color: #116149; font-size: 13px; font-weight: 600; }
+.payment-direct-split.missing { color: #a15c00; }
+.payment-direct-split button { min-width: 0; height: 28px; padding: 0 8px; }
 .payment-shared { display: grid; gap: 8px; }
 .payment-shared p { margin: 0; color: #697782; font-size: 13px; }
 .payment-shared-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(90px, 1fr) auto; gap: 8px; align-items: center; }
 .payment-shared-row select, .payment-shared-row input { width: 100%; min-height: 38px; box-sizing: border-box; padding: 6px 9px; border: 1px solid #d8e0e4; border-radius: 8px; font: inherit; background: #fff; }
 .payment-shared-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-@media (max-width: 640px) { .payment-shared-row { grid-template-columns: 1fr 1fr; } .payment-shared-row select:first-child { grid-column: 1 / -1; } }
+.payment-form-actions button { white-space: nowrap; }
+@media (max-width: 640px) { .payment-shared-row { grid-template-columns: 1fr 1fr auto; } .payment-shared-row select:first-child { grid-column: 1 / -1; } }
+
+.payment-imported { align-self: center; color: #697782; font-size: 12px; font-weight: 600; }
+
+.student-sections { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px 12px; margin: 4px 0 0; padding: 10px 12px; border: 1px solid #dfe7e3; border-radius: 10px; }
+.student-sections legend { padding: 0 4px; color: #1f3a32; font-weight: 700; }
+.student-sections legend small { display: block; color: #697782; font-size: 12px; font-weight: 500; }
+.student-sections label { display: flex; align-items: flex-start; gap: 6px; font-size: 14px; cursor: pointer; }
+.student-sections label small { display: block; color: #697782; font-size: 12px; }
+
+.review-summary-field { margin-bottom: 8px; }
+.review-summary-field mat-form-field { width: 100%; }
+.review-summary-field.asked { outline: 2px solid #f3b4ab; border-radius: 8px; }
+.leave-backdrop { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 16px; background: rgba(15, 30, 25, .45); }
+.leave-dialog { width: min(420px, 100%); padding: 18px 20px; border-radius: 14px; background: #fff; box-shadow: 0 18px 50px rgba(0, 0, 0, .25); }
+.leave-dialog h3 { margin: 0 0 6px; font-size: 17px; }
+.leave-dialog p { margin: 0 0 14px; color: #4b5b66; font-size: 14px; line-height: 1.6; }
+.leave-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+.completion-row.settled { display: flex; align-items: center; gap: 6px; color: #2f7a55; font-size: 13px; }
+.completion-row.settled mat-icon { width: 18px; height: 18px; font-size: 18px; }

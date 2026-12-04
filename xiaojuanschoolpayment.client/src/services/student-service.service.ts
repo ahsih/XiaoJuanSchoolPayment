@@ -37,9 +37,6 @@ export interface StudentServiceDTO {
   linkExpiresAt?: string | null;
   linkLastOpenedAt?: string | null;
   published: boolean;
-  bookingConfirmedAt?: string | null;
-  bookingConfirmedBy?: string | null;
-  bookingChanged: boolean;
   travel: StudentTravelDTO;
   followUps: StudentFollowUpDTO[];
   feedback: StudentFeedbackDTO[];
@@ -61,7 +58,6 @@ export interface StudentLinkViewDTO {
   schoolPending: boolean;
   files: StudentLibraryFileDTO[];
   bookingText?: string | null;
-  bookingConfirmedAt?: string | null;
   travel: StudentTravelDTO;
   feedback: StudentFeedbackDTO[];
 }
@@ -100,9 +96,6 @@ export class StudentServiceService {
   }
   markChecked(id: string, flags: string[]): Observable<void> {
     return this.http.post<void>(`/student-applications/${id}/service/checked`, { flags }, { headers: this.auth() });
-  }
-  recordBookingConfirmed(id: string): Observable<void> {
-    return this.http.post<void>(`/student-applications/${id}/service/booking-confirmed`, {}, { headers: this.auth() });
   }
   saveTravel(id: string, travel: StudentTravelDTO): Observable<void> {
     return this.http.put<void>(`/student-applications/${id}/service/travel`, travel, { headers: this.auth() });
@@ -175,9 +168,6 @@ export class StudentServiceService {
       if (note) body.append('note', note);
       return this.http.post<StudentSubmissionDTO>(`/student-applications/link/${encodeURIComponent(token)}/submissions`, body, { headers: this.auth() });
     }));
-  }
-  linkConfirm(token: string): Observable<void> {
-    return this.http.post<void>(`/student-applications/link/${encodeURIComponent(token)}/confirm`, {}, { headers: this.auth() });
   }
   linkFeedback(token: string, category: string, message: string): Observable<StudentFeedbackDTO> {
     return this.http.post<StudentFeedbackDTO>(`/student-applications/link/${encodeURIComponent(token)}/feedback`, { category, message }, { headers: this.auth() });

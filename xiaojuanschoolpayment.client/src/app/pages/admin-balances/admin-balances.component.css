@@ -26,3 +26,9 @@ button.link { padding: 0 4px; border: 0; background: transparent; color: #006b4f
 .upload mat-icon { width: 18px; height: 18px; font-size: 18px; }
 .form .upload { grid-column: span 2; }
 @media (max-width: 640px) { .form label.wide, .form .upload { grid-column: auto; } }
+
+.held-balance { display: grid; gap: 1px; margin-bottom: 4px; }
+.held-balance .use { padding-left: 14px; color: #4b5b66; }
+
+.held-age { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #eef3f1; color: #4b5b66; font-style: normal; white-space: nowrap; }
+.held-age.old { background: #fdecea; color: #b3261e; font-weight: 600; }

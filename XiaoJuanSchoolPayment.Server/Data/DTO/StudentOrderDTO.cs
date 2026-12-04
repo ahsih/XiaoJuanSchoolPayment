@@ -15,6 +15,9 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public Guid? PreviousApplicationId { get; set; }
     [Range(0, 100000000)]
     public decimal? QuoteAmount { get; set; }
+    /// <summary>Read only: the school's bill for this order (学校账单应付), to prefill the 中介金额 of a 学生直付学校 receipt.</summary>
+    public decimal? SchoolBillAmount { get; set; }
+    public string? SchoolBillCurrency { get; set; }
     [MaxLength(10)]
     public string? QuoteCurrencyCode { get; set; }
     [Range(0, 100000000)]
@@ -46,8 +49,6 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     /// <summary>An agency referrer (代理); read-only name for the lists.</summary>
     public Guid? ReferralAgentId { get; set; }
     public string? ReferralAgentName { get; set; }
-    /// <summary>Read-only: when the booking was confirmed by the student (or recorded by the consultant).</summary>
-    public DateTime? BookingConfirmedAt { get; set; }
     /// <summary>Red flags not yet fixed or accepted as checked; the order cannot be submitted for review while any is left.</summary>
     public List<string> OpenChecks { get; set; } = [];
     /// <summary>Warnings that do not block (passport valid for less than a year at entry).</summary>

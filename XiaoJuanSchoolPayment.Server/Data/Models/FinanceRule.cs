@@ -110,6 +110,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
 
     /// <summary>The balance (BAL) this payment was made from (余额抵扣), when it was.</summary>
     public Guid? FinanceBalanceId { get; set; }
+    /// <summary>Recorded by itself from a 学生直付学校 receipt's 中介金额 (user decision 2026-12-03); changed only through that receipt.</summary>
+    public Guid? StudentPaymentId { get; set; }
     /// <summary>
     /// The bank slip (汇款水单) or screenshot of the payment (user decision 2026-12-03: required for cash payments and for 学校退回,
     /// not for balance offsets). Stored privately under the order's folder.

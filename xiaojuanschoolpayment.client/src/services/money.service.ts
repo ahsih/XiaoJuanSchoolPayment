@@ -7,7 +7,6 @@ import {
   MoneyRightsDTO,
   SaveSchoolCommissionReceiptDTO,
   SchoolCommissionReceiptDTO,
-  SchoolHeldCommissionDTO,
   SchoolHeldSummaryDTO,
   SaveSchoolPayeeAccountDTO,
   SchoolPayeeAccountDTO,
@@ -70,27 +69,6 @@ export class MoneyService {
     return this.http.post<StudentRefundDTO>(`/student-applications/${applicationId}/refunds/${refundId}/confirm`, body, { headers: this.authHeaders() });
   }
 
-  heldCommissions(applicationId: string): Observable<SchoolHeldCommissionDTO[]> {
-    return this.http.get<SchoolHeldCommissionDTO[]>(`/student-applications/${applicationId}/held-commissions`, { headers: this.authHeaders() });
-  }
-
-  submitHeldCommission(applicationId: string, request: { amount: number; currencyCode: string; note?: string | null }): Observable<SchoolHeldCommissionDTO> {
-    return this.http.post<SchoolHeldCommissionDTO>(`/student-applications/${applicationId}/held-commissions`, request, { headers: this.authHeaders() });
-  }
-
-  confirmHeldCommission(applicationId: string, heldId: string, request: { cnyAmount?: number | null; rateDate?: string | null; note?: string | null }): Observable<SchoolHeldCommissionDTO> {
-    return this.http.post<SchoolHeldCommissionDTO>(`/student-applications/${applicationId}/held-commissions/${heldId}/confirm`, request, { headers: this.authHeaders() });
-  }
-
-  returnHeldCommission(applicationId: string, heldId: string, reason: string): Observable<SchoolHeldCommissionDTO> {
-    return this.http.post<SchoolHeldCommissionDTO>(`/student-applications/${applicationId}/held-commissions/${heldId}/return`, { reason }, { headers: this.authHeaders() });
-  }
-
-  deleteHeldCommission(applicationId: string, heldId: string): Observable<void> {
-    return this.http.delete<void>(`/student-applications/${applicationId}/held-commissions/${heldId}`, { headers: this.authHeaders() });
-  }
-
-  /** Which schools hold commission for us, per school and currency. */
   schoolHeld(): Observable<SchoolHeldSummaryDTO[]> {
     return this.http.get<SchoolHeldSummaryDTO[]>('/finance/school-held-commissions', { headers: this.authHeaders() });
   }

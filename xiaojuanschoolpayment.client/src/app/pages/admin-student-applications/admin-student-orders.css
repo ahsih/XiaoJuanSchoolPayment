@@ -262,7 +262,8 @@ app-order-alert-board { display: block; margin-bottom: 14px; }
   .ledger-table td:nth-child(1) { grid-area: name; }
   .ledger-table td:nth-child(1) small.mono { display: inline; margin-left: 6px; }
   .ledger-table .name-link { max-width: none; font-size: 14.5px; }
-  .ledger-table td:nth-child(2) { grid-area: school; }
+  /* A long school name ends in … instead of running under the amount (the full name is the cell's title). */
+  .ledger-table td:nth-child(2) { grid-area: school; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ledger-table td:nth-child(2) .school, .ledger-table td:nth-child(2) small.course { display: inline; max-width: none; }
   .ledger-table td:nth-child(2) small.course::before { content: ' · '; }
   .ledger-table td.dates { grid-area: dates; display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; }
@@ -270,7 +271,7 @@ app-order-alert-board { display: block; margin-bottom: 14px; }
   .ledger-table td:nth-child(4) { grid-area: status; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
   .ledger-table td:nth-child(4) small.visa { margin: 0; }
   .ledger-table td:nth-child(4) .row-flags { margin: 0; }
-  .ledger-table td.money-cell { grid-area: money; text-align: right; }
+  .ledger-table td.money-cell { grid-area: money; min-width: max-content; text-align: right; }
   .ledger-table td.money-cell span, .ledger-table td.money-cell small { display: block; }
   .ledger-table td.follow-cell { grid-area: follow; display: flex; flex-wrap: wrap; gap: 4px; }
   .ledger-table td.follow-cell .quiet, .ledger-table td.badges { display: none; }

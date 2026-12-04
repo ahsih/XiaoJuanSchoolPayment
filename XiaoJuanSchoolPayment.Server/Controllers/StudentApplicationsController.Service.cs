@@ -68,6 +68,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var view = StudentView(application);
       if (view != null)
       {
+        view = ForStudent(view);
         foreach (var document in view.Documents) document.DownloadUrl = $"student-applications/link/{token}/documents/{document.Id}";
         foreach (var payment in view.Payments) payment.DownloadUrl = "";
         foreach (var submission in view.Submissions) submission.DownloadUrl = "";
@@ -85,7 +86,6 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         SchoolPending = application.SchoolPending,
         Files = files[application.Id],
         BookingText = view == null ? null : BookingText(view),
-        BookingConfirmedAt = application.BookingConfirmedAt,
         Travel = TravelDto(application, $"student-applications/link/{token}/entry-qr"),
         Feedback = feedback.Select(FeedbackDto).ToList(),
       });
@@ -164,25 +164,6 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return Ok(dto);
     }
 
-    /// <summary>The student confirms the booking shown on the link (school, course, room, dates, fees); the text is kept as confirmed.</summary>
-    [Authorize(Roles = "Student")]
-    [HttpPost("link/{token}/confirm")]
-    [EnableRateLimiting(AbuseRateLimits.AuthPolicy)]
-    public async Task<IActionResult> LinkConfirm(string token, CancellationToken cancellationToken)
-    {
-      var (_, application, denied) = await FindMyLinkAsync(token, cancellationToken);
-      if (denied != null) return denied;
-      var view = application == null ? null : StudentView(application);
-      if (application == null || view == null) return NotFound("顾问还在准备你的报名信息，请稍后再确认。");
-      var text = BookingText(view);
-      if (application.BookingConfirmedAt != null && application.BookingConfirmedText == text) return NoContent();
-      application.BookingConfirmedAt = DateTime.UtcNow;
-      application.BookingConfirmedText = Limit(text, 2000);
-      application.BookingConfirmedBy = "学生（专属链接）";
-      await _context.SaveChangesAsync(cancellationToken);
-      return NoContent();
-    }
-
     [Authorize(Roles = "Student")]
     [HttpPost("link/{token}/feedback")]
     [EnableRateLimiting(AbuseRateLimits.AuthPolicy)]
@@ -254,9 +235,6 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         LinkExpiresAt = link?.ExpiresAt,
         LinkLastOpenedAt = link?.LastOpenedAt,
         Published = view != null,
-        BookingConfirmedAt = application.BookingConfirmedAt,
-        BookingConfirmedBy = application.BookingConfirmedBy,
-        BookingChanged = application.BookingConfirmedAt != null && view != null && application.BookingConfirmedText != BookingText(view),
         Travel = TravelDto(application, $"student-applications/{id}/service/entry-qr"),
         FollowUps = FollowUps(application, DateTime.UtcNow.AddHours(8).Date, includeAll: true),
         Feedback = feedback.Select(FeedbackDto).ToList(),
@@ -345,22 +323,6 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       application.CheckedFlags = Limit(string.Join(',', flags), 1000);
       application.CheckedAt = DateTime.UtcNow;
       application.CheckedByName = Limit(CurrentUserName(), 256);
-      await _context.SaveChangesAsync(cancellationToken);
-      return NoContent();
-    }
-
-    /// <summary>The consultant records that the student confirmed the booking in WeChat (instead of the link).</summary>
-    [Authorize(Roles = "Admin,Manager,Staff")]
-    [HttpPost("{id:guid}/service/booking-confirmed")]
-    public async Task<IActionResult> RecordBookingConfirmed(Guid id, CancellationToken cancellationToken)
-    {
-      var application = await BaseQuery().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-      if (application == null) return NotFound();
-      if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
-      var view = StudentView(application) ?? WorkingView(application);
-      application.BookingConfirmedAt = DateTime.UtcNow;
-      application.BookingConfirmedText = Limit(BookingText(view), 2000);
-      application.BookingConfirmedBy = Limit($"{CurrentUserName()}（学生微信确认）", 100);
       await _context.SaveChangesAsync(cancellationToken);
       return NoContent();
     }
@@ -780,7 +742,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return PhysicalFile(path, type, "入境二维码" + Path.GetExtension(path));
     }
 
-    /// <summary>What the student confirms: the published school, course, room, dates and fee items, one line each.</summary>
+    /// <summary>The booking shown on the link: the published school, course, room, dates and fee items, one line each.</summary>
     private static string BookingText(StudentApplicationDTO view)
     {
       var lines = new List<string> { $"学校：{view.SchoolName}" };

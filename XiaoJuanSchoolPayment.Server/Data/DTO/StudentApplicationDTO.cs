@@ -26,6 +26,10 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public DateTime? EndDate { get; set; }
     public required string Status { get; set; }
     public string? StudentVisibleNotes { get; set; }
+    /// <summary>Sections hidden from the student: personal, plans, fees, visa, notes, requested.</summary>
+    public IList<string> StudentHiddenSections { get; set; } = [];
+    /// <summary>Employees only: who last changed the order.</summary>
+    public string? LastEditedByName { get; set; }
     public string? InternalNotes { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime LastUpdated { get; set; }
@@ -200,6 +204,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? Status { get; set; }
     [MaxLength(2000)]
     public string? StudentVisibleNotes { get; set; }
+    public IList<string>? StudentHiddenSections { get; set; }
     [MaxLength(2000)]
     public string? InternalNotes { get; set; }
     public IList<StudentFeeItemDTO> FeeItems { get; set; } = new List<StudentFeeItemDTO>();
@@ -243,6 +248,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public required string Status { get; set; }
     [MaxLength(2000)]
     public string? StudentVisibleNotes { get; set; }
+    public IList<string>? StudentHiddenSections { get; set; }
     [MaxLength(2000)]
     public string? InternalNotes { get; set; }
     public IList<StudentFeeItemDTO> FeeItems { get; set; } = new List<StudentFeeItemDTO>();
@@ -302,6 +308,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public bool PaidToSchool { get; set; }
     /// <summary>Yuan value of a confirmed 学校直收 payment.</summary>
     public decimal? CnyAmount { get; set; }
+    /// <summary>学生直付学校: the school's own price (中介金额) within this payment; the rest is our 在校佣金.</summary>
+    public decimal? SchoolNetAmount { get; set; }
     /// <summary>One transfer for several orders: the group, its total and its parts (employees only).</summary>
     public Guid? PaymentGroupId { get; set; }
     public decimal? GroupTotal { get; set; }
@@ -363,6 +371,9 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? Note { get; set; }
     /// <summary>学校直收: the student paid the school directly (no company receiving account).</summary>
     public bool PaidToSchool { get; set; }
+    /// <summary>学生直付学校: the school's own price (中介金额) within this payment; the rest is our 在校佣金.</summary>
+    [Range(0, 100000000)]
+    public decimal? SchoolNetAmount { get; set; }
     /// <summary>Submit even though the server warned (疑似重复, 多收); the warnings are kept for whoever confirms.</summary>
     public bool ConfirmWarnings { get; set; }
   }
@@ -406,5 +417,16 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
   {
     [Required, MaxLength(500)]
     public required string Reason { get; set; }
+  }
+
+  public class DocumentVisibilityDTO
+  {
+    public bool IsVisibleToStudent { get; set; }
+  }
+
+  public class SchoolNetDTO
+  {
+    [Range(0, 100000000)]
+    public decimal SchoolNetAmount { get; set; }
   }
 }

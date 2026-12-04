@@ -101,10 +101,6 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public DateTime? LinkLastOpenedAt { get; set; }
     /// <summary>False until 管理 has published the order once: the link then shows only a waiting message.</summary>
     public bool Published { get; set; }
-    public DateTime? BookingConfirmedAt { get; set; }
-    public string? BookingConfirmedBy { get; set; }
-    /// <summary>The published booking changed after the student confirmed it: ask the student to confirm again.</summary>
-    public bool BookingChanged { get; set; }
     public required StudentTravelDTO Travel { get; set; }
     public List<StudentFollowUpDTO> FollowUps { get; set; } = [];
     public List<StudentFeedbackDTO> Feedback { get; set; } = [];
@@ -121,7 +117,6 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public bool SchoolPending { get; set; }
     public List<StudentLibraryFileDTO> Files { get; set; } = [];
     public string? BookingText { get; set; }
-    public DateTime? BookingConfirmedAt { get; set; }
     public required StudentTravelDTO Travel { get; set; }
     public List<StudentFeedbackDTO> Feedback { get; set; } = [];
   }

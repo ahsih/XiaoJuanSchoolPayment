@@ -21,8 +21,13 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public required string Holder { get; set; }
     public Guid? StudentApplicationId { get; set; }
     public string? OrderNumber { get; set; }
+    /// <summary>The student and school of the balance's order (在校佣金 from a direct payment: who paid the school).</summary>
+    public string? StudentName { get; set; }
+    public Guid? SchoolId { get; set; }
     public required string CurrencyCode { get; set; }
     public decimal OriginalAmount { get; set; }
+    /// <summary>Yuan value of OriginalAmount when known; a use is valued pro rata.</summary>
+    public decimal? CnyValue { get; set; }
     public decimal Used { get; set; }
     public decimal Remaining { get; set; }
     public DateTime Date { get; set; }

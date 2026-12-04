@@ -112,6 +112,10 @@ export class StudentApplicationService {
     }));
   }
 
+  setDocumentVisibility(applicationId: string, documentId: string, isVisibleToStudent: boolean): Observable<StudentApplicationDTO> {
+    return this.http.post<StudentApplicationDTO>(`/student-applications/${applicationId}/documents/${documentId}/visibility`, { isVisibleToStudent }, { headers: this.authHeaders() });
+  }
+
   deleteDocument(applicationId: string, documentId: string): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${applicationId}/documents/${documentId}`, {
       headers: this.authHeaders(),
@@ -172,6 +176,11 @@ export class StudentApplicationService {
       { note, ...cny },
       { headers: this.authHeaders() },
     );
+  }
+
+  /** 学生直付学校: the school's 中介金额 in it (user decision 2026-12-03); once confirmed, its 付学校款 and 在校佣金 are made again. */
+  setSchoolNet(applicationId: string, paymentId: string, schoolNetAmount: number): Observable<StudentApplicationDTO> {
+    return this.http.post<StudentApplicationDTO>(`${this.apiUrl}/${applicationId}/payments/${paymentId}/school-net`, { schoolNetAmount }, { headers: this.authHeaders() });
   }
 
   returnPayment(applicationId: string, paymentId: string, reason: string): Observable<StudentPaymentDTO> {
@@ -290,6 +299,7 @@ export class StudentApplicationService {
     body.append('referenceNumber', request.referenceNumber ?? '');
     body.append('note', request.note ?? '');
     body.append('paidToSchool', String(!!request.paidToSchool));
+    if (request.paidToSchool && request.schoolNetAmount != null) body.append('schoolNetAmount', String(request.schoolNetAmount));
     body.append('confirmWarnings', String(!!request.confirmWarnings));
     return body;
   }

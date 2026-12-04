@@ -115,7 +115,7 @@ export class FinanceService {
 
   /** With schoolPaymentRequestId it pays that 付学校申请 (2026-12-03). */
   /** Records a school payment (or 学校退回) with its bank slip; the proof is required unless it is paid from a balance. */
-  addSchoolPayment(payment: Partial<SchoolPaymentDTO> & { schoolPaymentRequestId?: string }, proof?: File | null): Observable<SchoolPaymentDTO> {
+  addSchoolPayment(payment: Partial<SchoolPaymentDTO> & { schoolPaymentRequestId?: string; offsets?: string }, proof?: File | null): Observable<SchoolPaymentDTO> {
     const body = new FormData();
     Object.entries(payment).forEach(([key, value]) => { if (value != null && value !== '') body.append(key, String(value)); });
     if (proof) body.append('proof', proof);

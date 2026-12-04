@@ -124,28 +124,6 @@ export interface ConfirmStudentRefundDTO {
 export interface MoneyQueueDTO {
   schoolPaymentRequests: SchoolPaymentRequestDTO[];
   refunds: StudentRefundDTO[];
-  heldCommissions?: SchoolHeldCommissionDTO[];
-}
-
-/** 在校佣金 on one order (2026-12-03). */
-export interface SchoolHeldCommissionDTO {
-  id: string;
-  studentApplicationId: string;
-  orderNumber?: string | null;
-  studentName?: string | null;
-  schoolName?: string | null;
-  amount: number;
-  currencyCode: string;
-  note?: string | null;
-  status: MoneyRequestStatus;
-  cnyAmount?: number | null;
-  balanceNumber?: string | null;
-  balanceRemaining?: number | null;
-  submittedByName?: string | null;
-  submittedAt: string;
-  reviewedByName?: string | null;
-  reviewedAt?: string | null;
-  reviewNote?: string | null;
 }
 
 export interface SchoolCommissionReceiptDTO {
@@ -163,7 +141,7 @@ export interface SchoolCommissionReceiptDTO {
   createdByName?: string | null;
 }
 
-/** Commission one school holds for us in one currency. */
+/** Money one school holds for us in one currency (学校代收, 在校佣金, 学校可抵扣余额): where it came from and where it went. */
 export interface SchoolHeldSummaryDTO {
   holder: string;
   currencyCode: string;
@@ -181,6 +159,11 @@ export interface SchoolHeldSummaryDTO {
     amount: number;
     remaining: number;
     date: string;
+    kind?: string | null;
+    /** Where it came from: the student's payment type (学生直付学校) or the balance note. */
+    source?: string | null;
+    /** Where it went: which student's school fee, or sent to us. */
+    uses: { date: string; amount: number; text: string }[];
   }[];
   receipts: SchoolCommissionReceiptDTO[];
 }

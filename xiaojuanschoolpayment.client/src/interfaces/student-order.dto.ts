@@ -12,6 +12,9 @@ export interface StudentOrderFieldsDTO {
   quoteCurrencyCode?: string;
   quoteCnyAmount?: number;
   quoteRateDate?: string;
+  /** Read-only: the school's bill (学校账单应付), to prefill the 中介金额 of a 学生直付学校 receipt. */
+  schoolBillAmount?: number | null;
+  schoolBillCurrency?: string | null;
   referrerProfileId?: string;
   referrerName?: string;
   referralFee?: number;
@@ -32,10 +35,9 @@ export interface StudentOrderFieldsDTO {
   /** The system quote's total (from 用这份报价新建订单); a different 学生报价 needs quoteDifferenceReason. */
   systemQuoteAmount?: number | null;
   quoteDifferenceReason?: string;
-  /** An agency referrer (代理); referralAgentName and bookingConfirmedAt are read-only. */
+  /** An agency referrer (代理); referralAgentName is read-only. */
   referralAgentId?: string;
   referralAgentName?: string;
-  bookingConfirmedAt?: string;
   /** Red flags not yet fixed or accepted (read-only); submitting for review is refused while any is left. */
   openChecks?: string[];
   /** Non-blocking warnings, such as a passport valid for less than a year at entry (read-only). */
@@ -387,8 +389,13 @@ export interface FinanceBalanceDTO {
   holder: string;
   studentApplicationId?: string;
   orderNumber?: string;
+  /** The student and school of the balance's order (在校佣金 from a direct payment: who paid the school). */
+  studentName?: string | null;
+  schoolId?: string | null;
   currencyCode: string;
   originalAmount: number;
+  /** Yuan value of originalAmount when known; a use is valued pro rata. */
+  cnyValue?: number | null;
   used: number;
   remaining: number;
   date: string;

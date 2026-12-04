@@ -225,6 +225,16 @@ namespace MyProject.Controllers
         return Unauthorized("该账号已停用，请联系管理员。");
       }
 
+      // A student who logs in (website or mini program) sees every order made with their email, even one created after they
+      // registered, without opening the 专属链接 first (user decision 2026-12-03).
+      if (!string.IsNullOrWhiteSpace(user.Email) && await _userManager.IsInRoleAsync(user, "Student"))
+      {
+        var email = user.Email.Trim().ToLower();
+        await _context.StudentApplications
+          .Where(application => application.StudentUserId == null && application.StudentEmail != null && application.StudentEmail.ToLower() == email)
+          .ExecuteUpdateAsync(setters => setters.SetProperty(application => application.StudentUserId, user.Id), cancellationToken);
+      }
+
       return Ok(await CreateTokenAsync(user));
     }
 

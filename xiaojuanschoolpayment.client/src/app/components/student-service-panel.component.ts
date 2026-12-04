@@ -21,7 +21,7 @@ import { FileDropDirective } from './file-drop.directive';
 /**
  * 学生服务 of one order (user decisions 2026-12-02, docs/agents/student-portal.md): red-flag checks, the student's own link, booking
  * confirmation, travel (SIM card, flight, entry QR code, pickup, arrival), follow-up calls, the student's feedback, the school
- * application text and WeChat message templates. Everything here saves at once, outside the order's draft review.
+ * application text. Everything here saves at once, outside the order's draft review.
  */
 @Component({
   selector: 'app-student-service-panel',
@@ -59,7 +59,7 @@ import { FileDropDirective } from './file-drop.directive';
           <p class="ss-warn" *ngFor="let line of ocr.differences">{{ line }}</p>
         </div>
 
-        <h4>学生专属链接 <small>学生用订单里的邮箱注册或登录后才能看（转发给别人也打不开）：报名内容、报价单、学校资料，也能自己上传证件</small></h4>
+        <h4>学生专属链接 <small>学生用订单里的邮箱登录网站或思达启航小程序，就能直接看到自己的订单；链接是另一种打开方式，转发给别人也打不开</small></h4>
         <p class="ss-warn" *ngIf="!v.published">管理还没审核发布这张订单：学生打开链接只会看到“顾问正在准备”。</p>
         <div class="ss-row">
           <span *ngIf="v.linkActive">链接有效到 {{ v.linkExpiresAt | date: 'yyyy-MM-dd' }}{{ v.linkLastOpenedAt ? '，学生最近打开 ' + (v.linkLastOpenedAt | date: 'MM-dd HH:mm') : '，学生还没打开过' }}</span>
@@ -68,7 +68,7 @@ import { FileDropDirective } from './file-drop.directive';
         </div>
         <div class="ss-row" *ngIf="linkUrl">
           <input class="ss-url" [value]="linkUrl" readonly aria-label="学生专属链接" />
-          <button type="button" (click)="copy(template('link'))">复制链接和话术</button>
+          <button type="button" (click)="copy(linkUrl)">复制链接</button>
         </div>
 
         <h4>微信一键登录 <small>学生在小程序点“微信一键登录”，扫码或输入绑定码，就绑上这张订单，不用注册、不用密码</small></h4>
@@ -87,13 +87,6 @@ import { FileDropDirective } from './file-drop.directive';
             <button type="button" (click)="copy(bindText())">复制发给学生的话</button>
           </div>
         </div>
-
-        <h4>报名确认</h4>
-        <p [class.ss-warn]="!v.bookingConfirmedAt || v.bookingChanged">
-          {{ v.bookingConfirmedAt ? (v.bookingConfirmedBy + ' 确认于 ' + (v.bookingConfirmedAt | date: 'yyyy-MM-dd HH:mm')) : '学生还没有确认报名内容。' }}
-          {{ v.bookingChanged ? '确认以后报名内容改过，请学生在链接里重新确认。' : '' }}
-        </p>
-        <button type="button" (click)="recordConfirmed()" [disabled]="busy">学生已在微信确认（截图存到订单资料）</button>
 
         <h4 [id]="'ss-travel-' + applicationId">出行</h4>
         <div class="ss-grid">
@@ -175,11 +168,6 @@ import { FileDropDirective } from './file-drop.directive';
         <h4>发给学校的报名信息 <small>英文，按学校常问的顺序</small></h4>
         <textarea class="ss-form" rows="8" readonly [value]="v.schoolForm" aria-label="学校报名信息"></textarea>
         <button type="button" (click)="copy(v.schoolForm)">复制</button>
-
-        <h4>微信话术</h4>
-        <div class="ss-row">
-          <button type="button" *ngFor="let t of templates" (click)="copy(template(t.key))">{{ t.label }}</button>
-        </div>
 
         <ng-container *ngIf="canManage">
           <h4>证件文件</h4>
@@ -272,13 +260,6 @@ export class StudentServicePanelComponent implements OnChanges {
     return courierTracking(this.travel.simCarrier, this.travel.simTrackingNumber);
   }
 
-  readonly templates = [
-    { key: 'link', label: '发链接' },
-    { key: 'documents', label: '催资料' },
-    { key: 'balance', label: '催尾款' },
-    { key: 'departure', label: '行前提醒' },
-    { key: 'arrival', label: '到校问候' },
-  ];
 
   private scrolled = false;
 
@@ -319,10 +300,6 @@ export class StudentServicePanelComponent implements OnChanges {
   revokeLink(): void {
     this.linkUrl = '';
     this.run(this.api.revokeLink(this.applicationId), '链接已作废');
-  }
-
-  recordConfirmed(): void {
-    this.run(this.api.recordBookingConfirmed(this.applicationId), '已记录学生微信确认');
   }
 
   saveTravel(): void {
@@ -412,26 +389,6 @@ export class StudentServicePanelComponent implements OnChanges {
       next: (count) => { this.busy = false; this.message = `已删除 ${count} 个证件文件`; this.load(); },
       error: (error) => this.fail(error, '删除失败'),
     });
-  }
-
-  /** WeChat message templates (user decision 2026-12-02): one tap copies the text with the student's name, school and date. */
-  template(key: string): string {
-    const name = this.studentName || '同学';
-    const school = this.schoolName || '学校';
-    const date = this.startDate ? this.startDate.slice(0, 10) : '';
-    const link = this.linkUrl || '（请先在“学生专属链接”里生成链接）';
-    switch (key) {
-      case 'link':
-        return `${name}你好，这是你的报名专属链接：${link}\n${this.linkNeedsRegistration ? '第一次打开请用你报名时留的邮箱注册（邀请码已经带在链接里），' : '打开后用你的思达启航账号登录，'}就能看到你的报名内容、报价单、${school}的介绍和资料，以及出行安排。为了保护你的资料，别人拿到这个链接也看不到。护照等证件也可以在这里自己上传，上传后自动加水印，只用于办理入学。请先核对报名内容，没问题点“确认”。`;
-      case 'documents':
-        return `${name}你好，办理${school}入学还需要你补充一些资料。打开你的专属链接就能看到还差哪些，可以直接在链接里上传，也可以发给我。`;
-      case 'balance':
-        return `${name}你好，${school}的尾款请在截止日前付清，金额和截止日在你专属链接的“费用”里。付好后把付款截图发给我，或者在链接里上传。人民币金额按付款当天的汇率计算。`;
-      case 'departure':
-        return `${name}你好，${date ? date + ' ' : ''}就要出发去${school}了。请再看一下专属链接里的行前说明和学校资料；入境二维码我们会在到达前 3 天内填好放到链接里，记得截图保存到相册。`;
-      default:
-        return `${name}你好，到${school}了吗？一切还顺利吗？住宿、课程或生活上有任何问题，随时告诉我，也可以在专属链接里点“我有问题”。`;
-    }
   }
 
   copy(text: string): void {
