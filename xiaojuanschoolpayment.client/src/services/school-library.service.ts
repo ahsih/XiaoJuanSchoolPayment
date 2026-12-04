@@ -45,10 +45,12 @@ export interface SchoolLibraryDocumentDTO {
   studentCount: number;
   /** Orders this employee sees whose student was not told about this file yet (通知学生, user decision 2026-12-04). */
   noticeWaiting?: number;
-  /** 转发: the /file/<token> page for a student's WeChat; only on approved 学生可见 files (never 仅内部). */
+  /**
+   * 转发: the /file/<token> page for a student's WeChat; only on approved 学生可见 files (never 仅内部). It has no end
+   * date (user decision 2026-12-04): it stops working once the file is deleted, set to 仅内部 or has no approved version.
+   */
   forwardPath?: string | null;
   forwardTitle?: string | null;
-  forwardExpiresAt?: string | null;
 }
 
 /** What a /file/<token> page shows: the file's current approved version and hour-long links to it. */
@@ -64,7 +66,6 @@ export interface SharedLibraryFileDTO {
   updatedAt: string;
   viewUrl: string;
   downloadUrl: string;
-  expiresAt: string;
 }
 
 export interface SchoolLibraryTodoDTO {
@@ -282,12 +283,8 @@ export function libraryFileSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-/** How long a 转发 link works, for the notices: 「12月11日前有效」 in the viewer's time zone. */
-export function forwardUntil(expiresAt: string | null | undefined): string {
-  const date = expiresAt ? new Date(expiresAt) : null;
-  if (!date || Number.isNaN(date.getTime())) return '7 天内有效';
-  return `${date.getMonth() + 1}月${date.getDate()}日前有效`;
-}
+/** How long a 转发 link works, for the consultant's notice (user decision 2026-12-04: no end date). */
+export const FORWARD_LASTS = '链接长期有效，资料删除或改为仅内部后失效。';
 
 /** How a /file/ page shows a file: PDF pages, an image, or (Word, Excel) a button to open it. */
 export function sharedFileKind(contentType: string | null | undefined): 'pdf' | 'image' | 'other' {

@@ -474,9 +474,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     {
       Response.Headers.CacheControl = "no-store";
       Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
-      if (!_library.TryReadForwardToken(token, out var documentId, out var expiresAt))
+      if (!_library.TryReadForwardToken(token, out var documentId))
       {
-        return NotFound("链接已过期或不完整，请向顾问重新索取。");
+        return NotFound("链接不完整或已失效，请向顾问重新索取。");
       }
       var document = await _context.SchoolLibraryDocuments.AsNoTracking()
         .Include(d => d.School).Include(d => d.Versions)
@@ -500,7 +500,6 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         UpdatedAt = version.ReviewedAt ?? version.UploadedAt,
         ViewUrl = _library.CreateLink(version.Id, 's', SchoolLibraryService.ViewLinkLifetime, false),
         DownloadUrl = _library.CreateLink(version.Id, 's', SchoolLibraryService.ViewLinkLifetime, true),
-        ExpiresAt = expiresAt,
       });
     }
 
@@ -906,13 +905,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var newest = ordered.FirstOrDefault();
       var returned = pending == null && newest?.ReviewStatus == SchoolLibraryService.Returned ? newest : null;
       // 转发 only for files a student may get: approved and 学生可见 (never 仅内部, never unapproved).
-      string? forwardPath = null;
-      DateTime? forwardExpiresAt = null;
-      if (SchoolLibraryService.IsGivable(document))
-      {
-        forwardPath = $"/file/{_library.CreateForwardToken(document.Id, out var expires)}";
-        forwardExpiresAt = expires;
-      }
+      var forwardPath = SchoolLibraryService.IsGivable(document) ? $"/file/{_library.CreateForwardToken(document.Id)}" : null;
       return new SchoolLibraryDocumentDTO
       {
         Id = document.Id,
@@ -932,7 +925,6 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         StudentCount = studentCount,
         ForwardPath = forwardPath,
         ForwardTitle = forwardPath == null ? null : SchoolLibraryService.ForwardTitle(document.School?.Name, document.Title),
-        ForwardExpiresAt = forwardExpiresAt,
       };
     }
 

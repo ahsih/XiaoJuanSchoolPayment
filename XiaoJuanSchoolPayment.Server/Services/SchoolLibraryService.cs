@@ -49,11 +49,12 @@ namespace XiaoJuanSchoolPayment.Server.Services
     public static readonly TimeSpan ViewLinkLifetime = TimeSpan.FromHours(1);
 
     /// <summary>
-    /// A 转发 page link (/file/&lt;token&gt;) sent to a student's WeChat lasts 7 days (default chosen 2026-12-04). The page is
-    /// checked again on every open and shows the document's current approved version; the file itself only ever travels
-    /// through hour-long links made on that open.
+    /// The first 转发 links (deployed 2026-12-04) lasted 7 days; those already sent keep working until then. Since the user's
+    /// decision of 2026-12-04 a 转发 link has no end date: it works until the file is deleted (or switched to 仅内部, or left
+    /// without an approved version). The page is checked on every open and shows the document's current approved version;
+    /// the file itself only ever travels through hour-long links made on that open.
     /// </summary>
-    public static readonly TimeSpan ForwardLinkLifetime = TimeSpan.FromDays(7);
+    private static readonly TimeSpan OldForwardLinkLifetime = TimeSpan.FromDays(7);
 
     private readonly AppDbContext _context;
     private readonly ISchoolMediaStorage _cos;
@@ -190,28 +191,23 @@ namespace XiaoJuanSchoolPayment.Server.Services
 
     // ---------- 转发 page tokens ----------
 
-    // A token is the document id (22 base64url characters), the expiry in base-36 seconds, and a 128-bit signature
-    // (22 base64url characters), with no separator: the SPA fallback ({*path:nonfile}) never serves a path whose
-    // last segment contains a dot.
+    // A token is the document id (22 base64url characters) and a 128-bit signature (22 base64url characters), with no
+    // separator: the SPA fallback ({*path:nonfile}) never serves a path whose last segment contains a dot. The first,
+    // 7-day tokens had the expiry in base-36 seconds between the two.
     private const int IdChars = 22;
     private const int SignatureChars = 22;
 
     /// <summary>The token of a /file/&lt;token&gt; page for one document (always its current approved version).</summary>
-    public string CreateForwardToken(Guid documentId, out DateTime expiresAt)
-    {
-      var expires = DateTimeOffset.UtcNow.Add(ForwardLinkLifetime).ToUnixTimeSeconds();
-      expiresAt = DateTimeOffset.FromUnixTimeSeconds(expires).UtcDateTime;
-      return $"{Base64Url.EncodeToString(documentId.ToByteArray())}{ToBase36(expires)}{ForwardSignature(documentId, expires)}";
-    }
+    public string CreateForwardToken(Guid documentId) =>
+      $"{Base64Url.EncodeToString(documentId.ToByteArray())}{ForwardSignature(documentId, null)}";
 
-    /// <summary>Reads a /file/ token; false when it is malformed, forged or expired.</summary>
-    public bool TryReadForwardToken(string? token, out Guid documentId, out DateTime expiresAt)
+    /// <summary>Reads a /file/ token; false when it is malformed or forged, or is one of the first 7-day tokens and ran out.</summary>
+    public bool TryReadForwardToken(string? token, out Guid documentId)
     {
       documentId = Guid.Empty;
-      expiresAt = default;
       if (string.IsNullOrWhiteSpace(token)) return false;
       token = token.Trim();
-      if (token.Length < IdChars + SignatureChars + 1 || token.Length > IdChars + SignatureChars + 13) return false;
+      if (token.Length < IdChars + SignatureChars || token.Length > IdChars + SignatureChars + 13) return false;
       var idPart = token[..IdChars];
       var expiryPart = token[IdChars..^SignatureChars];
       var signaturePart = token[^SignatureChars..];
@@ -224,37 +220,32 @@ namespace XiaoJuanSchoolPayment.Server.Services
       {
         return false;
       }
-      if (idBytes.Length != 16 || !TryFromBase36(expiryPart, out var expires)) return false;
-      var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-      if (expires < now || expires > now + (long)ForwardLinkLifetime.TotalSeconds + 300) return false;
+      if (idBytes.Length != 16) return false;
+      long? expires = null;
+      if (expiryPart.Length > 0)
+      {
+        if (!TryFromBase36(expiryPart, out var value)) return false;
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        if (value < now || value > now + (long)OldForwardLinkLifetime.TotalSeconds + 300) return false;
+        expires = value;
+      }
       var id = new Guid(idBytes);
       var expected = Encoding.ASCII.GetBytes(ForwardSignature(id, expires));
       var supplied = Encoding.ASCII.GetBytes(signaturePart);
       if (expected.Length != supplied.Length || !CryptographicOperations.FixedTimeEquals(expected, supplied)) return false;
       documentId = id;
-      expiresAt = DateTimeOffset.FromUnixTimeSeconds(expires).UtcDateTime;
       return true;
     }
 
-    private string ForwardSignature(Guid documentId, long expires)
+    private string ForwardSignature(Guid documentId, long? expires)
     {
       using var hmac = new HMACSHA256(_linkKey);
-      var bytes = hmac.ComputeHash(Encoding.UTF8.GetBytes($"forward:{documentId:N}:{expires}"));
+      var message = expires == null ? $"forward:{documentId:N}" : $"forward:{documentId:N}:{expires}";
+      var bytes = hmac.ComputeHash(Encoding.UTF8.GetBytes(message));
       return Base64Url.EncodeToString(bytes.AsSpan(0, 16));
     }
 
     private const string Base36Digits = "0123456789abcdefghijklmnopqrstuvwxyz";
-
-    private static string ToBase36(long value)
-    {
-      var chars = new Stack<char>();
-      do
-      {
-        chars.Push(Base36Digits[(int)(value % 36)]);
-        value /= 36;
-      } while (value > 0);
-      return new string(chars.ToArray());
-    }
 
     private static bool TryFromBase36(string text, out long value)
     {

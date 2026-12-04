@@ -6,7 +6,6 @@ import { ActivatedRoute } from '@angular/router';
 import {
   SchoolLibraryService,
   SharedLibraryFileDTO,
-  forwardUntil,
   libraryErrorText,
   libraryFileSize,
   sharedFileKind,
@@ -43,7 +42,6 @@ export class LibraryFileShareComponent implements OnInit, OnDestroy {
   errorText = '';
   file: SharedLibraryFileDTO | null = null;
   kind: 'pdf' | 'image' | 'other' = 'other';
-  until = '';
   inWeChat = false;
 
   pdfState: 'loading' | 'ready' | 'failed' = 'loading';
@@ -84,7 +82,6 @@ export class LibraryFileShareComponent implements OnInit, OnDestroy {
       next: file => {
         this.file = file;
         this.kind = sharedFileKind(file.contentType);
-        this.until = forwardUntil(file.expiresAt);
         this.state = 'ready';
         // WeChat's ··· 发送给朋友 card takes the page title.
         this.titleService.setTitle(seoTitle({ title: file.title, description: '', keywords: '' }));

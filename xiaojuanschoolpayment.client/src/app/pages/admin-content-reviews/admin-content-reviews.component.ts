@@ -28,6 +28,8 @@ export class AdminContentReviewsComponent implements OnInit {
   refunds: StudentRefundDTO[] = [];
   /** 线上收款 waiting for confirmation; confirmed on 线上订单 (2026-12-03: every approval is listed here). */
   onlinePaymentReviews: OnlineOrderPaymentDTO[] = [];
+  /** 学校资料 uploads waiting for this employee; each is approved in the library's 待审核 list (2026-12-04). */
+  libraryReviews = 0;
   /** Lists that did not load; the rest still show. */
   failedParts: string[] = [];
   readonly money = studentMoney;
@@ -84,6 +86,7 @@ export class AdminContentReviewsComponent implements OnInit {
         this.schoolPaymentRequests = [...queue.moneyQueue.schoolPaymentRequests].sort((a, b) =>
           (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || a.submittedAt.localeCompare(b.submittedAt));
         this.refunds = queue.moneyQueue.refunds;
+        this.libraryReviews = queue.libraryReviews;
         this.failedParts = queue.failed;
         if (queue.failed.length) this.errorMessage = `${queue.failed.join('、')}没有读到，下面可能不全，请稍后点“刷新列表”。`;
       },
@@ -93,7 +96,7 @@ export class AdminContentReviewsComponent implements OnInit {
 
   get isEmpty(): boolean {
     return !this.reviews.length && !this.studentReviews.length && !this.paymentReviews.length && !this.onlinePaymentReviews.length
-      && !this.schoolPaymentRequests.length && !this.refunds.length;
+      && !this.schoolPaymentRequests.length && !this.refunds.length && !this.libraryReviews;
   }
 
   /** The submitter's own words; hidden when the summary is just the automatic change list shown below it. */

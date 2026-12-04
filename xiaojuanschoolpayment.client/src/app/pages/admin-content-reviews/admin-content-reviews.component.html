@@ -24,7 +24,7 @@
   <section *ngIf="!isLoading && isEmpty" class="state-card empty">
     <mat-icon>task_alt</mat-icon>
     <h2>目前没有待审核内容</h2>
-    <p>这里会出现：助理顾问提交的学生订单修改、顾问提交的学校内容、待确认到账的收款（线下和线上）、付学校申请、退款申请和在校佣金。主顾问改自己学生的订单可以直接同步给学生，不经过这里，记录在订单的修改历史里。</p>
+    <p>这里会出现：助理顾问提交的学生订单修改、顾问提交的学校内容和学校资料、待确认到账的收款（线下和线上）、付学校申请、退款申请和在校佣金。主顾问改自己学生的订单可以直接同步给学生，不经过这里，记录在订单的修改历史里。</p>
   </section>
 
   <section *ngIf="!isLoading && reviews.length" class="review-list review-section">
@@ -54,6 +54,28 @@
         [queryParams]="reviewParams(review)"
       >
         打开修改页面核对
+        <mat-icon>arrow_forward</mat-icon>
+      </a>
+    </article>
+  </section>
+
+  <!-- 学校资料 (2026-12-04): only the number here; each file is opened, checked and approved in the library's 待审核 list. -->
+  <section *ngIf="!isLoading && libraryReviews" class="review-list review-section library-reviews">
+    <div class="list-heading">
+      <div><h2>学校资料待审核</h2><span>{{ libraryReviews }} 份</span></div>
+      <small>通过后学生才看得到，顾问才能转发</small>
+    </div>
+    <article class="review-card">
+      <div class="school-block">
+        <h3>学校资料库</h3>
+        <p><mat-icon>folder_copy</mat-icon>新生手册、假期表、价格表等</p>
+      </div>
+      <div class="change-block">
+        <span class="label">逐份打开核对</span>
+        <strong>没有学校或同行的联系方式，没有佣金和代理规则，标题和“学生可见”设置正确，再点通过；不合适的退回并写明原因。</strong>
+      </div>
+      <a routerLink="/admin/school-library" [queryParams]="{ status: 'pending' }">
+        打开待审核资料
         <mat-icon>arrow_forward</mat-icon>
       </a>
     </article>

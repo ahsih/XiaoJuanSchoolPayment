@@ -40,11 +40,11 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public int NoticeWaiting { get; set; }
     /// <summary>
     /// 转发: the /file/&lt;token&gt; page a consultant sends to a student's WeChat. Only for approved 学生可见 files; null for
-    /// 仅内部 files and files with no approved version. Made when the list is read, so the button works inside the tap.
+    /// 仅内部 files and files with no approved version. The link has no end date (user decision 2026-12-04): it works
+    /// until the file is deleted, set to 仅内部 or left without an approved version.
     /// </summary>
     public string? ForwardPath { get; set; }
     public string? ForwardTitle { get; set; }
-    public DateTime? ForwardExpiresAt { get; set; }
   }
 
   /// <summary>What a /file/&lt;token&gt; page shows: the document's current approved version, with hour-long file links.</summary>
@@ -61,8 +61,6 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public DateTime UpdatedAt { get; set; }
     public string ViewUrl { get; set; } = "";
     public string DownloadUrl { get; set; } = "";
-    /// <summary>When the page link itself stops working.</summary>
-    public DateTime ExpiresAt { get; set; }
   }
 
   public class SchoolLibraryVersionDTO

@@ -10,7 +10,7 @@ import { SchoolService } from '../../../services/school.service';
 import { FileDropDirective } from '../../components/file-drop.directive';
 import { markVideoShareHint } from '../../components/video-share-hint';
 import {
-  forwardUntil,
+  FORWARD_LASTS,
   LibraryNoticeDTO,
   LIBRARY_ACCEPT,
   LIBRARY_CATEGORIES,
@@ -338,7 +338,6 @@ export class AdminSchoolLibraryComponent implements OnInit {
     if (!path) return;
     const title = doc.forwardTitle || doc.title;
     const url = `${window.location.origin}${path}`;
-    const until = forwardUntil(doc.forwardExpiresAt);
     if (/MicroMessenger/i.test(navigator.userAgent)) {
       markVideoShareHint(path);
       window.location.assign(path);
@@ -346,28 +345,28 @@ export class AdminSchoolLibraryComponent implements OnInit {
     }
     if (typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches) {
       navigator.share({ title, text: title, url }).then(
-        () => this.forwardNote(doc, `已转发“${title}”，链接${until}。`),
+        () => this.forwardNote(doc, `已转发“${title}”。${FORWARD_LASTS}`),
         error => {
-          if ((error as DOMException)?.name !== 'AbortError') this.copyForward(doc, title, url, until);
+          if ((error as DOMException)?.name !== 'AbortError') this.copyForward(doc, title, url);
         },
       );
       return;
     }
-    this.copyForward(doc, title, url, until);
+    this.copyForward(doc, title, url);
   }
 
   selectAll(event: Event): void {
     (event.target as HTMLInputElement).select();
   }
 
-  private copyForward(doc: SchoolLibraryDocumentDTO, title: string, url: string, until: string): void {
-    const byHand = () => this.forwardNote(doc, `没能自动复制，请复制下面的链接发给学生（${until}）：`, url);
+  private copyForward(doc: SchoolLibraryDocumentDTO, title: string, url: string): void {
+    const byHand = () => this.forwardNote(doc, `没能自动复制，请复制下面的链接发给学生。${FORWARD_LASTS}`, url);
     try {
       Promise.race([
         navigator.clipboard.writeText(`${title}\n${url}`).then(() => true),
         new Promise<boolean>(resolve => setTimeout(() => resolve(false), 1500)),
       ]).then(
-        copied => (copied ? this.forwardNote(doc, `已复制“${title}”的链接，到微信里粘贴发给学生即可（${until}）。`) : byHand()),
+        copied => (copied ? this.forwardNote(doc, `已复制“${title}”的链接，到微信里粘贴发给学生即可。${FORWARD_LASTS}`) : byHand()),
         byHand,
       );
     } catch {

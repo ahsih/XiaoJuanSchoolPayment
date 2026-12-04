@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
-import { forwardUntil, sharedFileKind, SharedLibraryFileDTO } from '../../../services/school-library.service';
+import { sharedFileKind, SharedLibraryFileDTO } from '../../../services/school-library.service';
 import { AdminSchoolLibraryComponent } from '../admin-school-library/admin-school-library.component';
 import { LibraryFileShareComponent } from './library-file-share.component';
 
@@ -44,11 +44,6 @@ const doc = (id: string, extra: Record<string, unknown>) => ({
 });
 
 describe('library file 转发 helpers', () => {
-  it('says until when a link works', () => {
-    expect(forwardUntil('2026-12-11T04:00:00Z')).toMatch(/^12月1[01]日前有效$/);
-    expect(forwardUntil(null)).toBe('7 天内有效');
-  });
-
   it('shows PDFs as pages, images inline and Office files through a button', () => {
     expect(sharedFileKind('application/pdf')).toBe('pdf');
     expect(sharedFileKind('image/webp')).toBe('image');
@@ -80,7 +75,6 @@ describe('AdminSchoolLibraryComponent 转发', () => {
           current: version('v1'),
           forwardPath: '/file/abc',
           forwardTitle: 'TALK 2027年假期表',
-          forwardExpiresAt: '2026-12-11T04:00:00Z',
         }),
         doc('internal', { visibility: 'Internal', title: '佣金政策', current: version('v2'), forwardPath: null }),
         doc('pending', { visibility: 'Student', title: '新生手册', pending: { ...version('v3'), reviewStatus: 'PendingReview' } }),
@@ -108,7 +102,7 @@ describe('AdminSchoolLibraryComponent 转发', () => {
     expect(copied).toEqual([`TALK 2027年假期表\n${window.location.origin}/file/abc`]);
     const note = (fixture.nativeElement as HTMLElement).querySelector('.forward-note');
     expect(note?.textContent).toContain('已复制');
-    expect(note?.textContent).toContain('前有效');
+    expect(note?.textContent).toContain('长期有效');
   });
 });
 
@@ -138,7 +132,6 @@ describe('LibraryFileShareComponent', () => {
     updatedAt: '2026-12-04T02:00:00Z',
     viewUrl: '/school-library/f/v1?e=1&p=s&s=x',
     downloadUrl: '/school-library/f/v1?e=1&p=s&s=x&dl=1',
-    expiresAt: '2026-12-11T04:00:00Z',
   };
 
   afterEach(() => http.verify());
@@ -153,13 +146,13 @@ describe('LibraryFileShareComponent', () => {
     expect(page.querySelector('h1')?.textContent).toBe('TALK 2027年假期表');
     expect(page.querySelector('img.file-share-image')?.getAttribute('src')).toBe(shared.viewUrl);
     expect(page.querySelector('a[href$="dl=1"]')).not.toBeNull();
-    expect(page.textContent).toContain('前有效');
+    expect(page.textContent).toContain('长期有效');
     expect(document.title).toContain('TALK 2027年假期表');
   });
 
   it('tells the student to ask the consultant when the link no longer works', () => {
     create('old');
-    http.expectOne('/school-library/share/old').flush('链接已过期或不完整，请向顾问重新索取。', { status: 404, statusText: 'Not Found' });
+    http.expectOne('/school-library/share/old').flush('链接不完整或已失效，请向顾问重新索取。', { status: 404, statusText: 'Not Found' });
     fixture.detectChanges();
     const page = fixture.nativeElement as HTMLElement;
     expect(page.textContent).toContain('请向顾问重新索取');

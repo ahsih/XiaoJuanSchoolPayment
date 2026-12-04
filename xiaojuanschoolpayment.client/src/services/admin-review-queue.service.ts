@@ -7,6 +7,7 @@ import { OnlineOrderPaymentDTO } from '../interfaces/student-order.dto';
 import { FinanceService } from './finance.service';
 import { MoneyService } from './money.service';
 import { SchoolContentService } from './school-content.service';
+import { SchoolLibraryService } from './school-library.service';
 import { StudentApplicationService } from './student-application.service';
 
 /** Everything waiting on the 审核与发布 page for the signed-in employee. */
@@ -16,13 +17,15 @@ export interface AdminReviewQueue {
   paymentReviews: StudentPaymentDTO[];
   onlinePaymentReviews: OnlineOrderPaymentDTO[];
   moneyQueue: MoneyQueueDTO;
+  /** 学校资料 uploads this employee may approve (2026-12-04: they were only on 我的待办, so the owner never saw them here). */
+  libraryReviews: number;
   /** The parts that did not load, so the page can say which list may be missing (the others still show). */
   failed: string[];
 }
 
 export function reviewQueueCount(queue: AdminReviewQueue): number {
   return queue.schoolReviews.length + queue.studentReviews.length + queue.paymentReviews.length + queue.onlinePaymentReviews.length
-    + queue.moneyQueue.schoolPaymentRequests.length + queue.moneyQueue.refunds.length;
+    + queue.moneyQueue.schoolPaymentRequests.length + queue.moneyQueue.refunds.length + queue.libraryReviews;
 }
 
 /**
@@ -36,6 +39,7 @@ export class AdminReviewQueueService {
   private readonly students = inject(StudentApplicationService);
   private readonly moneyApi = inject(MoneyService);
   private readonly finance = inject(FinanceService);
+  private readonly library = inject(SchoolLibraryService);
   private readonly countSubject = new BehaviorSubject<number>(0);
   /** The badge number; 0 hides it. */
   readonly count$ = this.countSubject.asObservable();
@@ -57,6 +61,7 @@ export class AdminReviewQueueService {
         paymentReviews: rights.receipts ? part('学生付款', this.students.getPendingPaymentReviews(), [] as StudentPaymentDTO[]) : of([] as StudentPaymentDTO[]),
         onlinePaymentReviews: rights.receipts ? part('线上收款', this.finance.pendingOnlinePayments(), [] as OnlineOrderPaymentDTO[]) : of([] as OnlineOrderPaymentDTO[]),
         moneyQueue: rights.schoolPayments || rights.refunds ? part('付学校和退款', this.moneyApi.queue(), noMoney) : of(noMoney),
+        libraryReviews: part('学校资料', this.library.todo().pipe(map((todo) => todo.toReview)), 0),
       })),
       map((lists) => ({ ...lists, failed })),
       tap((queue) => { this.lastLoad = Date.now(); this.countSubject.next(reviewQueueCount(queue)); }),
