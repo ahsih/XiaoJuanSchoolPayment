@@ -67,6 +67,7 @@ export class MoneyService {
   /** Confirms a refund with its screenshot (required, user decision 2026-12-03). */
   confirmRefund(applicationId: string, refundId: string, request: ConfirmStudentRefundDTO, proof: File): Observable<StudentRefundDTO> {
     const body = new FormData();
+    if (request.amount != null) body.append('amount', String(request.amount));
     if (request.refundedAt) body.append('refundedAt', request.refundedAt);
     if (request.cnyAmount != null) body.append('cnyAmount', String(request.cnyAmount));
     if (request.note) body.append('note', request.note);

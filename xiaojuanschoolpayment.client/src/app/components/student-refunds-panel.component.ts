@@ -58,6 +58,8 @@ import { AdminAskService } from './admin-ask.service';
             <small class="rf-review" *ngIf="refund.reviewNote">{{ refund.status === 'Returned' ? '退回原因' : '备注' }}：{{ refund.reviewNote }}</small>
             <div class="rf-confirm" *ngIf="confirming?.id === refund.id" (keydown.enter)="$event.preventDefault()">
               <p class="rf-confirm-title wide"><strong>登记退款</strong><small>钱已经退给学生后填写；登记后这笔会从已收里扣掉，记入账本，并提醒主顾问和助理顾问</small></p>
+              <label class="rf-amount">实际退款金额 *<input type="number" min="0.01" step="0.01" [max]="maxRefund(refund)" [(ngModel)]="confirmDraft.amount" />
+                <small>申请 {{ money(refund.amount, refund.currencyCode) }} · 最多可退 {{ money(maxRefund(refund), refund.currencyCode) }}</small></label>
               <label>退款日期 *<input type="date" [(ngModel)]="confirmDraft.date" /></label>
               <label>时间 *<input type="time" [(ngModel)]="confirmDraft.time" /></label>
               <label *ngIf="refund.currencyCode !== 'CNY'">实际退出人民币 *<input type="number" min="0" [(ngModel)]="confirmDraft.cny" /></label>
@@ -165,6 +167,7 @@ import { AdminAskService } from './admin-ask.service';
     .rf-done > span mat-icon { width: 17px; height: 17px; font-size: 17px; }
     .rf-done .rf-ok { flex-basis: 100%; color: #16704f !important; font-weight: 700; }
     .rf-confirm-title { display: grid; gap: 2px; margin: 0; }
+    .rf-confirm label small { color: #5b6b78; font-size: 12px; font-weight: 500; }
     .rf-confirm-title strong { font-size: 15px; color: #0b4f3d; }
     @media (max-width: 640px) {
       .rf-steps { grid-template-columns: 1fr; }
@@ -203,7 +206,7 @@ export class StudentRefundsPanelComponent implements OnChanges {
   busy = false;
   error = '';
   draft = { paymentId: '', kind: '', amount: null as number | null, method: '原路退回', reason: '', depositException: false };
-  confirmDraft = { date: '', time: '', cny: null as number | null, note: '' };
+  confirmDraft = { amount: null as number | null, date: '', time: '', cny: null as number | null, note: '' };
   private loadedFor = '';
   private autoOpened = '';
   /** The refund registered a moment ago, to say who was told. */
@@ -297,12 +300,27 @@ export class StudentRefundsPanelComponent implements OnChanges {
 
   startConfirm(refund: StudentRefundDTO): void {
     const now = nowParts();
-    this.confirmDraft = { date: now.date, time: now.time, cny: null, note: '' };
+    this.confirmDraft = { amount: refund.amount, date: now.date, time: now.time, cny: null, note: '' };
     this.proof = null;
     this.confirming = refund;
   }
 
+  /** The most this refund may send back: what its payment still has, this refund's own request included. */
+  maxRefund(refund: StudentRefundDTO): number {
+    const payment = this.application.payments.find((item) => item.id === refund.studentPaymentId);
+    return payment ? Math.round((this.left(payment) + refund.amount) * 100) / 100 : refund.amount;
+  }
+
   confirm(refund: StudentRefundDTO): void {
+    const amount = Math.round(Number(this.confirmDraft.amount) * 100) / 100;
+    if (!(amount > 0)) {
+      this.error = '请填写实际退款金额。';
+      return;
+    }
+    if (amount > this.maxRefund(refund)) {
+      this.error = `实际退款金额不能超过这笔收款还能退的 ${this.money(this.maxRefund(refund), refund.currencyCode)}。`;
+      return;
+    }
     if (!this.confirmDraft.date || !this.confirmDraft.time) {
       this.error = '请填写退款日期和时间。';
       return;
@@ -316,6 +334,7 @@ export class StudentRefundsPanelComponent implements OnChanges {
       return;
     }
     this.run(this.money$.confirmRefund(this.application.id, refund.id, {
+      amount,
       refundedAt: `${this.confirmDraft.date}T${this.confirmDraft.time}`,
       cnyAmount: refund.currencyCode === 'CNY' ? null : Number(this.confirmDraft.cny),
       note: this.confirmDraft.note.trim() || null,

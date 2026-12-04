@@ -1,3 +1,4 @@
+import { FilePreviewService } from '../../components/file-preview.component';
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -32,6 +33,7 @@ const FEEDBACK_TYPES = ['住宿', '课程', '生活', '身体', '其他'];
 })
 export class StudentLinkComponent implements OnInit, OnDestroy {
   private readonly api = inject(StudentServiceService);
+  private readonly preview = inject(FilePreviewService);
   private readonly route = inject(ActivatedRoute);
   private readonly meta = inject(Meta);
   private readonly title = inject(Title);
@@ -85,19 +87,12 @@ export class StudentLinkComponent implements OnInit, OnDestroy {
     this.load();
   }
 
-  openFile(path: string | null | undefined): void {
+  /** Opens a file on the page (PDF and images), with 下载 in the viewer; Word and Excel files are saved (2026-12-04). */
+  openFile(path: string | null | undefined, name = '文件'): void {
     if (!path) return;
-    const tab = window.open('', '_blank');
-    this.api.linkFile(path).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        if (tab) tab.location.href = url;
-        else window.location.href = url;
-        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      },
-      error: (error) => { tab?.close(); this.message = serviceErrorText(error, '文件打开失败，请稍后再试'); },
-    });
+    this.preview.open(this.api.linkFile(path), name);
   }
+
 
   get application() {
     return this.view?.application ?? null;

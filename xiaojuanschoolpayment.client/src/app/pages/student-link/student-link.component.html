@@ -72,7 +72,7 @@
       <ul class="sl-rows">
         <li *ngFor="let document of application!.documents">
           <span>{{ document.documentType }}<small>{{ document.displayName }}</small></span>
-          <button type="button" class="sl-link" (click)="openFile(document.downloadUrl)">打开</button>
+          <button type="button" class="sl-link" (click)="openFile(document.downloadUrl, document.originalFileName || document.displayName)">查看</button>
         </li>
       </ul>
     </section>

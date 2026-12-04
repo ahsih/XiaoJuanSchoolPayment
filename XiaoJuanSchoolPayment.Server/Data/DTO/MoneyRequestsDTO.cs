@@ -151,6 +151,11 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
 
   public class ConfirmStudentRefundDTO
   {
+    /// <summary>
+    /// The amount actually refunded, in the refund's currency (user report 2026-12-04: "退款金额不是固定的"); the requested amount
+    /// when left out. At most what the payment still has to refund.
+    /// </summary>
+    public decimal? Amount { get; set; }
     /// <summary>When the money went back; now when left out.</summary>
     public DateTime? RefundedAt { get; set; }
     /// <summary>Yuan actually refunded, required for a foreign-currency refund.</summary>

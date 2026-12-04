@@ -178,7 +178,7 @@
       <button class="document" type="button" *ngFor="let document of application.documents" (click)="download(application, document)">
         <span class="document-icon">{{ documentBadge(document) }}</span>
         <span class="document-name"><strong>{{ document.displayName }}</strong><small>{{ document.documentType }} · {{ fileSize(document.sizeBytes) }}</small></span>
-        <span class="download">下载</span>
+        <span class="download">查看</span>
       </button>
     </section>
   </article>

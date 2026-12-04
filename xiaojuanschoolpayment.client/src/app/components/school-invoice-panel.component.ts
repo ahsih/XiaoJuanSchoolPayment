@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { LIBRARY_ACCEPT, libraryErrorText, libraryFileSize } from '../../services/school-library.service';
 import { FileDropDirective } from './file-drop.directive';
+import { FilePreviewService } from './file-preview.component';
 import { AdminAskService } from './admin-ask.service';
 
 interface SchoolInvoiceFileDTO {
@@ -32,7 +33,7 @@ interface SchoolInvoiceFileDTO {
       <ul class="si-list" *ngIf="files.length; else none">
         <li *ngFor="let file of files">
           <span class="si-name">{{ file.originalFileName }}<small>{{ size(file.sizeBytes) }} · {{ file.uploadedByName }} 上传 {{ file.uploadedAt | date: 'yyyy-MM-dd HH:mm' }}{{ file.note ? ' · ' + file.note : '' }}</small></span>
-          <button type="button" (click)="download(file)" [disabled]="busy"><mat-icon>download</mat-icon>下载</button>
+          <button type="button" (click)="view(file)"><mat-icon>visibility</mat-icon>查看</button>
           <button type="button" class="si-delete" *ngIf="file.canDelete" (click)="remove(file)" [disabled]="busy" aria-label="删除这张发票"><mat-icon>delete</mat-icon></button>
         </li>
       </ul>
@@ -76,6 +77,7 @@ interface SchoolInvoiceFileDTO {
 export class SchoolInvoicePanelComponent implements OnChanges {
   private readonly http = inject(HttpClient);
   private readonly ask = inject(AdminAskService);
+  private readonly preview = inject(FilePreviewService);
 
   @Input({ required: true }) applicationId!: string;
   /** Inside 付学校款 as its first step (user request 2026-12-03: one job, one place). */
@@ -132,23 +134,14 @@ export class SchoolInvoicePanelComponent implements OnChanges {
     });
   }
 
-  download(file: SchoolInvoiceFileDTO): void {
-    this.busy = true;
-    this.http.get(`${this.url}/${file.id}/file`, { headers: this.headers(), responseType: 'blob' }).subscribe({
-      next: blob => {
-        this.busy = false;
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = file.originalFileName;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-      },
-      error: () => {
-        this.busy = false;
-        this.error = '下载失败，请稍后再试。';
-      },
-    });
+  /**
+   * Opens the invoice on the page (user request 2026-12-04: "pdf或者图片文件应该都可以线上直接预览的，有必要再点下载"); 下载 sits in
+   * the viewer. Word and Excel files are saved straight away.
+   */
+  view(file: SchoolInvoiceFileDTO): void {
+    this.preview.open(this.http.get(`${this.url}/${file.id}/file`, { headers: this.headers(), responseType: 'blob' }), file.originalFileName);
   }
+
 
   async remove(file: SchoolInvoiceFileDTO): Promise<void> {
     if (!(await this.ask.confirm({ title: `删除发票“${file.originalFileName}”？`, okText: '删除', danger: true }))) return;

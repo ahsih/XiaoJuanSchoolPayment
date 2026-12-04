@@ -123,6 +123,8 @@ export interface SubmitStudentRefundDTO {
 }
 
 export interface ConfirmStudentRefundDTO {
+  /** The amount actually refunded, in the refund's currency; the requested amount when left out. */
+  amount?: number | null;
   refundedAt?: string | null;
   cnyAmount?: number | null;
   note?: string | null;

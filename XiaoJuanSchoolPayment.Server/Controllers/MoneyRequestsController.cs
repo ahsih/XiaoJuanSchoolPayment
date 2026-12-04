@@ -295,7 +295,19 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (selfError != null) return StatusCode(403, selfError);
       if (row.DepositException && !User.IsInRole("Admin")) return StatusCode(403, $"{DepositRule}这笔是定金例外退款，只有老板能确认。");
       var payment = row.StudentPayment!;
-      if (row.Amount > await RefundableAsync(payment, row.Id, cancellationToken)) return BadRequest("退款金额超过了这笔收款还能退的金额。");
+      // The amount actually sent back may differ from the request; the ledger, the paid totals and the reminder use it, and the
+      // change log keeps the requested amount.
+      if (request?.Amount is decimal typed && typed <= 0) return BadRequest("请填写实际退款金额。");
+      var requested = row.Amount;
+      var amount = request?.Amount is decimal given ? decimal.Round(given, 2) : requested;
+      if (amount > await RefundableAsync(payment, row.Id, cancellationToken)) return BadRequest("退款金额超过了这笔收款还能退的金额。");
+      var requestText = RefundText(row);
+      if (amount != requested)
+      {
+        new ChangeLog(_context, User).Field(LogRefund, row.Id.ToString(), applicationId, "退款金额",
+          ChangeLog.Money(requested, row.CurrencyCode), ChangeLog.Money(amount, row.CurrencyCode));
+        row.Amount = amount;
+      }
       var currency = row.CurrencyCode.ToUpperInvariant();
       var cny = currency == "CNY" ? row.Amount : request?.CnyAmount;
       if (cny is not > 0) return BadRequest("外币退款请填写实际退出的人民币金额。");
@@ -330,7 +342,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       row.ProofFileName = file!.OriginalName;
       row.ProofFilePath = file.RelativePath;
       row.ProofContentType = file.ContentType;
-      new ChangeLog(_context, User) { Reason = note }.Field(LogRefund, row.Id.ToString(), applicationId, "退款状态", $"待确认 · {RefundText(row)}", $"已退款 · {ledger.Number}");
+      new ChangeLog(_context, User) { Reason = note }.Field(LogRefund, row.Id.ToString(), applicationId, "退款状态", $"待确认 · {requestText}", $"已退款 · {ledger.Number}");
       try
       {
         await _context.SaveChangesAsync(cancellationToken);
@@ -345,7 +357,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       _notifier.Send(Recipients.Users(row.SubmittedByUserId, row.StudentApplication?.ConsultantUserId, row.StudentApplication?.AssistantUserId),
         new Notice(NoticeCategory.Money, "refund-confirmed",
           $"退款已退给学生：{NoticeText.Order(row.StudentApplication!)} {NoticeText.Money(row.Amount, row.CurrencyCode)}",
-          $"{refundedAt:yyyy-MM-dd HH:mm} 已退 · {row.Method} · {row.Kind}。请告诉学生留意到账，凭证在订单的退款里",
+          $"{refundedAt:yyyy-MM-dd HH:mm} 已退{(amount != requested ? $"（申请 {NoticeText.Money(requested, row.CurrencyCode)}）" : "")} · {row.Method} · {row.Kind}。请告诉学生留意到账，凭证在订单的退款里",
           AdminLinks.OrderRefund(applicationId, row.Id)), User);
       return Ok(ToDto(row));
     }
