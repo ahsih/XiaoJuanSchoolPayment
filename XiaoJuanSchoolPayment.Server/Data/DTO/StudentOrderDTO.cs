@@ -255,6 +255,62 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public DateTime? BirthDate { get; set; }
     public string? EmergencyContactName { get; set; }
     public string? EmergencyContactPhone { get; set; }
+    /// <summary>Links the 主顾问 / 助理顾问 when the record has none yet (Zoe's orders, 2026-12-04).</summary>
+    public string? ConsultantUserId { get; set; }
+    public string? AssistantUserId { get; set; }
+  }
+
+  /// <summary>
+  /// One order for bulk-create (owner request 2026-12-04): finance rows that had no order number and registered students without a
+  /// phone. The order number is generated; nothing here is required except the name, the school and the status.
+  /// </summary>
+  public class BulkOrderDTO
+  {
+    public string FirstName { get; set; } = "";
+    public List<string> Companions { get; set; } = new();
+    public Guid? SchoolId { get; set; }
+    /// <summary>A backend-only school created once by this name when no school was picked (as the finance import does).</summary>
+    public string? NewSchoolName { get; set; }
+    public string? Country { get; set; }
+    public string? CourseName { get; set; }
+    public string? AccommodationName { get; set; }
+    public DateTime? StartDate { get; set; }
+    public int? Weeks { get; set; }
+    public string Status { get; set; } = "已注册";
+    public DateTime? EnrollmentDate { get; set; }
+    public string? Phone { get; set; }
+    public string? Email { get; set; }
+    public string? VisaStatus { get; set; }
+    public string? ConsultantUserId { get; set; }
+    public string? AssistantUserId { get; set; }
+    /// <summary>应收总额 in yuan, as the finance sheet gives it.</summary>
+    public decimal? Receivable { get; set; }
+    public string? ReferrerName { get; set; }
+    public decimal? ReferralFee { get; set; }
+    public string? CancelReason { get; set; }
+    public DateTime? CancelledAt { get; set; }
+    public string? InternalNotes { get; set; }
+    /// <summary>Where the order came from, shown as its publisher and in the change log.</summary>
+    public string Source { get; set; } = "补导入";
+    /// <summary>Money the sheet lists without a ledger row: recorded as 待审核付款 for 管理 to confirm.</summary>
+    public List<BulkPaymentDTO> Payments { get; set; } = new();
+  }
+
+  public class BulkPaymentDTO
+  {
+    public string PaymentType { get; set; } = "定金";
+    public decimal Amount { get; set; }
+    public DateTime? PaidAt { get; set; }
+    public string? Account { get; set; }
+  }
+
+  public class BulkOrderResultDTO
+  {
+    public int Index { get; set; }
+    public string? OrderNumber { get; set; }
+    public Guid? ApplicationId { get; set; }
+    /// <summary>Why the row was not created (already there, school missing, ...).</summary>
+    public string? Skipped { get; set; }
   }
 
   public class RegistrationSyncResultDTO

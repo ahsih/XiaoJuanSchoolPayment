@@ -1938,6 +1938,23 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           changed = true; Count("签证状态");
         }
 
+        if (application.ConsultantUserId == null && (TrimToNull(item.ConsultantUserId) != null || TrimToNull(item.AssistantUserId) != null))
+        {
+          var links = await ResolveEmployeeLinksAsync(item.ConsultantUserId, application.AssistantUserId ?? item.AssistantUserId, linkSelfWhenEmpty: false,
+            cancellationToken, application.ConsultantUserId, application.AssistantUserId);
+          if (links.Error == null && links.ConsultantUserId != null)
+          {
+            log.Field(LogApplication, application.Id.ToString(), application.Id, "负责顾问", null, await EmployeeNameAsync(links.ConsultantUserId));
+            application.ConsultantUserId = links.ConsultantUserId;
+            if (application.AssistantUserId == null && links.AssistantUserId != null)
+            {
+              log.Field(LogApplication, application.Id.ToString(), application.Id, "助理顾问", null, await EmployeeNameAsync(links.AssistantUserId));
+              application.AssistantUserId = links.AssistantUserId;
+            }
+            changed = true; Count("负责顾问");
+          }
+        }
+
         var profileChanged = false;
         var profile = application.StudentProfileId == null ? null
           : await _context.StudentProfiles.FirstOrDefaultAsync(x => x.Id == application.StudentProfileId, cancellationToken);
@@ -1975,6 +1992,145 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
       await _context.SaveChangesAsync(cancellationToken);
       return Ok(result);
+    }
+
+    /// <summary>
+    /// Creates orders that never had an order number (owner request 2026-12-04): finance rows of 学生利润总表 without a number and
+    /// registered students without a phone. Numbers are generated, the phone and passport name may be empty, the order is published
+    /// at once like the finance import's, and money the sheet lists without a ledger row becomes 待审核付款 for 管理 to confirm (so
+    /// the ledger only gets it once it is confirmed). A row whose student already has an order at the same school and start date is
+    /// skipped. Owner only, because it skips the usual form checks.
+    /// </summary>
+    [Authorize(Roles = "Admin")]
+    [HttpPost("bulk-create")]
+    public async Task<ActionResult<IList<BulkOrderResultDTO>>> BulkCreate([FromBody] List<BulkOrderDTO> items, CancellationToken cancellationToken)
+    {
+      if (items == null || items.Count == 0 || items.Count > 200) return BadRequest("请提供 1 到 200 张订单。");
+      var now = DateTime.UtcNow;
+      var today = now.AddHours(8).Date;
+      var results = new List<BulkOrderResultDTO>();
+      var numbers = await _context.StudentApplications.Where(x => x.OrderNumber != null && x.OrderNumber.StartsWith(OrderNumbers.OfflineOrderPrefix))
+        .Select(x => x.OrderNumber!).ToListAsync(cancellationToken);
+      var next = numbers.Select(n => int.TryParse(n[OrderNumbers.OfflineOrderPrefix.Length..], out var value) ? value : 0).DefaultIfEmpty(0).Max() + 1;
+      var profiles = (await _context.StudentProfiles.ToListAsync(cancellationToken)).GroupBy(x => x.NameKey).ToDictionary(g => g.Key, g => g.First());
+      var newSchools = new Dictionary<string, Guid>();
+
+      for (var index = 0; index < items.Count; index++)
+      {
+        var item = items[index];
+        var result = new BulkOrderResultDTO { Index = index };
+        results.Add(result);
+        var firstName = Limit(TrimToNull(item.FirstName), 100);
+        if (firstName == null) { result.Skipped = "没有学生姓名"; continue; }
+        var status = NormalizeStatus(item.Status);
+        if (!AllowedStatuses.Contains(status)) { result.Skipped = $"状态“{item.Status}”无效"; continue; }
+
+        Guid schoolId;
+        if (item.SchoolId is Guid picked && await _context.Schools.AnyAsync(x => x.Id == picked, cancellationToken)) schoolId = picked;
+        else if (TrimToNull(item.NewSchoolName) is string schoolName)
+        {
+          if (!newSchools.TryGetValue(schoolName, out schoolId))
+          {
+            var existing = await _context.Schools.FirstOrDefaultAsync(x => x.Name == schoolName, cancellationToken);
+            if (existing == null)
+            {
+              existing = new School { Id = Guid.NewGuid(), Name = schoolName, CreatedDate = now };
+              _context.Schools.Add(existing);
+            }
+            schoolId = existing.Id;
+            newSchools[schoolName] = schoolId;
+          }
+        }
+        else { result.Skipped = "没有对应的学校"; continue; }
+
+        var start = item.StartDate?.Date;
+        var duplicate = await _context.StudentApplications.AsNoTracking()
+          .Where(x => x.StudentFirstName == firstName && x.SchoolId == schoolId && x.StartDate == start)
+          .Select(x => x.OrderNumber).FirstOrDefaultAsync(cancellationToken);
+        if (duplicate != null) { result.Skipped = $"已有订单 {duplicate}"; continue; }
+
+        var links = await ResolveEmployeeLinksAsync(item.ConsultantUserId, item.AssistantUserId, linkSelfWhenEmpty: false, cancellationToken);
+        if (links.Error != null) { result.Skipped = links.Error; continue; }
+
+        var companions = item.Companions.Select(TrimToNull).Where(x => x != null).Select(x => Limit(x, 100)!).Take(19).ToList();
+        var members = companions.Select((name, i) => new StudentApplicationMemberDTO { Key = $"m{i + 2}", Name = name, Relationship = "同行人" }).ToList();
+        var weeks = item.Weeks is > 0 and <= 104 ? item.Weeks : null;
+        DateTime? end = start != null && weeks != null ? start.Value.AddDays(weeks.Value * 7 - 1) : null;
+        var course = Limit(TrimToNull(item.CourseName), 200);
+        var plans = new[] { "primary" }.Concat(members.Select(m => m.Key)).Select((participant, i) => new StudentApplicationPlanDTO
+        {
+          Key = $"course-{i + 1}", ParticipantKey = participant, Name = course ?? "课程待定", StartDate = start, Weeks = weeks, EndDate = end,
+        }).ToList();
+        var room = Limit(TrimToNull(item.AccommodationName), 200);
+        var rooms = room == null ? new List<StudentApplicationPlanDTO>()
+          : new List<StudentApplicationPlanDTO> { new() { Key = "room-1", ParticipantKey = "primary", Name = room, StartDate = start, Weeks = weeks, EndDate = end } };
+
+        StudentProfile? profile = null;
+        if (members.Count == 0)
+        {
+          var key = StudentProfilesController.NameKey(firstName);
+          if (key.Length > 0 && !profiles.TryGetValue(key, out profile))
+          {
+            profile = new StudentProfile
+            {
+              Id = Guid.NewGuid(), PassportName = firstName, NameKey = key, ChineseName = firstName.Any(c => c >= 0x4e00 && c <= 0x9fff) ? firstName : null,
+              Phone = Limit(TrimToNull(item.Phone), 32), Email = Limit(TrimToNull(item.Email)?.ToLowerInvariant(), 256),
+              Note = $"{item.Source}：护照姓名、手机号等待补。", CreatedByName = item.Source, CreatedAt = now, LastUpdated = now,
+            };
+            _context.StudentProfiles.Add(profile);
+            profiles[key] = profile;
+          }
+        }
+
+        var receivable = item.Receivable is > 0 ? decimal.Round(item.Receivable.Value, 2) : (decimal?)null;
+        var visa = TrimToNull(item.VisaStatus);
+        var country = TrimToNull(item.Country);
+        var order = new StudentApplication
+        {
+          Id = Guid.NewGuid(), OrderNumber = OrderNumbers.OfflineOrderPrefix + (next++).ToString("0000"), StudentFirstName = firstName,
+          StudentPhone = Limit(TrimToNull(item.Phone), 32), StudentEmail = Limit(TrimToNull(item.Email)?.ToLowerInvariant(), 256),
+          StudentProfileId = profile?.Id, Country = country != null && AllowedCountries.Contains(country) ? country : null,
+          SchoolId = schoolId, Status = status, EnrollmentType = members.Count > 0 ? "多人同行" : "单人报名",
+          EnrollmentDate = item.EnrollmentDate?.Date ?? (start != null && start < today ? start : null), StartDate = start, EndDate = end,
+          VisaStatus = visa != null && AllowedVisaStatuses.Contains(visa) ? visa : "未确认",
+          MembersJson = members.Count == 0 ? null : SerializeDetails(members), CoursePlansJson = SerializeDetails(plans),
+          AccommodationPlansJson = rooms.Count == 0 ? null : SerializeDetails(rooms), CourseName = course, AccommodationName = room,
+          ConsultantUserId = links.ConsultantUserId, AssistantUserId = links.AssistantUserId,
+          FeeItemsJson = receivable == null ? null : SerializeDetails(new List<StudentFeeItemDTO>
+            { new() { Key = "import-total", Name = "应收总额（财务总表）", Amount = receivable.Value, CurrencyCode = "CNY" } }),
+          QuoteAmount = receivable, QuoteCurrencyCode = receivable == null ? null : "CNY", QuoteCnyAmount = receivable,
+          ReferrerName = Limit(TrimToNull(item.ReferrerName), 100), ReferralFee = item.ReferralFee is > 0 ? item.ReferralFee : null,
+          CancelReason = status == "已取消" ? Limit(TrimToNull(item.CancelReason) ?? "财务总表标记取消", 500) : null,
+          CancelledAt = status == "已取消" ? item.CancelledAt?.Date : null,
+          InternalNotes = Limit(TrimToNull(item.InternalNotes), 2000), CreatedAt = now, LastUpdated = now,
+          ReviewStatus = PublishedReviewStatus, PublishedByName = Limit(item.Source, 256), PublishedAt = now,
+        };
+        order.ReferralFeePaid = order.ReferralFee != null && start != null && start < new DateTime(today.Year, today.Month, 1);
+        _context.StudentApplications.Add(order);
+        new ChangeLog(_context, User) { Reason = item.Source }.Field(LogApplication, order.Id.ToString(), order.Id, "建立订单", null, $"{order.OrderNumber} · {firstName}");
+
+        foreach (var money in item.Payments.Where(x => x.Amount > 0))
+        {
+          var account = TrimToNull(money.Account);
+          _context.StudentPayments.Add(new StudentPayment
+          {
+            Id = Guid.NewGuid(), StudentApplicationId = order.Id, PayerName = firstName, PaymentType = Limit(TrimToNull(money.PaymentType), 50) ?? "定金",
+            Amount = decimal.Round(money.Amount, 2), CurrencyCode = "CNY", PaidAt = (money.PaidAt ?? start ?? today).Date,
+            PaymentMethod = account == null ? "其他" : account.Contains("微信") ? "微信支付" : account.Contains("支付宝") ? "支付宝"
+              : account.Contains("对公") ? "对公账户" : System.Text.RegularExpressions.Regex.IsMatch(account, "银行|建设|民生") ? "银行转账" : "其他",
+            ReceivingAccount = account == null || account.StartsWith("待补") ? null : Limit(account, 150),
+            Note = Limit($"{item.Source}：财务总表的流水里没有这笔，请核对后确认到账{(money.PaidAt == null ? "（日期待补）" : "")}", 500),
+            ReviewStatus = PendingPaymentStatus, SubmittedByName = Limit(item.Source, 256), SubmittedAt = now,
+            OriginalFileName = "无凭证（财务总表导入）", StoredFileName = "", FilePath = "", ContentType = "application/octet-stream",
+            IsVisibleToStudent = false, CreatedAt = now, LastUpdated = now,
+          });
+        }
+        result.OrderNumber = order.OrderNumber;
+        result.ApplicationId = order.Id;
+      }
+
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(results);
     }
 
     private const string LogApplication = "StudentApplication";
