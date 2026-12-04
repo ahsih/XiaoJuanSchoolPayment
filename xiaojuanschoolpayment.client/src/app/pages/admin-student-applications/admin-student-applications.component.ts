@@ -1407,9 +1407,10 @@ export class AdminStudentApplicationsComponent implements OnInit {
           // ?open=<part> (from 我的待办, 异常待办 and 审核与发布) opens the order where the work is: the editor (edit), or the
           // 资料、付款与提醒 window at that part (sync, follow-ups, money, service, files, school). User request 2026-12-03.
           const open = this.route.snapshot.queryParamMap.get('open');
+          const item = this.route.snapshot.queryParamMap.get('item') ?? '';
           this.returnHome = !!target && !!open && this.route.snapshot.queryParamMap.get('from') === 'home';
           if (target && open === 'edit') this.edit(target);
-          else if (target && open && ['sync', 'follow-ups', 'money', 'service', 'files', 'school'].includes(open)) this.selectApplication(target, open as OrderWindowSection);
+          else if (target && open && ['sync', 'follow-ups', 'money', 'service', 'files', 'school'].includes(open)) this.openAt(target, open as OrderWindowSection, item);
           else if (target && (this.targetPaymentId || this.targetSubmissionId)) this.selectApplication(target);
           window.setTimeout(() => document.getElementById(`application-${this.targetApplicationId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
           if (this.targetPaymentId) {
@@ -1972,8 +1973,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
     return this.activeFilter === 'follow-up' && !!this.followUpKind;
   }
 
-  /** Where the order's 学生服务 panel opens (出行 for 填快递单号 / 上传二维码). */
-  serviceScrollTo: '' | 'travel' = '';
+  /** Where the order's 学生服务 panel opens: travel (填快递单号 / 上传二维码), follow-<key> (one 回访), review or feedback. */
+  serviceScrollTo = '';
   private todoRowsCache: { key: string; applications: StudentApplicationDTO[]; rows: OrderTodoRow[] } | null = null;
 
   /** The picked reminder's students, most urgent first (the same rows the tile counts). Cached so the bindings stay stable. */
@@ -2635,20 +2636,42 @@ export class AdminStudentApplicationsComponent implements OnInit {
     if (section) this.jumpTo(section);
   }
 
-  /** Scrolls the 资料、付款与提醒 window to one of its parts (the section bar at its top, and links from 待办, 异常 and 审核). */
-  jumpTo(section: OrderWindowSection): void {
+  /**
+   * Opens the window at a part and, from a 我的待办 chip (?item=), at the very line it is about (user request 2026-12-04, "点击这个
+   * 跟进，就自动弹到订单里面对应这个跟进的内容，不用顾问自己去滑动找"): a 学生服务 item scrolls itself once the panel has loaded
+   * (serviceScrollTo), a 提醒学员 item (remind-<kind>) is in this window already.
+   */
+  private openAt(application: StudentApplicationDTO, section: OrderWindowSection, item: string): void {
+    if (section === 'service' && /^[a-z0-9-]+$/.test(item)) {
+      this.selectApplication(application);
+      this.serviceScrollTo = item;
+    } else if (section === 'follow-ups' && /^remind-[a-z]+$/.test(item)) {
+      this.selectApplication(application);
+      this.jumpTo(section, `order-${item}`);
+    } else {
+      this.selectApplication(application, section);
+    }
+  }
+
+  /**
+   * Scrolls the 资料、付款与提醒 window to one of its parts (the section bar at its top, and links from 待办, 异常 and 审核), or to one
+   * line in it (itemId), which then lights up a little longer.
+   */
+  jumpTo(section: OrderWindowSection, itemId = ''): void {
     window.setTimeout(() => {
-      const target = document.getElementById(`order-section-${section}`);
+      const item = itemId ? document.getElementById(itemId) : null;
+      const target = item ?? document.getElementById(`order-section-${section}`);
       const container = document.querySelector('.document-modal') as HTMLElement | null;
       const top = container?.querySelector('.window-top') as HTMLElement | null;
       if (target && container) {
         // Below what stays on top: header and section bar, or on phones (window-top display: contents) the section bar alone.
         const sticky = top && getComputedStyle(top).display === 'contents' ? container.querySelector('.window-sections') as HTMLElement | null : top;
         const offset = target.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop - (sticky?.offsetHeight ?? 0) - 10;
-        container.scrollTo({ top: section === 'sync' ? 0 : Math.max(0, offset), behavior: 'smooth' });
+        container.scrollTo({ top: section === 'sync' && !item ? 0 : Math.max(0, offset), behavior: 'smooth' });
       }
-      target?.classList.add('flash');
-      window.setTimeout(() => target?.classList.remove('flash'), 1600);
+      const flash = item ? 'flash-item' : 'flash';
+      target?.classList.add(flash);
+      window.setTimeout(() => target?.classList.remove(flash), item ? 3200 : 1600);
     }, 60);
   }
 

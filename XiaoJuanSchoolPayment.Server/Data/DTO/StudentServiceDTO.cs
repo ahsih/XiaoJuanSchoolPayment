@@ -149,8 +149,13 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public required string Kind { get; set; }
     public required string Text { get; set; }
     public DateTime? Due { get; set; }
-    /// <summary>A one-click action 我的待办 offers on the row: arrived (确认已到校) or review (open the 小红书 link, then 送课 or 链接没了).</summary>
+    /// <summary>
+    /// A one-click action 我的待办 offers on the row: arrived (确认已到校), review (open the 小红书 link, then 送课 or 链接没了) or
+    /// follow-up (标记已回访 / 标记已祝福, with Key).
+    /// </summary>
     public string? Action { get; set; }
+    /// <summary>The follow-up's key (day2, week2, renew, home, after, birthday-2027) for 回访 and 生日.</summary>
+    public string? Key { get; set; }
     /// <summary>The 小红书 link for the review action.</summary>
     public string? Link { get; set; }
   }

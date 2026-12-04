@@ -117,20 +117,22 @@ import { FileDropDirective } from './file-drop.directive';
         </div>
 
         <ng-container *ngIf="v.followUps.length">
-          <h4>回访</h4>
+          <h4>回访 <small>办完点“标记”；不标记就一直留在我的待办</small></h4>
           <ul class="ss-list">
-            <li *ngFor="let item of v.followUps">
+            <li *ngFor="let item of v.followUps" [id]="'ss-follow-' + item.key + '-' + applicationId" [class.done]="item.doneText">
               <span>{{ item.due | date: 'MM-dd' }} {{ item.label }}</span>
-              <small *ngIf="item.doneText; else doButton">已完成 {{ item.doneText }}</small>
+              <small *ngIf="item.doneText; else doButton">{{ markWord(item.key) }} {{ item.doneText }}
+                <button type="button" class="ss-undo" *ngIf="item.key !== 'review-check'" (click)="unmarkFollowUp(item.key)" [disabled]="busy">撤销</button>
+              </small>
               <ng-template #doButton>
                 <small *ngIf="item.key === 'review-check'; else plainDone">在下面“小红书评价”确认</small>
-                <ng-template #plainDone><button type="button" (click)="markFollowUp(item.key)" [disabled]="busy">完成</button></ng-template>
+                <ng-template #plainDone><button type="button" class="ss-mark" (click)="markFollowUp(item.key)" [disabled]="busy">标记{{ markWord(item.key) }}</button></ng-template>
               </ng-template>
             </li>
           </ul>
         </ng-container>
 
-        <h4>小红书评价 <small>结课后问学生愿不愿意发小红书评价；发布满 1 个月链接还在，送 3 节一对一线上课</small></h4>
+        <h4 [id]="'ss-review-' + applicationId">小红书评价 <small>结课后问学生愿不愿意发小红书评价；发布满 1 个月链接还在，送 3 节一对一线上课</small></h4>
         <ng-container *ngIf="v.socialReview.link as link; else noReview">
           <p>
             <a [href]="link" target="_blank" rel="noopener noreferrer">打开学生的小红书</a>
@@ -153,7 +155,7 @@ import { FileDropDirective } from './file-drop.directive';
         </div>
 
         <ng-container *ngIf="v.feedback.length">
-          <h4>学生反馈</h4>
+          <h4 [id]="'ss-feedback-' + applicationId">学生反馈</h4>
           <ul class="ss-list">
             <li *ngFor="let item of v.feedback">
               <span><b>{{ item.category }}</b> {{ item.message }} <small>{{ item.createdAt | date: 'MM-dd HH:mm' }}</small></span>
@@ -187,6 +189,12 @@ import { FileDropDirective } from './file-drop.directive';
     .ss-checks li.warn { color: #b54708; }
     .ss-checks em { margin-left: 6px; font-style: normal; color: #667085; font-size: 12px; }
     .ss-list li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; font-size: 13px; }
+    .ss-list li.done > span { color: #667085; }
+    .ss-list .ss-mark { border-color: #12805c; background: #12805c; color: #fff; font-weight: 600; }
+    .ss-list .ss-undo { margin-left: 6px; padding: 0 8px; font-size: 12px; }
+    /* The line a 我的待办 chip opened (user request 2026-12-04). */
+    .ss-focus { animation: ss-focus 3.2s ease-out; border-radius: 6px; }
+    @keyframes ss-focus { 0%, 60% { background-color: #fff4d6; box-shadow: 0 0 0 3px #f59e0b; } 100% { box-shadow: 0 0 0 3px transparent; } }
     .ss-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
     .ss-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
     .ss-grid label { display: grid; gap: 3px; font-size: 12px; color: #475467; }
@@ -233,8 +241,11 @@ export class StudentServicePanelComponent implements OnChanges {
   @Input() canManage = false;
   /** Set by the order editor when the Chinese name's pinyin differs from the passport name. */
   @Input() pinyinWarning = '';
-  /** 'travel' opens the panel at 出行 (the 提醒 to-do list's 填单号 / 上传二维码). */
-  @Input() scrollTo: '' | 'travel' = '';
+  /**
+   * Where the panel opens: travel (出行, the 提醒 to-do list's 填单号 / 上传二维码), or from a 我的待办 chip follow-<key> (that 回访
+   * line), review (小红书评价) or feedback (学生反馈), which also light up (user request 2026-12-04).
+   */
+  @Input() scrollTo = '';
   /** Fires after every save, so the order list can refresh its reminders (a tracking number or QR closes them). */
   @Output() readonly changed = new EventEmitter<void>();
   readonly maxQrBytes = 15 * 1024 * 1024;
@@ -363,8 +374,18 @@ export class StudentServicePanelComponent implements OnChanges {
       + `${this.bind?.qrImage ? `（扫不了的话：搜索小程序“${BRAND.wechatMiniProgram}”→ 我的 → 学员登录，输入绑定码 ${code}）` : ''}绑定码 30 天内有效，只能用一次。`;
   }
 
+  /** The mark's word: 已祝福 for a birthday, 已核对 for the 小红书 check, else 已回访 (the same as 我的待办's button). */
+  markWord(key: string): string {
+    return key.startsWith('birthday-') ? '已祝福' : key === 'review-check' ? '已核对' : '已回访';
+  }
+
   markFollowUp(key: string): void {
-    this.run(this.api.markFollowUp(this.applicationId, key), '已记录回访');
+    this.run(this.api.markFollowUp(this.applicationId, key), `${this.markWord(key)}，我的待办里这一条不再显示`);
+  }
+
+  /** 撤销 a mark made by mistake: the follow-up is open again (and back on 我的待办 when it is due). */
+  unmarkFollowUp(key: string): void {
+    this.run(this.api.unmarkFollowUp(this.applicationId, key), '已撤销标记');
   }
 
   resolve(id: string): void {
@@ -407,13 +428,24 @@ export class StudentServicePanelComponent implements OnChanges {
         this.travel = { ...view.travel };
         this.arrivalLocal = view.travel.arrivalAt ? view.travel.arrivalAt.slice(0, 16) : '';
         this.departureLocal = view.travel.departureAt ? view.travel.departureAt.slice(0, 16) : '';
-        if (this.scrollTo === 'travel' && !this.scrolled) {
+        if (this.scrollTo && !this.scrolled) {
           this.scrolled = true;
           // Once now and once after the window has finished opening and the sections above have loaded (a smooth scroll while the
-          // window still opens is lost).
-          const go = () => document.getElementById(`ss-travel-${this.applicationId}`)?.scrollIntoView({ block: 'start' });
+          // window still opens is lost). A single line goes to the middle, clear of the window's sticky header, and lights up.
+          const where = this.scrollTo;
+          const line = where !== 'travel';
+          const go = () => {
+            const target = document.getElementById(`ss-${where}-${this.applicationId}`) ?? document.getElementById(`ss-travel-${this.applicationId}`);
+            target?.scrollIntoView({ block: line ? 'center' : 'start' });
+            return target;
+          };
           window.setTimeout(go, 50);
-          window.setTimeout(go, 600);
+          window.setTimeout(() => {
+            const target = go();
+            if (!line || !target) return;
+            target.classList.add('ss-focus');
+            window.setTimeout(() => target.classList.remove('ss-focus'), 3200);
+          }, 600);
         }
       },
       error: (error) => this.fail(error, '读取学生服务失败'),

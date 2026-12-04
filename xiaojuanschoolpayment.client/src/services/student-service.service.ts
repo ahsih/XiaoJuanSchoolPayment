@@ -68,8 +68,13 @@ export interface StudentArrivalDTO {
 }
 export interface StudentServiceTodoDTO {
   applicationId: string; orderNumber?: string; studentName: string; kind: string; text: string; due?: string | null;
-  /** One-click action on 我的待办: arrived (确认已到校) or review (open the 小红书 link, then 送课 or 链接没了). */
-  action?: 'arrived' | 'review' | null; link?: string | null;
+  /**
+   * One-click action on 我的待办: arrived (确认已到校), review (open the 小红书 link, then 送课 or 链接没了) or follow-up
+   * (标记已回访 / 标记已祝福, with key).
+   */
+  action?: 'arrived' | 'review' | 'follow-up' | null; link?: string | null;
+  /** The follow-up's key (day2, week2, renew, home, after, birthday-2027) for 回访 and 生日. */
+  key?: string | null;
 }
 export interface PassportOcrResultDTO {
   passportName?: string; passportNumber?: string; birthDate?: string; expiry?: string; gender?: string;
@@ -110,6 +115,10 @@ export class StudentServiceService {
   }
   markFollowUp(id: string, key: string): Observable<void> {
     return this.http.post<void>(`/student-applications/${id}/service/follow-ups/${key}`, {}, { headers: this.auth() });
+  }
+  /** 撤销 a follow-up mark: the follow-up is open again. */
+  unmarkFollowUp(id: string, key: string): Observable<void> {
+    return this.http.delete<void>(`/student-applications/${id}/service/follow-ups/${key}`, { headers: this.auth() });
   }
   markArrived(id: string): Observable<void> {
     return this.http.post<void>(`/student-applications/${id}/service/arrived`, {}, { headers: this.auth() });
