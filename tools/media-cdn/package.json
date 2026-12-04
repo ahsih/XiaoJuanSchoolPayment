@@ -1,0 +1,14 @@
+{
+  "name": "sida-media-cdn",
+  "private": true,
+  "type": "module",
+  "description": "Uploads the site's videos to Tencent COS and checks them on the CDN (docs/agents/media-cdn.md).",
+  "scripts": {
+    "plan": "node media-cdn.mjs plan",
+    "upload": "node media-cdn.mjs upload",
+    "check": "node media-cdn.mjs check"
+  },
+  "dependencies": {
+    "cos-nodejs-sdk-v5": "^3.0.0"
+  }
+}

@@ -140,6 +140,7 @@ builder.Services.AddHostedService<XiaoJuanSchoolPayment.Server.Services.Notifica
 builder.Services.AddAbuseRateLimits();
 builder.Services.AddSingleton<SchoolDataFreshness>();
 builder.Services.AddSingleton<SpaSeoHtmlRenderer>();
+builder.Services.AddMediaCdn(builder.Configuration);
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient("TencentCosMedia", client =>
 {
@@ -188,6 +189,8 @@ if (!app.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(app.Configurat
 }
 
 app.UseCors("AllowAll");
+// Uploaded site videos are redirected to the CDN when MediaCdn:BaseUrl is set (docs/agents/media-cdn.md).
+app.UseMediaCdnRedirects();
 // "/" itself reaches the SPA fallback below (endpoint routing runs first), which serves the prerendered
 // home page with its tags; the static index.html answers only direct /index.html requests.
 app.UseDefaultFiles();

@@ -139,6 +139,24 @@ jobs:
           git merge --ff-only "$target_sha"
           test "$(git rev-parse HEAD)" = "$target_sha"
 
+          # Videos served from the CDN are left out of the build (docs/agents/media-cdn.md). One replaced without
+          # running the upload would keep showing its old CDN copy, so stop here when a size differs.
+          manifest=xiaojuanschoolpayment.client/public/assets/media-cdn.json
+          if [ -f "$manifest" ] && grep -qF '# media-cdn end' .dockerignore; then
+            stale=0
+            while IFS='|' read -r video size; do
+              file="xiaojuanschoolpayment.client/public$video"
+              if [ -f "$file" ] && [ "$(stat -c %s "$file")" != "$size" ]; then
+                echo "Video changed but not uploaded to the CDN: $video" >&2
+                stale=1
+              fi
+            done < <(sed -n 's/^  "\(\/assets\/[^"]*\)": {"key":"[^"]*","size":\([0-9]*\)}.*$/\1|\2/p' "$manifest")
+            if [ "$stale" != 0 ]; then
+              echo "Run: npm --prefix tools/media-cdn run upload, then commit media-cdn.json." >&2
+              exit 1
+            fi
+          fi
+
           # The Angular build needs up to 4 GB of Node heap (Dockerfile NODE_OPTIONS); log memory and swap
           # so a failed build shows whether the server ran short.
           free -m || true

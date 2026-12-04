@@ -63,6 +63,7 @@ Topics in `docs/agents/`:
 - `student-portal.md`: student applications, documents, payments, uploads, emails and reminders.
 - `agents.md`: the 代理中心 (`/agent`) for partner agencies, agency accounts and invitations, 返佣 states and settlements on the 代理 page.
 - `holiday-calendars.md`: which school pages have their school's holiday table and which are still waiting for the school's calendar.
+- `media-cdn.md`: the site's videos on Tencent COS and a CDN (prepared 2026-12-04). Read it before adding or replacing a video.
 - `mini-program.md`, `seo-and-brand.md` (SEO tags, prerendering, brand facts, `llms.txt`), `deployment.md`, `local-setup.md`, `study60.md`, `price-compare.md`, `school-knowledge-pack.md`, `finance.md` (planned back-office finance: orders, payments, commissions, payroll; 管理 is also finance).
 - `school-library.md`: the per-school file library (学校资料库): upload, one review by a 主顾问 or 管理, 合同已签 on the order, and the 学校资料 section of the student portal and mini program.
 - `pages/`: one record per non-school page: `service-process.md`, `baguio-airport-pickup.md`, `phone-top-up.md`, `mid-autumn-story.md`, `why-philippines.md` (the 菲律宾游学 hub: cities and every school from the navbar config), `school-recommendations.md` (the `/philippines-study/recommendations/*` pages), `video-share.md` (sending one school video on its own, website and mini program).
