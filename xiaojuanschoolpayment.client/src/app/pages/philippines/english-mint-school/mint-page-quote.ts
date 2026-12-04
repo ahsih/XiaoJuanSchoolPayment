@@ -4,7 +4,7 @@
 // program can bundle it later.
 import { SCHOOL_VISA_OPTIONS, SchoolLocalFee, SchoolPaymentLine } from '../../../components/school-group-quote';
 import { nextQuoteSunday, SchoolQuotePlan } from '../../../components/school-quote-plan';
-import type { CiaLocalFeeRule } from '../cia-school/cia-content-config';
+import type { CiaLocalFeeRule, CiaPromotionRule } from '../cia-school/cia-content-config';
 import type { CiaQuoteCourse, CiaQuoteRoom } from '../cia-school/cia-quote-engine';
 import { PhComparePricing, PhPlanComparison } from '../school-page/ph-plan-compare';
 import { PhSchoolQuote } from '../school-page/ph-school-quote';
@@ -19,6 +19,8 @@ import {
   mintEndDate,
   mintFamilyNoCourseDeduction,
   mintFamilyOfCourse,
+  MINT_2027H1_OFFER,
+  mintTierAmount,
 } from './mint-pricing';
 
 /** The room a family package brings; its price is inside the package. */
@@ -176,18 +178,54 @@ export class MintPageStudent implements PhPageStudent {
     return Math.min(this.nonStudyingParents, this.family.parents) * mintFamilyNoCourseDeduction(this.quotePlan.courseWeeks);
   }
 
-  get promotionDiscountTotal(): number { return this.parentDeduction; }
-  get discountNames(): string { return this.parentDeduction ? '家长不上课减免' : ''; }
+  /**
+   * The 2027 first-half offer rule `id` when this plan qualifies: an enabled rule, only its courses (never a family
+   * package), and the first class week inside its Sunday arrival window. The Deluxe Twin rule also needs every room
+   * row in its room. Its week tier comes from the student's own total course weeks.
+   */
+  private offerRule(id: string): CiaPromotionRule | undefined {
+    const rule = this.pricing.promotions.find(item => item.id === id && item.enabled);
+    const plan = this.quotePlan;
+    if (!rule || this.isFamily || !plan.courses.length || plan.courseWeeks < (rule.minimumCourseWeeks || 0)) return undefined;
+    if (rule.eligibleCourseIds?.length && plan.courses.some(row => !rule.eligibleCourseIds!.includes(row.optionId))) return undefined;
+    const start = plan.courses.map(row => row.startDate).sort()[0] ?? '';
+    if (!start || (rule.arrivalStart && start < rule.arrivalStart) || (rule.arrivalEnd && start > rule.arrivalEnd)) return undefined;
+    if (rule.eligibleRoomIds?.length && (!plan.rooms.length || plan.rooms.some(row => !rule.eligibleRoomIds!.includes(row.optionId)))) return undefined;
+    return rule;
+  }
 
-  get quoteUsd(): number { return Math.max(0, this.registration + this.tuition + this.accommodation - this.parentDeduction); }
+  private offerLines(): SchoolPaymentLine[] {
+    const weeks = this.quotePlan.courseWeeks;
+    return [MINT_2027H1_OFFER.baseId, MINT_2027H1_OFFER.twinId].flatMap(id => {
+      const rule = this.offerRule(id);
+      const amount = rule ? mintTierAmount(rule.discountTiers, weeks) : 0;
+      if (!rule || amount <= 0) return [];
+      const twin = id === MINT_2027H1_OFFER.twinId;
+      return [{
+        icon: '减', label: rule.name, value: -amount, promotionKey: rule.id,
+        note: twin ? '全程住标准双人间（Deluxe Twin）' : `2027/01/04–06/18入学，按${weeks}周减免学费和住宿费`,
+      }];
+    });
+  }
+
+  /** Dollars off from the 2027 first-half offer (base and Deluxe Twin together). */
+  get offerDiscount(): number { return this.offerLines().reduce((sum, line) => sum - line.value, 0); }
+
+  get promotionDiscountTotal(): number { return this.parentDeduction + this.offerDiscount; }
+  get discountNames(): string {
+    return [...(this.parentDeduction ? ['家长不上课减免'] : []), ...this.offerLines().map(line => line.label)].join('、');
+  }
+
+  get quoteUsd(): number { return Math.max(0, this.registration + this.tuition + this.accommodation - this.promotionDiscountTotal); }
 
   get paymentLines(): SchoolPaymentLine[] {
-    if (!this.parentDeduction) return [];
+    const lines = this.offerLines();
+    if (!this.parentDeduction) return lines;
     const each = mintFamilyNoCourseDeduction(this.quotePlan.courseWeeks);
     return [{
       icon: '减', label: '家长不上课减免', value: -this.parentDeduction,
       note: `${this.nonStudyingParents}位家长不上课，每位减${each}美元；报名时确定，之后不能恢复、追加或转让课程`,
-    }];
+    }, ...lines];
   }
 
   // ---- conditions -------------------------------------------------------------------------------

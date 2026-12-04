@@ -14,7 +14,7 @@ import type {
 } from '../cia-school/cia-page-content';
 import type { PhOfferCard, PhRoomProfile, PhVideoItem } from '../school-page/ph-school-profile';
 import { SCHOOL_REFERENCE_NOTE } from '../school-page/school-reference-note';
-import { MINT_FAMILY_COMBINATIONS, MINT_FAMILY_PRICES, MINT_FAMILY_WEEKS, mintFamilyCourseId } from './mint-pricing';
+import { MINT_2027H1_OFFER, MINT_FAMILY_COMBINATIONS, MINT_FAMILY_PRICES, MINT_FAMILY_WEEKS, mintFamilyCourseId } from './mint-pricing';
 
 export const MINT_REFERENCE_NOTE = SCHOOL_REFERENCE_NOTE;
 
@@ -270,14 +270,26 @@ export const MINT_FAQS: FaqItem[] = [
   { question: '家长可以不上课吗？', answer: '可以。报名时确定不上课的家长，每位按周数减免：2–3周150、4–6周250、8–10周350、12周及以上500美元。确定后不能再恢复、追加、变更或转让课程。' },
   { question: '2位家长＋1位孩子能读6周以上吗？', answer: '学校目前只公布了这个组合2至4周的价格；6至12周请顾问向学校询价。' },
   { question: '2周全包项目还能报吗？', answer: '学校的2周成人全包（1,050美元／人）和亲子全包（1位家长＋1位10岁以上孩子1,850美元）须在2026年12月7日前入学，另收注册费100美元／人，名额有限。需要请直接联系顾问报价。', until: '2026-12-08' },
+  {
+    question: '2027年上半年有什么优惠？',
+    answer: '2027年1月4日至6月18日入学（周日入住、周一开课）的Adult ESL、Speaking Master和Lite ESL，按报名周数减免学费和住宿费：4–7周300、8–11周600、12–15周900、16–19周1,200、20–23周1,500、24周及以上1,800美元。全程住标准双人间（Deluxe Twin）再减100至600美元，其他房型只享基础减免。注册费和到校学杂费不减；Junior ESL和家庭项目不参加。报价器选好日期、课程和房型后会自动算出。',
+    until: MINT_2027H1_OFFER.until,
+  },
   { question: '学校有考试保分班吗？', answer: '没有。English MINT 的课程以综合英语和口语为主，目前没有雅思、托业等考试保分课程。' },
   { question: '思达启航会协助签证和入境吗？', answer: '会。通过思达启航报名，顾问会免费协助菲律宾入境和签证相关手续，你只需要按顾问指引准备个人资料。' },
 ];
 
 export const MINT_FINAL_CTA_BADGES = ['免费选校建议', '确认空房和家庭名额', '签证与入境协助'];
 
-/** Offer cards above the quote; the 2-week packages hide from the day after their latest arrival date. */
+/** Offer cards above the quote; each dated card hides from the day after its last entry date. */
 export const MINT_OFFERS: PhOfferCard[] = [
+  {
+    icon: 'sell', title: '2027上半年成人课程优惠', amount: '按周数减300–1,800美元',
+    text: '2027/01/04–06/18入学的Adult ESL、Speaking Master、Lite ESL，学费和住宿费减免：4–7周300、8–11周600、12–15周900、16–19周1,200、20–23周1,500、24周起1,800美元。',
+    detail: '全程住标准双人间（Deluxe Twin）同档再减100–600美元，其他房型只享基础减免；注册费和学杂费不减，Junior ESL和家庭项目不参加。',
+    until: MINT_2027H1_OFFER.until,
+    promotionIds: [MINT_2027H1_OFFER.baseId],
+  },
   {
     icon: 'family_restroom', title: '冬季家庭项目', amount: '2周3,000美元起（每个家庭）',
     text: '2026/12/01–2027/02/28入住，2至12周；家长每天4节一对一，6至14岁孩子每天8节课；含住宿三餐、SSP签证费用和机场接机。',

@@ -70,6 +70,29 @@ export const MINT_LOCAL_TOTALS: Record<MintLocalFeeWeeks, number> = {
 
 export const MINT_REGISTRATION_FEE = 100;
 
+// 2027 first-half adult offer (school poster and message of 2026-12-04, docs/mint-source-2026-11-30.md): cash off
+// tuition and accommodation by the student's total course weeks, plus an extra amount for a Deluxe Twin stay.
+// Entry dates 2027/01/04–06/18 are the Monday class starts, so the Sunday arrivals 2027/01/03–06/13 qualify.
+export const MINT_2027H1_OFFER = {
+  baseId: 'mint-2027h1-base',
+  twinId: 'mint-2027h1-deluxe-twin',
+  courseIds: ['adult-esl', 'speaking-master', 'lite-esl'],
+  roomId: 'deluxe-twin',
+  arrivalStart: '2027-01-03',
+  arrivalEnd: '2027-06-13',
+  /** The card and FAQ hide the day after the last entry date. */
+  until: '2027-06-19',
+} as const;
+/** Tier start week → dollars; 4–7, 8–11, 12–15, 16–19, 20–23 and 24+ weeks. */
+export const MINT_2027H1_BASE_TIERS: Record<string, number> = { 4: 300, 8: 600, 12: 900, 16: 1200, 20: 1500, 24: 1800 };
+export const MINT_2027H1_TWIN_TIERS: Record<string, number> = { 4: 100, 8: 200, 12: 300, 16: 400, 20: 500, 24: 600 };
+
+/** Amount of a week-tier table for `weeks` total course weeks: the highest tier that is not above them. */
+export const mintTierAmount = (tiers: Record<string, number> | undefined, weeks: number): number => {
+  const starts = Object.keys(tiers ?? {}).map(Number).filter(start => start > 0 && start <= weeks).sort((a, b) => b - a);
+  return starts.length ? tiers![String(starts[0])] ?? 0 : 0;
+};
+
 // 2026/12/01–2027/02/28 family program, school guide and PPT of 2026-11-25 (docs/mint-family-source-2026-11-26.md).
 export type MintFamilyCombination = 'one-one' | 'one-two' | 'two-one' | 'two-two';
 export const MINT_FAMILY_WEEKS = [2, 3, 4, 6, 8, 10, 12] as const;

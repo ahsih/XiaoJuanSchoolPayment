@@ -30,7 +30,8 @@ describe('English MINT page on the shared template', () => {
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
     ] });
     page = TestBed.runInInjectionContext(() => new MintSchoolPageComponent());
-    page.selectedStartDate = '2027-03-07';
+    // The Sunday after the 2027 first-half offer's last arrival, so these quotes show the plain price list.
+    page.selectedStartDate = '2027-06-20';
   });
 
   const student = () => page.students[0];
@@ -117,6 +118,74 @@ describe('English MINT page on the shared template', () => {
   it('family stays must fit 2026/12/01–2027/02/28', () => {
     pickFamily('family-one-two', '2027-02-14', 4);
     expect(student().quoteError).toContain('2026年12月1日至2027年2月28日');
+  });
+
+  // 2027 first-half offer (school poster 2026-12-04): entry 2027/01/04–06/18, i.e. Sunday arrivals 01/03–06/13.
+  it('2027 offer: Lite ESL in a Deluxe Twin, 4 weeks from 2027-01-03, gets the base and the twin amounts', () => {
+    page.selectedStartDate = '2027-01-03';
+    // 100 + 850 + 950 − 300 − 100
+    expect(page.quote.quoteUsd).toBe(1500);
+    expect(student().paymentLines.map(line => line.value)).toEqual([-300, -100]);
+    expect(localTotal()).toBe(22800);
+    const image = JSON.stringify(page.quote.quoteImageData);
+    expect(image).toContain('2027上半年优惠');
+    expect(image).toContain('标准双人间额外减免');
+    expect(image).toContain('1,500');
+    expect(image).not.toContain('学校当前没有另行公布的优惠');
+  });
+
+  it('2027 offer: Adult ESL in a Premium Single, 12 weeks, gets the base amount only', () => {
+    page.selectedStartDate = '2027-03-07';
+    page.selectedCourseId = 'adult-esl';
+    page.selectedRoomId = 'premium-single';
+    page.selectedWeeks = 12;
+    // 100 + 2,850 + 4,050 − 900
+    expect(page.quote.quoteUsd).toBe(6100);
+    expect(localTotal()).toBe(52350);
+  });
+
+  it('2027 offer: Speaking Master in a Deluxe Twin, 24 weeks from the last arrival 2027-06-13', () => {
+    page.selectedStartDate = '2027-06-13';
+    page.selectedCourseId = 'speaking-master';
+    page.selectedWeeks = 24;
+    // 100 + 5,400 + 5,700 − 1,800 − 600
+    expect(page.quote.quoteUsd).toBe(8800);
+  });
+
+  it('2027 offer: not before 2027-01-03, not for Junior ESL, not when the rule is switched off', () => {
+    page.selectedStartDate = '2026-12-27';
+    expect(page.quote.quoteUsd).toBe(1900);
+    page.selectedStartDate = '2027-03-07';
+    page.selectedCourseId = 'junior-esl';
+    // 100 + 1,250 + 950
+    expect(page.quote.quoteUsd).toBe(2300);
+    page.selectedCourseId = 'lite-esl';
+    page.promotions = page.promotions.map(rule => ({ ...rule, enabled: false }));
+    expect(page.quote.quoteUsd).toBe(1900);
+  });
+
+  it('2027 offer in a group: each student by their own weeks', () => {
+    page.selectedStartDate = '2027-03-07';
+    page.setQuoteMode('group');
+    page.studentCount = 2;
+    const [first, second] = page.activeStudents;
+    first.quotePlan.setStayWeeks(8);
+    first.quotePlan.courses.forEach(row => row.optionId = 'speaking-master');
+    first.quotePlan.rooms.forEach(row => row.optionId = 'premium-twin');
+    second.quotePlan.setStayStart('2027-03-07');
+    second.quotePlan.setStayWeeks(4);
+    // 100 + 1,800 + 2,000 − 600 and 100 + 850 + 950 − 300 − 100
+    expect(first.quoteUsd).toBe(3300);
+    expect(second.quoteUsd).toBe(1500);
+  });
+
+  it('older saved documents get the 2027 offer rules and lose the old no-offer note', () => {
+    const old = createDefaultMintContentConfig();
+    old.quoteSettings.promotions = [];
+    old.quoteImageSettings.paymentNotes.promotion = '学校当前没有另行公布的优惠。';
+    const upgraded = cloneMintContentConfig(old);
+    expect(upgraded.quoteSettings.promotions.map(rule => rule.id)).toEqual(['mint-2027h1-base', 'mint-2027h1-deluxe-twin']);
+    expect(upgraded.quoteImageSettings.paymentNotes.promotion).toBe('');
   });
 
   it('older saved documents get the family groups', () => {

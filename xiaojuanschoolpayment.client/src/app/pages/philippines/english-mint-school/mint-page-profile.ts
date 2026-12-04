@@ -101,8 +101,8 @@ const MINT_COPY: PhPageCopy = {
   },
   offers: {
     eyebrow: 'PROGRAMS',
-    title: 'English MINT 家庭项目与限时套餐',
-    intro: '冬季家庭项目可以直接在下方报价器选择家庭组合；2周全包项目请联系顾问报价。',
+    title: 'English MINT 优惠与家庭项目',
+    intro: '2027上半年成人课程优惠和冬季家庭项目都可以在下方报价器直接计算。',
     note: '项目名额和房间以学校确认为准。',
   },
   rooms: {

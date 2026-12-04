@@ -43,7 +43,7 @@ describe('English MINT confirmed pricing', () => {
       { id: 'mint-low-season', name: '2026下半年淡季现金优惠' },
       { id: 'mint-ssp-benefit', name: '5周起二选一权益' },
     ] as typeof old.quoteSettings.promotions;
-    expect(cloneMintContentConfig(old).quoteSettings.promotions).toEqual([]);
+    expect(cloneMintContentConfig(old).quoteSettings.promotions.map(rule => rule.id)).toEqual(['mint-2027h1-base', 'mint-2027h1-deluxe-twin']);
   });
 
   it('keeps the 2026-11-25 family package totals and guardian deductions exact', () => {

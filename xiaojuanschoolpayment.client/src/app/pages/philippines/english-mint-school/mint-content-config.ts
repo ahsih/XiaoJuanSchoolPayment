@@ -1,5 +1,8 @@
-import { CiaContentConfig, CiaLocalFeeRule, CiaQuoteImageSettings } from '../cia-school/cia-content-config';
+import { CiaContentConfig, CiaLocalFeeRule, CiaPromotionRule, CiaQuoteImageSettings } from '../cia-school/cia-content-config';
 import {
+  MINT_2027H1_BASE_TIERS,
+  MINT_2027H1_OFFER,
+  MINT_2027H1_TWIN_TIERS,
   MINT_COURSES,
   MINT_FAMILY_COMBINATIONS,
   MINT_FAMILY_PRICES,
@@ -11,13 +14,27 @@ import {
 } from './mint-pricing';
 import { upgradeAcrNotes } from '../acr-first-extension';
 
+/** The 2027 first-half offer as two editable rules; the MINT quote reads their tiers, dates, courses and room. */
+const offerRule = (id: string, name: string, description: string, tiers: Record<string, number>, sortOrder: number, roomIds?: string[]): CiaPromotionRule => ({
+  id, name, description, enabled: true, sortOrder, priority: sortOrder, stackable: true, newStudentsOnly: false,
+  discountType: 'fixed', discountValue: 0, appliesTo: 'tuition-and-accommodation', waiveRegistration: false,
+  minimumCourseWeeks: 4, minimumAccommodationWeeks: 0, discountTiers: { ...tiers }, ruleKind: 'mint-2027h1',
+  eligibleCourseIds: [...MINT_2027H1_OFFER.courseIds], ...(roomIds ? { eligibleRoomIds: roomIds } : {}),
+  arrivalStart: MINT_2027H1_OFFER.arrivalStart, arrivalEnd: MINT_2027H1_OFFER.arrivalEnd, coverageTarget: 'none',
+});
+
+const defaultPromotions = (): CiaPromotionRule[] => [
+  offerRule(MINT_2027H1_OFFER.baseId, '2027上半年优惠', '2027/01/04–06/18入学的Adult ESL、Speaking Master、Lite ESL按报名周数减免学费和住宿费', MINT_2027H1_BASE_TIERS, 0),
+  offerRule(MINT_2027H1_OFFER.twinId, '标准双人间额外减免', '同一优惠下全程住标准双人间（Deluxe Twin）再减', MINT_2027H1_TWIN_TIERS, 1, [MINT_2027H1_OFFER.roomId]),
+];
+
 const imageSettings = (): CiaQuoteImageSettings => ({
   paymentSectionTitle: '学校费用明细',
   paymentNotes: {
     registration: '常规课程一次性100美元／人；全包项目按项目列明的人数计算。',
     course: '课程、日期、周数和金额按当前选择自动计算。',
     accommodation: '住宿、日期、周数和金额按当前选择自动计算；房型空位须确认。',
-    promotion: '学校当前没有另行公布的优惠。',
+    promotion: '',
   },
   promotionNotes: {},
   localFeeSectionTitle: '到校后学杂费明细',
@@ -76,7 +93,7 @@ export const createDefaultMintContentConfig = (): CiaContentConfig => ({
     futurePriceRegistrationStart: '', futurePriceArrivalStart: '', shortStayRatios: {},
     peakSeasonFeePerWeek: 0, peakSeasonRanges: [],
     // The 2026 low-season offer (cash discount, SSP or OW choice) was removed on 2026-11-26.
-    promotions: [],
+    promotions: defaultPromotions(),
     localFeeIntro: '学校公布了4、8、12、16、20、24周的完整当地费用；教材费和超额用电另结。',
     courseTableTitle: 'English MINT课程费用', courseTableNote: '1/2/3/4/8/12/16/24周采用学校原价；20周按已确认的4周平均价计算。',
     groupClassNote: '实际分班、教师和团体人数按学校测评及当期安排。',
@@ -91,6 +108,7 @@ export const createDefaultMintContentConfig = (): CiaContentConfig => ({
 });
 
 const MINT_RETIRED_PROMOTIONS = ['mint-low-season', 'mint-ssp-benefit'];
+const MINT_OLD_NO_OFFER_NOTE = '学校当前没有另行公布的优惠。';
 
 export const cloneMintContentConfig = (value: CiaContentConfig): CiaContentConfig => {
   const defaults = createDefaultMintContentConfig();
@@ -107,8 +125,14 @@ export const cloneMintContentConfig = (value: CiaContentConfig): CiaContentConfi
   result.quoteSettings = { ...defaults.quoteSettings, ...(result.quoteSettings ?? {}) };
   result.quoteSettings.promotions = (result.quoteSettings.promotions ?? structuredClone(defaults.quoteSettings.promotions))
     .filter(item => !MINT_RETIRED_PROMOTIONS.includes(item.id));
+  // Documents saved before the 2027 first-half offer (2026-12-04) get its rules appended.
+  for (const rule of defaults.quoteSettings.promotions) {
+    if (!result.quoteSettings.promotions.some(item => item.id === rule.id)) result.quoteSettings.promotions.push(structuredClone(rule));
+  }
   result.quoteImageSettings = { ...structuredClone(defaults.quoteImageSettings), ...(result.quoteImageSettings ?? {}) };
   result.quoteImageSettings.paymentNotes = { ...defaults.quoteImageSettings.paymentNotes, ...(result.quoteImageSettings.paymentNotes ?? {}) };
+  // The old "no offer" line would sit under every discount row of the quote image.
+  if (result.quoteImageSettings.paymentNotes.promotion === MINT_OLD_NO_OFFER_NOTE) result.quoteImageSettings.paymentNotes.promotion = '';
   result.quoteImageSettings.promotionNotes = { ...defaults.quoteImageSettings.promotionNotes, ...(result.quoteImageSettings.promotionNotes ?? {}) };
   result.quoteImageSettings.localFeeNotes = { ...defaults.quoteImageSettings.localFeeNotes, ...(result.quoteImageSettings.localFeeNotes ?? {}) };
   result.quoteImageSettings.supplementalFeeNotes = { ...defaults.quoteImageSettings.supplementalFeeNotes, ...(result.quoteImageSettings.supplementalFeeNotes ?? {}) };

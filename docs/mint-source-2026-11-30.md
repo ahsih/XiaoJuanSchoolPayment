@@ -12,6 +12,42 @@ Internal record for the English MINT page (`/philippines-study/bohol/english-min
 
 The school's message also links a Google Drive folder of new promotional material. It was not opened (Google is unreachable from mainland China and the user did not ask); ask the user for the files if new photos are wanted.
 
+## 2026-12-04: 2027 first-half adult offer and the end of agency discounts
+
+Received from the school by WeChat on 2026-12-04 (user message):
+
+| File | Date | Used for |
+| --- | --- | --- |
+| Poster `2027年上半年成人/普通课程优惠方案` (WebP) | 2026-12-04 | Offer tiers, courses, entry dates, Deluxe Twin extra, other rooms base only, local fees extra |
+| School message `English MINT 2027年上半年成人课程优惠方案` | 2026-12-04 | Same offer in text (4–15-week tiers, "以此类推") |
+| Announcement `代理价格政策调整通知` (PNG, English MINT Management, 2026-12-04) | 2026-12-04 | Agency-only: from 2027-01-01 agencies must quote the school's official prices and offers; no extra agency discount, rebate or private discount |
+
+- Offer (dollars off tuition + accommodation), applicable courses Adult ESL / Speaking Master / Lite ESL, entry dates 2027.01.04–2027.06.18:
+
+  | Course weeks | Base | Extra for Deluxe Twin |
+  | --- | --- | --- |
+  | 4–7 | 300 | 100 |
+  | 8–11 | 600 | 200 |
+  | 12–15 | 900 | 300 |
+  | 16–19 | 1,200 | 400 |
+  | 20–23 | 1,500 | 500 |
+  | 24+ | 1,800 | 600 |
+
+  Other room types get the base amount only (they pay their own room price). Local fees are extra. No quota, registration deadline or stacking rule is given.
+- The announcement is agency information (user rule 2026-11-24) and never goes public. The page never showed a 思达启航 discount for MINT; the user confirmed on 2026-12-04 that agency discounts still exist in December 2026 but that from 2027 there is no 思达启航 discount for MINT. Never add one for 2027 quotes.
+
+Decisions taken while updating (2026-12-04):
+
+- 入学日期 2027/01/04 is a Monday and 06/18 a Friday, so the quote treats them as class days: the Sunday arrivals 2027-01-03 to 2027-06-13 qualify (the week tier comes from the student's own total course weeks). The card and FAQ hide from 2027-06-19.
+- The Deluxe Twin extra applies only when every room row of the plan is Deluxe Twin; a plan that mixes room types gets the base amount only. Junior ESL and family packages are outside the offer; a plan that mixes in a non-listed course gets no offer.
+- The offer is two editable content-document rules (`mint-2027h1-base`, `mint-2027h1-deluxe-twin`, `ruleKind: 'mint-2027h1'`): switching the base rule off also hides the card.
+- The poster and the school's message are kept in `~/Documents/学校资料/菲律宾/薄荷岛/English MINT/`; the poster is a promotional composite and is not shown on the page.
+
+Open questions (2026-12-04):
+
+- Does a plan that mixes Deluxe Twin with another room type get a part of the Deluxe Twin extra?
+- Does the offer stack with returning-student terms or any later school offer?
+
 ## What changed on 2026-11-30
 
 - Family packages (project period 2026/12/01–2027/02/28), totals per family in dollars, 500-dollar deposit included:
