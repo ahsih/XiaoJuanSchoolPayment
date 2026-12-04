@@ -1085,31 +1085,6 @@ dd {
   color: #6b7c8c;
 }
 
-.document-summary {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 9px;
-  margin: 17px 0 12px;
-}
-
-.document-summary div {
-  display: grid;
-  gap: 2px;
-  padding: 11px 13px;
-  border-radius: 10px;
-  background: #f2f7f5;
-}
-
-.document-summary strong {
-  color: #087a5b;
-  font-size: 21px;
-}
-
-.document-summary span {
-  color: #6e7e8b;
-  font-size: 12px;
-}
-
 .document-checklist {
   padding: 13px;
   margin: 12px 0;
@@ -1504,7 +1479,6 @@ dd {
   .record-actions { flex-wrap: wrap; }
   .record-actions button { flex: 1; }
   .card-foot { align-items: flex-start; flex-direction: column; }
-  .document-summary { grid-template-columns: 1fr; }
   .payment-heading { flex-direction: column; }
   .payment-heading button { width: 100%; }
   .payment-form { grid-template-columns: 1fr; }

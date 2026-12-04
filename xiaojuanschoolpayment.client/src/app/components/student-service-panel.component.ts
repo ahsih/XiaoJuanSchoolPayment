@@ -17,6 +17,7 @@ import { AdminAskService } from './admin-ask.service';
 import { chinaToday } from '../../services/exchange-rate-rules';
 import { BRAND } from '../pages/about-sida/about/brand-facts';
 import { FileDropDirective } from './file-drop.directive';
+import { FilePreviewService } from './file-preview.component';
 
 /**
  * 学生服务 of one order (user decisions 2026-12-02, docs/agents/student-portal.md): red-flag checks, the student's own link, booking
@@ -233,6 +234,7 @@ import { FileDropDirective } from './file-drop.directive';
 export class StudentServicePanelComponent implements OnChanges {
   private readonly api = inject(StudentServiceService);
   private readonly ask = inject(AdminAskService);
+  private readonly preview = inject(FilePreviewService);
   @Input({ required: true }) applicationId = '';
   @Input() studentName = '';
   @Input() schoolName = '';
@@ -328,14 +330,7 @@ export class StudentServicePanelComponent implements OnChanges {
   }
 
   openQr(): void {
-    this.api.entryQr(this.applicationId).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        window.open(url, '_blank', 'noopener');
-        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      },
-      error: (error) => this.fail(error, '打不开二维码'),
-    });
+    this.preview.open(this.api.entryQr(this.applicationId), `${this.studentName || '学生'}-入境二维码.png`);
   }
 
   markArrived(): void {

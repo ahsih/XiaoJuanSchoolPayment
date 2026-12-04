@@ -18,6 +18,7 @@ import {
   SubmitSchoolPaymentRequestDTO,
   SubmitStudentRefundDTO,
 } from '../interfaces/money.dto';
+import { FilePreviewService } from '../app/components/file-preview.component';
 
 const NO_RIGHTS: MoneyRightsDTO = { receipts: false, schoolPayments: false, refunds: false };
 
@@ -28,6 +29,7 @@ const NO_RIGHTS: MoneyRightsDTO = { receipts: false, schoolPayments: false, refu
 @Injectable({ providedIn: 'root' })
 export class MoneyService {
   private readonly http = inject(HttpClient);
+  private readonly preview = inject(FilePreviewService);
   /** The signed-in employee's rights, read fresh each time (another account may sign in in the same tab); none when it fails. */
   rights(): Observable<MoneyRightsDTO> {
     return this.http.get<MoneyRightsDTO>('/finance/money-rights', { headers: this.authHeaders() }).pipe(catchError(() => of(NO_RIGHTS)));
@@ -124,17 +126,9 @@ export class MoneyService {
     return body;
   }
 
-  /** Opens a private proof file (refund screenshot, bank slip) the server returns for a signed-in employee. */
+  /** Shows a private proof file (refund screenshot, bank slip) on the page, with a separate 下载 (user request 2026-12-04). */
   openProof(url: string, fileName?: string | null): void {
-    this.http.get(`/${url.replace(/^\//, '')}`, { headers: this.authHeaders(), responseType: 'blob' }).subscribe((blob) => {
-      const href = URL.createObjectURL(blob);
-      const link = window.document.createElement('a');
-      link.href = href;
-      link.target = '_blank';
-      if (fileName && !blob.type.startsWith('image/') && blob.type !== 'application/pdf') link.download = fileName;
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(href), 60_000);
-    });
+    this.preview.open(this.http.get(`/${url.replace(/^\//, '')}`, { headers: this.authHeaders(), responseType: 'blob' }), fileName || '凭证');
   }
 
   returnRefund(applicationId: string, refundId: string, reason: string): Observable<StudentRefundDTO> {

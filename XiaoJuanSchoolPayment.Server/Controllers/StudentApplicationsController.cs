@@ -262,7 +262,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       view.Status = EffectiveStatus(view.Status, view.StartDate, view.EndDate);
       view.Payments = ConfirmedPayments(application);
       view.Submissions = StudentSubmissions(application);
-      view.FeeSummaries = ComputeFeeSummaries(view.FeeItems, view.Payments);
+      view.FeeSummaries = ComputeFeeSummaries(view.FeeItems, view.Payments, FeeQuote.Of(application));
       ApplyUploadStatuses(view.RequestedDocuments, application.Submissions);
       return view;
     }
@@ -2408,7 +2408,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       {
         Id = application.Id,
         FeeItems = feeItems,
-        FeeSummaries = ComputeFeeSummaries(feeItems, ConfirmedPayments(application)),
+        FeeSummaries = ComputeFeeSummaries(feeItems, ConfirmedPayments(application), FeeQuote.Of(application)),
         RequestedDocuments = requestedDocuments,
         ConsultantName = application.ConsultantName,
         ConsultantUserId = includeInternalNotes ? application.ConsultantUserId : null,
@@ -2608,18 +2608,49 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       DownloadUrl = $"student-applications/{submission.StudentApplicationId}/submissions/{submission.Id}/file",
     };
 
+    /// <summary>The order's agreed price, so a yuan payment can count toward fees in the quote's currency.</summary>
+    public sealed record FeeQuote(decimal? Amount, string? CurrencyCode, decimal? CnyAmount)
+    {
+      public static FeeQuote Of(StudentApplication application) => new(application.QuoteAmount, application.QuoteCurrencyCode, application.QuoteCnyAmount);
+    }
+
     /// <summary>
-    /// Per currency: the fees due, the confirmed payments in that currency and what is left. Fees are covered in
-    /// due-date order, so the next deadline is the due date of the first fee the payments do not cover yet.
+    /// Confirmed payments per fee currency, refunds taken off. A yuan payment on an order with no yuan fees counts toward the quote
+    /// currency's fees at the order's agreed rate (报价人民币 ÷ 报价金额): students pay dollar fees in yuan (user report 2026-12-04, an
+    /// order quoted 1,745.50 美元 = 11,623 人民币 still showed 还欠 1,745.50 美元 after 11,819 人民币 were confirmed).
     /// </summary>
-    private static IList<StudentFeeSummaryDTO> ComputeFeeSummaries(IList<StudentFeeItemDTO> feeItems, IList<StudentPaymentDTO> confirmedPayments)
+    internal static Dictionary<string, decimal> PaidByFeeCurrency(IList<StudentFeeItemDTO> feeItems, IList<StudentPaymentDTO> confirmedPayments, FeeQuote? quote)
+    {
+      var feeCurrencies = feeItems.Select(item => item.CurrencyCode.ToUpperInvariant()).ToHashSet();
+      var quoteCurrency = quote?.CurrencyCode?.Trim().ToUpperInvariant();
+      decimal? yuanPerUnit = quote is { Amount: > 0, CnyAmount: > 0 } ? quote.CnyAmount!.Value / quote.Amount!.Value : null;
+      var paid = new Dictionary<string, decimal>();
+      foreach (var payment in confirmedPayments)
+      {
+        var currency = payment.CurrencyCode.ToUpperInvariant();
+        var net = payment.Amount - payment.RefundedAmount;
+        if (currency == "CNY" && !feeCurrencies.Contains("CNY") && quoteCurrency is { } target && target != "CNY"
+          && feeCurrencies.Contains(target) && yuanPerUnit is > 0)
+        {
+          currency = target;
+          net = Math.Round(net / yuanPerUnit.Value, 2);
+        }
+        paid[currency] = paid.GetValueOrDefault(currency) + net;
+      }
+      return paid;
+    }
+
+    /// <summary>
+    /// Per currency: the fees due, the confirmed payments toward them (<see cref="PaidByFeeCurrency"/>) and what is left. Fees are
+    /// covered in due-date order, so the next deadline is the due date of the first fee the payments do not cover yet.
+    /// </summary>
+    private static IList<StudentFeeSummaryDTO> ComputeFeeSummaries(IList<StudentFeeItemDTO> feeItems, IList<StudentPaymentDTO> confirmedPayments, FeeQuote? quote)
     {
       var summaries = new List<StudentFeeSummaryDTO>();
+      var paidBy = PaidByFeeCurrency(feeItems, confirmedPayments, quote);
       foreach (var group in feeItems.GroupBy(item => item.CurrencyCode.ToUpperInvariant()))
       {
-        var paid = Math.Max(0, confirmedPayments
-          .Where(payment => payment.CurrencyCode.ToUpperInvariant() == group.Key)
-          .Sum(payment => payment.Amount - payment.RefundedAmount));
+        var paid = Math.Max(0, paidBy.GetValueOrDefault(group.Key));
         var totalDue = group.Sum(item => item.Amount);
         var remaining = Math.Max(0, totalDue - paid);
         var overpaid = Math.Max(0, paid - totalDue);
@@ -2656,17 +2687,16 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     }
 
     /// <summary>
-    /// The fee items that confirmed payments do not cover yet, with the uncovered part. Payments in a currency
-    /// cover that currency's fees in due-date order, as in <see cref="ComputeFeeSummaries"/>.
+    /// The fee items that confirmed payments do not cover yet, with the uncovered part. Payments toward a currency
+    /// (<see cref="PaidByFeeCurrency"/>) cover its fees in due-date order, as in <see cref="ComputeFeeSummaries"/>.
     /// </summary>
-    internal static IList<UnpaidFeeItem> UnpaidFeeItems(IList<StudentFeeItemDTO> feeItems, IList<StudentPaymentDTO> confirmedPayments)
+    internal static IList<UnpaidFeeItem> UnpaidFeeItems(IList<StudentFeeItemDTO> feeItems, IList<StudentPaymentDTO> confirmedPayments, FeeQuote? quote)
     {
       var unpaid = new List<UnpaidFeeItem>();
+      var paidBy = PaidByFeeCurrency(feeItems, confirmedPayments, quote);
       foreach (var group in feeItems.GroupBy(item => item.CurrencyCode.ToUpperInvariant()))
       {
-        var paidLeft = Math.Max(0, confirmedPayments
-          .Where(payment => payment.CurrencyCode.ToUpperInvariant() == group.Key)
-          .Sum(payment => payment.Amount - payment.RefundedAmount));
+        var paidLeft = Math.Max(0, paidBy.GetValueOrDefault(group.Key));
         foreach (var item in group.OrderBy(item => item.DueDate ?? DateTime.MaxValue))
         {
           var covered = Math.Min(paidLeft, item.Amount);

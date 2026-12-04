@@ -1,5 +1,6 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { FilePreviewService } from '../app/components/file-preview.component';
 import { Observable, from, switchMap } from 'rxjs';
 import { watermarkIdentityFile } from './id-watermark';
 import { OrderMonthSummaryDTO, OrderReminderKind } from '../interfaces/student-order.dto';
@@ -18,6 +19,8 @@ import {
 @Injectable({ providedIn: 'root' })
 export class StudentApplicationService {
   private readonly apiUrl = 'student-applications';
+
+  private readonly preview = inject(FilePreviewService);
 
   constructor(private http: HttpClient) {}
 
@@ -208,20 +211,9 @@ export class StudentApplicationService {
     });
   }
 
+  /** Shows the file on the page (images enlarged, PDFs inline) with a separate 下载 (user request 2026-12-04). */
   downloadPaymentReceipt(applicationId: string, payment: StudentPaymentDTO): void {
-    this.http
-      .get(`${this.apiUrl}/${applicationId}/payments/${payment.id}/receipt`, {
-        headers: this.authHeaders(),
-        responseType: 'blob',
-      })
-      .subscribe((blob) => {
-        const url = URL.createObjectURL(blob);
-        const link = window.document.createElement('a');
-        link.href = url;
-        link.download = payment.originalFileName || `${payment.paymentType}-付款凭证`;
-        link.click();
-        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      });
+    this.preview.open(this.http.get(`${this.apiUrl}/${applicationId}/payments/${payment.id}/receipt`, { headers: this.authHeaders(), responseType: 'blob' }), payment.originalFileName || `${payment.paymentType}-付款凭证`);
   }
 
   /** Student: upload a file the consultant asked for (or any allowed type). */
@@ -260,36 +252,14 @@ export class StudentApplicationService {
     );
   }
 
+  /** Shows the file on the page (images enlarged, PDFs inline) with a separate 下载 (user request 2026-12-04). */
   downloadSubmission(applicationId: string, submission: StudentSubmissionDTO): void {
-    this.http
-      .get(`${this.apiUrl}/${applicationId}/submissions/${submission.id}/file`, {
-        headers: this.authHeaders(),
-        responseType: 'blob',
-      })
-      .subscribe((blob) => {
-        const url = URL.createObjectURL(blob);
-        const link = window.document.createElement('a');
-        link.href = url;
-        link.download = submission.originalFileName || submission.documentType;
-        link.click();
-        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      });
+    this.preview.open(this.http.get(`${this.apiUrl}/${applicationId}/submissions/${submission.id}/file`, { headers: this.authHeaders(), responseType: 'blob' }), submission.originalFileName || submission.documentType);
   }
 
+  /** Shows the file on the page (images enlarged, PDFs inline) with a separate 下载 (user request 2026-12-04). */
   downloadDocument(applicationId: string, document: StudentApplicationDocumentDTO): void {
-    this.http
-      .get(`${this.apiUrl}/${applicationId}/documents/${document.id}`, {
-        headers: this.authHeaders(),
-        responseType: 'blob',
-      })
-      .subscribe((blob) => {
-        const url = URL.createObjectURL(blob);
-        const link = window.document.createElement('a');
-        link.href = url;
-        link.download = document.originalFileName || document.displayName;
-        link.click();
-        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      });
+    this.preview.open(this.http.get(`${this.apiUrl}/${applicationId}/documents/${document.id}`, { headers: this.authHeaders(), responseType: 'blob' }), document.originalFileName || document.displayName);
   }
 
   private authHeaders(): HttpHeaders {

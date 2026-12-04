@@ -24,6 +24,7 @@ import { StaffPermissionService } from '../../../services/staff-permission.servi
 import { StudentProfilePickerComponent } from '../../components/student-profile-picker.component';
 import { HasUnsavedChanges } from '../../../guard/unsaved-changes.guard';
 import { FileDropDirective } from '../../components/file-drop.directive';
+import { FilePreviewService } from '../../components/file-preview.component';
 import { MoneyService } from '../../../services/money.service';
 import { moneyTime, nowParts } from '../../../interfaces/money.dto';
 
@@ -50,6 +51,7 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
   canConfirmReceipts = false;
   readonly paidTime = moneyTime;
   private readonly moneyApi = inject(MoneyService);
+  private readonly preview = inject(FilePreviewService);
   readonly partners = ONLINE_PARTNERS;
   readonly statuses = ONLINE_STATUSES;
   readonly courseTypes = TALK11_COURSE_TYPES;
@@ -414,14 +416,8 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
 
   viewReceipt(payment: OnlineOrderPaymentDTO): void {
     if (!this.current) return;
-    this.finance.onlineReceipt(this.current.id, payment.id).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        window.open(url, '_blank');
-        setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      },
-      error: () => (this.paymentError = '截图读取失败。'),
-    });
+    // On the page, enlarged, with a separate 下载 (user request 2026-12-04).
+    this.preview.open(this.finance.onlineReceipt(this.current.id, payment.id), payment.originalFileName || `${this.current.orderNumber || '线上订单'}-付款截图`);
   }
 
   hasPending(order: OnlineOrderDTO): boolean {

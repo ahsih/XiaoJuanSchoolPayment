@@ -107,8 +107,9 @@ namespace XiaoJuanSchoolPayment.Server.Services
         if (view.Status is CancelledStatus or OnHoldStatus) continue;
 
         // The balance-week rule needs the start date; without one the fee due dates still drive reminders, as before.
-        var balance = BalanceDue(view, today);
-        var fees = (balance == null ? DueSoon(view, today) : balance.Concat(EarlierDueSoon(view, today, balance)))
+        var quote = StudentApplicationsController.FeeQuote.Of(application);
+        var balance = BalanceDue(view, today, quote);
+        var fees = (balance == null ? DueSoon(view, today, quote) : balance.Concat(EarlierDueSoon(view, today, balance, quote)))
           .Where(fee => !sent.Contains((application.Id, FeeDueKind, FeeKey(fee, today))))
           .ToList();
         var departure = DepartureDue(view, today);
@@ -172,8 +173,8 @@ namespace XiaoJuanSchoolPayment.Server.Services
     /// Unpaid fee items due today or within the next <see cref="FeeDueDays"/> days. Overdue items are not
     /// reminded again; the employee list keeps showing them.
     /// </summary>
-    public static IList<FeeReminder> DueSoon(StudentApplicationDTO view, DateTime today) =>
-      StudentApplicationsController.UnpaidFeeItems(view.FeeItems, view.Payments)
+    public static IList<FeeReminder> DueSoon(StudentApplicationDTO view, DateTime today, StudentApplicationsController.FeeQuote? quote = null) =>
+      StudentApplicationsController.UnpaidFeeItems(view.FeeItems, view.Payments, quote)
         .Where(fee => fee.Item.DueDate.HasValue)
         .Select(fee => new FeeReminder(fee.Item, fee.Remaining, (fee.Item.DueDate!.Value.Date - today).Days))
         .Where(fee => fee.DaysLeft >= 0 && fee.DaysLeft <= FeeDueDays)
@@ -184,23 +185,23 @@ namespace XiaoJuanSchoolPayment.Server.Services
     /// with the Friday as its due date. Empty outside the week, after the balance is paid, or once the student is at the school; null
     /// when the start date is unknown, so the caller falls back to the fee due dates.
     /// </summary>
-    public static IList<FeeReminder>? BalanceDue(StudentApplicationDTO view, DateTime today)
+    public static IList<FeeReminder>? BalanceDue(StudentApplicationDTO view, DateTime today, StudentApplicationsController.FeeQuote? quote = null)
     {
       if (view.StartDate is not DateTime start) return null;
       if (AlreadyThereStatuses.Contains(view.Status)) return [];
       var (monday, friday) = BalanceDeadline.ReminderWeek(start, view.SchoolName);
       if (today.Date < monday || today.Date > friday) return [];
-      return StudentApplicationsController.UnpaidFeeItems(view.FeeItems, view.Payments)
+      return StudentApplicationsController.UnpaidFeeItems(view.FeeItems, view.Payments, quote)
         .Select(fee => new FeeReminder(CopyWithDueDate(fee.Item, friday), fee.Remaining, (friday - today.Date).Days, BalanceDeadline: true))
         .ToList();
     }
 
     /// <summary>Fee items with their own due date before the balance week (a deposit, for example) keep their 7-day and 1-day reminders.</summary>
-    private static IEnumerable<FeeReminder> EarlierDueSoon(StudentApplicationDTO view, DateTime today, IList<FeeReminder> balance)
+    private static IEnumerable<FeeReminder> EarlierDueSoon(StudentApplicationDTO view, DateTime today, IList<FeeReminder> balance, StudentApplicationsController.FeeQuote? quote)
     {
       var monday = BalanceDeadline.ReminderWeek(view.StartDate!.Value, view.SchoolName).Monday;
       var balanceKeys = balance.Select(fee => fee.Item.Key).ToHashSet();
-      return DueSoon(view, today).Where(fee => fee.Item.DueDate!.Value.Date < monday && !balanceKeys.Contains(fee.Item.Key));
+      return DueSoon(view, today, quote).Where(fee => fee.Item.DueDate!.Value.Date < monday && !balanceKeys.Contains(fee.Item.Key));
     }
 
     private static StudentFeeItemDTO CopyWithDueDate(StudentFeeItemDTO item, DateTime dueDate) => new()

@@ -142,7 +142,7 @@
           <thead>
             <tr>
               <th>学生</th><th>学校 · 课程</th><th>入学 → 结束</th><th>状态 · 签证</th>
-              <th class="num">未收 / 应收</th><th>要提醒</th><th>附件</th><th></th>
+              <th class="num">收款情况</th><th>要提醒</th><th>附件</th><th></th>
             </tr>
           </thead>
           <tbody>
@@ -169,13 +169,22 @@
                           (click)="selectApplication(application, 'service')"><mat-icon>error</mat-icon>{{ application.order?.openChecks?.length }} 项标红</button>
                 </span>
               </td>
-              <td class="num money-cell" *ngIf="moneyLine(application) as money">
-                <ng-container *ngIf="money.due != null || money.owing.length || money.settled; else noQuote">
-                  <span class="settled" *ngIf="money.settled">已付清</span>
-                  <span class="owing" *ngFor="let part of money.owing" [class.muted]="application.status === '已取消' || application.status === '保留'"
-                        [title]="application.status === '已取消' ? '订单已取消，不用再收' : application.status === '保留' ? '保留中，恢复入学后再收' : ''">{{ currencyPrefix(part.currency) }}{{ part.amount | number: '1.0-2' }}</span>
-                  <small *ngIf="money.due != null">应收 {{ currencyPrefix(money.currency) }}{{ money.due | number: '1.0-2' }}</small>
-                  <small class="pending-pay" *ngIf="paymentCount(application, 'PendingReview') as waiting">{{ waiting }} 笔待确认</small>
+              <td class="num money-cell" *ngIf="moneyStatus(application) as pay">
+                <ng-container *ngIf="pay.lines.length; else noQuote">
+                  <ng-container *ngFor="let line of pay.lines">
+                    <ng-container *ngIf="line.left > 0.005; else lineSettled">
+                      <span class="owing" [class.muted]="application.status === '已取消' || application.status === '保留'"
+                            [title]="application.status === '已取消' ? '订单已取消，不用再收' : application.status === '保留' ? '保留中，恢复入学后再收' : '还需要学生付的钱'">还差 {{ currencyPrefix(line.currency) }}{{ line.left | number: '1.0-2' }}</span>
+                      <small class="paid-of">已收 {{ line.paid | number: '1.0-2' }} / 应收 {{ line.due | number: '1.0-2' }}</small>
+                      <i class="pay-bar" aria-hidden="true"><b [style.width.%]="line.percent"></b></i>
+                    </ng-container>
+                    <ng-template #lineSettled>
+                      <span class="settled"><mat-icon>check_circle</mat-icon>{{ pay.lines.length > 1 ? currencyName(line.currency) : '' }}已付清</span>
+                      <small class="paid-of">已收 {{ currencyPrefix(line.currency) }}{{ line.paid | number: '1.0-2' }}</small>
+                    </ng-template>
+                    <small class="overpaid" *ngIf="line.overpaid > 0.005">多收 {{ currencyPrefix(line.currency) }}{{ line.overpaid | number: '1.0-2' }}</small>
+                  </ng-container>
+                  <small class="pending-pay" *ngIf="pay.waiting">{{ pay.waiting }} 笔待确认</small>
                 </ng-container>
                 <ng-template #noQuote><span class="missing">报价待填</span></ng-template>
               </td>
@@ -373,6 +382,10 @@
         <button type="button" class="icon-button" [attr.aria-label]="returnHome ? '关闭并回到我的待办' : '关闭'" [title]="returnHome ? '关闭并回到我的待办' : '关闭'" (click)="closeEditor()"><mat-icon>close</mat-icon></button>
       </span>
     </header>
+
+    <div class="pay-strip in-editor" *ngIf="editingApplication && moneyStatus(editingApplication) as pay" [class.settled]="pay.settled" title="按已保存的应付费用和已确认的付款">
+      <ng-container *ngTemplateOutlet="payFigures; context: { $implicit: pay }"></ng-container>
+    </div>
 
     <div class="quick-tip" *ngIf="!editingId">
       <mat-icon>tips_and_updates</mat-icon>
@@ -874,28 +887,38 @@
       <div class="dh-main">
         <p class="section-label">资料、付款与提醒</p>
         <h2>{{ selectedApplication.studentName }}<small class="order-no" *ngIf="selectedApplication.order?.orderNumber">{{ selectedApplication.order?.orderNumber }}</small>
-          <span class="pill" [attr.data-status]="selectedApplication.status">{{ selectedApplication.status }}</span></h2>
-        <div class="dh-facts">
-          <span [title]="selectedApplication.schoolName"><mat-icon>school</mat-icon>{{ schoolShort(selectedApplication.schoolName) }} · {{ selectedApplication.courseName || '课程待补' }} · {{ selectedApplication.accommodationName || '住宿待补' }}</span>
-          <span><mat-icon>event</mat-icon><ng-container *ngIf="selectedApplication.startDate; else noDates">{{ shortDate(selectedApplication.startDate) }} → {{ shortDate(selectedApplication.endDate) || '结束日期待补' }}{{ selectedApplication.studyWeeks ? ' · ' + selectedApplication.studyWeeks + ' 周' : '' }}</ng-container><ng-template #noDates>入学日期待定</ng-template></span>
-          <span [class.missing]="selectedApplication.visaStatus === '未确认'"><mat-icon>badge</mat-icon>签证 {{ visaStatusLabel(selectedApplication) }}</span>
-          <button type="button" class="copy-fact" *ngIf="selectedApplication.studentPhone" (click)="copyText(selectedApplication.studentPhone, '电话')" title="复制电话"><mat-icon>call</mat-icon>{{ selectedApplication.studentPhone }}</button>
-          <span class="missing" *ngIf="!selectedApplication.studentPhone"><mat-icon>call</mat-icon>电话待补</span>
-          <span><mat-icon>support_agent</mat-icon>{{ employeeName(selectedApplication.consultantUserId) || selectedApplication.consultantName || '未指定顾问' }}<ng-container *ngIf="employeeName(selectedApplication.assistantUserId) as assistant"> · 助理 {{ assistant }}</ng-container></span>
-          <span *ngIf="moneyLine(selectedApplication) as money" [class.owing]="money.owing.length" [class.settled]="money.settled"><mat-icon>payments</mat-icon><ng-container *ngIf="money.settled">已付清</ng-container><ng-container *ngIf="money.owing.length">还欠 <ng-container *ngFor="let part of money.owing; let last = last">{{ currencyPrefix(part.currency) }}{{ part.amount | number: '1.0-2' }}{{ last ? '' : ' + ' }}</ng-container></ng-container><ng-container *ngIf="!money.settled && !money.owing.length">费用待填</ng-container></span>
-        </div>
-      </div>
-      <div class="dh-actions">
-        <button mat-stroked-button type="button" (click)="edit(selectedApplication)"><mat-icon>edit</mat-icon>编辑订单</button>
-        <button type="button" class="back-home" *ngIf="returnHome" (click)="closeWindow()"><mat-icon>arrow_back</mat-icon>回我的待办</button>
-        <button class="icon-button" type="button" [attr.aria-label]="returnHome ? '关闭并回到我的待办' : '关闭'" [title]="returnHome ? '关闭并回到我的待办' : '关闭'" (click)="closeWindow()"><mat-icon>close</mat-icon></button>
+          <span class="pill" [attr.data-status]="selectedApplication.status">{{ selectedApplication.status }}</span>
+          <span class="dh-person" [class.missing]="!(employeeName(selectedApplication.consultantUserId) || selectedApplication.consultantName)"><small>主顾问</small><mat-icon>support_agent</mat-icon>{{ employeeName(selectedApplication.consultantUserId) || selectedApplication.consultantName || '未指定' }}</span>
+          <span class="dh-person"><small>助理顾问</small><mat-icon>person</mat-icon>{{ employeeName(selectedApplication.assistantUserId) || '无' }}</span></h2>
+        <!-- The order at a glance, each fact under its own label (user request 2026-12-04: 报名信息和主顾问、助理顾问要明显). -->
+        <dl class="dh-grid">
+          <div [title]="selectedApplication.schoolName"><dt>学校</dt><dd>{{ schoolShort(selectedApplication.schoolName) }}</dd></div>
+          <div><dt>课程 · 住宿</dt><dd><span [class.missing]="!selectedApplication.courseName">{{ selectedApplication.courseName || '课程待补' }}</span> · <span [class.missing]="!selectedApplication.accommodationName">{{ selectedApplication.accommodationName || '住宿待补' }}</span></dd></div>
+          <div class="wide"><dt>入学 → 结束</dt><dd [class.missing]="!selectedApplication.startDate"><ng-container *ngIf="selectedApplication.startDate; else noDates">{{ shortDate(selectedApplication.startDate) }} → {{ shortDate(selectedApplication.endDate) || '结束日期待补' }}{{ selectedApplication.studyWeeks ? ' · ' + selectedApplication.studyWeeks + ' 周' : '' }}</ng-container><ng-template #noDates>入学日期待定</ng-template></dd></div>
+          <div><dt>签证</dt><dd [class.missing]="selectedApplication.visaStatus === '未确认'">{{ visaStatusLabel(selectedApplication) }}</dd></div>
+          <div><dt>电话</dt><dd>
+            <button type="button" class="copy-fact" *ngIf="selectedApplication.studentPhone; else noPhone" (click)="copyText(selectedApplication.studentPhone, '电话')" title="复制电话">{{ selectedApplication.studentPhone }}<mat-icon>content_copy</mat-icon></button>
+            <ng-template #noPhone><span class="missing">电话待补</span></ng-template>
+          </dd></div>
+        </dl>
+        <button type="button" class="pay-strip" *ngIf="moneyStatus(selectedApplication) as pay" [class.settled]="pay.settled" (click)="jumpTo('money')" title="看费用明细和付款记录">
+          <ng-container *ngTemplateOutlet="payFigures; context: { $implicit: pay }"></ng-container>
+        </button>
       </div>
     </header>
-    <nav class="window-sections" aria-label="跳到">
-      <button type="button" *ngFor="let part of windowSections(selectedApplication)" [class.alert]="part.alert" (click)="jumpTo(part.key)">
-        {{ part.label }}<b *ngIf="part.badge">{{ part.badge }}</b>
-      </button>
-    </nav>
+    <!-- Stays on top while the window scrolls (2026-12-04): the parts, 编辑订单 and 关闭 are always one click away; the header scrolls off. -->
+    <div class="window-bar">
+      <nav class="window-sections" aria-label="跳到">
+        <button type="button" *ngFor="let part of windowSections(selectedApplication)" [class.alert]="part.alert" (click)="jumpTo(part.key)">
+          {{ part.label }}<b *ngIf="part.badge">{{ part.badge }}</b>
+        </button>
+      </nav>
+      <div class="dh-actions">
+        <button mat-stroked-button type="button" class="edit-order" (click)="edit(selectedApplication)" title="编辑订单"><mat-icon>edit</mat-icon><span>编辑订单</span></button>
+        <button type="button" class="back-home" *ngIf="returnHome" (click)="closeWindow()"><mat-icon>arrow_back</mat-icon>回我的待办</button>
+        <button class="icon-button" type="button" [attr.aria-label]="returnHome ? '关闭并回到我的待办' : '关闭'" [title]="returnHome ? '关闭并回到我的待办（Esc）' : '关闭（Esc）'" (click)="closeWindow()"><mat-icon>close</mat-icon></button>
+      </div>
+    </div>
     </div>
     <mat-card-content>
       <section id="order-section-sync" class="sync-card" *ngIf="syncState(selectedApplication) as sync" [attr.data-kind]="sync.kind">
@@ -979,13 +1002,7 @@
         </div>
       </section>
 
-      <div id="order-section-money" class="document-summary">
-        <div><strong>{{ selectedApplication.documents.length }}</strong><span>办理资料</span></div>
-        <div><strong>{{ paymentCount(selectedApplication, 'PendingReview') }}</strong><span>付款待审核</span></div>
-        <div><strong>{{ paymentCount(selectedApplication, 'Confirmed') }}</strong><span>已确认到账</span></div>
-        <div><strong>{{ confirmedPaymentTotals(selectedApplication) }}</strong><span>已确认金额</span></div>
-      </div>
-
+      <div id="order-section-money"></div>
       <section class="fee-overview" *ngIf="feeSummaries(selectedApplication).length; else noFees">
         <div class="checklist-heading"><strong>费用汇总</strong><small>按已登记的应付费用和已确认的付款自动计算；学员中心显示的是最近一次发布的费用</small></div>
         <div class="fee-overview-grid">
@@ -1175,7 +1192,7 @@
               <small *ngIf="submission.reviewedByName && submission.reviewStatus !== 'PendingReview'">{{ submission.reviewedByName }} 于 {{ submission.reviewedAt | date:'yyyy-MM-dd HH:mm' }} 处理</small>
             </div>
             <div class="payment-actions">
-              <button mat-stroked-button type="button" (click)="downloadSubmission(submission)"><mat-icon>download</mat-icon>下载</button>
+              <button mat-stroked-button type="button" (click)="downloadSubmission(submission)"><mat-icon>visibility</mat-icon>查看</button>
               <button *ngIf="submission.reviewStatus === 'PendingReview'" mat-stroked-button type="button" (click)="returnSubmission(submission)" [disabled]="submissionBusyId === submission.id">退回重传</button>
               <button *ngIf="submission.reviewStatus === 'PendingReview'" mat-flat-button color="primary" type="button" (click)="acceptSubmission(submission)" [disabled]="submissionBusyId === submission.id"><mat-icon>done</mat-icon>确认收到</button>
             </div>
@@ -1212,7 +1229,7 @@
             <small>{{ document.documentType }} · {{ fileSize(document.sizeBytes) }} · {{ document.isVisibleToStudent ? '学生可见' : '仅员工可见' }}</small>
           </div>
           <div class="document-actions">
-            <button mat-button (click)="download(selectedApplication, document)">下载</button>
+            <button mat-button (click)="download(selectedApplication, document)">查看</button>
             <button mat-button (click)="toggleDocumentVisibility(selectedApplication, document)">{{ document.isVisibleToStudent ? '不给学生看' : '给学生看' }}</button>
             <button mat-button color="warn" *ngIf="!isAssistant || !mainConsultantDocumentTypes.includes(document.documentType)" (click)="deleteDocument(selectedApplication, document)">删除</button>
           </div>
@@ -1274,4 +1291,19 @@
       <mat-icon>account_balance</mat-icon>待付学校{{ waiting.schoolRequests.length > 1 ? ' ' + waiting.schoolRequests.length : '' }}
     </button>
   </ng-container>
+</ng-template>
+
+<!-- 应收 · 已收 · 还差 / 已付清 on top of the order window and the editor (user request 2026-12-04). -->
+<ng-template #payFigures let-pay>
+  <ng-container *ngIf="pay.lines.length; else payNoFees">
+    <span class="ps-line" *ngFor="let line of pay.lines">
+      <span class="ps-cell"><small>应收</small><b>{{ money(line.due, line.currency) }}</b></span>
+      <span class="ps-cell"><small>已收</small><b class="ps-paid">{{ money(line.paid, line.currency) }}</b></span>
+      <span class="ps-cell ps-left" [class.done]="line.left <= 0.005"><small>{{ line.left > 0.005 ? '还差' : '付款' }}</small><b>{{ line.left > 0.005 ? money(line.left, line.currency) : '已付清' }}</b></span>
+      <i class="pay-bar" aria-hidden="true"><b [style.width.%]="line.percent"></b></i>
+      <span class="ps-note ps-over" *ngIf="line.overpaid > 0.005">多收 {{ money(line.overpaid, line.currency) }}，请申请退款或改应付</span>
+    </span>
+    <span class="ps-note ps-wait" *ngIf="pay.waiting"><mat-icon>hourglass_top</mat-icon>{{ pay.waiting }} 笔付款待确认，确认后才算已收</span>
+  </ng-container>
+  <ng-template #payNoFees><span class="ps-note ps-empty"><mat-icon>request_quote</mat-icon>还没有登记应付费用：在“编辑订单”第 3 步填好后，这里显示应收、已收和还差</span></ng-template>
 </ng-template>

@@ -61,6 +61,10 @@ import { OrderAlertBoardComponent } from './order-alert-board.component';
 import { AdminAskService } from '../../components/admin-ask.service';
 import type { QuickStatusChange } from './quick-status';
 
+/** One currency of an order's money: 应收, 已收, 还差, 多收 and how far it is paid (0–100). */
+export interface OrderMoneyLine { currency: string; due: number; paid: number; left: number; overpaid: number; percent: number }
+export interface OrderMoneyStatus { lines: OrderMoneyLine[]; settled: boolean; waiting: number }
+
 /** Parts of the 资料、付款与提醒 window that links can open directly (?open=…). */
 export type OrderWindowSection = 'sync' | 'notice' | 'follow-ups' | 'money' | 'service' | 'files' | 'school';
 import { OrderTodoListComponent, OrderTodoRow, OrderTodoSection } from './order-todo-list.component';
@@ -1732,10 +1736,16 @@ export class AdminStudentApplicationsComponent implements OnInit {
       return { due: due ?? (summaries.length === 1 ? summaries[0].totalDue : undefined), currency: due != null ? currency : summaries[0].currencyCode, owing, settled: owing.length === 0 };
     }
     if (due == null) return { currency, owing: [], settled: false };
+    const rest = Math.round((due - this.paidInQuoteCurrency(application, currency)) * 100) / 100;
+    return { due, currency, owing: rest > 0.005 ? [{ amount: rest, currency }] : [], settled: rest <= 0.005 };
+  }
+
+  /** Confirmed payments, refunds taken off, in the quote's currency (for orders without fee lines). */
+  private paidInQuoteCurrency(application: StudentApplicationDTO, currency: string): number {
     const quoteRate = application.order?.quoteCnyAmount && application.order?.quoteAmount
       ? application.order.quoteCnyAmount / application.order.quoteAmount
       : currency === 'CNY' ? 1 : this.rates?.cnyPer[currency];
-    const paid = (application.payments ?? [])
+    return (application.payments ?? [])
       .filter((payment) => payment.reviewStatus === 'Confirmed')
       .reduce((sum, payment) => {
         const net = payment.amount - (payment.refundedAmount ?? 0);
@@ -1743,8 +1753,52 @@ export class AdminStudentApplicationsComponent implements OnInit {
         const yuan = payment.currencyCode === 'CNY' ? net : payment.cnyAmount ? payment.cnyAmount * (net / payment.amount) : undefined;
         return yuan != null && quoteRate ? sum + yuan / quoteRate : sum;
       }, 0);
-    const rest = Math.round((due - paid) * 100) / 100;
-    return { due, currency, owing: rest > 0.005 ? [{ amount: rest, currency }] : [], settled: rest <= 0.005 };
+  }
+
+  /**
+   * What the student owes on one order, per currency, in the words staff use: 应收, 已收 (confirmed payments, refunds taken off),
+   * 还差 or 已付清, 多收, and how many payments still wait for confirmation (user request 2026-12-04: "我都看不到已经收了多少钱，学生还剩
+   * 多少要付，还是已经付全款了"). The list cell, the strip on top of the order window and the one on top of the editor all read it.
+   */
+  moneyStatus(application: StudentApplicationDTO): OrderMoneyStatus {
+    const cached = this.moneyStatusCache.get(application);
+    if (cached && cached.rates === this.rates) return cached.status;
+    const status = this.computeMoneyStatus(application);
+    this.moneyStatusCache.set(application, { rates: this.rates, status });
+    return status;
+  }
+
+  private readonly moneyStatusCache = new WeakMap<StudentApplicationDTO, { rates: unknown; status: OrderMoneyStatus }>();
+
+  private computeMoneyStatus(application: StudentApplicationDTO): OrderMoneyStatus {
+    const round = (value: number) => Math.round(value * 100) / 100;
+    const line = (currency: string, due: number, paid: number, left: number, overpaid: number): OrderMoneyLine => ({
+      currency, due: round(due), paid: round(paid), left: round(Math.max(0, left)), overpaid: round(Math.max(0, overpaid)),
+      percent: due > 0 ? Math.max(0, Math.min(100, Math.round((paid / due) * 100))) : 100,
+    });
+    const quoteCurrency = application.order?.quoteCurrencyCode || 'CNY';
+    const summaries = application.feeSummaries ?? [];
+    let lines: OrderMoneyLine[] = [];
+    if (summaries.length) {
+      lines = summaries
+        .filter((summary) => summary.totalDue > 0.005 || summary.paid > 0.005)
+        .sort((a, b) => (a.currencyCode === quoteCurrency ? -1 : b.currencyCode === quoteCurrency ? 1 : 0))
+        .map((summary) => line(summary.currencyCode, summary.totalDue, summary.paid, summary.remaining, summary.overpaid ?? 0));
+    } else if (application.order?.quoteAmount != null) {
+      const due = application.order.quoteAmount;
+      const paid = this.paidInQuoteCurrency(application, quoteCurrency);
+      lines = [line(quoteCurrency, due, paid, due - paid, paid - due)];
+    }
+    return {
+      lines,
+      settled: lines.length > 0 && lines.every((item) => item.left <= 0.005),
+      waiting: (application.payments ?? []).filter((payment) => payment.reviewStatus === 'PendingReview').length,
+    };
+  }
+
+  /** The order open in the editor, for the 收款 strip on top of it (saved figures, not the unsaved form). */
+  get editingApplication(): StudentApplicationDTO | null {
+    return this.editingId ? this.applications.find((item) => item.id === this.editingId) ?? null : null;
   }
 
   /** 2026-12-06 周日: a table date with its weekday (arrivals are Sundays, so the weekday shows a wrong date at once). */
@@ -2264,6 +2318,13 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.backHome();
   }
 
+  /** Esc closes the 资料、付款与提醒 window, unless a file preview or a question is open on top of it. */
+  @HostListener('document:keydown.escape')
+  closeWindowOnEscape(): void {
+    if (!this.selectedApplication || this.editorOpen || this.leavePrompt || document.querySelector('app-file-preview, mat-dialog-container')) return;
+    this.closeWindow();
+  }
+
   /** Back to 我的待办 when the order was opened from there; otherwise nothing. */
   backHome(force = false): void {
     if (!this.returnHome && !force) return;
@@ -2657,6 +2718,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   selectApplication(application: StudentApplicationDTO, section?: OrderWindowSection): void {
+    if (this.selectedApplication?.id !== application.id) this.windowOpenedAt = Date.now();
     this.serviceScrollTo = '';
     this.selectedApplication = application;
     this.selectedFile = null;
@@ -2678,7 +2740,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     } else if (section === 'follow-ups' && /^remind-[a-z]+$/.test(item)) {
       this.selectApplication(application);
       this.jumpTo(section, `order-${item}`);
-    } else if (section === 'money' && /^(payment|refund|school-request)-[0-9a-f-]+$/.test(item)) {
+    } else if (section === 'money' && /^(payment|refund|school-request)-[A-Za-z0-9-]+$/.test(item)) {
       // 审核与发布's 去退款并确认 and 核对发票并付款: the very refund or 付学校申请 line (2026-12-04).
       this.selectApplication(application);
       this.jumpTo(section, item);
@@ -2717,32 +2779,56 @@ export class AdminStudentApplicationsComponent implements OnInit {
    * line in it (itemId), which then lights up a little longer.
    */
   jumpTo(section: OrderWindowSection, itemId = ''): void {
+    // Right after the window opens (a link from 待办, 审核 or a row chip) the move is instant: a smooth scroll started while the window
+    // and its panels still load stops short, and a background tab never runs it. Section-bar clicks later scroll smoothly.
+    const behavior: ScrollBehavior = Date.now() - this.windowOpenedAt < 2500 ? 'auto' : 'smooth';
+    let readerMoved = false;
+    let watched: HTMLElement | null = null;
+    const moved = () => (readerMoved = true);
+    const events = ['wheel', 'touchmove', 'keydown'];
+    const unwatch = () => events.forEach((name) => watched?.removeEventListener(name, moved));
+    const place = (container: HTMLElement, target: HTMLElement, isItem: boolean): number => {
+      if (section === 'sync' && !isItem) return 0;
+      // Below the bar that stays on top (the parts, 编辑订单 and 关闭).
+      const sticky = container.querySelector('.window-bar') as HTMLElement | null;
+      const offset = target.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop - (sticky?.offsetHeight ?? 0) - 10;
+      return Math.max(0, Math.round(offset));
+    };
+    let moves = 0;
+    const move = (container: HTMLElement, target: HTMLElement, isItem: boolean): void => {
+      const mine = ++moves;
+      container.scrollTo({ top: place(container, target, isItem), behavior });
+      // Parts above that are still loading push the line down: as they settle, finish the move (only the latest one).
+      for (const delay of [800, 2000]) {
+        window.setTimeout(() => {
+          if (readerMoved || mine !== moves) return;
+          const settled = place(container, target, isItem);
+          if (Math.abs(container.scrollTop - settled) > 4) container.scrollTo({ top: settled, behavior });
+        }, delay);
+      }
+    };
     let tries = 0;
     const go = (): void => {
+      const container = document.querySelector('.document-modal') as HTMLElement | null;
+      if (!container) return unwatch();
+      if (!watched) {
+        watched = container;
+        events.forEach((name) => container.addEventListener(name, moved, { passive: true }));
+      }
+      const part = document.getElementById(`order-section-${section}`);
       const item = itemId ? document.getElementById(itemId) : null;
-      // A line that a panel loads after the window opens (a refund, a 付学校申请) appears a moment later: wait for it up to about 4 s.
-      if (itemId && !item && ++tries < 30) {
-        window.setTimeout(go, 130);
+      if (itemId && !item) {
+        // A line that a panel loads after the window opens (a refund, a 付学校申请): show its part meanwhile, then go on to the line
+        // when it appears (up to about 10 s), unless the reader has started scrolling by then.
+        if (tries === 0 && part) move(container, part, false);
+        if (++tries < 70 && !readerMoved) window.setTimeout(go, 150);
+        else unwatch();
         return;
       }
-      const target = item ?? document.getElementById(`order-section-${section}`);
-      const container = document.querySelector('.document-modal') as HTMLElement | null;
-      if (!target || !container) return;
-      const place = (): number => {
-        if (section === 'sync' && !item) return 0;
-        // Below what stays on top: header and section bar, or on phones (window-top display: contents) the section bar alone.
-        const top = container.querySelector('.window-top') as HTMLElement | null;
-        const sticky = top && getComputedStyle(top).display === 'contents' ? container.querySelector('.window-sections') as HTMLElement | null : top;
-        const offset = target.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop - (sticky?.offsetHeight ?? 0) - 10;
-        return Math.max(0, Math.round(offset));
-      };
-      container.scrollTo({ top: place(), behavior: 'smooth' });
-      // Parts above that are still loading push the line down, and a smooth scroll started while the window opens can stop short:
-      // once they have settled, finish the move.
-      window.setTimeout(() => {
-        const settled = place();
-        if (Math.abs(container.scrollTop - settled) > 4) container.scrollTo({ top: settled, behavior: 'smooth' });
-      }, 700);
+      const target = item ?? part;
+      unwatch();
+      if (!target) return;
+      if (!readerMoved) move(container, target, !!item);
       if (item) {
         // Lines inside the money panels are other components, out of reach of this page's styles: light them up directly.
         const background = getComputedStyle(item).backgroundColor;
@@ -2758,6 +2844,9 @@ export class AdminStudentApplicationsComponent implements OnInit {
     };
     window.setTimeout(go, 60);
   }
+
+  /** When the 资料、付款与提醒 window last opened: jumps right after it are instant (jumpTo). */
+  private windowOpenedAt = 0;
 
   /** The parts of the window with a count or state for the section bar. */
   windowSections(application: StudentApplicationDTO): { key: OrderWindowSection; label: string; badge?: string; alert?: boolean }[] {
@@ -3058,16 +3147,6 @@ export class AdminStudentApplicationsComponent implements OnInit {
     if (payment.reviewStatus === 'Confirmed') return '已确认到账';
     if (payment.reviewStatus === 'Returned') return '已退回修改';
     return '待老板确认';
-  }
-
-  confirmedPaymentTotals(application: StudentApplicationDTO): string {
-    const totals = new Map<string, number>();
-    application.payments
-      .filter((payment) => payment.reviewStatus === 'Confirmed')
-      .forEach((payment) => totals.set(payment.currencyCode, (totals.get(payment.currencyCode) ?? 0) + payment.amount - (payment.refundedAmount ?? 0)));
-    return [...totals.entries()]
-      .map(([currency, amount]) => studentMoney(amount, currency))
-      .join(' / ') || '暂无';
   }
 
   /** The submitter's own words, or null when the summary is just the automatic change list (shown below it anyway). */
