@@ -48,7 +48,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
   public sealed class SpreadsheetImport
   {
     public const string DateMissing = "【日期待补】";
-    private const string Importer = "财务总表导入";
+    public const string Importer = "财务总表导入";
     private static readonly string[] CardConsultants = { "Jenny", "Lemon", "Perrin", "Iris", "Lisa" };
     // Not \b: .NET counts Chinese characters as word characters, so "订单LX-0075" would not match.
     private static readonly Regex OrderNumber = new(@"(?<![A-Za-z0-9])(LX|OL)-\d{3,5}(?!\d)", RegexOptions.Compiled);

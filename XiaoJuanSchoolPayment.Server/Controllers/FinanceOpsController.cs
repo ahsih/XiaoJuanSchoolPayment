@@ -274,6 +274,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       IQueryable<StudentApplication> offline = _context.StudentApplications.AsNoTracking();
       if (!seesAll) offline = offline.Where(StudentOwnership.VisibleTo(userId));
       var orders = await offline.Include(x => x.Payments).AsSplitQuery().Where(x => x.Status != "已取消").ToListAsync(cancellationToken);
+      // Orders from the spreadsheet import share its run time as CreatedAt (the import's ledger rows carry the same time). For them
+      // only problems that can cost the company money are listed; orders created by hand still list every gap to fill in (user
+      // decision 2026-12-04).
+      var importRuns = (await _context.LedgerEntries.AsNoTracking().Where(x => x.CreatedByName == SpreadsheetImport.Importer)
+        .Select(x => x.CreatedAt).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+      var ledgered = (await _context.LedgerEntries.AsNoTracking().Where(x => x.StudentPaymentId != null).Select(x => x.StudentPaymentId!.Value).ToListAsync(cancellationToken)).ToHashSet();
       var schoolPayments = (await _context.SchoolPayments.AsNoTracking().ToListAsync(cancellationToken)).GroupBy(x => x.StudentApplicationId).ToDictionary(g => g.Key, g => g.ToList());
       var today = DateTime.UtcNow.AddHours(8).Date;
       var refundedByPayment = (await _context.StudentRefunds.AsNoTracking().Where(x => x.Status == "Confirmed")
@@ -302,8 +308,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           }
           continue;
         }
-        // Only what can cost the company money stays here (user decision 2026-12-04): missing records, accounts, dates and CNY
-        // amounts are details the order's own checks and the finance pages already show.
+        var imported = importRuns.Contains(order.CreatedAt);
+        if (!imported)
+        {
+          if (order.StudentProfileId == null) Add("缺学生档案", order.Id, order.OrderNumber, name, "订单还没关联学生档案");
+          if (order.QuoteAmount == null) Add("缺学生报价", order.Id, order.OrderNumber, name, "没有填学生报价（原币和人民币）");
+        }
         foreach (var payment in order.Payments.Where(x => x.ReviewStatus != "Returned" && x.FileSha256 != null && duplicateShas.Contains(x.FileSha256)))
         {
           Add("疑似重复收款", order.Id, order.OrderNumber, name, $"{payment.PaymentType} {ChangeLog.Money(payment.Amount, payment.CurrencyCode)}（{ChangeLog.Date(payment.PaidAt)}）的截图在别的收款里也用过", managerOnly: true);
@@ -316,6 +326,21 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           if (due > 0 && paidIn > due + 0.005m)
           {
             Add("多收待退", order.Id, order.OrderNumber, name, $"已收 {ChangeLog.Money(paidIn, group.Key)}，应收 {ChangeLog.Money(due, group.Key)}，多收 {ChangeLog.Money(paidIn - due, group.Key)}，请退款或转到下一笔");
+          }
+        }
+        if (!imported)
+        {
+          foreach (var payment in confirmed.Where(x => !x.PaidToSchool && string.IsNullOrWhiteSpace(x.ReceivingAccount)))
+          {
+            Add("收款缺账户", order.Id, order.OrderNumber, name, $"{payment.PaymentType} {ChangeLog.Money(payment.Amount, payment.CurrencyCode)}（{ChangeLog.Date(payment.PaidAt)}）没有收款账户");
+          }
+          foreach (var payment in confirmed.Where(x => !x.CurrencyCode.Equals("CNY", StringComparison.OrdinalIgnoreCase) && !ledgered.Contains(x.Id) && !(x.PaidToSchool && x.CnyAmount != null)))
+          {
+            Add("外币收款缺人民币", order.Id, order.OrderNumber, name, $"{ChangeLog.Money(payment.Amount, payment.CurrencyCode)} 没有实际到账人民币", managerOnly: true);
+          }
+          foreach (var payment in paid.Where(x => x.CnyActual == null && x.FinanceBalanceId == null))
+          {
+            Add("学校付款暂估", order.Id, order.OrderNumber, name, $"{payment.Stage} {ChangeLog.Money(payment.Amount, payment.CurrencyCode)} 还是暂估 ¥{payment.CnyEstimate:#,0.##}，实际扣款待补", managerOnly: true);
           }
         }
         var schoolFull = CommissionEngine.SchoolPaidInFull(paid) != null;
@@ -354,12 +379,16 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       {
         var name = order.StudentProfile == null ? null : StudentProfilesController.DisplayName(order.StudentProfile);
         if (order.Payments.Any(x => x.ReviewStatus == "PendingReview")) Add("待确认收款", order.Id, order.OrderNumber, name, "有线上收款等待确认到账", true, true);
+        if (order.CreatedByName == SpreadsheetImport.Importer) continue;
+        var received = order.Payments.Where(x => x.ReviewStatus == "Confirmed" && x.CurrencyCode == "CNY").Sum(x => x.Amount);
+        if (received >= order.DealAmount && !order.AccountOpened) Add("线上账号未开通", order.Id, order.OrderNumber, name, "已收齐，课程账号还没开通", true);
+        if (order.ExpiryDate == null) Add("线上缺有效期", order.Id, order.OrderNumber, name, "没有填开课日期或有效期", true);
       }
 
       if (seesAll)
       {
-        var imported = await _context.ImportedIssues.AsNoTracking().Where(x => !x.Resolved).OrderBy(x => x.IssueType).ToListAsync(cancellationToken);
-        foreach (var issue in imported.Where(AffectsCompanyMoney))
+        var sheetIssues = await _context.ImportedIssues.AsNoTracking().Where(x => !x.Resolved).OrderBy(x => x.IssueType).ToListAsync(cancellationToken);
+        foreach (var issue in sheetIssues.Where(AffectsCompanyMoney))
         {
           list.Add(new AnomalyDTO
           {
@@ -390,7 +419,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return Ok(list);
     }
 
-    // Spreadsheet items that can cost the company money (user decision 2026-12-04): money still to collect or pay, a mismatch
+    // Items of the spreadsheet's 问题明细 that can cost the company money (user decision 2026-12-04): money still to collect or pay, a mismatch
     // between amounts, a school's commission, money held at a school, a duplicate or a cancellation. Missing dates, accounts,
     // vouchers, course data, accounting conventions (口径) and items the sheet already marks fixed stay out of 异常待办.
     private static readonly string[] MoneyWords =

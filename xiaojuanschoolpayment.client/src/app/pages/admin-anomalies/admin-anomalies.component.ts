@@ -7,8 +7,10 @@ import { FinanceService } from '../../../services/finance.service';
 import { downloadCsv } from '../admin-export';
 
 /**
- * 异常待办 (finance phase 3): problems that can cost the company money, counted by type; each item opens its order and disappears
- * once fixed. Missing details are left out (user decision 2026-12-04). 管理 sees every type; a 顾问 sees those on their own orders.
+ * 异常待办 (finance phase 3): order problems counted by type; each item opens its order and disappears once fixed. Orders from the
+ * spreadsheet import list only problems that can cost the company money; orders created by hand list every gap (user decision
+ * 2026-12-04). 管理 sees every type; a 顾问 sees the gaps on their own orders (student record, quote, account, online expiry or
+ * account opening) and their money problems.
  */
 @Component({
   selector: 'app-admin-anomalies',
@@ -59,8 +61,8 @@ export class AdminAnomaliesComponent implements OnInit {
 
   /** Opens the order where the problem is fixed (user request 2026-12-03): the editor for missing records, the money part for money. */
   openPart(type: string): string | null {
-    if (['推荐费未付', '提成算不出'].includes(type)) return 'edit';
-    if (['疑似重复收款', '多收待退', '待确认收款', '学校账单不符', '已收尾款未付学校', '直付学校缺中介金额'].includes(type)) return 'money';
+    if (['缺学生档案', '缺学生报价', '推荐费未付', '提成算不出'].includes(type)) return 'edit';
+    if (['收款缺账户', '外币收款缺人民币', '疑似重复收款', '多收待退', '待确认收款', '学校付款暂估', '学校账单不符', '已收尾款未付学校', '直付学校缺中介金额'].includes(type)) return 'money';
     return null;
   }
 }
