@@ -89,17 +89,21 @@ for interviews, 1.2 Mbps for Shorts and 1.5 Mbps for moving-camera films, origin
   high school's Cebu ESL centre (柳川高等学校 セブESLセンター) in the CWA lobby, QR codes on notice boards, a tour operator's boat branding, the IDP logo on
   an IELTS paper, a hotel brand's amenity pouch and URL in the welcome set, router labels with Wi-Fi passwords,
   students' names on certificates, test sheets and name labels, a video-editing app logo, globe maps without China's
-  full territory (blurred), and the flag of the Taiwan authorities on the 中国台湾 student's title card (gray mosaic).
+  full territory (blurred).
 - Left out: the native-teacher class advert XM_JYm3JAEE (pass-rate and rating claims, sales message), the
   student-health Short 1AzDtNei664 (a clinic company's promotion, possibly filmed outside Cebu), wWejpYvS3Uw and
   Rv7AU2bKvDs (rooms before the renovation), h-If_v_LCxw (filmed at another venue), uploads from before the July 2024
   move, older versions of the intro film, the single-and-family-room clip, the typhoon clip, the whale
   shark Short `9cn`, "Korean Partners Visit", "x Superkid" (a Taiwanese agency), the school-corporation interviews and
   every peer-agency video.
-- Known points: the intro film's presenter says weekends have breakfast only, while the school's own note in the same
-  film (and the 2027 price list) says three meals every day; the 中国台湾 student rates the school 7.5/10 and says it
-  suits intermediate learners more than beginners; some students say their surname aloud (the captions and subtitles
-  show first names only).
+- User decisions 2026-12-04:
+  - Meals: the school confirmed three meals every day. The intro film's presenter (filmed earlier) says weekends and
+    holidays have breakfast only; that Chinese line (2:13–2:17) now reads 周六、周日和节假日也提供三餐。, matching the
+    school's own ※ note shown under it.
+  - The 中国台湾 student interview (R7NEPa6_UbY, rated the school 7.5/10, said it suits intermediate learners more than
+    beginners) is taken down.
+  - Students saying their full name aloud is fine: they published it with the school, so they agreed to it being
+    online. Captions and Chinese subtitles still show first names only.
 
 ## Holiday table
 

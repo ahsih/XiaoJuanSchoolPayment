@@ -174,10 +174,11 @@ export interface CwaOfficialVideo {
  * The rest of the school's own videos (user request 2026-12-03: "没用的官方视频也用吧"), each kept whole with its
  * sound. Videos with the school's English captions carry Chinese subtitles in the captions' place (one fixed spot per
  * video); the Drive Shorts are the school's own Chinese versions and are only re-encoded. Contacts, Wi-Fi labels,
- * students' names on documents, other companies' signs and logos, maps without China's full territory and the flag
- * of the Taiwan authorities (gray mosaic) are covered. Left out: the native-teacher class advert (claims and a sales
- * message), the student-health Short (another clinic's promotion, possibly filmed outside Cebu), old-campus clips,
- * duplicates and agency videos. Files: `/assets/cwa/videos/<slug>.mp4` and `poster-<slug>.jpg`.
+ * students' names on documents, other companies' signs and logos and maps without China's full territory are
+ * covered. Left out: the native-teacher class advert (claims and a sales message), the student-health Short (another
+ * clinic's promotion, possibly filmed outside Cebu), old-campus clips, duplicates, agency videos and the 中国台湾 student
+ * interview (user decision 2026-12-04). The intro film's weekend-meals line is corrected to every day (school's answer,
+ * 2026-12-04). Files: `/assets/cwa/videos/<slug>.mp4` and `poster-<slug>.jpg`.
  */
 export const CWA_OFFICIAL_VIDEOS: readonly CwaOfficialVideo[] = [
   // <official-videos>
@@ -203,7 +204,6 @@ export const CWA_OFFICIAL_VIDEOS: readonly CwaOfficialVideo[] = [
   { slug: 'interview-japan-b5ce4ye8vp4', category: 'interview', shape: 'wide', duration: '2:20', title: '日本学员谈周末出游和朋友', text: '日本学员聊周五尊巴舞、奥斯洛布一日游和各国朋友，英语访谈，中文字幕，活动以学校实际安排为准。', source: 'YouTube B5cE4ye8vp4' },
   { slug: 'interview-korea-fhhfocwcmtu', category: 'interview', shape: 'wide', duration: '2:00', title: '韩国学员谈宿务生活', text: '韩国学员聊菲律宾的文化差异、怎样应对炎热天气和宿务人的友善，英语访谈，中文字幕。', source: 'YouTube FHHFoCWcmtU' },
   { slug: 'interview-mongolia-q7hzjgd6720', category: 'interview', shape: 'wide', duration: '2:30', title: '蒙古医生学员谈一对一课', text: '来自蒙古的医生学员聊每天的课程、一对一课的帮助和英语对职业的意义，英语访谈，中文字幕。', source: 'YouTube Q7HzJGD6720' },
-  { slug: 'interview-taiwan-r7nepa6-uby', category: 'interview', shape: 'wide', duration: '1:56', title: '中国台湾学员访谈', text: '中国台湾学员聊适合来学习的英语水平、学习方法和对CWA的评价，英语访谈，中文字幕。', source: 'YouTube R7NEPa6_UbY' },
   { slug: 'interview-japan-ecffjcglura', category: 'interview', shape: 'wide', duration: '2:32', title: '日本学员谈校园生活', text: '日本学员聊选择菲律宾的原因、来之前担心的虫子问题和干净的宿舍，英语访谈，中文字幕。', source: 'YouTube ecFfJcgLurA' },
   { slug: 'interview-turkey-01opfnv-ukw', category: 'interview', shape: 'wide', duration: '2:49', title: '土耳其学员谈宿务生活', text: '土耳其学员聊在宿务的安全感、该带的行李、周边美食和网络电力，英语访谈，中文字幕。', source: 'YouTube 01opFnv-Ukw' },
   { slug: 'interview-italy-rf-vntxooqw', category: 'interview', shape: 'wide', duration: '2:56', title: '意大利学员访谈', text: '在德国工作的意大利学员聊来菲律宾的原因、两周课程中的老师和学校安排，德语访谈，中文字幕。', source: 'YouTube Rf_vnTxOoqw' },
