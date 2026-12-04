@@ -98,4 +98,4 @@ Sources (WeChat 2026-12-04 and the school's Drive folder 03 费用信息, saved 
 - The pasted 2027年新价格政策通知 and CAPITAL & ENCANTO 校区加课规则 (extra classes).
 - `SMEAG_CAPITAL市区校区和ENCANTO海滨校区报价规则.pdf`: agents-only quote rules with commission; used only to check the published rules, never shown.
 
-Decisions: tuition by registration date (报名注册日 in the quote), local fees by entry date, extra classes as a 一对一加课 card without evening clock times. Open: the school's extra-class rules give two evening times (18:00–19:35 and 19:00–20:35 in the peak example).
+Decisions: tuition by registration date (报名注册日 in the quote), local fees by entry date, extra classes as a 一对一加课 card without evening clock times. The school's extra-class rules give two evening times (18:00–19:35 and 19:00–20:35 in the peak example); user decision 2026-12-04: no clock time on the page, the school arranges it after arrival, so this is not asked.
