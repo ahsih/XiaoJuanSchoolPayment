@@ -67,3 +67,12 @@ What sends a reminder:
 - 官网咨询: the contact form → 老板 and 管理, written before the email is sent so a mail failure never loses the enquiry.
 
 Read reminders are deleted after 180 days, all after a year.
+
+### 提醒设置 (user request 2026-12-04)
+
+"有些提醒可以设置开关提醒，有些提醒对应的工作人员可以设置关闭": the gear in the panel opens 提醒设置. `Services/Notifications/NoticeCatalog.cs` lists every switch (26 lines, some covering several kinds, e.g. 收款已确认到账 = offline and online). A new reminder kind must be added there, or it is always sent and cannot be switched off.
+
+- 全员设置 (owner only): per line, 发送 (off = nobody gets it) and 员工可关 (each employee may turn it off). Stored in `EmployeeNoticeSettings`; no row = the catalog default.
+- Defaults: reminders that ask for work (`NeedsAction`: 等你审核, 被退回, 待确认收款/付学校款/退款, 付学校款快到期, 学生上传/反馈, 学生付款或开课快到, 订单分给你, 新老板账号, 账号权限被改) are 必收; result-only reminders (已通过, 已确认到账, 学校款已付, 退款已确认, 学生确认到校, 订单状态被改, 邀请码被用, 工资已发, 官网新咨询) may be turned off by each employee.
+- 我的提醒 (everyone, the owner too): only the lines that employee can receive (by role and money rights); a switch where the owner allows it, 必收 or 老板已关闭 otherwise. Stored in `EmployeeNoticeMutes`; a mute counts only while 员工可关 is on and comes back if the owner turns it on again.
+- The check runs in `EmployeeNotifier.SendCoreAsync`, so every sender, the hourly checks included, follows it. Switching a kind off does not touch reminders already sent.

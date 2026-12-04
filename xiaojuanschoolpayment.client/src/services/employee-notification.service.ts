@@ -4,6 +4,7 @@ import { BehaviorSubject, Observable, tap } from 'rxjs';
 import {
   EmployeeNotificationListDTO,
   EmployeeNotificationUnreadDTO,
+  NoticeSettingsDTO,
 } from '../interfaces/employee-notification.dto';
 
 /**
@@ -45,6 +46,25 @@ export class EmployeeNotificationService {
   readAll(category?: string): Observable<void> {
     const params = category ? new HttpParams().set('category', category) : undefined;
     return this.http.post<void>('/employee-notifications/read-all', null, { headers: this.authHeaders(), params });
+  }
+
+  /** 提醒设置: the lines this employee can receive, and for the owner every line. */
+  settings(): Observable<NoticeSettingsDTO> {
+    return this.http.get<NoticeSettingsDTO>('/employee-notifications/settings', { headers: this.authHeaders() });
+  }
+
+  /** Turns one kind off (muted) or back on for the signed-in employee. */
+  setMine(key: string, muted: boolean): Observable<void> {
+    return this.http.put<void>(`/employee-notifications/settings/mine/${encodeURIComponent(key)}`, { muted }, { headers: this.authHeaders() });
+  }
+
+  /** The owner: send this kind at all, and may employees turn it off. */
+  setCompany(key: string, enabled: boolean, staffMayMute: boolean): Observable<void> {
+    return this.http.put<void>(
+      `/employee-notifications/settings/company/${encodeURIComponent(key)}`,
+      { enabled, staffMayMute },
+      { headers: this.authHeaders() },
+    );
   }
 
   /** Moves the bell's number at once after a local change, before the next poll confirms it. */

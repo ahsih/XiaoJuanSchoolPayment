@@ -140,6 +140,23 @@ namespace XiaoJuanSchoolPayment.Server.Services.Notifications
         .Select(user => user.Id).ToListAsync(ct);
       if (recipients.Count == 0) return;
 
+      // 提醒设置 (user request 2026-12-04): the owner may switch a kind off for everybody, and let each employee switch it off.
+      var kind = NoticeCatalog.ForKind(notice.Kind);
+      if (kind != null)
+      {
+        var setting = await context.EmployeeNoticeSettings.AsNoTracking()
+          .FirstOrDefaultAsync(item => item.SettingKey == kind.Key, ct);
+        if (setting is { Enabled: false }) return;
+        if (setting?.StaffMayMute ?? kind.DefaultStaffMayMute)
+        {
+          var muted = await context.EmployeeNoticeMutes.AsNoTracking()
+            .Where(item => item.SettingKey == kind.Key && recipients.Contains(item.UserId))
+            .Select(item => item.UserId).ToListAsync(ct);
+          recipients = recipients.Except(muted).ToList();
+          if (recipients.Count == 0) return;
+        }
+      }
+
       if (actorName == null && actorUserId != null)
       {
         actorName = await context.Users.AsNoTracking().Where(user => user.Id == actorUserId)
@@ -189,7 +206,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Notifications
 
     private static string? ActorId(ClaimsPrincipal? actor) => actor?.FindFirstValue(ClaimTypes.NameIdentifier);
 
-    private static string? ActorName(ClaimsPrincipal? actor)
+    internal static string? ActorName(ClaimsPrincipal? actor)
     {
       var name = actor?.FindFirstValue(ClaimTypes.Name);
       return string.IsNullOrWhiteSpace(name) ? null : name.Trim();

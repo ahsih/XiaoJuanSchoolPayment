@@ -344,6 +344,48 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.ToTable("SchoolCurrency");
                 });
 
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.EmployeeNoticeMute", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("varchar(450)");
+
+                    b.Property<string>("SettingKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("UserId", "SettingKey");
+
+                    b.ToTable("EmployeeNoticeMutes");
+                });
+
+            modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.EmployeeNoticeSetting", b =>
+                {
+                    b.Property<string>("SettingKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("StaffMayMute")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("UpdatedByName")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.HasKey("SettingKey");
+
+                    b.ToTable("EmployeeNoticeSettings");
+                });
+
             modelBuilder.Entity("XiaoJuanSchoolPayment.Server.Data.Models.EmployeeNotification", b =>
                 {
                     b.Property<Guid>("Id")

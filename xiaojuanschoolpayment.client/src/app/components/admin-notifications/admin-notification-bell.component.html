@@ -14,17 +14,78 @@
 
 <section class="notice-panel" *ngIf="open" role="dialog" aria-label="提醒">
   <header class="panel-head">
-    <h2>提醒</h2>
-    <div class="view-switch" role="tablist">
-      <button type="button" role="tab" [class.active]="view === 'unread'" [attr.aria-selected]="view === 'unread'" (click)="setView('unread')">
-        未读<span *ngIf="unread"> {{ unread > 99 ? '99+' : unread }}</span>
-      </button>
-      <button type="button" role="tab" [class.active]="view === 'all'" [attr.aria-selected]="view === 'all'" (click)="setView('all')">全部</button>
-    </div>
-    <button type="button" class="icon-button" (click)="close()" aria-label="关闭提醒"><mat-icon>close</mat-icon></button>
+    <ng-container *ngIf="mode === 'list'; else settingsHead">
+      <h2>提醒</h2>
+      <div class="view-switch" role="tablist">
+        <button type="button" role="tab" [class.active]="view === 'unread'" [attr.aria-selected]="view === 'unread'" (click)="setView('unread')">
+          未读<span *ngIf="unread"> {{ unread > 99 ? '99+' : unread }}</span>
+        </button>
+        <button type="button" role="tab" [class.active]="view === 'all'" [attr.aria-selected]="view === 'all'" (click)="setView('all')">全部</button>
+      </div>
+      <button type="button" class="icon-button push" (click)="openSettings()" aria-label="提醒设置" title="提醒设置"><mat-icon>settings</mat-icon></button>
+    </ng-container>
+    <ng-template #settingsHead>
+      <button type="button" class="icon-button" (click)="backToList()" aria-label="返回提醒列表" title="返回提醒列表"><mat-icon>arrow_back</mat-icon></button>
+      <h2>提醒设置</h2>
+      <div class="view-switch push" role="tablist" *ngIf="canManage">
+        <button type="button" role="tab" [class.active]="settingsView === 'mine'" [attr.aria-selected]="settingsView === 'mine'" (click)="setSettingsView('mine')">我的提醒</button>
+        <button type="button" role="tab" [class.active]="settingsView === 'company'" [attr.aria-selected]="settingsView === 'company'" (click)="setSettingsView('company')">全员设置</button>
+      </div>
+    </ng-template>
+    <button type="button" class="icon-button" [class.push]="mode === 'settings' && !canManage" (click)="close()" aria-label="关闭提醒"><mat-icon>close</mat-icon></button>
   </header>
 
-  <div class="panel-tools">
+  <ng-container *ngIf="mode === 'settings'">
+    <p class="settings-note">
+      {{ settingsView === 'company'
+        ? '关掉“发送”，谁都收不到这类提醒；打开“员工可关”，每个人可以在“我的提醒”里自己关掉。'
+        : '关掉的提醒不再发给你。标“必收”的是等你处理的事，只有老板能改。' }}
+    </p>
+    <p class="settings-message" *ngIf="settingsMessage" role="alert">{{ settingsMessage }}</p>
+    <div class="settings-list" *ngIf="settingGroups.length; else settingsEmpty">
+      <section *ngFor="let group of settingGroups; trackBy: trackByKey">
+        <h3>{{ group.label }}</h3>
+        <div class="setting-row" *ngFor="let item of group.items; trackBy: trackByKey" [class.off]="settingsView === 'company' ? !item.enabled : mineState(item) !== 'on' && mineState(item) !== 'required'">
+          <div class="setting-text">
+            <strong>{{ item.label }}</strong>
+            <span>{{ item.hint }}</span>
+          </div>
+          <div class="setting-controls" *ngIf="settingsView === 'mine'">
+            <span class="setting-lock" *ngIf="mineState(item) === 'required'" title="等你处理的事，只有老板能改"><mat-icon>lock</mat-icon>必收</span>
+            <span class="setting-lock" *ngIf="mineState(item) === 'stopped'">老板已关闭</span>
+            <button
+              type="button"
+              class="switch"
+              role="switch"
+              *ngIf="mineState(item) === 'on' || mineState(item) === 'off'"
+              [attr.aria-checked]="!item.muted"
+              [attr.aria-label]="'接收：' + item.label"
+              [disabled]="saving === item.key"
+              (click)="toggleMine(item)"
+            ><span></span></button>
+          </div>
+          <div class="setting-controls company" *ngIf="settingsView === 'company'">
+            <label>
+              发送
+              <button type="button" class="switch" role="switch" [attr.aria-checked]="item.enabled" [attr.aria-label]="'发送：' + item.label"
+                [disabled]="saving === item.key" (click)="toggleCompany(item, 'enabled')"><span></span></button>
+            </label>
+            <label [class.muted-label]="!item.enabled">
+              员工可关
+              <button type="button" class="switch" role="switch" [attr.aria-checked]="item.staffMayMute" [attr.aria-label]="'员工可关：' + item.label"
+                [disabled]="saving === item.key || !item.enabled" (click)="toggleCompany(item, 'staffMayMute')"><span></span></button>
+            </label>
+          </div>
+        </div>
+      </section>
+    </div>
+    <ng-template #settingsEmpty>
+      <p class="empty" *ngIf="settingsLoading">加载中…</p>
+      <p class="empty error" *ngIf="settingsFailed">设置没有加载出来，<button type="button" class="link-button" (click)="loadSettings()">再试一次</button></p>
+    </ng-template>
+  </ng-container>
+
+  <div class="panel-tools" *ngIf="mode === 'list'">
     <div class="chips">
       <button
         type="button"
@@ -44,6 +105,7 @@
     </div>
   </div>
 
+  <ng-container *ngIf="mode === 'list'">
   <ol class="notice-list" *ngIf="items.length; else emptyState">
     <li *ngFor="let item of items; trackBy: trackById" [class.unread]="!item.readAt" [class.done]="!!item.resolvedAt">
       <button type="button" class="notice-row" (click)="follow(item)">
@@ -82,4 +144,5 @@
     <span *ngIf="loading">加载中…</span>
     <button type="button" class="link-button" *ngIf="hasMore && !loading" (click)="load(true)">加载更早的提醒</button>
   </footer>
+  </ng-container>
 </section>

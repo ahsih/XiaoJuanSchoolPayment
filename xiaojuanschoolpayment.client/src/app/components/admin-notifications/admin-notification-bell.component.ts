@@ -3,18 +3,27 @@ import { Component, ElementRef, EventEmitter, HostListener, OnDestroy, OnInit, O
 import { MatIconModule } from '@angular/material/icon';
 import { Title } from '@angular/platform-browser';
 import { NavigationEnd, Router } from '@angular/router';
-import { Subscription, filter, interval } from 'rxjs';
-import { EmployeeNotificationDTO } from '../../../interfaces/employee-notification.dto';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Observable, Subscription, filter, interval } from 'rxjs';
+import { EmployeeNotificationDTO, NoticeSettingDTO } from '../../../interfaces/employee-notification.dto';
 import { EmployeeNotificationService } from '../../../services/employee-notification.service';
 import { NOTICE_CATEGORIES, linkPath, noticeIcon, noticeTime, titleWithUnread } from './admin-notification-format';
 
 const DESKTOP_KEY = 'adminDesktopNotify';
+
+export interface NoticeSettingGroup {
+  key: string;
+  label: string;
+  items: NoticeSettingDTO[];
+}
 const POLL_MS = 60_000;
 
 /**
  * The 提醒 bell beside the admin menu (user request 2026-12-04). It polls the unread number every minute, shows it on the bell
  * and in the browser tab, and lists the reminders in a panel: open one to go straight to the work, mark it read or unread, or
  * mark all read. With 桌面通知 on, a new reminder also pops up on the computer while the backend tab is in the background.
+ * 提醒设置 (the gear): every employee turns off the kinds the owner lets them turn off; the owner also switches each kind on or
+ * off for everybody and decides which kinds employees may turn off (全员设置).
  */
 @Component({
   selector: 'app-admin-notification-bell',
@@ -45,6 +54,17 @@ export class AdminNotificationBellComponent implements OnInit, OnDestroy {
   /** Rings the bell for a moment when a new reminder arrives while the page is open. */
   ringing = false;
   desktopOn = false;
+  /** The reminder list, or 提醒设置. */
+  mode: 'list' | 'settings' = 'list';
+  settingsView: 'mine' | 'company' = 'mine';
+  canManage = false;
+  settingGroups: NoticeSettingGroup[] = [];
+  settingsLoading = false;
+  settingsFailed = false;
+  settingsMessage = '';
+  /** The line being saved; one at a time keeps the switches simple. */
+  saving = '';
+  private settings: NoticeSettingDTO[] = [];
   private since?: string;
   private polling = false;
   private lastPoll = 0;
@@ -92,6 +112,7 @@ export class AdminNotificationBellComponent implements OnInit, OnDestroy {
       return;
     }
     this.open = true;
+    this.mode = 'list';
     this.openChange.emit(true);
     // Unread first; when nothing is unread the panel shows the latest reminders instead of an empty list.
     this.view = this.unread > 0 ? 'unread' : 'all';
@@ -182,6 +203,68 @@ export class AdminNotificationBellComponent implements OnInit, OnDestroy {
     this.saveDesktopSetting(true);
   }
 
+  openSettings(): void {
+    this.mode = 'settings';
+    this.settingsMessage = '';
+    this.loadSettings();
+  }
+
+  backToList(): void {
+    this.mode = 'list';
+  }
+
+  setSettingsView(view: 'mine' | 'company'): void {
+    if (this.settingsView === view) return;
+    this.settingsView = view;
+    this.settingsMessage = '';
+    this.groupSettings();
+  }
+
+  loadSettings(): void {
+    this.settingsLoading = true;
+    this.settingsFailed = false;
+    this.api.settings().subscribe({
+      next: (result) => {
+        this.canManage = result.canManage;
+        this.settings = result.items;
+        if (!this.canManage) this.settingsView = 'mine';
+        this.groupSettings();
+        this.settingsLoading = false;
+      },
+      error: () => {
+        this.settingsLoading = false;
+        this.settingsFailed = true;
+      },
+    });
+  }
+
+  /** 我的提醒: whether this employee gets the kind, or why they cannot turn it off. */
+  mineState(item: NoticeSettingDTO): 'on' | 'off' | 'required' | 'stopped' {
+    if (!item.enabled) return 'stopped';
+    if (!item.staffMayMute) return 'required';
+    return item.muted ? 'off' : 'on';
+  }
+
+  toggleMine(item: NoticeSettingDTO): void {
+    if (this.saving || this.mineState(item) === 'required' || this.mineState(item) === 'stopped') return;
+    const muted = !item.muted;
+    item.muted = muted;
+    this.save(item, this.api.setMine(item.key, muted), () => (item.muted = !muted));
+  }
+
+  /** 全员设置: 发送 (enabled) or 员工可关 (staffMayMute). */
+  toggleCompany(item: NoticeSettingDTO, field: 'enabled' | 'staffMayMute'): void {
+    if (this.saving || (field === 'staffMayMute' && !item.enabled)) return;
+    const before = { enabled: item.enabled, staffMayMute: item.staffMayMute, isDefault: item.isDefault };
+    item[field] = !item[field];
+    item.isDefault = item.enabled && item.staffMayMute === !item.needsAction;
+    this.save(item, this.api.setCompany(item.key, item.enabled, item.staffMayMute), () => Object.assign(item, before));
+  }
+
+  trackByKey(_: number, item: { key: string }): string {
+    return item.key;
+  }
+
   timeOf(item: EmployeeNotificationDTO): string {
     return noticeTime(item.createdAt, this.now);
   }
@@ -192,6 +275,26 @@ export class AdminNotificationBellComponent implements OnInit, OnDestroy {
 
   trackById(_: number, item: EmployeeNotificationDTO): string {
     return item.id;
+  }
+
+  private save(item: NoticeSettingDTO, request: Observable<void>, undo: () => void): void {
+    this.saving = item.key;
+    this.settingsMessage = '';
+    request.subscribe({
+      next: () => (this.saving = ''),
+      error: (error: HttpErrorResponse) => {
+        undo();
+        this.saving = '';
+        this.settingsMessage = error.error?.message ?? '没有保存成功，请再试一次。';
+      },
+    });
+  }
+
+  private groupSettings(): void {
+    const visible = this.settingsView === 'company' ? this.settings : this.settings.filter((item) => item.appliesToMe);
+    this.settingGroups = this.categories
+      .map((category) => ({ key: category.key, label: category.label, items: visible.filter((item) => item.category === category.key) }))
+      .filter((group) => group.items.length > 0);
   }
 
   private setRead(item: EmployeeNotificationDTO, read: boolean): void {

@@ -30,3 +30,30 @@ export interface EmployeeNotificationUnreadDTO {
   /** Unread reminders written after `since` (at most 5). */
   fresh: EmployeeNotificationDTO[];
 }
+
+/** One line of 提醒设置 (user request 2026-12-04). */
+export interface NoticeSettingDTO {
+  key: string;
+  category: EmployeeNotificationCategory | string;
+  label: string;
+  /** Who receives it and when. */
+  hint: string;
+  /** Asks for work (审核, 确认收款 …); by default employees cannot turn it off. */
+  needsAction: boolean;
+  /** 全员设置: sent to anybody at all. */
+  enabled: boolean;
+  /** 全员设置: each employee may turn it off for themself. */
+  staffMayMute: boolean;
+  /** 全员设置 is still the default. */
+  isDefault: boolean;
+  /** This employee turned it off (counts only while staffMayMute). */
+  muted: boolean;
+  /** This employee can receive it (the owner also gets the other lines, for 全员设置). */
+  appliesToMe: boolean;
+}
+
+export interface NoticeSettingsDTO {
+  /** The owner: may change 全员设置. */
+  canManage: boolean;
+  items: NoticeSettingDTO[];
+}

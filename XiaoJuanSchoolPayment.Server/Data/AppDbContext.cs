@@ -22,6 +22,8 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<StudentSubmission> StudentSubmissions { get; set; }
     public DbSet<StudentReminderLog> StudentReminderLogs { get; set; }
     public DbSet<EmployeeNotification> EmployeeNotifications { get; set; }
+    public DbSet<EmployeeNoticeSetting> EmployeeNoticeSettings { get; set; }
+    public DbSet<EmployeeNoticeMute> EmployeeNoticeMutes { get; set; }
     public DbSet<InvitationCode> InvitationCodes { get; set; }
     public DbSet<AccountVerificationCode> AccountVerificationCodes { get; set; }
     public DbSet<SchoolContentRevision> SchoolContentRevisions { get; set; }
@@ -305,6 +307,8 @@ namespace XiaoJuanSchoolPayment.Server.Data
         .HasIndex(x => new { x.RecipientUserId, x.ReadAt });
       builder.Entity<EmployeeNotification>()
         .HasIndex(x => x.TopicKey);
+      builder.Entity<EmployeeNoticeMute>()
+        .HasKey(x => new { x.UserId, x.SettingKey });
 
       // Last, so it sees every DateTime property configured above.
       UtcDateTimes.Apply(builder);
