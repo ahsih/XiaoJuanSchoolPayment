@@ -409,11 +409,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         }
         var rules = new RuleBook(await _context.FinanceRules.AsNoTracking().ToListAsync(cancellationToken));
         var (_, issues) = await CommissionEngine.ComputeAsync(_context, rules, cancellationToken);
-        // Started and finished students are done in this list (user decision 2026-12-03), and so are the orders from the spreadsheet
-        // import, whose commission the spreadsheet settled (user decision 2026-12-04); the 工资 page still shows their issues.
-        var skipIds = orders.Where(x => StudentApplicationsController.HasStarted(x) || importRuns.Contains(x.CreatedAt)).Select(x => x.Id)
-          .Concat(onlineOrders.Where(x => x.CreatedByName == SpreadsheetImport.Importer).Select(x => x.Id)).ToHashSet();
-        foreach (var issue in issues.Where(x => x.OrderId is not Guid id || !skipIds.Contains(id)))
+        // Only orders still in progress (user decisions 2026-12-03 and 2026-12-04): started and finished students, cancelled orders
+        // and the orders from the spreadsheet import, whose commission the spreadsheet settled, are left out; the 工资 page still
+        // shows their issues.
+        var openIds = orders.Where(x => !StudentApplicationsController.HasStarted(x) && !importRuns.Contains(x.CreatedAt)).Select(x => x.Id)
+          .Concat(onlineOrders.Where(x => x.CreatedByName != SpreadsheetImport.Importer).Select(x => x.Id)).ToHashSet();
+        foreach (var issue in issues.Where(x => x.OrderId is Guid id && openIds.Contains(id)))
         {
           list.Add(new AnomalyDTO { Type = "提成算不出", OrderId = issue.OrderId, OrderNumber = issue.OrderNumber, Online = issue.Online, Message = issue.Message });
         }
