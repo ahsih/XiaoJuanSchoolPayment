@@ -788,6 +788,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
       var extension = Path.GetExtension(request.File.FileName);
       if (!AllowedDocumentTypes.TryGetValue(extension, out var safeContentType)) return BadRequest("仅支持 PDF、PNG、JPG 和 DOCX 文件。");
+      if (request.IsVisibleToStudent && LooksLikeAgencyFile(request.File.FileName, request.DisplayName)) return BadRequest(AgencyFileMessage);
 
       var documentId = Guid.NewGuid();
       var storedFileName = $"{documentId:N}{extension.ToLowerInvariant()}";
@@ -1780,6 +1781,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (document == null) return NotFound();
       if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
       if (document.IsVisibleToStudent == request.IsVisibleToStudent) return Ok(ToDto(application, includeInternalNotes: true));
+      if (request.IsVisibleToStudent && LooksLikeAgencyFile(document.OriginalFileName, document.DisplayName)) return BadRequest(AgencyFileMessage);
       EnsurePublishedSnapshot(application);
       new ChangeLog(_context, User).Field(LogApplication, application.Id.ToString(), application.Id, $"文件 {document.DisplayName}",
         document.IsVisibleToStudent ? "学生可见" : "仅员工可见", request.IsVisibleToStudent ? "学生可见" : "仅员工可见");
@@ -1789,6 +1791,17 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       await _context.SaveChangesAsync(cancellationToken);
       return Ok(ToDto(application, includeInternalNotes: true));
     }
+
+    /// <summary>
+    /// An order file whose name points to an agency invoice, a commission sheet or a payment to the school is never shown to the
+    /// student (user report 2026-12-04: "怕不小心给学生看到中介发票就完蛋了"). Agency invoices belong in 付学校款, which students never
+    /// see. Same words as looksLikeAgencyFile in the order page.
+    /// </summary>
+    private static readonly string[] AgencyFileWords = ["中介", "代理", "佣金", "返佣", "回佣", "提成", "付学校", "agent", "agency", "commission", "rebate"];
+    private const string AgencyFileMessage = "这个文件名像中介发票或佣金单，不能给学生看。中介发票请放在“费用付款 → 付学校款”里，那里学生永远看不到；不是的话请改个文件名再传。";
+
+    internal static bool LooksLikeAgencyFile(params string?[] names) =>
+      names.Any(name => !string.IsNullOrWhiteSpace(name) && AgencyFileWords.Any(word => name.Contains(word, StringComparison.OrdinalIgnoreCase)));
 
     private IQueryable<StudentApplication> BaseQuery() => _context.StudentApplications
       .Include(x => x.StudentUser).Include(x => x.School).Include(x => x.StudentProfile).Include(x => x.ReferralAgent).Include(x => x.Documents).Include(x => x.Payments).ThenInclude(x => x.Refunds)
@@ -2514,22 +2527,24 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         CurrencyCode = payment.CurrencyCode,
         PaidAt = payment.PaidAt,
         PaymentMethod = payment.PaymentMethod,
-        ReceivingAccount = payment.ReceivingAccount,
+        // A student's own copy carries only what the student portal and mini program show: never the 顾问备注, the account or the
+        // part that goes to the school (user report 2026-12-04: 学生不能看到我们交给学校多少钱).
+        ReceivingAccount = employeeView ? payment.ReceivingAccount : null,
         ReferenceNumber = payment.ReferenceNumber,
-        Note = payment.Note,
+        Note = employeeView ? payment.Note : null,
         ReviewStatus = payment.ReviewStatus,
         SubmittedByName = payment.SubmittedByName,
         SubmittedAt = payment.SubmittedAt,
         ReviewedByName = payment.ReviewedByName,
         ReviewedAt = payment.ReviewedAt,
-        ReviewNote = payment.ReviewNote,
+        ReviewNote = employeeView ? payment.ReviewNote : null,
         OriginalFileName = payment.OriginalFileName,
         SizeBytes = payment.SizeBytes,
         IsVisibleToStudent = payment.IsVisibleToStudent,
         DownloadUrl = $"student-applications/{payment.StudentApplicationId}/payments/{payment.Id}/receipt",
         OrderNumber = employeeView ? application?.OrderNumber : null,
         PaidToSchool = payment.PaidToSchool,
-        SchoolNetAmount = payment.SchoolNetAmount,
+        SchoolNetAmount = employeeView ? payment.SchoolNetAmount : null,
         CnyAmount = employeeView ? payment.CnyAmount : null,
         PaymentGroupId = employeeView ? payment.PaymentGroupId : null,
         Warning = employeeView ? payment.Warning : null,

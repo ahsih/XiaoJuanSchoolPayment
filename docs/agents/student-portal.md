@@ -54,3 +54,11 @@ The user asked: "先自己确认了，再手动点击同步给学生，手动点
 - **Channels** (`StudentNotifications.OrderNotice` / `SchoolFileNotice`): WeChat picked but the student has no WeChat reminders (or the server has none configured) sends the email instead and says so; a WeChat-only message that WeChat refuses later (no permission left, 43101) is sent as the email by `WeChatMessageSender` (`WeChatMessage.FallbackEmail`). Placeholder emails of WeChat sign-in accounts never count as an email.
 - **School library**: see `school-library.md` (通知学生).
 
+## Agency invoices never reach students (user request 2026-12-04)
+
+The user feared a student might see a 中介发票 or what we pay the school. Safeguards:
+
+- Student-facing payment DTOs (`ToPaymentDto(payment, employeeView: false)`) give `SchoolNetAmount`, `Note`, `ReceivingAccount` and `ReviewNote` as null; `SchoolNetAmount` used to reach the student portal. 付学校款, its invoices and internal notes have no student endpoint at all.
+- An order file whose name looks like an agency or commission file (中介, 代理, 佣金, 返佣, 回佣, 提成, 付学校, agent, agency, commission, rebate; `LooksLikeAgencyFile` on the server, `looksLikeAgencyFile` in the client) can never be uploaded as visible or made visible later; the upload form locks it to staff-only and points to 付学校款 → 上传发票.
+- 学校账单/学生发票, 账单 and 其他 uploads default to staff-only, and making one visible asks first.
+

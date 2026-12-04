@@ -35,28 +35,46 @@ import { AdminAskService } from './admin-ask.service';
             </div>
             <small>{{ refund.method }} · {{ refund.reason }}</small>
             <small>原收款：{{ refund.paymentSummary }}</small>
-            <small>{{ refund.submittedByName }} 申请于 {{ time(refund.submittedAt) }}</small>
-            <small *ngIf="refund.status === 'Confirmed'">{{ refund.reviewedByName }} 已退款 {{ time(refund.refundedAt) }}{{ refund.currencyCode !== 'CNY' && refund.cnyAmount ? ' · 实退 ' + money(refund.cnyAmount, 'CNY') : '' }}
-              <button type="button" class="rf-link" *ngIf="refund.proofUrl" (click)="openProof(refund)">退款凭证</button></small>
+            <!-- Where the refund stands, step by step (user report 2026-12-04: 退款要能看到进度，顾问收到提醒后告诉学生). -->
+            <ol class="rf-steps" [attr.data-status]="refund.status">
+              <li class="done"><b>1 申请</b><span>{{ refund.submittedByName || '顾问' }} · {{ time(refund.submittedAt) }}</span></li>
+              <li [class.done]="refund.status === 'Confirmed'" [class.now]="refund.status === 'Pending'" [class.stop]="refund.status === 'Returned'">
+                <b>2 退款</b>
+                <span *ngIf="refund.status === 'Confirmed'">{{ refund.reviewedByName }} · {{ time(refund.refundedAt) }} 已退</span>
+                <span *ngIf="refund.status === 'Pending'">等老板退款</span>
+                <span *ngIf="refund.status === 'Returned'">已退回申请</span>
+              </li>
+              <li [class.done]="refund.status === 'Confirmed'"><b>3 告诉学生</b><span>{{ refund.status === 'Confirmed' ? '已提醒主顾问和助理顾问' : '登记后提醒顾问' }}</span></li>
+            </ol>
+            <p class="rf-next" *ngIf="refund.status === 'Pending' && confirming?.id !== refund.id">
+              <mat-icon>info</mat-icon>{{ canConfirm ? '把钱退给学生后，点“登记退款”填退款日期、上传转账截图；登记后主顾问和助理顾问会收到提醒。' : '等老板退款。登记退款后你会收到提醒，再告诉学生。' }}
+            </p>
+            <div class="rf-done" *ngIf="refund.status === 'Confirmed'">
+              <span><mat-icon>check_circle</mat-icon>{{ time(refund.refundedAt) }} 已退 {{ money(refund.amount, refund.currencyCode) }}{{ refund.currencyCode !== 'CNY' && refund.cnyAmount ? '（实退 ' + money(refund.cnyAmount, 'CNY') + '）' : '' }} · {{ refund.method }}</span>
+              <button type="button" *ngIf="refund.proofUrl" (click)="openProof(refund)"><mat-icon>receipt_long</mat-icon>查看退款凭证</button>
+              <button type="button" (click)="copyForStudent(refund)" title="复制一段话，微信发给学生"><mat-icon>{{ copiedId === refund.id ? 'done' : 'content_copy' }}</mat-icon>{{ copiedId === refund.id ? '已复制' : '复制告诉学生的话' }}</button>
+              <small class="rf-ok" *ngIf="justConfirmedId === refund.id">已登记，主顾问和助理顾问已收到提醒</small>
+            </div>
             <small class="rf-review" *ngIf="refund.reviewNote">{{ refund.status === 'Returned' ? '退回原因' : '备注' }}：{{ refund.reviewNote }}</small>
             <div class="rf-confirm" *ngIf="confirming?.id === refund.id" (keydown.enter)="$event.preventDefault()">
-              <label>退款日期<input type="date" [(ngModel)]="confirmDraft.date" /></label>
-              <label>时间<input type="time" [(ngModel)]="confirmDraft.time" /></label>
-              <label *ngIf="refund.currencyCode !== 'CNY'">实际退出人民币<input type="number" min="0" [(ngModel)]="confirmDraft.cny" /></label>
-              <label class="wide">备注（可不填）<input [(ngModel)]="confirmDraft.note" maxlength="500" /></label>
+              <p class="rf-confirm-title wide"><strong>登记退款</strong><small>钱已经退给学生后填写；登记后这笔会从已收里扣掉，记入账本，并提醒主顾问和助理顾问</small></p>
+              <label>退款日期 *<input type="date" [(ngModel)]="confirmDraft.date" /></label>
+              <label>时间 *<input type="time" [(ngModel)]="confirmDraft.time" /></label>
+              <label *ngIf="refund.currencyCode !== 'CNY'">实际退出人民币 *<input type="number" min="0" [(ngModel)]="confirmDraft.cny" /></label>
+              <label class="wide">备注（可不填）<input [(ngModel)]="confirmDraft.note" maxlength="500" placeholder="例如：微信转账，学生已收到" /></label>
               <div class="rf-upload wide" appFileDrop="self" [fileDropAccept]="accept" [fileDropMaxBytes]="maxBytes" [fileDropDisabled]="busy" (filesSelected)="proof = $event[0] ?? null" (fileDropError)="error = $event">
-                <label class="rf-file"><mat-icon>upload_file</mat-icon>退款凭证（必传：转账截图或回单）<input type="file" [accept]="accept" [disabled]="busy" /></label>
+                <label class="rf-file"><mat-icon>upload_file</mat-icon>{{ proof ? '换一张' : '上传退款凭证 *' }}<input type="file" [accept]="accept" [disabled]="busy" /></label>
                 <span class="rf-chosen" *ngIf="proof">{{ proof.name }}</span>
-                <small>PDF 或图片，最多 15MB；也可以拖进来，或点本框后按 Ctrl/⌘+V 粘贴</small>
+                <small>转账截图或银行回单，PDF 或图片，最多 15MB；也可以拖进来，或点本框后按 Ctrl/⌘+V 粘贴</small>
               </div>
               <div class="rf-buttons">
                 <button type="button" (click)="confirming = null">取消</button>
-                <button type="button" class="rf-primary" (click)="confirm(refund)" [disabled]="busy">确认已退款</button>
+                <button type="button" class="rf-primary" (click)="confirm(refund)" [disabled]="busy">{{ busy ? '保存中…' : '确认已退款，提醒顾问' }}</button>
               </div>
             </div>
           </div>
           <div class="rf-actions" *ngIf="refund.status !== 'Confirmed' && confirming?.id !== refund.id">
-            <button type="button" class="rf-primary" *ngIf="canConfirm && refund.status === 'Pending'" (click)="startConfirm(refund)">已退款，确认</button>
+            <button type="button" class="rf-primary" *ngIf="canConfirm && refund.status === 'Pending'" (click)="startConfirm(refund)"><mat-icon>task_alt</mat-icon>登记退款</button>
             <button type="button" *ngIf="canConfirm && refund.status === 'Pending'" (click)="sendBack(refund)" [disabled]="busy">退回</button>
             <button type="button" (click)="withdraw(refund)" [disabled]="busy">撤回</button>
           </div>
@@ -133,7 +151,23 @@ import { AdminAskService } from './admin-ask.service';
     .rf-deposit p { display: flex; align-items: center; gap: 6px; margin: 0; }
     .rf label.rf-check { display: flex; align-items: center; gap: 6px; }
     .rf-check input { width: auto; min-height: 0; }
+    .rf-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 6px 0 2px; padding: 0; list-style: none; counter-reset: none; }
+    .rf-steps li { display: grid; gap: 1px; padding: 6px 8px; border: 1px solid #e3e8eb; border-radius: 8px; background: #f7f9fa; color: #8a98a5; }
+    .rf-steps li b { font-size: 12.5px; }
+    .rf-steps li span { font-size: 12px; overflow-wrap: anywhere; }
+    .rf-steps li.done { border-color: #bfe3cf; background: #f1faf5; color: #16704f; }
+    .rf-steps li.now { border-color: #f1c27d; background: #fff6e6; color: #8d5a00; }
+    .rf-steps li.stop { border-color: #f3b8b3; background: #fff0ee; color: #a63f34; }
+    .rf-next { display: flex; align-items: flex-start; gap: 5px; margin: 2px 0 0; color: #8d5a00; font-size: 12.5px; font-weight: 600; }
+    .rf-next mat-icon { flex: none; width: 16px; height: 16px; font-size: 16px; }
+    .rf-done { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 2px; }
+    .rf-done > span { display: inline-flex; align-items: center; gap: 4px; color: #16704f; font-size: 13px; font-weight: 700; }
+    .rf-done > span mat-icon { width: 17px; height: 17px; font-size: 17px; }
+    .rf-done .rf-ok { flex-basis: 100%; color: #16704f !important; font-weight: 700; }
+    .rf-confirm-title { display: grid; gap: 2px; margin: 0; }
+    .rf-confirm-title strong { font-size: 15px; color: #0b4f3d; }
     @media (max-width: 640px) {
+      .rf-steps { grid-template-columns: 1fr; }
       .rf-list li { grid-template-columns: 1fr; }
       .rf-actions { justify-content: flex-start; max-width: none; }
     }
@@ -145,6 +179,11 @@ export class StudentRefundsPanelComponent implements OnChanges {
   @Input({ required: true }) application!: StudentApplicationDTO;
   /** The owner, or an employee given 确认退款. */
   @Input() canConfirm = false;
+  /**
+   * A refund to open the 登记退款 form for once it has loaded (a 去退款 link or reminder for this refund), when this employee can
+   * register it.
+   */
+  @Input() openRefundId = '';
   /** A refund was confirmed: the page reloads the order's paid totals. */
   @Output() readonly changed = new EventEmitter<void>();
 
@@ -166,6 +205,10 @@ export class StudentRefundsPanelComponent implements OnChanges {
   draft = { paymentId: '', kind: '', amount: null as number | null, method: '原路退回', reason: '', depositException: false };
   confirmDraft = { date: '', time: '', cny: null as number | null, note: '' };
   private loadedFor = '';
+  private autoOpened = '';
+  /** The refund registered a moment ago, to say who was told. */
+  justConfirmedId = '';
+  copiedId = '';
 
   ngOnChanges(): void {
     if (this.application.id !== this.loadedFor) {
@@ -201,6 +244,12 @@ export class StudentRefundsPanelComponent implements OnChanges {
         if (id !== this.application.id) return;
         this.allowed = true;
         this.refunds = refunds;
+        const target = this.openRefundId && this.canConfirm && this.autoOpened !== this.openRefundId
+          ? refunds.find((refund) => refund.id === this.openRefundId && refund.status === 'Pending') : undefined;
+        if (target && !this.confirming) {
+          this.autoOpened = target.id;
+          this.startConfirm(target);
+        }
       },
       error: () => (this.allowed = false),
     });
@@ -273,8 +322,23 @@ export class StudentRefundsPanelComponent implements OnChanges {
     }, this.proof), () => {
       this.confirming = null;
       this.proof = null;
+      this.justConfirmedId = refund.id;
       this.changed.emit();
     });
+  }
+
+  /** A line the consultant sends the student on WeChat once the money is back. */
+  copyForStudent(refund: StudentRefundDTO): void {
+    const day = (refund.refundedAt ?? '').slice(0, 10).split('-');
+    const when = day.length === 3 ? `${Number(day[1])}月${Number(day[2])}日` : '';
+    const text = `您好，您的退款 ${studentMoney(refund.amount, refund.currencyCode)} 已于${when}${refund.method === '原路退回' ? '按原付款方式退回' : '通过' + refund.method + '退回'}，请留意查收。到账有问题随时告诉我。`;
+    navigator.clipboard?.writeText(text).then(
+      () => {
+        this.copiedId = refund.id;
+        setTimeout(() => { if (this.copiedId === refund.id) this.copiedId = ''; }, 2500);
+      },
+      () => (this.error = '复制失败，请手动告诉学生：' + text),
+    );
   }
 
   openProof(refund: StudentRefundDTO): void {

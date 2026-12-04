@@ -62,7 +62,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Notifications
         ["school-request-paid"], false, NoticeAudience.Everyone),
       new("refund-submitted", NoticeCategory.Money, "退款申请待确认", "提交退款申请后，有确认退款权限的人收到（押金例外只给老板）",
         ["refund-submitted"], true, NoticeAudience.Owner, MoneyRights.Refunds),
-      new("refund-confirmed", NoticeCategory.Money, "退款已确认", "退款确认后，申请人和订单顾问收到",
+      new("refund-confirmed", NoticeCategory.Money, "退款已确认", "退款登记后，申请人、订单主顾问和助理顾问收到，好告诉学生",
         ["refund-confirmed"], false, NoticeAudience.Everyone),
       new("refund-returned", NoticeCategory.Money, "退款申请被退回", "退款申请被退回时，申请人收到，附原因",
         ["refund-returned"], true, NoticeAudience.Everyone),

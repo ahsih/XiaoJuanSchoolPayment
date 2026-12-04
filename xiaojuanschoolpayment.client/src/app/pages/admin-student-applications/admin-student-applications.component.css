@@ -868,7 +868,7 @@ dd {
   color: #087a5b;
 }
 
-.editor-drawer form {
+.editor-drawer > form {
   padding: 16px 20px 90px;
 }
 

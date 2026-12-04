@@ -341,9 +341,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         throw;
       }
       _notifier.Resolve(Topics.Refund(row.Id), User);
-      _notifier.Send(Recipients.Users(row.SubmittedByUserId, row.StudentApplication?.ConsultantUserId), new Notice(NoticeCategory.Money, "refund-confirmed",
-        $"退款已退给学生：{NoticeText.Order(row.StudentApplication!)} {NoticeText.Money(row.Amount, row.CurrencyCode)}",
-        row.Kind, AdminLinks.OrderRefund(applicationId, row.Id)), User);
+      // The order's 主顾问 and 助理顾问 hear it, so they tell the student (user report 2026-12-04: "我提交后，顾问那边就有提醒能看到进度").
+      _notifier.Send(Recipients.Users(row.SubmittedByUserId, row.StudentApplication?.ConsultantUserId, row.StudentApplication?.AssistantUserId),
+        new Notice(NoticeCategory.Money, "refund-confirmed",
+          $"退款已退给学生：{NoticeText.Order(row.StudentApplication!)} {NoticeText.Money(row.Amount, row.CurrencyCode)}",
+          $"{refundedAt:yyyy-MM-dd HH:mm} 已退 · {row.Method} · {row.Kind}。请告诉学生留意到账，凭证在订单的退款里",
+          AdminLinks.OrderRefund(applicationId, row.Id)), User);
       return Ok(ToDto(row));
     }
 

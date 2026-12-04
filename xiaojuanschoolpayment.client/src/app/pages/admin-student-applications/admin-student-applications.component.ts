@@ -103,6 +103,15 @@ export function guessDocumentType(fileName: string): string | null {
   return DOCUMENT_TYPE_GUESSES.find(([pattern]) => pattern.test(fileName))?.[1] ?? null;
 }
 
+/**
+ * A file name that points to an agency invoice, a commission sheet or a payment to the school. Such a file is never shown to a
+ * student (user report 2026-12-04: "怕不小心给学生看到中介发票就完蛋了"); the server refuses it too (LooksLikeAgencyFile).
+ */
+const AGENCY_FILE_WORDS = /中介|代理|佣金|返佣|回佣|提成|付学校|agent|agency|commission|rebate/i;
+export function looksLikeAgencyFile(...names: (string | null | undefined)[]): boolean {
+  return names.some((name) => !!name && AGENCY_FILE_WORDS.test(name));
+}
+
 @Component({
   selector: 'app-admin-student-applications',
   standalone: true,
@@ -2303,9 +2312,42 @@ export class AdminStudentApplicationsComponent implements OnInit {
       this.leavePrompt = { kind: 'editor' };
       return;
     }
+    if (this.windowForEditorOnly && this.modalHasUnsaved) {
+      this.leavePrompt = { kind: 'modal' };
+      return;
+    }
     this.editorOpen = false;
     this.resetForm();
+    this.dropEditorWindow();
     if (!this.selectedApplication) this.backHome();
+  }
+
+  /**
+   * 编辑订单 shows the order's 费用付款 (payments, refunds, 付学校款), which work on selectedApplication: an editor opened from the
+   * list selects its order too, and closing the editor lets it go again, so the list does not turn into the order window.
+   */
+  private windowForEditorOnly = false;
+  /** The refund whose 登记退款 form opens with the window (from a 去登记退款 link or reminder). */
+  refundToOpen = '';
+  /** The 收款、退款和付学校款 part of 编辑订单 is open (it opens by itself when something there waits). */
+  editorMoneyOpen = false;
+
+  private dropEditorWindow(): void {
+    if (!this.windowForEditorOnly) return;
+    this.windowForEditorOnly = false;
+    this.selectedApplication = null;
+    this.closePaymentForm();
+  }
+
+  /** What waits in an order's money part, for the 编辑订单 bar: refunds and 付学校 for me, payments not confirmed yet. */
+  editorMoneyBadges(application: StudentApplicationDTO): string[] {
+    const waiting = this.moneyWaiting.get(application.id);
+    const payments = (application.payments ?? []).filter((payment) => payment.reviewStatus === 'PendingReview').length;
+    return [
+      ...(waiting?.refunds.length ? [`${waiting.refunds.length} 待退款`] : []),
+      ...(waiting?.schoolRequests.length ? [`${waiting.schoolRequests.length} 待付学校`] : []),
+      ...(payments ? [`${payments} 笔付款待确认`] : []),
+    ];
   }
 
   /** Closes the 资料、付款与提醒 window, asking first when a receipt or a file is half entered; from 我的待办 that goes back there. */
@@ -2337,7 +2379,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   private get modalHasUnsaved(): boolean {
-    return !!this.selectedApplication && !this.editorOpen
+    return !!this.selectedApplication
       && ((this.paymentFormOpen && (this.paymentForm.dirty || !!this.selectedPaymentFile)) || !!this.selectedFile || this.documentForm.dirty);
   }
 
@@ -2363,6 +2405,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
     if (this.editorOpen) {
       this.editorOpen = false;
       this.resetForm();
+      this.dropEditorWindow();
+      if (!this.selectedApplication && !prompt?.nextUrl) this.backHome();
     }
     if (prompt?.kind === 'modal' || prompt?.nextUrl) {
       this.selectedFile = null;
@@ -2472,8 +2516,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
       next: (saved) => {
         if (saved?.id) this.uploadPendingQuote(saved.id);
         this.notify(this.editingId
-          ? `已保存。学生还看不到，${saved && this.canReview(saved) ? '点“同步给学生”' : '点“提交审核”'}就行`
-          : `订单已建立。学生还看不到，${saved && this.canReview(saved) ? '点“同步给学生”' : '点“提交审核”'}就行`);
+          ? `已保存。学生还看不到，${saved && this.canReview(saved) ? '点“同步到学生账号”' : '点“提交审核”'}就行`
+          : `订单已建立。学生还看不到，${saved && this.canReview(saved) ? '点“同步到学生账号”' : '点“提交审核”'}就行`);
         this.editorOpen = false;
         this.resetForm();
         const next = this.pendingLeaveUrl;
@@ -2485,6 +2529,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
           // The next step is syncing it to the student: open the order's window at its 同步 card (user request 2026-12-03).
           this.selectApplication(saved, 'sync');
           if (then === 'sync') void this.syncToStudent(saved);
+        } else {
+          this.dropEditorWindow();
         }
       },
       error: (error) => {
@@ -2540,6 +2586,12 @@ export class AdminStudentApplicationsComponent implements OnInit {
 
   edit(application: StudentApplicationDTO): void {
     this.resetForm();
+    if (this.selectedApplication?.id !== application.id) {
+      this.closePaymentForm();
+      this.selectedApplication = application;
+      this.windowForEditorOnly = true;
+    }
+    this.editorMoneyOpen = this.editorMoneyBadges(application).length > 0;
     this.editingId = application.id;
     this.editingHasStudentAccount = application.hasStudentAccount;
     this.applicationForm.patchValue({
@@ -2719,7 +2771,9 @@ export class AdminStudentApplicationsComponent implements OnInit {
 
   selectApplication(application: StudentApplicationDTO, section?: OrderWindowSection): void {
     if (this.selectedApplication?.id !== application.id) this.windowOpenedAt = Date.now();
+    this.windowForEditorOnly = false;
     this.serviceScrollTo = '';
+    this.refundToOpen = '';
     this.selectedApplication = application;
     this.selectedFile = null;
     this.typeGuessed = false;
@@ -2741,8 +2795,10 @@ export class AdminStudentApplicationsComponent implements OnInit {
       this.selectApplication(application);
       this.jumpTo(section, `order-${item}`);
     } else if (section === 'money' && /^(payment|refund|school-request)-[A-Za-z0-9-]+$/.test(item)) {
-      // 审核与发布's 去退款并确认 and 核对发票并付款: the very refund or 付学校申请 line (2026-12-04).
+      // 审核与发布's 去登记退款 and 核对发票并付款: the very refund or 付学校申请 line (2026-12-04); a refund also opens its 登记退款
+      // form for whoever can register it.
       this.selectApplication(application);
+      if (item.startsWith('refund-')) this.refundToOpen = item.slice('refund-'.length);
       this.jumpTo(section, item);
     } else {
       this.selectApplication(application, section);
@@ -3185,6 +3241,22 @@ export class AdminStudentApplicationsComponent implements OnInit {
     const guess = typeControl.pristine ? guessDocumentType(file.name) : null;
     this.typeGuessed = !!guess && this.uploadableDocumentTypes.includes(guess);
     if (this.typeGuessed) typeControl.setValue(guess);
+    this.applyDefaultVisibility();
+  }
+
+  /** School bills and 其他 files stay with employees unless someone ticks 学生可以看 on purpose: a bill is easily the 中介发票. */
+  readonly privateByDefaultTypes = ['学校账单/学生发票', '账单', '其他'];
+
+  /** The file being added looks like an agency invoice by its name: it can only be kept for employees. */
+  get uploadLooksAgency(): boolean {
+    return looksLikeAgencyFile(this.selectedFile?.name, this.documentForm.controls.displayName.value);
+  }
+
+  /** 学生可以看 follows the file type until the employee sets it themselves. */
+  applyDefaultVisibility(): void {
+    const control = this.documentForm.controls.isVisibleToStudent;
+    if (control.dirty) return;
+    control.setValue(!this.privateByDefaultTypes.includes(this.documentForm.controls.documentType.value ?? ''));
   }
 
   /** The upload type a checklist item opens, or null when this employee cannot upload that kind (or it is a payment). */
@@ -3198,25 +3270,36 @@ export class AdminStudentApplicationsComponent implements OnInit {
     typeControl.setValue(type);
     typeControl.markAsDirty();
     this.typeGuessed = false;
+    this.applyDefaultVisibility();
     const form = document.getElementById('document-upload-form');
     form?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     form?.querySelector<HTMLInputElement>('input[type=file]')?.click();
   }
 
-  uploadDocument(): void {
+  async uploadDocument(): Promise<void> {
     if (!this.selectedApplication || !this.selectedFile || this.documentForm.invalid) {
       this.notify('请选择报名记录和文件');
       return;
     }
 
     const value = this.documentForm.getRawValue();
+    const visible = (value.isVisibleToStudent ?? true) && !this.uploadLooksAgency;
+    if (visible && this.privateByDefaultTypes.includes(value.documentType ?? '')) {
+      const name = value.displayName?.trim() || this.selectedFile.name;
+      if (!(await this.ask.confirm({
+        title: `让学生看到“${name}”？`,
+        message: '请确认这是学校开给学生的账单，不是中介发票（中介价、佣金、付学校款）。中介发票请传到“费用付款 → 付学校款”，那里学生永远看不到。',
+        okText: '是给学生的，上传',
+      }))) return;
+    }
+    if (!this.selectedApplication || !this.selectedFile) return;
     this.applicationService
       .uploadDocument(
         this.selectedApplication.id,
         this.selectedFile,
         value.documentType!,
         value.displayName ?? '',
-        value.isVisibleToStudent ?? true,
+        visible,
       )
       .subscribe({
         next: () => {
@@ -3250,7 +3333,18 @@ export class AdminStudentApplicationsComponent implements OnInit {
   }
 
   /** A file's own switch (user decision 2026-12-03): changeable any time; reaches the student when the order is published. */
-  toggleDocumentVisibility(application: StudentApplicationDTO, document: StudentApplicationDocumentDTO): void {
+  async toggleDocumentVisibility(application: StudentApplicationDTO, document: StudentApplicationDocumentDTO): Promise<void> {
+    if (!document.isVisibleToStudent) {
+      if (looksLikeAgencyFile(document.displayName, document.originalFileName)) {
+        this.notify('这个文件名像中介发票或佣金单，不能给学生看。中介发票请放在“付学校款”里，那里学生永远看不到。');
+        return;
+      }
+      if (this.privateByDefaultTypes.includes(document.documentType) && !(await this.ask.confirm({
+        title: `让学生看到“${document.displayName}”？`,
+        message: '请确认这是学校开给学生的账单，不是中介发票（中介价、佣金、付学校款）。同步给学生以后学生就能打开。',
+        okText: '是给学生的',
+      }))) return;
+    }
     this.applicationService.setDocumentVisibility(application.id, document.id, !document.isVisibleToStudent).subscribe({
       next: (saved) => {
         this.replaceApplication(saved);
@@ -3290,12 +3384,12 @@ export class AdminStudentApplicationsComponent implements OnInit {
     if (application.reviewStatus !== 'Draft') return;
     const typed = (this.reviewNotes[application.id] ?? '').trim();
     const note = await this.ask.prompt({
-      title: reviewer ? `同步“${application.studentName}”给学生？` : `提交“${application.studentName}”给${this.reviewerLabel(application)}审核？`,
+      title: reviewer ? `把“${application.studentName}”同步到学生账号？` : `提交“${application.studentName}”给${this.reviewerLabel(application)}审核？`,
       message: (reviewer ? '同步后学生账号和专属链接马上显示新内容' : `${this.reviewerLabel(application)}审核同步后学生才会看到`)
-        + '。同步不会发邮件或微信，同步后可以在订单里点“提醒学生”。学生会看到：',
+        + '。同步不会发邮件或微信，同步后可以在订单里点“提醒学生”。中介发票、付学校款和内部备注不会给学生。学生会看到：',
       lines: changes,
       input: { label: '补充说明（可不填）', placeholder: '不填就用上面的变化作为说明', value: typed, required: false },
-      okText: reviewer ? '同步给学生' : '提交审核',
+      okText: reviewer ? '同步到学生账号' : '提交审核',
     });
     if (note === null) return;
     if (reviewer) this.runPublish(application, note);

@@ -93,10 +93,24 @@ app-order-alert-board { display: block; margin-bottom: 14px; }
 .system-price .price-auto.differs { background: #fff6e5; color: #7a4a0c; font-weight: 500; }
 .fee-plan .reason-field { margin-bottom: 8px; }
 
-.editor-drawer form { padding-bottom: 150px; }
+.editor-drawer > form { padding-bottom: 150px; }
 .drawer-actions { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 20px; }
 .drawer-buttons { display: flex; align-items: center; justify-content: flex-end; gap: 9px; }
 .dirty-note { margin-right: auto; color: #b45309; font-size: 13px; font-weight: 650; }
+.drawer-actions .save-note { margin: 0; color: #5b6b78; font-size: 12.5px; line-height: 1.5; text-align: right; }
+.upload-form .visibility { flex-wrap: wrap; }
+.upload-form .visibility small { flex-basis: 100%; padding-left: 24px; color: #8a5a00; font-size: 12.5px; }
+.upload-form .agency-lock { margin: 0; padding: 8px 10px; border: 1px solid #f3d29b; border-radius: 8px; background: #fff7e8; color: #8a4b00; font-size: 13.5px; font-weight: 600; }
+.upload-form .agency-lock mat-icon { flex: none; width: 18px; height: 18px; font-size: 18px; }
+/* Phone: 取消 and 只保存 share a row, the sync button gets its own full row, so no label wraps inside a button. */
+@media (max-width: 640px) {
+  .editor-drawer > form { padding-bottom: 210px; }
+  .drawer-buttons { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+  .drawer-buttons .dirty-note { grid-column: 1 / -1; margin: 0; }
+  .drawer-buttons button { min-width: 0; white-space: nowrap; }
+  .drawer-buttons .save-send { grid-column: 1 / -1; }
+  .drawer-actions .save-note { text-align: left; font-size: 12px; }
+}
 .change-reason-field mat-form-field { width: 100%; }
 .change-reason-field.asked ::ng-deep .mdc-notched-outline > * { border-color: #d97706 !important; border-width: 2px !important; }
 .change-reason-field.asked ::ng-deep .mat-mdc-floating-label { color: #b45309 !important; }
@@ -188,12 +202,6 @@ app-order-alert-board { display: block; margin-bottom: 14px; }
 .document-header h2 .pill[data-status='已入学'] { background: #e7f6ec; color: #14532d; }
 .document-header h2 .pill[data-status='已取消'] { background: #fdecec; color: #9b1c1c; }
 .document-header h2 .pill[data-status='保留'] { background: #fff4e0; color: #8a4b00; }
-.document-header .dh-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; color: #3c5163; font-size: 13.5px; }
-.document-header .dh-facts > * { display: inline-flex; align-items: center; gap: 4px; }
-.document-header .dh-facts mat-icon { width: 16px; height: 16px; font-size: 16px; color: #7a8b99; }
-.document-header .dh-facts .missing { color: #b45309; }
-.document-header .dh-facts .owing { color: #b42318; font-weight: 650; }
-.document-header .dh-facts .settled { color: #15803d; font-weight: 650; }
 .document-header .copy-fact { padding: 0; border: 0; background: none; font: inherit; color: #1d4ed8; cursor: pointer; }
 .window-sections { display: flex; gap: 6px; overflow-x: auto; padding: 0 20px 10px; }
 .window-sections button {
@@ -253,12 +261,11 @@ app-order-alert-board { display: block; margin-bottom: 14px; }
   .document-modal .window-bar .edit-order span { display: none; }
   .document-modal .document-header { position: relative; display: block; flex-shrink: 0; padding: 12px 14px 6px; }
   .document-header .section-label { margin: 0; }
-  .document-header .dh-facts { gap: 3px 12px; font-size: 13px; }
   .window-bar .dh-actions button[mat-stroked-button] { min-width: 0; padding: 0 8px; }
-  .document-modal .fee-overview-card dl { grid-template-columns: 1fr; gap: 4px; }
-  .document-modal .fee-overview-card dl div { flex-direction: row; justify-content: space-between; align-items: baseline; padding: 6px 10px; }
-  .document-modal .fee-overview-card dd { overflow: visible; text-align: right; }
-  .document-modal .fee-overview-card dt { flex-shrink: 0; white-space: nowrap; }
+  :is(.document-modal, .editor-money-body) .fee-overview-card dl { grid-template-columns: 1fr; gap: 4px; }
+  :is(.document-modal, .editor-money-body) .fee-overview-card dl div { flex-direction: row; justify-content: space-between; align-items: baseline; padding: 6px 10px; }
+  :is(.document-modal, .editor-money-body) .fee-overview-card dd { overflow: visible; text-align: right; }
+  :is(.document-modal, .editor-money-body) .fee-overview-card dt { flex-shrink: 0; white-space: nowrap; }
   .sync-card { flex-wrap: wrap; }
   .sync-card .sync-actions { width: 100%; justify-content: flex-end; }
 }
@@ -313,7 +320,28 @@ app-order-alert-board { display: block; margin-bottom: 14px; }
 .pay-strip.settled { border-color: #bfe3cf; background: #f1faf5; }
 .pay-strip:hover { border-color: #e59a8f; }
 .pay-strip.settled:hover { border-color: #8fd0ad; }
-.pay-strip.in-editor { width: auto; margin: 0 0 12px; cursor: default; }
+.pay-strip.in-editor { width: auto; margin: 0; }
+/* 编辑订单 (2026-12-04): the order's facts and its money part above the form. */
+.editor-facts { margin: 14px 20px 0; padding: 12px 14px; border: 1px solid #dfe8e5; border-radius: 12px; background: #fff; }
+.editor-facts .ef-people { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.editor-facts .dh-grid { margin-top: 8px; }
+.editor-facts .pill { padding: 2px 10px; border-radius: 999px; background: #eef4ff; color: #1d3f8f; font-size: 13px; font-weight: 650; }
+.editor-facts .pill[data-status='已入学'] { background: #e7f6ec; color: #14532d; }
+.editor-facts .pill[data-status='已取消'] { background: #fdecec; color: #9b1c1c; }
+.editor-facts .pill[data-status='保留'] { background: #fff4e0; color: #8a4b00; }
+.editor-drawer h2 .editor-student { margin-left: 10px; color: #33475a; font-size: 19px; font-weight: 700; }
+.editor-money { display: grid; gap: 8px; margin: 10px 20px 0; }
+.editor-money-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; width: 100%; padding: 9px 12px; border: 1px solid #d3dce3; border-radius: 10px; background: #fff; color: #172b3a; font: inherit; text-align: left; cursor: pointer; }
+.editor-money-bar:hover { border-color: #9fb3c2; }
+.editor-money-bar > mat-icon { color: #0b6e55; }
+.editor-money-bar strong { font-size: 15px; }
+.editor-money-bar b { padding: 1px 8px; border-radius: 999px; background: #fdecec; color: #b42318; font-size: 13px; }
+.editor-money-bar .emb-toggle { display: inline-flex; align-items: center; margin-left: auto; color: #1d4ed8; font-size: 14px; font-weight: 650; }
+.editor-money-body { padding: 12px; border: 1px solid #dfe8e5; border-radius: 12px; background: #fff; }
+@media (max-width: 640px) {
+  .editor-facts, .editor-money { margin-left: 10px; margin-right: 10px; }
+  .editor-drawer h2 .editor-student { font-size: 16px; }
+}
 .pay-strip .ps-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
 .pay-strip .ps-cell { display: grid; gap: 1px; }
 .pay-strip .ps-cell small { color: #6b7c8a; font-size: 12px; }
@@ -335,21 +363,21 @@ app-order-alert-board { display: block; margin-bottom: 14px; }
 }
 
 /* The order window's facts as a labelled grid (2026-12-04): 学校, 课程 · 住宿, 入学 → 结束, 签证, 电话, 主顾问, 助理顾问. */
-.document-header .dh-grid { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 10px 0 0; }
-.document-header .dh-grid > div { flex: none; max-width: 100%; min-width: 0; padding: 0; border-radius: 0; background: none; }
-.document-header .dh-grid dt { color: #6b7c8a; font-size: 12px; font-weight: 600; }
-.document-header .dh-grid dd { display: block; margin: 1px 0 0; overflow-wrap: anywhere; color: #172b3a; font-size: 14.5px; font-weight: 650; }
-.document-header .dh-grid dd > span:not(.missing) { overflow-wrap: anywhere; }
-.document-header .dh-grid .missing { color: #b45309; }
-.document-header .dh-grid mat-icon { flex: none; width: 17px; height: 17px; font-size: 17px; color: #0b6e55; }
-.document-header h2 .dh-person { display: inline-flex; align-items: center; gap: 3px; padding: 3px 10px 3px 8px; border: 1px solid #cfe5db; border-radius: 999px; background: #f1f8f5; color: #0b4f3d; font-size: 14px; font-weight: 700; }
-.document-header h2 .dh-person small { margin-right: 3px; color: #5b7a6d; font-size: 12px; font-weight: 600; }
-.document-header h2 .dh-person mat-icon { width: 16px; height: 16px; font-size: 16px; }
-.document-header h2 .dh-person.missing { border-color: #f3d29b; background: #fff7e8; color: #b45309; }
-.document-header .dh-grid .copy-fact { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: #1d4ed8; font: inherit; cursor: pointer; }
-.document-header .dh-grid .copy-fact mat-icon { color: #7a8b99; width: 15px; height: 15px; font-size: 15px; }
+.dh-grid { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 10px 0 0; }
+.dh-grid > div { flex: none; max-width: 100%; min-width: 0; padding: 0; border-radius: 0; background: none; }
+.dh-grid dt { color: #6b7c8a; font-size: 12px; font-weight: 600; }
+.dh-grid dd { display: block; margin: 1px 0 0; overflow-wrap: anywhere; color: #172b3a; font-size: 14.5px; font-weight: 650; }
+.dh-grid dd > span:not(.missing) { overflow-wrap: anywhere; }
+.dh-grid .missing { color: #b45309; }
+.dh-grid mat-icon { flex: none; width: 17px; height: 17px; font-size: 17px; color: #0b6e55; }
+.dh-person { display: inline-flex; align-items: center; gap: 3px; padding: 3px 10px 3px 8px; border: 1px solid #cfe5db; border-radius: 999px; background: #f1f8f5; color: #0b4f3d; font-size: 14px; font-weight: 700; }
+.dh-person small { margin-right: 3px; color: #5b7a6d; font-size: 12px; font-weight: 600; }
+.dh-person mat-icon { width: 16px; height: 16px; font-size: 16px; }
+.dh-person.missing { border-color: #f3d29b; background: #fff7e8; color: #b45309; }
+.dh-grid .copy-fact { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: #1d4ed8; font: inherit; cursor: pointer; }
+.dh-grid .copy-fact mat-icon { color: #7a8b99; width: 15px; height: 15px; font-size: 15px; }
 @media (max-width: 720px) {
-  .document-header .dh-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
-  .document-header .dh-grid .wide { grid-column: 1 / -1; }
-  .document-header .dh-grid dd { font-size: 13.5px; }
+  .dh-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
+  .dh-grid .wide { grid-column: 1 / -1; }
+  .dh-grid dd { font-size: 13.5px; }
 }
