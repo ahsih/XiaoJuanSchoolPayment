@@ -1328,29 +1328,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       else
       {
         // Finance requirement: a confirmed payment becomes a ledger row (LS-00001) that keeps the yuan amount and the rate it used.
-        _context.LedgerEntries.Add(new LedgerEntry
-        {
-          Id = Guid.NewGuid(),
-          Number = await NextLedgerNumberAsync(cancellationToken),
-          Date = payment.PaidAt.Date,
-          StudentApplicationId = application.Id,
-          StudentPaymentId = payment.Id,
-          BusinessType = "线下游学",
-          EntryType = "学生收款",
-          Stage = payment.PaymentType,
-          Amount = payment.Amount,
-          CurrencyCode = currency,
-          CnyAmount = cnyAmount.Value,
-          Rate = currency == "CNY" ? 1m : Math.Round(cnyAmount.Value / payment.Amount, 6),
-          RateDate = currency == "CNY" ? null : (request?.RateDate?.Date ?? now.Date),
-          RateSource = currency == "CNY" ? null : Limit(TrimToNull(request?.RateSource) ?? "实际到账", 50),
-          Account = payment.ReceivingAccount ?? payment.PaymentMethod,
-          Counterparty = payment.PayerName,
-          Note = Limit(TrimToNull(request?.Note), 500),
-          CreatedByUserId = await GetCurrentUserIdAsync(),
-          CreatedByName = CurrentUserName(),
-          CreatedAt = now,
-        });
+        _context.LedgerEntries.Add(StudentReceipts.LedgerRow(application, payment, await NextLedgerNumberAsync(cancellationToken), cnyAmount.Value,
+          request?.RateDate?.Date ?? now.Date, Limit(TrimToNull(request?.RateSource) ?? "实际到账", 50), Limit(TrimToNull(request?.Note), 500),
+          await GetCurrentUserIdAsync(), CurrentUserName(), now));
       }
       new ChangeLog(_context, User) { Reason = TrimToNull(request?.Note) }
         .Field(LogPayment, payment.Id.ToString(), application.Id, "收款状态", $"待确认 · {PaymentText(payment)}",
@@ -1489,12 +1469,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     /// Ledger numbers handed out in this request but not saved yet count too, so confirming several parts of one transfer at
     /// once gives each its own LS number.
     /// </summary>
-    private async Task<string> NextLedgerNumberAsync(CancellationToken cancellationToken)
-    {
-      var saved = await OrderNumbers.NextAsync(_context.LedgerEntries.Select(x => (string?)x.Number), OrderNumbers.LedgerPrefix, 5, cancellationToken);
-      var pending = _context.ChangeTracker.Entries<LedgerEntry>().Where(x => x.State == EntityState.Added).Select(x => (string?)x.Entity.Number).ToList();
-      return pending.Count == 0 ? saved : OrderNumbers.Next(pending.Append(saved), OrderNumbers.LedgerPrefix, 5);
-    }
+    private Task<string> NextLedgerNumberAsync(CancellationToken cancellationToken) => StudentReceipts.NextLedgerNumberAsync(_context, cancellationToken);
 
     [Authorize(Roles = "Admin,Manager,Staff")]
     [HttpPost("{applicationId:guid}/payments/{paymentId:guid}/return")]
@@ -2051,9 +2026,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     /// <summary>
     /// Creates orders that never had an order number (owner request 2026-12-04): finance rows of 学生利润总表 without a number and
     /// registered students without a phone. Numbers are generated, the phone and passport name may be empty, the order is published
-    /// at once like the finance import's, and money the sheet lists without a ledger row becomes 待审核付款 for 管理 to confirm (so
-    /// the ledger only gets it once it is confirmed). A row whose student already has an order at the same school and start date is
-    /// skipped. Owner only, because it skips the usual form checks.
+    /// at once like the finance import's, and money the sheet lists without a ledger row becomes a receipt without a file. On an
+    /// order that is 已完成 it is confirmed at once with its ledger row (owner decision 2026-12-04, StudentReceipts); on any other
+    /// order it waits as 待审核付款 for the owner to check. A row whose student already has an order at the same school and start
+    /// date is skipped. Owner only, because it skips the usual form checks.
     /// </summary>
     [Authorize(Roles = "Admin")]
     [HttpPost("bulk-create")]
@@ -2175,7 +2151,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
             ReceivingAccount = account == null || account.StartsWith("待补") ? null : Limit(account, 150),
             Note = Limit($"{item.Source}：财务总表的流水里没有这笔，请核对后确认到账{(money.PaidAt == null ? "（日期待补）" : "")}", 500),
             ReviewStatus = PendingPaymentStatus, SubmittedByName = Limit(item.Source, 256), SubmittedAt = now,
-            OriginalFileName = "无凭证（财务总表导入）", StoredFileName = "", FilePath = "", ContentType = "application/octet-stream",
+            OriginalFileName = StudentReceipts.ImportedFileName, StoredFileName = "", FilePath = "", ContentType = "application/octet-stream",
             IsVisibleToStudent = false, CreatedAt = now, LastUpdated = now,
           });
         }
@@ -2184,6 +2160,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       }
 
       await _context.SaveChangesAsync(cancellationToken);
+      var created = results.Where(x => x.ApplicationId != null).Select(x => x.ApplicationId!.Value).ToList();
+      if (created.Count > 0) await StudentReceipts.ConfirmImportedFinishedAsync(_context, User, created, cancellationToken);
       return Ok(results);
     }
 
@@ -2786,9 +2764,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return parts.Count == 0 ? null : string.Join("；", parts);
     }
 
-    private static string PaymentText(StudentPayment payment) =>
-      $"{payment.PaymentType} {ChangeLog.Money(payment.Amount, payment.CurrencyCode)} · {ChangeLog.Date(payment.PaidAt)} · "
-      + (payment.PaidToSchool ? $"学生直付学校（{payment.PaymentMethod}）" : payment.ReceivingAccount ?? payment.PaymentMethod);
+    private static string PaymentText(StudentPayment payment) => StudentReceipts.Text(payment);
 
     /// <summary>管理 and Admin see every student; 顾问 and 助理顾问 only their own (user decision 2026-11-30).</summary>
     private bool SeesAllStudents() => User.IsInRole("Admin") || User.IsInRole("Manager");

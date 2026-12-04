@@ -245,6 +245,20 @@ for (var attempt = 1; attempt <= 5; attempt++)
     await Task.Delay(TimeSpan.FromSeconds(5));
   }
 }
+// Money the finance spreadsheet lists as received on finished orders is confirmed by itself (owner decision 2026-12-04); a
+// failure leaves those receipts pending for the owner and never stops the site.
+try
+{
+  using var scope = app.Services.CreateScope();
+  var confirmed = await StudentReceipts.ConfirmImportedFinishedAsync(
+    scope.ServiceProvider.GetRequiredService<AppDbContext>(), StudentReceipts.SystemActor, null, CancellationToken.None);
+  if (confirmed > 0) startupLogger.LogInformation("Confirmed {Count} imported receipts of finished orders.", confirmed);
+}
+catch (Exception ex)
+{
+  startupLogger.LogError(ex, "Confirming imported receipts of finished orders failed; they stay pending.");
+}
+
 if (jwtSigningKey.Warning != null)
 {
   securityLogger.LogCritical("{Warning}", jwtSigningKey.Warning);
