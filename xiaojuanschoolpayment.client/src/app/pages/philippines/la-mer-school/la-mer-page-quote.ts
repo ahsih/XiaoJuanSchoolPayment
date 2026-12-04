@@ -246,7 +246,7 @@ export class LaMerPageStudent implements PhPageStudent {
     if (!this.isFamily) return undefined;
     const deposit = this.pricing.laMerPolicy?.familyDepositPerPerson ?? 0;
     const people = this.familyPeople;
-    return `亲子套餐整包价已含注册费；报名时付订金${deposit}美元／人（${people}人共${deposit * people}美元，含在总价内）`;
+    return `亲子套餐整包价已含注册费；报名时付订金${deposit}美元／人（${people}人共${deposit * people}美元，含在总价内），余款在出发前4周付清`;
   }
 
   /** Weeks of the course or room that touch an enabled summer range (family packages price their season instead). */

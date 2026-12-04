@@ -14,4 +14,4 @@ Chinese subtitles are now also burned into `philinter/videos/azon-condo.mp4`, `p
 
 ## 2027 price questions (user decision 2026-12-04)
 
-Every price question or gap follows the school's 2027 price list. TOEIC Guarantee, which neither 2027 list prices, uses the 2027 TOEIC price of 1,100 dollars per 4 weeks (`PHILINTER_POLICY_VERSION` 3 upgrades saved documents from 1,260). The refund section no longer shows the school's payment deadline or its pre-arrival cancellation fees (every-school rule in AGENTS.md); 报名定金 and 改期与保留 use the standard wording.
+Every price question or gap follows the school's 2027 price list. TOEIC Guarantee, which neither 2027 list prices, uses the 2027 TOEIC price of 1,100 dollars per 4 weeks (`PHILINTER_POLICY_VERSION` 3 upgrades saved documents from 1,260). The refund section no longer shows the school's payment deadline or its 120-dollar pre-arrival cancellation fee (user decision 2026-12-04, Philinter only; other schools keep theirs); 报名定金 and 改期与保留 use the standard wording.

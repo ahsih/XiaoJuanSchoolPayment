@@ -441,18 +441,20 @@ export const CG_SPARTA_REVIEWS_COPY = {
 /** The school's refund rules, plus 思达启航's own deposit rule (user decision 2026-11-24). */
 export const CG_SPARTA_REFUND_COPY = {
   summaryTitle: 'CG斯巴达校区取消、改期与退款规定',
-  summaryHint: '报名定金、改期、到校后退款和保留课程',
+  summaryHint: '报名定金、出发前取消、到校后退款和保留课程',
   eyebrow: 'CANCELLATION & REFUND',
   title: 'CG斯巴达校区取消与退款规定',
   intro: '注册费不退；报名4周以上才能按下面的规定退款，退款在离校4周后办理。',
   alert: '报名前请确认',
   groups: [
     {
-      title: '报名与入学前',
+      title: '报名与出发前',
       note: '',
       rules: [
         { when: '报名定金', text: '通过思达启航报名时预收定金2,000元人民币，为学生向学校订位；定金交了以后不退。' },
-        { when: '改期与保留', text: '入学4周前告诉顾问，可以免费改入学日期，或申请把定金保留1年。' },
+        { when: '改期', text: '入学4周前告诉顾问，可以改入学日期，或把定金保留1年；不足4周改期可能要扣违约金，以学校确认为准。' },
+        { when: '出发2周前取消', text: '扣注册费，其余全额退还。' },
+        { when: '出发前2周内取消', text: '退学费的80%。' },
       ],
       footnote: '',
     },
