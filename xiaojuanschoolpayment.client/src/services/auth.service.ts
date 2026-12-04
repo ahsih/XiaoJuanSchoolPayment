@@ -10,6 +10,8 @@ import {
   LoginRequestDTO,
   InvitationCodeDTO,
   ResetPasswordRequestDTO,
+  ScanLoginCreatedDTO,
+  ScanLoginStatusDTO,
 } from '../interfaces/Auth.dto';
 
 /** A token is renewed once it is this old (or half its lifetime, if shorter), so an employee who keeps working stays signed in. */
@@ -65,6 +67,21 @@ export class AuthService {
       map((response: JWTLoginTokenDTO) => {
         this.storeSession(response);
         return response;
+      })
+    );
+  }
+
+  /** 微信扫码登录 (2026-12-04): a one-time 小程序码 for the login page; 503 with a message while it is not available. */
+  createScanLogin(): Observable<ScanLoginCreatedDTO> {
+    return this.http.post<ScanLoginCreatedDTO>(`${this.apiUrl}/qr-login`, {});
+  }
+
+  /** Polls the code; a confirmed answer carries the login, which is stored like a password login. */
+  scanLoginStatus(ticket: string, secret: string): Observable<ScanLoginStatusDTO> {
+    return this.http.post<ScanLoginStatusDTO>(`${this.apiUrl}/qr-login/status`, { ticket, secret }).pipe(
+      map((status) => {
+        if (status.state === 'confirmed' && status.login) this.storeSession(status.login);
+        return status;
       })
     );
   }

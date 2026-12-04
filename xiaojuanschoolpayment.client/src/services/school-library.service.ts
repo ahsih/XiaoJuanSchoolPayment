@@ -270,6 +270,11 @@ export class SchoolLibraryService {
     return this.http.get<StudentLibraryGroupDTO[]>(`${this.apiUrl}/me`, { headers: this.headers() });
   }
 
+  /** 学生看到的样子 (2026-12-04): this order's 学校资料 as its student sees them, for an employee. */
+  studentPreview(applicationId: string): Observable<StudentLibraryGroupDTO[]> {
+    return this.http.get<StudentLibraryGroupDTO[]>(`${this.apiUrl}/applications/${applicationId}/student-preview`, { headers: this.headers() });
+  }
+
   private headers(): HttpHeaders {
     const token = typeof localStorage === 'undefined' ? null : localStorage.getItem('token');
     return new HttpHeaders(token ? { Authorization: `Bearer ${token}` } : {});

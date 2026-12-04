@@ -122,3 +122,9 @@
 .library-group h3 small { color: #7c8b9b; font-weight: 600; }
 .school-library a.document { color: inherit; text-decoration: none; box-sizing: border-box; }
 .school-library .document-icon { font-size: 13px; }
+
+/* 学生看到的样子 (2026-12-04): the employee preview of this page; everything looks the same, nothing can be changed. */
+.preview-banner { margin: 0; padding: 10px max(22px, calc((100vw - 1120px) / 2)); border-bottom: 1px solid #f1d9a6; background: #fff8e8; color: #6f4a06; font-size: 14px; line-height: 1.6; }
+.preview-banner b { display: inline-block; margin-right: 8px; padding: 1px 9px; border-radius: 999px; background: #d98a1c; color: #fff; font-size: 12px; }
+fieldset.preview-lock { min-width: 0; margin: 0; padding: 0; border: 0; }
+fieldset.preview-lock:disabled, .password-form.preview-lock { opacity: .6; pointer-events: none; }

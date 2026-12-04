@@ -1442,6 +1442,14 @@ const routes: Routes = [
     loadComponent: () =>
       import('./pages/student-portal/student-portal.component').then((m) => m.StudentPortalComponent),
   },
+  {
+    // 学生看到的样子 (2026-12-04): an employee's read-only view of one order as its student sees it, opened from the order window.
+    path: 'student-preview/:id',
+    data: { roles: ['admin', 'manager', 'staff'], preview: true },
+    canActivate: [RoleGuard],
+    loadComponent: () =>
+      import('./pages/student-portal/student-portal.component').then((m) => m.StudentPortalComponent),
+  },
   { path: '**', redirectTo: '' },
 ];
 

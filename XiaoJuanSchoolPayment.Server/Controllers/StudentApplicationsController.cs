@@ -251,6 +251,22 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     }
 
     /// <summary>
+    /// 学生看到的样子 (user request 2026-12-04): exactly what this order's student gets from <c>me</c>, for an employee who can open
+    /// the order, so a consultant can show the student where things are. Read only. 404 with notPublished while nothing was synced.
+    /// </summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    [HttpGet("{id:guid}/student-preview")]
+    public async Task<ActionResult<StudentApplicationDTO>> StudentPreview(Guid id, CancellationToken cancellationToken)
+    {
+      var application = await BaseQuery().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (application == null) return NotFound();
+      if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
+      var view = StudentView(application);
+      if (view == null) return NotFound(new { message = "这个订单还没有同步给学生，学生现在什么都看不到。", notPublished = true });
+      return Ok(ForStudent(view));
+    }
+
+    /// <summary>
     /// What the student sees: the last published version of the application, plus live confirmed payments, the
     /// student's own uploads and the fee totals computed from both. Null while nothing has been published yet.
     /// </summary>

@@ -111,3 +111,22 @@
 /* Sign-in failure stays visible until the next attempt. */
 .form-error { display: flex; align-items: flex-start; gap: 6px; margin: 4px 0 12px; padding: 10px 12px; border-radius: 10px; background: #fff4f2; color: #b42318; font-size: 14px; line-height: 1.5; }
 .form-error mat-icon { flex: none; width: 18px; height: 18px; font-size: 18px; margin-top: 1px; }
+
+/* 微信扫码登录 (2026-12-04): two tabs above the form; the code panel replaces the form. */
+.login-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: -8px 0 22px; padding: 4px; border-radius: 12px; background: #f5efe9; }
+.login-tabs button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; border: 0; border-radius: 9px; color: #8c7869; background: transparent; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.login-tabs button mat-icon { width: 18px; height: 18px; font-size: 18px; }
+.login-tabs button.active { color: #2f241d; background: #fff; box-shadow: 0 2px 8px rgba(74, 48, 30, 0.1); }
+.login-tabs button.active mat-icon { color: #1f8a4c; }
+.scan-panel { text-align: center; }
+.scan-code { position: relative; width: 200px; height: 200px; margin: 0 auto; display: grid; place-items: center; border: 1px solid #eadfd5; border-radius: 14px; background: #fff; overflow: hidden; }
+.scan-code img { display: block; width: 184px; height: 184px; }
+.scan-code.dim img { opacity: .12; }
+.scan-loading { color: #a89180; font-size: 13px; }
+.scan-refresh, .scan-done { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 18px; border: 0; color: #2f241d; background: transparent; font: inherit; font-size: 14px; font-weight: 700; line-height: 1.5; }
+.scan-refresh { cursor: pointer; color: #d65d29; }
+.scan-refresh mat-icon, .scan-done mat-icon { width: 34px; height: 34px; font-size: 34px; }
+.scan-done mat-icon { color: #1f8a4c; }
+.scan-tip { margin: 16px 0 6px; color: #4a382d; font-size: 14px; line-height: 1.7; }
+.scan-note { margin: 0; color: #a08c7d; font-size: 12px; line-height: 1.6; }
+.scan-panel .form-error { text-align: left; }

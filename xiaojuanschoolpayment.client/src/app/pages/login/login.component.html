@@ -8,10 +8,40 @@
       <div class="auth-copy">
         <span class="auth-eyebrow">{{ recoveryMode ? '账号安全' : '欢迎回来' }}</span>
         <h1 id="login-title">{{ recoveryMode ? '找回密码' : '登录思达启航' }}</h1>
-        <p>{{ recoveryMode ? '输入邮箱或手机号码，重置链接将发送至注册邮箱。' : '使用邮箱或已登记的手机号码及密码登录。' }}</p>
+        <p>{{ recoveryMode ? '输入邮箱或手机号码，重置链接将发送至注册邮箱。' : scanMode ? '用手机微信扫码，在小程序里确认就能登录，不用输密码。' : '使用邮箱或已登记的手机号码及密码登录。' }}</p>
       </div>
 
-      <form *ngIf="!recoveryMode; else recoveryPanel" [formGroup]="loginForm" (ngSubmit)="onSubmit()" novalidate>
+      <!-- 微信扫码登录 (2026-12-04): the phone signed in to the mini program confirms; this browser gets that account. -->
+      <div class="login-tabs" *ngIf="!recoveryMode" role="tablist">
+        <button type="button" role="tab" [class.active]="!scanMode" [attr.aria-selected]="!scanMode" (click)="closeScan()">
+          <mat-icon>password</mat-icon>账号密码登录
+        </button>
+        <button type="button" role="tab" [class.active]="scanMode" [attr.aria-selected]="scanMode" (click)="scanMode || openScan()">
+          <mat-icon>qr_code_scanner</mat-icon>微信扫码登录
+        </button>
+      </div>
+
+      <div class="scan-panel" *ngIf="!recoveryMode && scanMode" role="status">
+        <ng-container *ngIf="!scanError; else scanUnavailable">
+          <div class="scan-code" [class.dim]="scanState === 'scanned' || scanState === 'expired' || scanState === 'cancelled'">
+            <img *ngIf="scan" [src]="scan.image" alt="思达启航小程序登录码" width="200" height="200" />
+            <span class="scan-loading" *ngIf="!scan">正在生成二维码…</span>
+            <button type="button" class="scan-refresh" *ngIf="scanState === 'expired' || scanState === 'cancelled'" (click)="refreshScan()">
+              <mat-icon>refresh</mat-icon>{{ scanState === 'cancelled' ? '手机上取消了，点这里重新扫码' : '二维码已过期，点这里刷新' }}
+            </button>
+            <span class="scan-done" *ngIf="scanState === 'scanned'"><mat-icon>check_circle</mat-icon>已扫码</span>
+          </div>
+          <p class="scan-tip" *ngIf="scanState !== 'scanned'">用<b>微信</b>扫一扫，在小程序里点“确认登录”。手机上的小程序登录的是哪个账号，电脑上就登录哪个账号。</p>
+          <p class="scan-tip" *ngIf="scanState === 'scanned'">请在手机上点“<b>确认登录</b>”。</p>
+          <p class="scan-note">学员第一次用，要先扫顾问发的小程序码或输入绑定码登录小程序；顾问要先在小程序里登录员工账号。</p>
+        </ng-container>
+        <ng-template #scanUnavailable>
+          <p class="form-error"><mat-icon>error_outline</mat-icon>{{ scanError }}</p>
+          <button class="primary-button" type="button" (click)="closeScan()">用账号密码登录<mat-icon>arrow_forward</mat-icon></button>
+        </ng-template>
+      </div>
+
+      <form *ngIf="!recoveryMode; else recoveryPanel" [hidden]="scanMode" [formGroup]="loginForm" (ngSubmit)="onSubmit()" novalidate>
         <label class="field-label" for="login-account">邮箱或手机号码</label>
         <div class="auth-input" [class.invalid]="loginForm.get('account')?.invalid && loginForm.get('account')?.touched">
           <mat-icon>person_outline</mat-icon>

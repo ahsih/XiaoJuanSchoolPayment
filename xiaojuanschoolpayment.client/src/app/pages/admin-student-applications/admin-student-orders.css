@@ -218,6 +218,9 @@ app-order-alert-board { display: block; margin-bottom: 14px; }
 .visible-head mat-icon { width: 20px; height: 20px; color: #2f6f8f; font-size: 20px; }
 .visible-head strong { color: #18323f; font-size: 15px; }
 .visible-head small { flex-basis: 100%; color: #5b6b78; font-size: 12.5px; line-height: 1.5; }
+.visible-preview { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 4px 10px; border: 1px solid #b9d3e3; border-radius: 999px; background: #fff; color: #1f6fb2; font-size: 13px; font-weight: 650; text-decoration: none; }
+.visible-preview:hover { background: #eef6fc; }
+.visible-head .visible-preview mat-icon { width: 16px; height: 16px; color: inherit; font-size: 16px; }
 .visible-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
 .visible-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 4px 11px 4px 8px; border: 1px solid #9fd3b6; border-radius: 999px; background: #eaf7ef; color: #0f5a37; font: inherit; font-size: 13.5px; font-weight: 650; cursor: pointer; }
 .visible-chip small { color: #4c7a62; font-size: 11.5px; font-weight: 500; }

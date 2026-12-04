@@ -531,6 +531,30 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         .ToList());
     }
 
+    /// <summary>学生看到的样子 (2026-12-04): this order's 学校资料 group exactly as its student gets it from <c>me</c>.</summary>
+    [Authorize(Roles = Employees)]
+    [HttpGet("applications/{applicationId:guid}/student-preview")]
+    public async Task<ActionResult<IList<StudentLibraryGroupDTO>>> StudentPreview(Guid applicationId, CancellationToken cancellationToken)
+    {
+      var application = await LoadApplicationAsync(applicationId, cancellationToken);
+      if (application == null) return NotFound();
+      if (!await CanAccessAsync(application, cancellationToken)) return Forbid();
+      var files = await _library.FilesForApplicationsAsync([application], false,
+        (_, version) => _library.CreateLink(version.Id, 'm', SchoolLibraryService.ViewLinkLifetime, false), cancellationToken);
+      if (files[application.Id].Count == 0) return Ok(new List<StudentLibraryGroupDTO>());
+      return Ok(new List<StudentLibraryGroupDTO>
+      {
+        new()
+        {
+          ApplicationId = application.Id,
+          SchoolName = application.School?.Name ?? "",
+          Campus = application.Campus,
+          StartDate = application.StartDate,
+          Files = files[application.Id],
+        },
+      });
+    }
+
     /// <summary>Authenticated download of a file the student can see (the mini program opens it with wx.downloadFile).</summary>
     [Authorize(Roles = "Student")]
     [HttpGet("me/files/{documentId:guid}")]

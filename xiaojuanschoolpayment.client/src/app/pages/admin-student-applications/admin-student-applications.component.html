@@ -1077,6 +1077,9 @@
         <div class="visible-head">
           <mat-icon>visibility</mat-icon>
           <strong>学生能看到</strong>
+          <!-- 学生看到的样子 (user request 2026-12-04): the student's own page for this order, read only, in a new tab. -->
+          <a class="visible-preview" [href]="'/student-preview/' + selectedApplication.id" target="_blank" rel="noopener"
+             title="打开学生登录后看到的页面（只能看，不能改）"><mat-icon>open_in_new</mat-icon>学生看到的样子</a>
           <small>点一下开关：关掉马上生效；打开{{ canReview(selectedApplication) ? '也马上生效' : '要' + reviewerLabel(selectedApplication) + '审核同步' }}。中介发票、付学校款、内部备注学生永远看不到。</small>
         </div>
         <div class="visible-chips">

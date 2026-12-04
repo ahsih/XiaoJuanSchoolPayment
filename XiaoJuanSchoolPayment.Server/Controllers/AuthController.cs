@@ -20,7 +20,7 @@ namespace MyProject.Controllers
 {
   [ApiController]
   [Route("auth")]
-  public class AuthController : ControllerBase
+  public partial class AuthController : ControllerBase
   {
     private readonly UserManager<SchoolUser> _userManager;
     private readonly SignInManager<SchoolUser> _signInManager;

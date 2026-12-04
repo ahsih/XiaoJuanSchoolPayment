@@ -1,8 +1,9 @@
-import { Component, inject } from '@angular/core';
+import { Component, OnDestroy, inject } from '@angular/core';
 import { AbstractControl, FormBuilder, FormGroup, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AuthService } from '../../../services/auth.service';
+import { ScanLoginCreatedDTO, ScanLoginStatusDTO } from '../../../interfaces/Auth.dto';
 
 @Component({
   selector: 'app-login',
@@ -10,7 +11,7 @@ import { AuthService } from '../../../services/auth.service';
   templateUrl: './login.component.html',
   styleUrls: ['./login.component.css'],
 })
-export class LoginComponent {
+export class LoginComponent implements OnDestroy {
   hidePassword = true;
   loading = false;
   recoveryMode = false;
@@ -59,18 +60,99 @@ export class LoginComponent {
     }).subscribe({
       next: (response) => {
         this.loading = false;
-        const roles = response.roles.map((role) => role.toLowerCase());
-        const employee = roles.some((role) => role === 'admin' || role === 'manager' || role === 'staff');
-        // 代理 accounts (2026-12-04) have their own page, never the employee backend.
-        if (!employee && roles.includes('agent')) this.router.navigate(['/agent']);
-        else if (!employee && this.nextUrl) this.router.navigateByUrl(this.nextUrl);
-        else this.router.navigate([employee ? '/admin' : '/student']);
+        this.goAfterLogin(response.roles);
       },
       error: (error) => {
         this.loading = false;
         this.loginError = this.showError(error, '登录失败，请检查邮箱、手机号码或密码');
       },
     });
+  }
+
+  private goAfterLogin(roleNames: string[]): void {
+    const roles = roleNames.map((role) => role.toLowerCase());
+    const employee = roles.some((role) => role === 'admin' || role === 'manager' || role === 'staff');
+    // 代理 accounts (2026-12-04) have their own page, never the employee backend.
+    if (!employee && roles.includes('agent')) this.router.navigate(['/agent']);
+    else if (!employee && this.nextUrl) this.router.navigateByUrl(this.nextUrl);
+    else this.router.navigate([employee ? '/admin' : '/student']);
+  }
+
+  // ================= 微信扫码登录 (user request 2026-12-04) =================
+  // The phone that scans must be signed in to the mini program; this browser is then signed in to that same account.
+
+  scanMode = false;
+  scan: ScanLoginCreatedDTO | null = null;
+  scanState: ScanLoginStatusDTO['state'] | 'loading' = 'loading';
+  /** Why scanning cannot be used right now (not set up, not released yet, or a network error). */
+  scanError = '';
+  private scanTimer: ReturnType<typeof setInterval> | null = null;
+  private scanPolling = false;
+
+  openScan(): void {
+    this.scanMode = true;
+    this.refreshScan();
+  }
+
+  closeScan(): void {
+    this.scanMode = false;
+    this.stopScan();
+  }
+
+  refreshScan(): void {
+    this.stopScan();
+    this.scan = null;
+    this.scanError = '';
+    this.scanState = 'loading';
+    this.authService.createScanLogin().subscribe({
+      next: (scan) => {
+        if (!this.scanMode) return;
+        this.scan = scan;
+        this.scanState = 'waiting';
+        this.scanTimer = setInterval(() => this.pollScan(), 2000);
+      },
+      error: (error) => {
+        const body = error?.error;
+        this.scanError = (typeof body === 'string' ? body : body?.message) || '二维码暂时出不来，请稍后再试，或用账号密码登录。';
+      },
+    });
+  }
+
+  private pollScan(): void {
+    const scan = this.scan;
+    if (!scan || this.scanPolling) return;
+    if (Date.parse(scan.expiresAt) <= Date.now()) {
+      this.scanState = 'expired';
+      this.stopScan();
+      return;
+    }
+    this.scanPolling = true;
+    this.authService.scanLoginStatus(scan.ticket, scan.secret).subscribe({
+      next: (status) => {
+        this.scanPolling = false;
+        if (!this.scanMode || this.scan !== scan) return;
+        this.scanState = status.state;
+        if (status.state === 'confirmed' && status.login) {
+          this.stopScan();
+          this.goAfterLogin(status.login.roles);
+        } else if (status.state === 'cancelled' || status.state === 'expired') {
+          if (status.message) this.scanError = status.message;
+          this.stopScan();
+        }
+      },
+      // A dropped poll is retried on the next tick.
+      error: () => (this.scanPolling = false),
+    });
+  }
+
+  private stopScan(): void {
+    if (this.scanTimer) clearInterval(this.scanTimer);
+    this.scanTimer = null;
+    this.scanPolling = false;
+  }
+
+  ngOnDestroy(): void {
+    this.stopScan();
   }
 
   /** The last sign-in failure, shown under the button until the next attempt. */

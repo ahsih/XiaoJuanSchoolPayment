@@ -6,7 +6,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   STUDENT_APPLICATION_STATUSES,
   STUDENT_SUBMISSION_TYPES,
@@ -56,6 +56,16 @@ export class StudentPortalComponent implements OnInit {
   readonly sees = studentSees;
 
   private readonly fb = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  /**
+   * 学生看到的样子 (user request 2026-12-04): an employee opens /student-preview/:id and sees this page exactly as the order's
+   * student does, read only, to show the student where things are. Uploads, deletes and the password stay disabled.
+   */
+  readonly preview = this.route.snapshot.data['preview'] === true;
+  private readonly previewId = this.route.snapshot.paramMap.get('id') ?? '';
+  /** Why the preview has nothing to show (not synced to the student yet, or no access). */
+  previewNotice = '';
   readonly statuses = STUDENT_APPLICATION_STATUSES.filter((status) => !['已取消', '保留'].includes(status));
   readonly submissionTypes = STUDENT_SUBMISSION_TYPES;
   readonly uploadAccept = UPLOAD_EXTENSIONS.join(',');
@@ -92,6 +102,10 @@ export class StudentPortalComponent implements OnInit {
   }
 
   private load(): void {
+    if (this.preview) {
+      this.loadPreview();
+      return;
+    }
     this.schoolLibrary.mine().subscribe({
       next: (groups) => (this.libraryGroups = groups ?? []),
       error: () => (this.libraryGroups = []),
@@ -106,6 +120,30 @@ export class StudentPortalComponent implements OnInit {
         this.snackBar.open('报名信息加载失败，请重新登录后再试', '关闭', { duration: 4000 });
       },
     });
+  }
+
+  private loadPreview(): void {
+    this.schoolLibrary.studentPreview(this.previewId).subscribe({
+      next: (groups) => (this.libraryGroups = groups ?? []),
+      error: () => (this.libraryGroups = []),
+    });
+    this.applicationService.getStudentPreview(this.previewId).subscribe({
+      next: (application) => {
+        this.applications = application ? [application] : [];
+        this.loading = false;
+      },
+      error: (error) => {
+        this.loading = false;
+        this.previewNotice = error?.error?.message || (error?.status === 403 ? '你不能查看这个订单。' : '读取失败，请刷新再试。');
+      },
+    });
+  }
+
+  /** The preview opens in its own tab from the order window; closing it returns there. */
+  closePreview(): void {
+    window.close();
+    // A tab the script did not open stays open: go to the orders instead.
+    setTimeout(() => this.router.navigate(['/admin/student-applications']), 150);
   }
 
   consultant(application: StudentApplicationDTO): SidaConsultant | undefined {
@@ -133,15 +171,18 @@ export class StudentPortalComponent implements OnInit {
 
   /** The file button, drag-and-drop and paste all arrive here after the type (UPLOAD_EXTENSIONS) and 15MB checks. */
   onUploadFiles(application: StudentApplicationDTO, files: File[]): void {
+    if (this.preview) return;
     if (files[0]) this.upload(application).file = files[0];
   }
 
   onUploadRejected(application: StudentApplicationDTO, message: string): void {
+    if (this.preview) return;
     this.upload(application).file = null;
     this.snackBar.open(message, '关闭', { duration: 4000 });
   }
 
   submitUpload(application: StudentApplicationDTO, input: HTMLInputElement): void {
+    if (this.preview) return;
     const draft = this.upload(application);
     if (draft.busy) return;
     if (!draft.file) {
@@ -164,6 +205,7 @@ export class StudentPortalComponent implements OnInit {
   }
 
   deleteSubmission(application: StudentApplicationDTO, submission: StudentSubmissionDTO): void {
+    if (this.preview) return;
     if (this.deletingSubmissionId || !window.confirm(`删除“${submission.originalFileName}”？`)) return;
     this.deletingSubmissionId = submission.id;
     this.applicationService.deleteSubmission(application.id, submission.id).subscribe({
@@ -237,6 +279,7 @@ export class StudentPortalComponent implements OnInit {
   }
 
   changePassword(): void {
+    if (this.preview) return;
     if (this.passwordForm.invalid || this.changingPassword) {
       this.passwordForm.markAllAsTouched();
       return;

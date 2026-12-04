@@ -36,6 +36,11 @@ export class StudentApplicationService {
     return this.http.get<StudentApplicationDTO[]>(`${this.apiUrl}/me`, { headers: this.authHeaders() });
   }
 
+  /** 学生看到的样子 (2026-12-04): exactly what this order's student gets from getMine, for an employee. */
+  getStudentPreview(id: string): Observable<StudentApplicationDTO> {
+    return this.http.get<StudentApplicationDTO>(`${this.apiUrl}/${id}/student-preview`, { headers: this.authHeaders() });
+  }
+
   getPendingReviews(): Observable<StudentApplicationDTO[]> {
     return this.http.get<StudentApplicationDTO[]>(`${this.apiUrl}/reviews`, { headers: this.authHeaders() });
   }
