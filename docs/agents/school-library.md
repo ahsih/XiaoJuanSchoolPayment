@@ -12,14 +12,13 @@ Each school has a fixed library of files (规章制度, 新生手册, 假期表,
 - Giving an approved file to a student needs no further review; any employee, assistants included, may add it to an order by hand.
 - After the deposit is in and the contract is signed, the consultant presses 合同已签 on the order. From then on the student's account shows the approved 学生可见 files of the order's school (school-wide files plus files for the order's campus).
 - Link, don't copy: a student always sees the current approved version, so an updated 假期表 reaches everyone at once (in their account; they are told only by 通知学生, below). Older versions stay in the history with uploader, reviewer and dates.
-- Each file has school, optional campus, category, title, the year or dates it applies to (free text), and visibility 学生可见 or 仅内部. 仅内部 files never reach a student, by any route (no 合同已签 display, no manual add, no student link). Agency material (commission, agency rules, NET rates, payment deadlines) must be 仅内部, which only the owner account can upload and see; the upload form tells other employees not to upload it.
+- Each file has school, optional campus, category, title, the year or dates it applies to (free text), and a visibility level (three levels since 2026-12-04, see "Visibility levels" below). Only 学生可见 files ever reach a student, by any route (合同已签 display, manual add, student link, 转发). Agency material (commission, agency rules, NET rates, payment deadlines) goes in 仅管理.
 - The mini program is required; its release is planned with the user (below).
 
 ## Defaults chosen while building (confirmed by the user 2026-12-01 unless marked)
 
 - A 主顾问 cannot approve their own upload (another 主顾问 or 管理 must); 管理 and the owner may approve their own, as they publish their own drafts (confirmed).
-- 仅内部 files are for the owner account (Admin) only (user decision 2026-12-01: commission material 只有总的管理账号可以看到): 管理, 主顾问 and 助理顾问 neither list, open, upload, review nor change them, and nobody else can switch a file into or out of 仅内部. Enforced in `SchoolLibraryController` (`IsOwner`); the page hides the option (`canSeeInternal`).
-- (Superseded by the owner-only rule above: only the owner switches files into or out of 仅内部.)
+- (Superseded 2026-12-04 by "Visibility levels": 仅内部 used to mean the owner account only.)
 - Only 管理 and the owner delete a file from the library (`ArchivedAt`; history and stored files are kept) (confirmed). An uploader may withdraw a version that was never approved; a document left with no version is removed.
 - One waiting version per document: a new version can be uploaded only after the waiting one is approved, returned or withdrawn. Returning needs a reason.
 - Adding a file (2026-12-03): the 上传资料 form takes a file by button, drag-and-drop or paste anywhere on the page while the form is open; a pasted screenshot is named `截图-日期-时间.png`. 上传新版本 uploads at once, so it takes a drop on its button or a paste while its 新版本说明 box has focus. Same types and 30MB limit for all three (`appFileDrop`, see AGENTS.md).
@@ -52,6 +51,22 @@ Each school has a fixed library of files (规章制度, 新生手册, 假期表,
 ## Local check (2026-12-01)
 
 Run against a separate local database `SchoolPayment_library_test` with COS off (local disk storage). An API script covered 40 checks, all passing: an assistant's CPILS upload cannot be approved by the assistant, given to a student or linked until a 主顾问 approves it; after 合同已签 and approval the CPILS student sees and downloads it (JWT path and signed link); another student does not; the assistant adds it to a PINES student by hand without review; 仅内部 files never show, cannot be added or linked; version 2 waits while students keep version 1, then reaches both students; a 主顾问 cannot approve their own upload; switching to 仅内部 hides the file at once; 合同已签 is in the order log. In the browser: the library page, side-by-side comparison at 1280 px (two columns) and 390 px (stacked), the order panel and `/student` at 390 px, with no horizontal overflow. COS storage itself was not exercised locally (it would write to the real bucket); check one upload after deploying. Commands: `dotnet build XiaoJuanSchoolPayment.Server/XiaoJuanSchoolPayment.Server.csproj`, `npm --prefix xiaojuanschoolpayment.client run build`, and `npm run typecheck` in the mini program repo.
+
+## Visibility levels (user decision 2026-12-04)
+
+The user asked for a switch on every file with three levels, so that some files stay away from 助理顾问 and from partner agencies (代理), who will get library access later:
+
+| Value | Label | Who sees it |
+| --- | --- | --- |
+| `Student` | 学生可见 | students whose order opens the school's files, and everyone in the company |
+| `Internal` | 仅内部 | everyone in the company (老板, 管理, 主顾问, 助理顾问) and, once agencies get library access, agencies; never students |
+| `Leads` | 仅管理 | 老板, 管理 and 主顾问 only: commission, agency rules, NET rates and other agency-only material; never 助理顾问, agencies or students |
+
+- This replaced the owner-only 仅内部 of 2026-12-01. Migration `LibraryVisibilityLevels` moved the files that were owner-only (two SMEAG 报价规则与佣金（代理专用） files) to 仅管理, so they did not open to the whole company.
+- 仅管理 is the reviewer set (`Me.CanSeeLeads` = `CanReview`: 老板, 管理, 主顾问). For everyone else such files are left out of the list, the counts, 我的待办 and every endpoint (404), and they can neither upload nor switch a file into 仅管理 (`LeadsOnlyProblem`). Upload notices go to the reviewers (`Recipients.ContentReviewers`), who see every level.
+- The switch: each file's level is a small select in its badge row (`changeVisibility`), saved at once after a confirmation that says who will see it; on failure it springs back. 仅管理 appears only for those who see it. Making a file 学生可见 still needs a reviewer (server and page); hiding one anyone may do. The edit form no longer has a 可见范围 field. The upload form offers the three levels with who sees each; filter chips 仅内部 and (for reviewers) 仅管理.
+- Agencies: the `Agent` role still has no library access (`Employees` = Admin, Manager, Staff). When it is added, agencies see 学生可见 and 仅内部 files and never 仅管理.
+- Leaving the 7 student handbooks with a bare 台湾 as 学生可见 was the user's choice the same day (they had already been approved).
 
 ## 我的待办 and student notices (added 2026-12-01)
 

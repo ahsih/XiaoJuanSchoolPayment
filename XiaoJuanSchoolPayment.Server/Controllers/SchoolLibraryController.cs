@@ -60,20 +60,20 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var me = await CurrentAsync();
       var query = _context.SchoolLibraryDocuments.AsNoTracking()
         .Include(d => d.School).Include(d => d.Versions)
-        .Where(d => d.ArchivedAt == null && (IsOwner || d.Visibility != SchoolLibraryService.Internal));
+        .Where(d => d.ArchivedAt == null && (me.CanSeeLeads || d.Visibility != SchoolLibraryService.LeadsOnly));
       if (schoolId.HasValue) query = query.Where(d => d.SchoolId == schoolId.Value);
       var documents = await query.AsSplitQuery().ToListAsync(cancellationToken);
 
       var counts = await StudentCountsAsync(documents, cancellationToken);
       var pendingCount = await _context.SchoolLibraryFileVersions.AsNoTracking()
         .CountAsync(v => v.ReviewStatus == SchoolLibraryService.Pending && v.Document!.ArchivedAt == null
-          && (IsOwner || v.Document.Visibility != SchoolLibraryService.Internal), cancellationToken);
+          && (me.CanSeeLeads || v.Document.Visibility != SchoolLibraryService.LeadsOnly), cancellationToken);
 
       var list = new SchoolLibraryListDTO
       {
         CanReview = me.CanReview,
         CanDelete = me.IsPublisher,
-        CanSeeInternal = IsOwner,
+        CanSeeLeads = me.CanSeeLeads,
         PendingCount = pendingCount,
         Documents = documents
           .OrderBy(d => d.School?.Name, StringComparer.Ordinal)
@@ -93,7 +93,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     {
       var me = await CurrentAsync();
       var document = await _context.SchoolLibraryDocuments.AsNoTracking().Include(d => d.Versions)
-        .FirstOrDefaultAsync(d => d.Id == id && d.ArchivedAt == null && (IsOwner || d.Visibility != SchoolLibraryService.Internal), cancellationToken);
+        .FirstOrDefaultAsync(d => d.Id == id && d.ArchivedAt == null && (me.CanSeeLeads || d.Visibility != SchoolLibraryService.LeadsOnly), cancellationToken);
       if (document == null) return NotFound();
       return Ok(document.Versions.OrderByDescending(v => v.VersionNumber).Select(v => ToVersionDto(v, me)).ToList());
     }
@@ -108,7 +108,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var school = await _context.Schools.AsNoTracking().FirstOrDefaultAsync(s => s.Id == request.SchoolId, cancellationToken);
       if (school == null) return BadRequest("请选择学校。");
       var problem = ValidateFields(request.Category, request.Title, request.AppliesTo, request.Visibility);
-      if (problem == null && request.Visibility?.Trim() == SchoolLibraryService.Internal && !IsOwner) problem = InternalOwnerOnly;
+      if (problem == null && request.Visibility?.Trim() == SchoolLibraryService.LeadsOnly && !me.CanSeeLeads) problem = LeadsOnlyProblem;
       if (problem != null) return BadRequest(problem);
 
       var document = new SchoolLibraryDocument
@@ -156,7 +156,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     {
       var me = await CurrentAsync();
       var document = await _context.SchoolLibraryDocuments.Include(d => d.School).Include(d => d.Versions)
-        .FirstOrDefaultAsync(d => d.Id == id && d.ArchivedAt == null && (IsOwner || d.Visibility != SchoolLibraryService.Internal), cancellationToken);
+        .FirstOrDefaultAsync(d => d.Id == id && d.ArchivedAt == null && (me.CanSeeLeads || d.Visibility != SchoolLibraryService.LeadsOnly), cancellationToken);
       if (document == null) return NotFound();
       if (document.Versions.Any(v => v.ReviewStatus == SchoolLibraryService.Pending))
       {
@@ -190,13 +190,13 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     {
       var me = await CurrentAsync();
       var document = await _context.SchoolLibraryDocuments.Include(d => d.School).Include(d => d.Versions)
-        .FirstOrDefaultAsync(d => d.Id == id && d.ArchivedAt == null && (IsOwner || d.Visibility != SchoolLibraryService.Internal), cancellationToken);
+        .FirstOrDefaultAsync(d => d.Id == id && d.ArchivedAt == null && (me.CanSeeLeads || d.Visibility != SchoolLibraryService.LeadsOnly), cancellationToken);
       if (document == null) return NotFound();
       var problem = ValidateFields(request.Category, request.Title, request.AppliesTo, request.Visibility);
-      if (problem == null && request.Visibility?.Trim() == SchoolLibraryService.Internal && !IsOwner) problem = InternalOwnerOnly;
+      if (problem == null && request.Visibility?.Trim() == SchoolLibraryService.LeadsOnly && !me.CanSeeLeads) problem = LeadsOnlyProblem;
       if (problem != null) return BadRequest(problem);
       var visibility = request.Visibility!.Trim();
-      // Making a file student-visible is a review decision; hiding one (仅内部) anyone may do.
+      // Making a file student-visible is a review decision; hiding one (仅内部, or 仅管理 for those who see it) anyone may do.
       if (document.Visibility != visibility && visibility == SchoolLibraryService.StudentVisible && !me.CanReview)
       {
         return BadRequest("改成“学生可见”需要主顾问或管理操作。");
@@ -229,7 +229,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     public async Task<ActionResult<SchoolLibraryDocumentDTO>> Approve(Guid versionId, CancellationToken cancellationToken)
     {
       var me = await CurrentAsync();
-      var (document, version) = await LoadVersionAsync(versionId, cancellationToken);
+      var (document, version) = await LoadVersionAsync(versionId, me, cancellationToken);
       if (document == null || version == null) return NotFound();
       if (!me.CanReview) return StatusCode(StatusCodes.Status403Forbidden, "只有主顾问或管理可以审核资料。");
       if (version.ReviewStatus != SchoolLibraryService.Pending) return BadRequest("这个版本不在等待审核。");
@@ -354,7 +354,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     public async Task<ActionResult<SchoolLibraryDocumentDTO>> Return(Guid versionId, SchoolLibraryReasonDTO request, CancellationToken cancellationToken)
     {
       var me = await CurrentAsync();
-      var (document, version) = await LoadVersionAsync(versionId, cancellationToken);
+      var (document, version) = await LoadVersionAsync(versionId, me, cancellationToken);
       if (document == null || version == null) return NotFound();
       if (!me.CanReview) return StatusCode(StatusCodes.Status403Forbidden, "只有主顾问或管理可以审核资料。");
       if (version.ReviewStatus != SchoolLibraryService.Pending) return BadRequest("这个版本不在等待审核。");
@@ -381,7 +381,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     public async Task<IActionResult> Withdraw(Guid versionId, CancellationToken cancellationToken)
     {
       var me = await CurrentAsync();
-      var (document, version) = await LoadVersionAsync(versionId, cancellationToken);
+      var (document, version) = await LoadVersionAsync(versionId, me, cancellationToken);
       if (document == null || version == null) return NotFound();
       if (version.ReviewStatus == SchoolLibraryService.Approved) return BadRequest("已审核通过的版本不能撤回，可以上传新版本替换。");
       if (version.UploadedByUserId != me.UserId && !me.IsPublisher) return StatusCode(StatusCodes.Status403Forbidden, "只能撤回自己上传的版本。");
@@ -402,7 +402,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     public async Task<IActionResult> Archive(Guid id, CancellationToken cancellationToken)
     {
       var me = await CurrentAsync();
-      var document = await _context.SchoolLibraryDocuments.FirstOrDefaultAsync(d => d.Id == id && d.ArchivedAt == null && (IsOwner || d.Visibility != SchoolLibraryService.Internal), cancellationToken);
+      var document = await _context.SchoolLibraryDocuments.FirstOrDefaultAsync(d => d.Id == id && d.ArchivedAt == null && (me.CanSeeLeads || d.Visibility != SchoolLibraryService.LeadsOnly), cancellationToken);
       if (document == null) return NotFound();
       document.ArchivedAt = DateTime.UtcNow;
       document.ArchivedByName = me.Name;
@@ -423,11 +423,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var me = await CurrentAsync();
       var waiting = await _context.SchoolLibraryFileVersions.AsNoTracking()
         .Where(v => v.ReviewStatus == SchoolLibraryService.Pending && v.Document!.ArchivedAt == null
-          && (IsOwner || v.Document.Visibility != SchoolLibraryService.Internal))
+          && (me.CanSeeLeads || v.Document.Visibility != SchoolLibraryService.LeadsOnly))
         .Select(v => v.UploadedByUserId)
         .ToListAsync(cancellationToken);
       var newest = await _context.SchoolLibraryDocuments.AsNoTracking()
-        .Where(d => d.ArchivedAt == null && (IsOwner || d.Visibility != SchoolLibraryService.Internal))
+        .Where(d => d.ArchivedAt == null && (me.CanSeeLeads || d.Visibility != SchoolLibraryService.LeadsOnly))
         .Select(d => d.Versions.OrderByDescending(v => v.VersionNumber).Select(v => new { v.ReviewStatus, v.UploadedByUserId }).FirstOrDefault())
         .ToListAsync(cancellationToken);
       return Ok(new SchoolLibraryTodoDTO
@@ -465,8 +465,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
     /// <summary>
     /// A /file/&lt;token&gt; page (转发 to a student's WeChat): the document's current approved version with hour-long file
-    /// links. Checked on every open, so a file deleted, switched to 仅内部 or left without an approved version stops at once;
-    /// 仅内部 files are refused here even if a token for one were ever made.
+    /// links. Checked on every open, so a file deleted, switched to 仅内部 or 仅管理, or left without an approved version stops at
+    /// once; files that are not 学生可见 are refused here even if a token for one were ever made.
     /// </summary>
     [AllowAnonymous]
     [HttpGet("share/{token}")]
@@ -678,7 +678,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var document = await _context.SchoolLibraryDocuments.AsNoTracking().Include(d => d.Versions)
         .FirstOrDefaultAsync(d => d.Id == request.DocumentId, cancellationToken);
       if (document == null || document.ArchivedAt != null) return NotFound("没有找到这份资料。");
-      if (document.Visibility != SchoolLibraryService.StudentVisible) return BadRequest("仅内部资料不能给学生。");
+      if (document.Visibility != SchoolLibraryService.StudentVisible) return BadRequest("只有“学生可见”的资料可以给学生。");
       if (SchoolLibraryService.CurrentVersion(document) == null) return BadRequest("这份资料还没有审核通过，暂时不能给学生。");
       if (await _context.StudentLibraryGrants.AnyAsync(g => g.StudentApplicationId == applicationId && g.DocumentId == document.Id, cancellationToken))
       {
@@ -825,24 +825,27 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     }
 
     /// <summary>
-    /// 仅内部 files (commission, agency rules, NET rates) are for the owner account only (user decision 2026-12-01: 只有总的管理账号可以看到):
-    /// 管理 and consultants neither see, upload nor change them, and no student ever does.
+    /// 仅管理 files (commission, agency rules, NET rates) are for 老板, 管理 and 主顾问 only (user decision 2026-12-04, replacing
+    /// the owner-only 仅内部 of 2026-12-01): 助理顾问 neither see, upload nor change them, and no student or agency ever does.
     /// </summary>
-    private bool IsOwner => User.IsInRole("Admin");
-    private const string InternalOwnerOnly = "仅内部资料（佣金、代理规则、NET 价等）只有老板账号可以上传和查看；给学生看的资料请选“学生可见”。";
+    private const string LeadsOnlyProblem = "“仅管理”的资料只有老板、管理和主顾问可以上传和修改；佣金、代理规则、NET 价等中介资料请交给他们上传。";
 
     private static string LibraryLabel(SchoolLibraryDocument document) =>
       document.School == null ? document.Title : $"{document.School.Name} · {document.Title}";
 
-    /// <summary>A new file or version waits for review (user request 2026-12-04); a 仅老板可见 file only ever reaches the owner.</summary>
+    /// <summary>A new file or version waits for review (user request 2026-12-04). Reviewers (老板, 管理, 主顾问) see every level.</summary>
     private void NotifyUploaded(SchoolLibraryDocument document, SchoolLibraryFileVersion version) =>
-      _notifier.Send(document.Visibility == SchoolLibraryService.Internal ? Recipients.Owners : Recipients.ContentReviewers,
+      _notifier.Send(Recipients.ContentReviewers,
         new Notice(NoticeCategory.Review, "library-submitted",
           $"{version.UploadedByName} 上传了资料，等你审核：{LibraryLabel(document)}",
           $"第 {version.VersionNumber} 版 · {version.OriginalFileName}" + (string.IsNullOrWhiteSpace(version.Note) ? "" : $" · {version.Note}"),
           AdminLinks.Library("pending", document.SchoolId), Topics.LibraryVersion(version.Id)), User);
 
-    private sealed record Me(string? UserId, string Name, bool IsPublisher, bool CanReview);
+    private sealed record Me(string? UserId, string Name, bool IsPublisher, bool CanReview)
+    {
+      /// <summary>仅管理 files: the reviewers, i.e. 老板, 管理 and 主顾问.</summary>
+      public bool CanSeeLeads => CanReview;
+    }
 
     /// <summary>Reviewers: 管理, the owner, and 主顾问 (Staff who are not 助理顾问).</summary>
     private async Task<Me> CurrentAsync()
@@ -865,12 +868,20 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (string.IsNullOrWhiteSpace(title)) return "请填写资料标题。";
       if (string.IsNullOrWhiteSpace(appliesTo)) return "请填写适用的年份或日期，例如 2026年。";
       var v = visibility?.Trim();
-      if (v != SchoolLibraryService.StudentVisible && v != SchoolLibraryService.Internal) return "请选择“学生可见”或“仅内部”。";
+      if (v != SchoolLibraryService.StudentVisible && v != SchoolLibraryService.Internal && v != SchoolLibraryService.LeadsOnly)
+      {
+        return "请选择“学生可见”、“仅内部”或“仅管理”。";
+      }
       return null;
     }
 
     private static string VisibilityText(string visibility) =>
-      visibility == SchoolLibraryService.StudentVisible ? "学生可见" : "仅内部";
+      visibility switch
+      {
+        SchoolLibraryService.StudentVisible => "学生可见",
+        SchoolLibraryService.LeadsOnly => "仅管理",
+        _ => "仅内部",
+      };
 
     private static SchoolLibraryFileVersion NewVersion(
       Guid id, Guid documentId, int number, SchoolLibraryService.SavedFile saved, string? note, Me me) => new()
@@ -891,12 +902,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     };
 
     private async Task<(SchoolLibraryDocument? Document, SchoolLibraryFileVersion? Version)> LoadVersionAsync(
-      Guid versionId, CancellationToken cancellationToken)
+      Guid versionId, Me me, CancellationToken cancellationToken)
     {
       var version = await _context.SchoolLibraryFileVersions.FirstOrDefaultAsync(v => v.Id == versionId, cancellationToken);
       if (version == null) return (null, null);
       var document = await _context.SchoolLibraryDocuments.Include(d => d.School).Include(d => d.Versions)
-        .FirstOrDefaultAsync(d => d.Id == version.DocumentId && d.ArchivedAt == null && (IsOwner || d.Visibility != SchoolLibraryService.Internal), cancellationToken);
+        .FirstOrDefaultAsync(d => d.Id == version.DocumentId && d.ArchivedAt == null && (me.CanSeeLeads || d.Visibility != SchoolLibraryService.LeadsOnly), cancellationToken);
       return (document, document == null ? null : version);
     }
 
@@ -928,7 +939,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var pending = ordered.FirstOrDefault(v => v.ReviewStatus == SchoolLibraryService.Pending);
       var newest = ordered.FirstOrDefault();
       var returned = pending == null && newest?.ReviewStatus == SchoolLibraryService.Returned ? newest : null;
-      // 转发 only for files a student may get: approved and 学生可见 (never 仅内部, never unapproved).
+      // 转发 only for files a student may get: approved and 学生可见 (never 仅内部 or 仅管理, never unapproved).
       var forwardPath = SchoolLibraryService.IsGivable(document) ? $"/file/{_library.CreateForwardToken(document.Id)}" : null;
       return new SchoolLibraryDocumentDTO
       {

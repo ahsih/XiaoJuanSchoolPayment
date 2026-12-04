@@ -6,7 +6,21 @@ import { Observable } from 'rxjs';
 export const LIBRARY_CATEGORIES = ['规章制度', '新生手册', '假期表', '优惠信息', '其他'] as const;
 export const LIBRARY_ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx';
 export const LIBRARY_MAX_BYTES = 30 * 1024 * 1024;
-export type LibraryVisibility = 'Student' | 'Internal';
+export type LibraryVisibility = 'Student' | 'Internal' | 'Leads';
+
+/**
+ * The three visibility levels (user decision 2026-12-04): 学生可见, 仅内部 (everyone in the company, and agencies once they get
+ * library access) and 仅管理 (老板, 管理 and 主顾问 only: commission and agency-only material).
+ */
+export const LIBRARY_VISIBILITIES: ReadonlyArray<{ value: LibraryVisibility; label: string; who: string }> = [
+  { value: 'Student', label: '学生可见', who: '学生和公司所有人' },
+  { value: 'Internal', label: '仅内部', who: '公司所有人（以后也给代理看），学生看不到' },
+  { value: 'Leads', label: '仅管理', who: '只有老板、管理和主顾问' },
+];
+
+export function libraryVisibilityLabel(visibility: LibraryVisibility): string {
+  return LIBRARY_VISIBILITIES.find(level => level.value === visibility)?.label ?? '仅内部';
+}
 
 export interface SchoolLibraryVersionDTO {
   id: string;
@@ -46,8 +60,8 @@ export interface SchoolLibraryDocumentDTO {
   /** Orders this employee sees whose student was not told about this file yet (通知学生, user decision 2026-12-04). */
   noticeWaiting?: number;
   /**
-   * 转发: the /file/<token> page for a student's WeChat; only on approved 学生可见 files (never 仅内部). It has no end
-   * date (user decision 2026-12-04): it stops working once the file is deleted, set to 仅内部 or has no approved version.
+   * 转发: the /file/<token> page for a student's WeChat; only on approved 学生可见 files (never 仅内部 or 仅管理). It has no end
+   * date (user decision 2026-12-04): it stops working once the file is deleted, set to 仅内部 or 仅管理, or has no approved version.
    */
   forwardPath?: string | null;
   forwardTitle?: string | null;
@@ -106,8 +120,8 @@ export interface LibraryNoticeResultDTO {
 export interface SchoolLibraryListDTO {
   canReview: boolean;
   canDelete: boolean;
-  /** Only the owner account sees, uploads and changes 仅内部 files. */
-  canSeeInternal: boolean;
+  /** 老板, 管理 and 主顾问 see, upload and change 仅管理 files; 助理顾问 never see them. */
+  canSeeLeads: boolean;
   pendingCount: number;
   documents: SchoolLibraryDocumentDTO[];
 }
@@ -289,7 +303,7 @@ export function libraryFileSize(bytes: number): string {
 }
 
 /** How long a 转发 link works, for the consultant's notice (user decision 2026-12-04: no end date). */
-export const FORWARD_LASTS = '链接长期有效，资料删除或改为仅内部后失效。';
+export const FORWARD_LASTS = '链接长期有效，资料删除或改为仅内部、仅管理后失效。';
 
 /** How a /file/ page shows a file: PDF pages, an image, or (Word, Excel) a button to open it. */
 export function sharedFileKind(contentType: string | null | undefined): 'pdf' | 'image' | 'other' {

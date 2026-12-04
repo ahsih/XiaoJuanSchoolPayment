@@ -15,6 +15,7 @@ import {
   LIBRARY_ACCEPT,
   LIBRARY_CATEGORIES,
   LIBRARY_MAX_BYTES,
+  LIBRARY_VISIBILITIES,
   LibraryVisibility,
   SchoolLibraryDocumentDTO,
   SchoolLibraryFields,
@@ -23,9 +24,10 @@ import {
   libraryErrorText,
   libraryFileSize,
   libraryPreviewable,
+  libraryVisibilityLabel,
 } from '../../../services/school-library.service';
 
-type StatusFilter = 'all' | 'pending' | 'returned' | 'internal' | 'notice';
+type StatusFilter = 'all' | 'pending' | 'returned' | 'internal' | 'leads' | 'notice';
 
 /** 通知学生 for one file (user decision 2026-12-04): who waits, who is ticked, and the channels. */
 interface NoticePanel {
@@ -74,12 +76,14 @@ export class AdminSchoolLibraryComponent implements OnInit {
   readonly accept = LIBRARY_ACCEPT;
   readonly maxBytes = LIBRARY_MAX_BYTES;
   readonly fileSize = libraryFileSize;
+  readonly visibilities = LIBRARY_VISIBILITIES;
+  readonly visibilityLabel = libraryVisibilityLabel;
 
   schools: SchoolDTO[] = [];
   documents: SchoolLibraryDocumentDTO[] = [];
   canReview = false;
   canDelete = false;
-  canSeeInternal = false;
+  canSeeLeads = false;
   pendingCount = 0;
   loading = true;
   busy = false;
@@ -122,7 +126,7 @@ export class AdminSchoolLibraryComponent implements OnInit {
         this.documents = result.documents;
         this.canReview = result.canReview;
         this.canDelete = result.canDelete;
-        this.canSeeInternal = result.canSeeInternal;
+        this.canSeeLeads = result.canSeeLeads;
         this.pendingCount = result.pendingCount;
         this.loading = false;
       },
@@ -142,6 +146,7 @@ export class AdminSchoolLibraryComponent implements OnInit {
       (this.statusFilter !== 'returned' || !!doc.returned) &&
       (this.statusFilter !== 'notice' || !!doc.noticeWaiting) &&
       (this.statusFilter !== 'internal' || doc.visibility === 'Internal') &&
+      (this.statusFilter !== 'leads' || doc.visibility === 'Leads') &&
       (!term || `${doc.title} ${doc.schoolName} ${doc.campus ?? ''} ${doc.appliesTo}`.toLowerCase().includes(term)));
   }
 
@@ -175,7 +180,7 @@ export class AdminSchoolLibraryComponent implements OnInit {
       this.show('error', '请选择学校，填写标题和适用时间，并选择文件。');
       return;
     }
-    if (u.visibility === 'Student' && !window.confirm('确认这份资料可以给学生看？佣金、代理规则、NET 价等中介资料必须选“仅内部”。')) return;
+    if (u.visibility === 'Student' && !window.confirm('确认这份资料可以给学生看？佣金、代理规则、NET 价等中介资料要选“仅管理”。')) return;
     this.busy = true;
     this.library.create(u.schoolId, {
       campus: u.campus.trim() || undefined,
@@ -225,7 +230,9 @@ export class AdminSchoolLibraryComponent implements OnInit {
   approve(doc: SchoolLibraryDocumentDTO, version: SchoolLibraryVersionDTO): void {
     const audience = doc.visibility === 'Student'
       ? '审核通过后合同已签的订单的学生就能看到，但不会自动通知学生：通过后点“通知学生”再发。'
-      : '这份是仅内部资料，只有员工能看到。';
+      : doc.visibility === 'Leads'
+        ? '这份是仅管理资料，只有老板、管理和主顾问能看到。'
+        : '这份是仅内部资料，公司员工都能看到，学生看不到。';
     if (!window.confirm(`审核通过“${doc.title}”第 ${version.versionNumber} 版？${audience}`)) return;
     this.run(this.library.approve(version.id), updated => {
       this.replace(updated);
@@ -285,19 +292,61 @@ export class AdminSchoolLibraryComponent implements OnInit {
   saveEdit(doc: SchoolLibraryDocumentDTO): void {
     const draft = this.editing;
     if (!draft) return;
-    if (draft.visibility === 'Student' && doc.visibility === 'Internal' &&
-      !window.confirm('改成“学生可见”后，合同已签的订单会自动显示这份资料。确认这不是佣金、代理规则或 NET 价等中介资料？')) return;
+    // 可见范围 is changed with the switch on the file, not here; the edit keeps the file's current level.
     this.run(this.library.update(doc.id, {
       campus: draft.campus?.trim() || undefined,
       category: draft.category,
       title: draft.title.trim(),
       appliesTo: draft.appliesTo.trim(),
-      visibility: draft.visibility,
+      visibility: doc.visibility,
     }), updated => {
       this.replace(updated);
       this.editing = null;
       this.show('success', '已保存。');
     }, '保存失败，请稍后再试。');
+  }
+
+  // ---------- 可见范围 switch ----------
+
+  /**
+   * The switch on each file (user request 2026-12-04): 学生可见, 仅内部 or 仅管理, saved at once after a confirmation that
+   * says who will see it. 仅管理 is offered only to 老板, 管理 and 主顾问; making a file 学生可见 needs a reviewer (server rule too).
+   */
+  changeVisibility(doc: SchoolLibraryDocumentDTO, event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const next = select.value as LibraryVisibility;
+    if (next === doc.visibility || this.busy) {
+      select.value = doc.visibility;
+      return;
+    }
+    const question = next === 'Student'
+      ? `把“${doc.title}”改成学生可见？报名了这所学校的学生就能看到它。确认这不是佣金、代理规则或 NET 价等中介资料？`
+      : next === 'Internal'
+        ? `把“${doc.title}”改成仅内部？学生看不到；公司所有人都能看到，包括助理顾问，以后也包括代理。`
+        : `把“${doc.title}”改成仅管理？只有老板、管理和主顾问能看到，助理顾问、代理和学生都看不到。`;
+    if (!window.confirm(question)) {
+      select.value = doc.visibility;
+      return;
+    }
+    this.busy = true;
+    this.library.update(doc.id, {
+      campus: doc.campus || undefined,
+      category: doc.category,
+      title: doc.title,
+      appliesTo: doc.appliesTo,
+      visibility: next,
+    }).subscribe({
+      next: updated => {
+        this.busy = false;
+        this.replace(updated);
+        this.show('success', `“${doc.title}”已改成${libraryVisibilityLabel(next)}。`);
+      },
+      error: error => {
+        this.busy = false;
+        select.value = doc.visibility;
+        this.show('error', libraryErrorText(error, '可见范围没改成，请稍后再试。'));
+      },
+    });
   }
 
   // ---------- history ----------

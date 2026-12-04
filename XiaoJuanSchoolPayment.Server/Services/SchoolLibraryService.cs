@@ -20,8 +20,15 @@ namespace XiaoJuanSchoolPayment.Server.Services
     public const string Pending = "PendingReview";
     public const string Approved = "Approved";
     public const string Returned = "Returned";
+    /// <summary>
+    /// Three visibility levels (user decision 2026-12-04, docs/agents/school-library.md): 学生可见 (students whose order opens
+    /// the school's files, and everyone in the company), 仅内部 (everyone in the company and, once they get library access,
+    /// partner agencies; never students) and 仅管理 (only 老板, 管理 and 主顾问: commission and agency-only material; never
+    /// 助理顾问, agencies or students).
+    /// </summary>
     public const string StudentVisible = "Student";
     public const string Internal = "Internal";
+    public const string LeadsOnly = "Leads";
     public const string CancelledStatus = "已取消";
 
     /// <summary>
@@ -50,7 +57,7 @@ namespace XiaoJuanSchoolPayment.Server.Services
 
     /// <summary>
     /// The first 转发 links (deployed 2026-12-04) lasted 7 days; those already sent keep working until then. Since the user's
-    /// decision of 2026-12-04 a 转发 link has no end date: it works until the file is deleted (or switched to 仅内部, or left
+    /// decision of 2026-12-04 a 转发 link has no end date: it works until the file is deleted (or switched to 仅内部 or 仅管理, or left
     /// without an approved version). The page is checked on every open and shows the document's current approved version;
     /// the file itself only ever travels through hour-long links made on that open.
     /// </summary>
@@ -302,7 +309,7 @@ namespace XiaoJuanSchoolPayment.Server.Services
 
     /// <summary>
     /// The files each order shows its student: with 合同已签 (and not cancelled) every approved 学生可见 file of the order's school
-    /// that is school-wide or for the order's campus, plus every approved 学生可见 file added to the order by hand. 仅内部,
+    /// that is school-wide or for the order's campus, plus every approved 学生可见 file added to the order by hand. 仅内部, 仅管理,
     /// unapproved and deleted files never appear. When <paramref name="assumeContractSigned"/> is set, the automatic files are
     /// listed as if 合同已签 were confirmed (the order panel's preview).
     /// </summary>

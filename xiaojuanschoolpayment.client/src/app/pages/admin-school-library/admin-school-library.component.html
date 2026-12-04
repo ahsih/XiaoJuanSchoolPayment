@@ -16,8 +16,8 @@
 
   <section class="upload-card" *ngIf="showUpload">
     <h2>上传新资料</h2>
-    <p class="warning" *ngIf="canSeeInternal"><mat-icon>lock</mat-icon>佣金、代理规则、NET 价、付款期限等中介资料只能选“仅内部”：只有老板账号能看到，永远不会给学生。</p>
-    <p class="warning" *ngIf="!canSeeInternal"><mat-icon>lock</mat-icon>佣金、代理规则、NET 价、付款期限等中介资料不要在这里上传，只有老板账号能放仅内部资料。</p>
+    <p class="warning" *ngIf="canSeeLeads"><mat-icon>lock</mat-icon>佣金、代理规则、NET 价、付款期限等中介资料要选“仅管理”：只有老板、管理和主顾问能看到，助理顾问、代理和学生都看不到。</p>
+    <p class="warning" *ngIf="!canSeeLeads"><mat-icon>lock</mat-icon>佣金、代理规则、NET 价、付款期限等中介资料不要在这里上传，请交给主顾问或管理放到“仅管理”。</p>
     <form (ngSubmit)="submitUpload()" class="upload-form">
       <label *ngIf="!embedded">学校
         <select name="schoolId" [(ngModel)]="upload.schoolId" required>
@@ -36,8 +36,9 @@
       <label>适用年份或日期<input name="appliesTo" [(ngModel)]="upload.appliesTo" maxlength="100" placeholder="例如：2026年" required /></label>
       <fieldset class="visibility">
         <legend>可见范围</legend>
-        <label><input type="radio" name="visibility" value="Student" [(ngModel)]="upload.visibility" />学生可见</label>
-        <label *ngIf="canSeeInternal"><input type="radio" name="visibility" value="Internal" [(ngModel)]="upload.visibility" />仅内部（只有老板账号能看）</label>
+        <ng-container *ngFor="let level of visibilities">
+          <label *ngIf="level.value !== 'Leads' || canSeeLeads"><input type="radio" name="visibility" [value]="level.value" [(ngModel)]="upload.visibility" />{{ level.label }}<small>{{ level.who }}</small></label>
+        </ng-container>
       </fieldset>
       <label class="wide">说明（可选）<input name="note" [(ngModel)]="upload.note" maxlength="300" placeholder="例如：学校 11 月发来的新版" /></label>
       <label class="file-picker wide" appFileDrop="page" [fileDropAccept]="accept" [fileDropMaxBytes]="maxBytes" (filesSelected)="onUploadFiles($event)" (fileDropError)="onFileError($event)">
@@ -68,7 +69,8 @@
       <button type="button" role="tab" [class.on]="statusFilter === 'pending'" (click)="statusFilter = 'pending'">待审核 <b *ngIf="pendingCount">{{ pendingCount }}</b></button>
       <button type="button" role="tab" [class.on]="statusFilter === 'returned'" (click)="statusFilter = 'returned'">已退回 <b *ngIf="returnedCount">{{ returnedCount }}</b></button>
       <button type="button" role="tab" [class.on]="statusFilter === 'notice'" (click)="statusFilter = 'notice'">待通知学生 <b *ngIf="noticeCount">{{ noticeCount }}</b></button>
-      <button type="button" role="tab" *ngIf="canSeeInternal" [class.on]="statusFilter === 'internal'" (click)="statusFilter = 'internal'">仅内部</button>
+      <button type="button" role="tab" [class.on]="statusFilter === 'internal'" (click)="statusFilter = 'internal'">仅内部</button>
+      <button type="button" role="tab" *ngIf="canSeeLeads" [class.on]="statusFilter === 'leads'" (click)="statusFilter = 'leads'">仅管理</button>
     </div>
   </section>
 
@@ -76,7 +78,7 @@
   <p class="hint" *ngIf="!loading && !visibleDocuments.length">{{ documents.length ? '没有符合条件的资料。' : '资料库还是空的，点“上传资料”添加第一份。' }}</p>
 
   <ol class="documents" *ngIf="!loading && visibleDocuments.length">
-    <li *ngFor="let doc of visibleDocuments" class="doc" [class.internal]="doc.visibility === 'Internal'">
+    <li *ngFor="let doc of visibleDocuments" class="doc" [class.internal]="doc.visibility === 'Internal'" [class.leads]="doc.visibility === 'Leads'">
       <div class="doc-head">
         <div class="doc-title">
           <span class="category">{{ doc.category }}</span>
@@ -84,7 +86,16 @@
           <small>{{ doc.schoolName }}{{ doc.campus ? ' · ' + doc.campus : ' · 全校' }} · 适用 {{ doc.appliesTo }}</small>
         </div>
         <div class="badges">
-          <span class="badge" [class.internal]="doc.visibility === 'Internal'">{{ doc.visibility === 'Student' ? '学生可见' : '仅内部' }}</span>
+          <!-- 可见范围 switch (user request 2026-12-04): saved at once; 仅管理 only for 老板, 管理 and 主顾问. -->
+          <label class="visibility-switch" [class.internal]="doc.visibility === 'Internal'" [class.leads]="doc.visibility === 'Leads'" title="谁能看到这份资料，改了马上生效">
+            <mat-icon>{{ doc.visibility === 'Student' ? 'school' : doc.visibility === 'Leads' ? 'lock' : 'groups' }}</mat-icon>
+            <select [attr.aria-label]="'谁能看到“' + doc.title + '”'" [disabled]="busy" (change)="changeVisibility(doc, $event)">
+              <ng-container *ngFor="let level of visibilities">
+                <option *ngIf="level.value !== 'Leads' || canSeeLeads" [value]="level.value" [selected]="doc.visibility === level.value"
+                  [disabled]="level.value === 'Student' && !canReview && doc.visibility !== 'Student'">{{ level.label }}</option>
+              </ng-container>
+            </select>
+          </label>
           <span class="badge" [class.ok]="!!doc.current" [class.wait]="!doc.current && !!doc.pending" [class.bad]="!doc.current && !!doc.returned">{{ statusText(doc) }}</span>
           <span class="badge wait" *ngIf="doc.current && doc.pending">新版本待审核</span>
           <span class="badge plain" *ngIf="doc.studentCount">{{ doc.studentCount }} 个订单的学生能看到</span>
@@ -98,12 +109,6 @@
         <label>分类<select name="category" [(ngModel)]="draft.category"><option *ngFor="let category of categories" [value]="category">{{ category }}</option></select></label>
         <label>适用年份或日期<input name="appliesTo" [(ngModel)]="draft.appliesTo" maxlength="100" /></label>
         <label>校区<input name="campus" [(ngModel)]="draft.campus" maxlength="100" placeholder="不填 = 全校通用" /></label>
-        <label>可见范围
-          <select name="visibility" [(ngModel)]="draft.visibility">
-            <option value="Student" [disabled]="!canReview && doc.visibility === 'Internal'">学生可见</option>
-            <option value="Internal" *ngIf="canSeeInternal">仅内部</option>
-          </select>
-        </label>
         <div class="form-actions">
           <button type="button" (click)="editing = null">取消</button>
           <button type="submit" class="primary" [disabled]="busy">保存</button>

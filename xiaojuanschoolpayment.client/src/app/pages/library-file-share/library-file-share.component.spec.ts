@@ -67,7 +67,7 @@ describe('AdminSchoolLibraryComponent 转发', () => {
     http.expectOne('/school-library').flush({
       canReview: true,
       canDelete: true,
-      canSeeInternal: true,
+      canSeeLeads: true,
       pendingCount: 1,
       documents: [
         doc('student', {
@@ -76,7 +76,7 @@ describe('AdminSchoolLibraryComponent 转发', () => {
           forwardPath: '/file/abc',
           forwardTitle: 'TALK 2027年假期表',
         }),
-        doc('internal', { visibility: 'Internal', title: '佣金政策', current: version('v2'), forwardPath: null }),
+        doc('internal', { visibility: 'Leads', title: '佣金政策', current: version('v2'), forwardPath: null }),
         doc('pending', { visibility: 'Student', title: '新生手册', pending: { ...version('v3'), reviewStatus: 'PendingReview' } }),
       ],
     });

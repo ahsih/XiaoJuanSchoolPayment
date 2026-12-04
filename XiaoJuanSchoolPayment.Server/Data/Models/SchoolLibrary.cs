@@ -28,7 +28,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [MaxLength(100)]
     public required string AppliesTo { get; set; }
 
-    /// <summary>Student (学生可见) or Internal (仅内部). An internal file can never reach a student.</summary>
+    /// <summary>Student (学生可见), Internal (仅内部, everyone in the company) or Leads (仅管理: 老板, 管理, 主顾问). Only Student files ever reach a student.</summary>
     [MaxLength(20)]
     public required string Visibility { get; set; }
 

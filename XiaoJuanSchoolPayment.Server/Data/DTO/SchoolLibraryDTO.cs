@@ -8,8 +8,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
   {
     public bool CanReview { get; set; }
     public bool CanDelete { get; set; }
-    /// <summary>Only the owner account sees, uploads and changes 仅内部 files.</summary>
-    public bool CanSeeInternal { get; set; }
+    /// <summary>老板, 管理 and 主顾问 see, upload and change 仅管理 files; 助理顾问 never see them.</summary>
+    public bool CanSeeLeads { get; set; }
     public int PendingCount { get; set; }
     public IList<SchoolLibraryDocumentDTO> Documents { get; set; } = new List<SchoolLibraryDocumentDTO>();
   }
@@ -23,7 +23,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string Category { get; set; } = "";
     public string Title { get; set; } = "";
     public string AppliesTo { get; set; } = "";
-    /// <summary>Student (学生可见) or Internal (仅内部).</summary>
+    /// <summary>Student (学生可见), Internal (仅内部) or Leads (仅管理).</summary>
     public string Visibility { get; set; } = "";
     public string? CreatedByName { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -40,8 +40,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public int NoticeWaiting { get; set; }
     /// <summary>
     /// 转发: the /file/&lt;token&gt; page a consultant sends to a student's WeChat. Only for approved 学生可见 files; null for
-    /// 仅内部 files and files with no approved version. The link has no end date (user decision 2026-12-04): it works
-    /// until the file is deleted, set to 仅内部 or left without an approved version.
+    /// 仅内部 and 仅管理 files and files with no approved version. The link has no end date (user decision 2026-12-04): it
+    /// works until the file is deleted, set to 仅内部 or 仅管理, or left without an approved version.
     /// </summary>
     public string? ForwardPath { get; set; }
     public string? ForwardTitle { get; set; }
