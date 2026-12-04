@@ -189,6 +189,27 @@ describe('CPI school page on the shared template', () => {
     expect(CPI_PAGE_PROFILE.roomProfiles.some(profile => profile.id === 'a-double')).toBeTrue();
   });
 
+  it('runs a video button on a tap, since iPhone WeChat may never send its click', () => {
+    const button = document.createElement('button');
+    const clicked = jasmine.createSpy('click');
+    button.addEventListener('click', clicked);
+    const touch = (type: string, x: number, y: number) => ({
+      type, changedTouches: [{ clientX: x, clientY: y }], cancelable: true, currentTarget: button,
+      preventDefault: jasmine.createSpy('preventDefault'),
+    }) as unknown as TouchEvent;
+    page.videoButtonTouchStart(touch('touchstart', 100, 200));
+    const tap = touch('touchend', 104, 203);
+    page.videoButtonTouchEnd(tap);
+    expect(clicked).toHaveBeenCalledTimes(1);
+    expect(tap.preventDefault).toHaveBeenCalled();
+    // A finger that moves is a scroll: no click, and the page keeps scrolling.
+    page.videoButtonTouchStart(touch('touchstart', 100, 200));
+    const scroll = touch('touchend', 100, 260);
+    page.videoButtonTouchEnd(scroll);
+    expect(clicked).toHaveBeenCalledTimes(1);
+    expect(scroll.preventDefault).not.toHaveBeenCalled();
+  });
+
   it('maps database names to content ids and lists every room profile', () => {
     expect(cpiCourseId('ESL GENERAL（15岁以上）')).toBe('esl-general-15');
     expect(cpiCourseId('JUNIOR（6-15岁）')).toBe('junior-6-15');

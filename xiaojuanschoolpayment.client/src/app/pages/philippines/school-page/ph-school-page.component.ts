@@ -637,6 +637,30 @@ export abstract class PhSchoolPageComponent<S extends PhPageStudent = PhPageStud
   /** The short note after a share button is used (链接已复制 …), shown for a few seconds. */
   videoShareNotice = '';
   private videoShareNoticeTimer?: ReturnType<typeof setTimeout>;
+  private videoButtonTouch: { x: number; y: number } | null = null;
+
+  /**
+   * 转发 and 全屏 sit on top of a video with native controls, and in iPhone WeChat their click often never arrives:
+   * the video takes the tap and starts playing, so 转发 did nothing (user recording 2026-12-04; the album arrows had
+   * the same problem, see photoSwipeEnd). A tap on such a button is therefore handled when the finger lifts: the
+   * touch is cancelled, so neither the video nor a late click reacts, and the button's own click runs once.
+   * A finger that moves more than a few pixels is a scroll and is left alone.
+   */
+  videoButtonTouchStart(event: TouchEvent): void {
+    const touch = event.changedTouches[0];
+    this.videoButtonTouch = touch ? { x: touch.clientX, y: touch.clientY } : null;
+  }
+
+  videoButtonTouchEnd(event: TouchEvent): void {
+    const origin = this.videoButtonTouch;
+    const touch = event.changedTouches[0];
+    const button = event.currentTarget;
+    this.videoButtonTouch = null;
+    if (!origin || !touch || !event.cancelable || !(button instanceof HTMLElement)) return;
+    if (Math.abs(touch.clientX - origin.x) > 12 || Math.abs(touch.clientY - origin.y) > 12) return;
+    event.preventDefault();
+    button.click();
+  }
 
   /**
    * Sends one video on its own. The shared page shows only the video and our consultants, never the school's name.

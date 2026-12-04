@@ -102,8 +102,8 @@
               [poster]="heroAlbumItem.poster || ''"
               [attr.aria-label]="heroAlbumItem.title"
             ></video>
-            <button type="button" class="video-fullscreen-button" (click)="playFullscreen(heroPlayer)" [attr.aria-label]="'全屏播放：' + heroAlbumItem.title"><mat-icon>fullscreen</mat-icon>全屏</button>
-            <button *ngIf="canShareVideo(heroAlbumItem.src)" type="button" class="video-share-button video-share-button--hero" (click)="shareVideo({ src: heroAlbumItem.src, poster: heroAlbumItem.poster, title: heroAlbumItem.title, shape: heroAlbumItem.shape }, $event)" [attr.aria-label]="'转发视频：' + heroAlbumItem.title"><mat-icon>share</mat-icon>转发</button>
+            <button type="button" class="video-fullscreen-button" (touchstart)="videoButtonTouchStart($event)" (touchend)="videoButtonTouchEnd($event)" (click)="playFullscreen(heroPlayer)" [attr.aria-label]="'全屏播放：' + heroAlbumItem.title"><mat-icon>fullscreen</mat-icon>全屏</button>
+            <button *ngIf="canShareVideo(heroAlbumItem.src)" type="button" class="video-share-button video-share-button--hero" (touchstart)="videoButtonTouchStart($event)" (touchend)="videoButtonTouchEnd($event)" (click)="shareVideo({ src: heroAlbumItem.src, poster: heroAlbumItem.poster, title: heroAlbumItem.title, shape: heroAlbumItem.shape }, $event)" [attr.aria-label]="'转发视频：' + heroAlbumItem.title"><mat-icon>share</mat-icon>转发</button>
           </ng-container>
           <app-expandable-image
             *ngIf="heroAlbumItem.kind === 'photo'"
@@ -842,8 +842,8 @@
                 [attr.poster]="video.poster"
                 [attr.aria-label]="video.title"
               ></video>
-              <button type="button" class="video-fullscreen-button" (click)="playFullscreen(roomClip)" [attr.aria-label]="'全屏播放：' + video.title"><mat-icon>fullscreen</mat-icon>全屏</button>
-              <button *ngIf="canShareVideo(video.src)" type="button" class="video-share-button video-share-button--room" (click)="shareVideo(video, $event)" [attr.aria-label]="'转发视频：' + video.title"><mat-icon>share</mat-icon>转发</button>
+              <button type="button" class="video-fullscreen-button" (touchstart)="videoButtonTouchStart($event)" (touchend)="videoButtonTouchEnd($event)" (click)="playFullscreen(roomClip)" [attr.aria-label]="'全屏播放：' + video.title"><mat-icon>fullscreen</mat-icon>全屏</button>
+              <button *ngIf="canShareVideo(video.src)" type="button" class="video-share-button video-share-button--room" (touchstart)="videoButtonTouchStart($event)" (touchend)="videoButtonTouchEnd($event)" (click)="shareVideo(video, $event)" [attr.aria-label]="'转发视频：' + video.title"><mat-icon>share</mat-icon>转发</button>
               <b class="room-album-video-label"><mat-icon>videocam</mat-icon>房型视频 · {{ roomAlbumPosition }} / {{ roomAlbumLength }}</b>
             </ng-container>
             <app-expandable-image
@@ -1862,7 +1862,7 @@
               <source [src]="item.videoSrc" [attr.type]="item.contentType" />
               您的浏览器暂不支持播放此视频。
             </video>
-            <button *ngIf="canShareVideo(item.videoSrc)" type="button" class="video-share-button" (click)="shareVideo({ src: item.videoSrc, poster: item.poster, title: item.title, shape: 'wide' }, $event)" [attr.aria-label]="'转发视频：' + item.title"><mat-icon>share</mat-icon>转发</button>
+            <button *ngIf="canShareVideo(item.videoSrc)" type="button" class="video-share-button" (touchstart)="videoButtonTouchStart($event)" (touchend)="videoButtonTouchEnd($event)" (click)="shareVideo({ src: item.videoSrc, poster: item.poster, title: item.title, shape: 'wide' }, $event)" [attr.aria-label]="'转发视频：' + item.title"><mat-icon>share</mat-icon>转发</button>
           </div>
           <div class="video-card-body">
             <h3>{{ item.title }}</h3>
@@ -1895,8 +1895,8 @@
               <video #clip controls playsinline preload="metadata" [class.short-video-wide]="video.shape === 'wide'" [class.short-video-square]="video.shape === 'square'" [attr.poster]="video.poster" [attr.aria-label]="video.title">
                 <source [src]="video.src" type="video/mp4" />
               </video>
-              <button type="button" class="video-fullscreen-button" (click)="playFullscreen(clip)" [attr.aria-label]="'全屏播放：' + video.title"><mat-icon>fullscreen</mat-icon>全屏</button>
-              <button *ngIf="canShareVideo(video.src)" type="button" class="video-share-button" (click)="shareVideo({ src: video.src, poster: video.poster, title: video.title, shape: video.shape ?? 'tall' }, $event)" [attr.aria-label]="'转发视频：' + video.title"><mat-icon>share</mat-icon>转发</button>
+              <button type="button" class="video-fullscreen-button" (touchstart)="videoButtonTouchStart($event)" (touchend)="videoButtonTouchEnd($event)" (click)="playFullscreen(clip)" [attr.aria-label]="'全屏播放：' + video.title"><mat-icon>fullscreen</mat-icon>全屏</button>
+              <button *ngIf="canShareVideo(video.src)" type="button" class="video-share-button" (touchstart)="videoButtonTouchStart($event)" (touchend)="videoButtonTouchEnd($event)" (click)="shareVideo({ src: video.src, poster: video.poster, title: video.title, shape: video.shape ?? 'tall' }, $event)" [attr.aria-label]="'转发视频：' + video.title"><mat-icon>share</mat-icon>转发</button>
             </div>
             <figcaption>
               <strong>{{ video.title }}</strong>
