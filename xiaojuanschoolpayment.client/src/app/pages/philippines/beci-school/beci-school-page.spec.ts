@@ -207,6 +207,17 @@ describe('BECI 2027 quote rules', () => {
     expect(upgraded.rooms.find(item => item.id === 'city-studio-quad')!.fee).toBe(610);
   });
 
+  it('IELTS Guarantee agreement: a version-3 document takes the entry-score note once, an edited note stays', () => {
+    const fresh = createDefaultBeciContentConfig().courses.find(item => item.id === 'sparta-ielts-guarantee')!.note;
+    expect(fresh).toContain('雅思4分以上');
+    const saved = createDefaultBeciContentConfig();
+    (saved.quoteSettings as { beciPolicyVersion?: number }).beciPolicyVersion = 3;
+    saved.courses.find(item => item.id === 'sparta-ielts-guarantee')!.note = '最低报名12周，不适用1–3周短期价格；保分条件以学校书面规定为准。';
+    expect(cloneBeciContentConfig(saved).courses.find(item => item.id === 'sparta-ielts-guarantee')!.note).toBe(fresh);
+    saved.courses.find(item => item.id === 'sparta-ielts-guarantee')!.note = '顾问改过的说明';
+    expect(cloneBeciContentConfig(saved).courses.find(item => item.id === 'sparta-ielts-guarantee')!.note).toBe('顾问改过的说明');
+  });
+
   it('shows the 2027 off-season card only on EOP and City', () => {
     expect(beciOffers('sparta').some(card => card.title === '2027淡季九折')).toBeFalse();
     expect(beciOffers('eop').some(card => card.title === '2027淡季九折')).toBeTrue();

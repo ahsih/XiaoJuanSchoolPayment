@@ -28,8 +28,12 @@ const copyJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
  *     and Unlimited ESL (BECI_CLASS_LINE_IDS); prices unchanged.
  * 3 = the school's 2026-12-01 price list: Studio Single shared by two 750 a person, Native ESL textbooks 1,500 pesos
  *     per 4 weeks, the Mansion single rooms' bathroom and living-room note (BECI_2026_12_01_ROWS).
+ * 4 = the school's IELTS Guarantee agreement (sent 2026-12-04): the Sparta IELTS Guarantee note names the entry score.
  */
-export const BECI_POLICY_VERSION = 3;
+export const BECI_POLICY_VERSION = 4;
+
+/** The IELTS Guarantee note before version 4; a saved note that still reads this takes the new one. */
+const OLD_IELTS_GUARANTEE_NOTE = '最低报名12周，不适用1–3周短期价格；保分条件以学校书面规定为准。';
 type BeciQuoteSettings = CiaQuoteSettings & { beciPolicyVersion?: number };
 
 /** Registrations from this date pay the 2027 price list; earlier ones keep the 2026 list (the school's transition rule). */
@@ -100,7 +104,7 @@ const createCourses = (): BeciCourseContent[] => [
   course('sparta', 'sparta-toeic', 'TOEIC 托业课程', '斯巴达课程', 850, TEST_SCHEDULE, '准备托业考试的学生', '以托业考试能力提升为主要方向。', 201),
   course('sparta', 'sparta-ielts', 'IELTS 雅思课程', '斯巴达课程', 900, TEST_SCHEDULE, '准备雅思考试的学生', '以雅思考试能力提升为主要方向。', 202),
   course('sparta', 'sparta-ielts-guarantee', 'IELTS Guarantee 雅思保分班', '斯巴达课程', 1100, TEST_SCHEDULE, '需要雅思成绩、能按学校要求完成全部课程和考试的学生',
-    '最低报名12周，不适用1–3周短期价格；保分条件以学校书面规定为准。', 203, { minimumWeeks: 12 }),
+    '最低报名12周，不适用1–3周短期价格；入学须雅思4分以上，保证分数和保分条件见课程说明。', 203, { minimumWeeks: 12 }),
 ];
 
 const room = (
@@ -307,6 +311,13 @@ function upgradeBeciPolicy(clone: CiaContentConfig, defaults: CiaContentConfig):
     takeListedFields(clone.rooms, defaults.rooms);
     const books = clone.localFees.find(rule => rule.id === 'books');
     if (books) books.note = defaults.localFees.find(rule => rule.id === 'books')!.note;
+  }
+  if (version < 4) {
+    // Version 4: the IELTS Guarantee agreement; only an untouched old note changes.
+    const guarantee = clone.courses.find(item => item.id === 'sparta-ielts-guarantee');
+    if (guarantee?.note === OLD_IELTS_GUARANTEE_NOTE) {
+      guarantee.note = defaults.courses.find(item => item.id === 'sparta-ielts-guarantee')!.note;
+    }
   }
   settings.beciPolicyVersion = BECI_POLICY_VERSION;
 }
