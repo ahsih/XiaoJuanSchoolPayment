@@ -22,6 +22,9 @@
 .uk-fees th.num, .uk-fees td.amount, .uk-fees td.amount.na, .uk-fees td.amount.included { text-align: right; width: 200px; }
 .uk-fees td strong { display: block; }
 .uk-fees .note { display: block; margin-top: 3px; font-size: 13px; color: var(--uk-muted); line-height: 1.5; }
+.uk-fees .detail { display: block; margin-top: 4px; font-size: 13px; color: #3d4741; line-height: 1.6; font-weight: 400; }
+.uk-fees .detail .line { display: block; }
+.uk-fees .detail em { font-style: normal; font-weight: 800; color: var(--uk-orange); }
 .uk-fees td.amount { font-weight: 800; font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .uk-fees td.amount.included { color: var(--uk-green-2); font-size: 14px; }
 .uk-fees td.amount.na { color: #9aa49d; font-weight: 400; font-size: 14px; }

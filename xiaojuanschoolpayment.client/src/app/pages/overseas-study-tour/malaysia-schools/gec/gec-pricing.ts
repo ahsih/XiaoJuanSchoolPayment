@@ -60,8 +60,10 @@ export const GEC_COURSES: GecCourse[] = [
     registration: 300, weekly: 280, listed: row(280), hoursPerWeek: 25, who: '一般18岁以上，零基础到高级',
   },
   {
-    // Booked only together with an English course (user, 2026-12-04): 50 a week on top of the course fee for the same
-    // weeks, discounted like it, with no second registration fee. The price list's own 300 registration is not charged.
+    // Booked only together with an English course (user, 2026-12-04): 50 a week for the internship weeks the student
+    // chooses, discounted like the course, with no second registration fee; usually after the course (4 weeks of
+    // classes, then 4 of internship), sometimes on weekends during it (school, WeChat 2026-12-04). The price list's own
+    // 300 registration is not charged.
     id: 'internship', name: '实习／工作体验', shortName: '实习', englishName: 'Work Experience / Internship',
     registration: 300, weekly: 50, listed: row(50), hoursPerWeek: 0, who: '和英语课同时报',
   },
@@ -219,6 +221,9 @@ export function gecTransferFee(party: number): number {
   const people = Math.max(1, Math.floor(party));
   return GEC_FEES.airportTransfer + Math.max(0, people - GEC_FEES.transferIncludedPeople) * GEC_FEES.transferExtraPerson;
 }
+
+/** Longest internship the calculator prices (the price list's last column). */
+export const GEC_MAX_INTERNSHIP_WEEKS = 24;
 
 /** English courses an 18-year-old or older student may add the internship to (user, 2026-12-04). */
 export const GEC_INTERNSHIP_COURSES: GecCourseId[] = ['iep', 'ielts', 'toefl'];

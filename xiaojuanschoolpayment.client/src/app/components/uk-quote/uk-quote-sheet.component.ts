@@ -28,11 +28,16 @@ export class UkQuoteSheetComponent {
     return text.split('\n').map(line => ukEmphasisRuns(line));
   }
 
+  /** 02 is 费用包含 unless the sheet has none (GEC shows it under the fee rows). */
+  get hasIncludes(): boolean {
+    return this.sheet.includeRows.length > 0;
+  }
+
   get sectionOptionalNumber(): string {
-    return '03';
+    return this.hasIncludes ? '03' : '02';
   }
 
   get sectionNotesNumber(): string {
-    return this.sheet.optionalRows.length ? '04' : '03';
+    return `0${2 + (this.hasIncludes ? 1 : 0) + (this.sheet.optionalRows.length ? 1 : 0)}`;
   }
 }

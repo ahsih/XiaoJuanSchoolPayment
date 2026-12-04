@@ -9,7 +9,6 @@ import {
   UkQuoteMoneyRow,
   UkQuoteOptionalRow,
   UkQuoteSheet,
-  UkQuoteTextRow,
   ukAddDays,
   ukCny,
   ukDateText,
@@ -24,6 +23,7 @@ import {
   GEC_FEES,
   GEC_INTERNSHIP_COURSES,
   GEC_MAX_COURSE_WEEKS,
+  GEC_MAX_INTERNSHIP_WEEKS,
   GEC_STAYS,
   GEC_VISA_FEES,
   GEC_WORK_AGES,
@@ -41,6 +41,8 @@ export type GecStayChoice = GecStayId | 'none';
 export type GecVisa = 'none' | '3' | '6';
 /** GEC bus route for students who arrange their own accommodation. */
 export type GecShuttleRoute = 'jq' | 'bay';
+/** When the internship takes place: after the course (the school's usual way) or on weekends during it. */
+export type GecInternshipTiming = 'after' | 'weekends';
 
 export interface GecPlanInput {
   course: GecCourseId;
@@ -61,11 +63,12 @@ export interface GecPlanInput {
   transfer: boolean;
   visa: GecVisa;
   /**
-   * Internship alongside the English course, for the same weeks (user, 2026-12-04): 50 dollars a week on top of the
-   * course fee, discounted with it, no second registration. Only for 18 and over with IEP, IELTS or TOEFL; ignored
-   * otherwise. Optional so older saved inputs still work.
+   * Internship weeks the student chooses, 0 for none (user, 2026-12-04): 50 dollars a week, discounted like the course,
+   * no second registration. Only for 18 and over with IEP, IELTS or TOEFL; ignored otherwise.
    */
-  internship?: boolean;
+  internshipWeeks?: number;
+  /** After the course (default: its weeks add to the stay) or on weekends during the course. */
+  internshipTiming?: GecInternshipTiming;
 }
 
 export interface GecQuoteInput {
@@ -94,6 +97,11 @@ interface PlanText {
   key: string;
   label: string;
   value: string;
+  /**
+   * The fee row this text explains: the quote shows it under that row (user request 2026-12-04: no separate 费用包含
+   * table). Texts without a row (no stay, so no transfer) become a quote note.
+   */
+  row?: string;
 }
 
 interface PlanOptional extends UkQuoteOptionalRow {
@@ -103,6 +111,8 @@ interface PlanOptional extends UkQuoteOptionalRow {
 export interface GecPlanResult {
   title: string;
   weeks: number;
+  /** Internship weeks charged (0 for none). */
+  internshipWeeks: number;
   required: PlanLine[];
   includes: PlanText[];
   optional: PlanOptional[];
@@ -181,9 +191,16 @@ export function gecInternshipAllowed(age: GecAge, course: GecCourseId): boolean 
   return GEC_WORK_AGES.includes(age) && GEC_INTERNSHIP_COURSES.includes(course);
 }
 
-/** Whether a plan's internship is charged: ticked, and allowed for the student's age and course. */
-export function gecInternshipActive(input: Pick<GecQuoteInput, 'age'>, plan: GecPlanInput): boolean {
-  return !!plan.internship && gecInternshipAllowed(input.age, plan.course);
+/** Internship weeks charged: the weeks chosen when the student's age and course allow it, else 0. */
+export function gecInternshipWeeks(input: Pick<GecQuoteInput, 'age'>, plan: GecPlanInput): number {
+  if (!gecInternshipAllowed(input.age, plan.course)) return 0;
+  return Math.min(GEC_MAX_INTERNSHIP_WEEKS, Math.max(0, Math.floor(Number(plan.internshipWeeks) || 0)));
+}
+
+/** Weeks of course plus an after-course internship: the length the stay defaults to and the visa must cover. */
+export function gecPresenceWeeks(input: Pick<GecQuoteInput, 'age'>, plan: GecPlanInput): number {
+  const course = Math.max(0, Math.floor(plan.weeks));
+  return plan.internshipTiming === 'weekends' ? course : course + gecInternshipWeeks(input, plan);
 }
 
 export function gecDiscountApplies(plan: Pick<GecPlanInput, 'course' | 'start'>): boolean {
@@ -195,7 +212,7 @@ export function defaultGecPlan(today: string): GecPlanInput {
   const start = starts.find(date => date >= ukAddDays(today, 28)) ?? starts[0] ?? '';
   return {
     course: 'iep', start, weeks: 4, stay: 'gec-hotel', stayWeeks: 4, lunch: false, shuttle: false,
-    shuttleRoute: 'jq', transfer: true, visa: 'none', internship: false,
+    shuttleRoute: 'jq', transfer: true, visa: 'none', internshipWeeks: 0, internshipTiming: 'after',
   };
 }
 
@@ -205,7 +222,7 @@ export function defaultGecQuote(today: string): GecQuoteInput {
 
 function stayLines(input: GecQuoteInput, plan: GecPlanInput, result: GecPlanResult): void {
   if (plan.stay === 'none') {
-    result.includes.push({ key: 'stay', label: '住宿', value: '不含，自己安排' });
+    result.includes.push({ key: 'stay', label: '住宿', value: '住宿自己安排' });
     return;
   }
   const stay = GEC_STAYS.find(item => item.id === plan.stay);
@@ -225,50 +242,53 @@ function stayLines(input: GecQuoteInput, plan: GecPlanInput, result: GecPlanResu
     note: `${weeks}周（${weeks * 7}晚）${average ? '，按4周价格的每周均价计算' : ''}`,
     amount: price,
   });
+  // Tune's bus and Courtyard's own transport are in the shuttle text, shown under this row too.
   const value: Record<GecStayId, string> = {
     'gec-hotel': '单人间，学校对面步行约10秒；共用卫浴和厨房，含床单，不含餐',
-    tune: '大床房，独立卫浴，含床单毛巾，不含餐；{{含周一至周五往返学校班车}}',
-    courtyard: '独立卫浴，每周打扫1次；不含毛巾、洗漱用品、洗衣、餐食和上下学交通',
+    tune: '大床房，独立卫浴，含床单毛巾，不含餐',
+    courtyard: '独立卫浴，每周打扫1次；不含毛巾、洗漱用品、洗衣和餐食',
     homestay: '马来西亚当地家庭的独立房间，{{周一至周五早晚餐、周末三餐}}',
     'bay-studio': '一居室公寓（1张大床），带厨房，含床单毛巾，每周打扫和换床单1次；不含餐',
     'bay-2br': '两居室公寓（大床＋2张单人床或2张大床），带厨房，含床单毛巾，每周打扫和换床单1次；不含餐',
     jq: '两居室公寓（大床＋2张单人床或2张大床），带厨房，含床单毛巾，每周打扫和换床单1次；不含餐',
   };
-  result.includes.push({ key: 'stay', label: '住宿', value: value[stay.id] });
+  result.includes.push({ key: 'stay', label: '住宿', value: value[stay.id], row: 'stay' });
   const party = gecParty(input);
   if (party > 1) {
     result.includes.push({
-      key: 'family', label: '陪读家人',
+      key: 'family', label: '陪读家人', row: 'stay',
       value: GEC_FAMILY_STAYS.includes(stay.id)
-        ? '{{同住不另收住宿费}}，只按学生本人收费；床位以所订房型为准'
-        : '寄宿家庭只按学生本人报价；陪读家人的住宿请找顾问向学校确认',
+        ? '陪读家人{{同住不另收住宿费}}，只按学生本人收费，床位以所订房型为准'
+        : '寄宿家庭只按学生本人报价，陪读家人的住宿请找顾问向学校确认',
     });
   }
   result.includes.push({
-    key: 'deposit', label: '住宿押金',
-    value: `入住时付现金${stay.deposit}美元${stay.depositRinggit ? `（也可以付${stay.depositRinggit}林吉特）` : ''}，退房交还钥匙、房间正常即退还；不在以上费用中`,
+    key: 'deposit', label: '住宿押金', row: 'stay',
+    value: `押金：入住时付现金${stay.deposit}美元${stay.depositRinggit ? `（也可以付${stay.depositRinggit}林吉特）` : ''}，退房交还钥匙、房间正常即退还，不在合计内`,
   });
   if (stay.id === 'courtyard') {
     result.includes.push({
-      key: 'tourism-tax', label: '酒店旅游税',
-      value: `每晚${GEC_FEES.courtyardTaxRinggit}林吉特，入住时在酒店前台自付；不在以上费用中`,
+      key: 'tourism-tax', label: '酒店旅游税', row: 'stay',
+      value: `酒店旅游税每晚${GEC_FEES.courtyardTaxRinggit}林吉特，入住时在前台自付，不在合计内`,
     });
   }
-  if (weeks < plan.weeks) {
-    result.warnings.push(`住宿${weeks}周、课程${plan.weeks}周：其余${plan.weeks - weeks}周需要自己安排住宿`);
-  } else if (weeks > plan.weeks) {
-    result.warnings.push(`住宿${weeks}周，比课程多${weeks - plan.weeks}周`);
+  const needed = gecPresenceWeeks(input, plan);
+  const what = needed > plan.weeks ? '课程和实习' : '课程';
+  if (weeks < needed) {
+    result.warnings.push(`住宿${weeks}周、${what}共${needed}周：其余${needed - weeks}周需要自己安排住宿`);
+  } else if (weeks > needed) {
+    result.warnings.push(`住宿${weeks}周，比${what}多${weeks - needed}周`);
   }
   result.optional.push({ key: 'extra-night', label: '加住', price: `每晚${GEC_FEES.extraNight}美元`, note: '按周订以外多住的晚数' });
 }
 
 function shuttleLines(plan: GecPlanInput, result: GecPlanResult, weeks: number): void {
   if (SHUTTLE_INCLUDED.includes(plan.stay)) {
-    result.includes.push({ key: 'shuttle', label: '上下学', value: '住宿价格已含周一至周五往返学校班车' });
+    result.includes.push({ key: 'shuttle', label: '上下学', value: '{{已含周一至周五往返学校班车}}', row: 'stay' });
     return;
   }
   if (plan.stay === 'courtyard') {
-    result.includes.push({ key: 'shuttle', label: '上下学', value: '不含，自己安排（到学校车程约10分钟）' });
+    result.includes.push({ key: 'shuttle', label: '上下学', value: '上下学自己安排（到学校车程约10分钟）', row: 'stay' });
     return;
   }
   if (!GEC_SHUTTLE_OPTIONAL.includes(plan.stay)) return;
@@ -315,7 +335,7 @@ function transferLines(input: GecQuoteInput, plan: GecPlanInput, result: GecPlan
   }
 }
 
-function visaLines(plan: GecPlanInput, result: GecPlanResult): void {
+function visaLines(plan: GecPlanInput, result: GecPlanResult, presence: number): void {
   if (plan.visa === 'none') {
     result.optional.push({
       key: 'visa', label: '学生签证（学校代办）',
@@ -331,22 +351,25 @@ function visaLines(plan: GecPlanInput, result: GecPlanResult): void {
   });
   result.required.push({ key: 'visa-medical', label: '学生签证体检', amount: GEC_VISA_FEES.medicalExam });
   if (six) result.required.push({ key: 'visa-insurance', label: '学生医疗保险', note: '学习6个月及以上必买', amount: GEC_VISA_FEES.medicalInsurance });
-  if (!six && plan.weeks > 13) {
-    result.warnings.push(`课程超过3个月：3个月学生签证需要延期（延期费${GEC_VISA_FEES.extension}美元），或直接办6个月签证`);
+  if (!six && presence > 13) {
+    result.warnings.push(`${presence > plan.weeks ? '课程和实习' : '课程'}超过3个月：3个月学生签证需要延期（延期费${GEC_VISA_FEES.extension}美元），或直接办6个月签证`);
   }
 }
 
 export function computeGecPlan(input: GecQuoteInput, plan: GecPlanInput): GecPlanResult {
   const result: GecPlanResult = {
-    title: '', weeks: 0, required: [], includes: [], optional: [], issues: [], warnings: [], total: null, dateText: '',
+    title: '', weeks: 0, internshipWeeks: 0, required: [], includes: [], optional: [], issues: [], warnings: [], total: null,
+    dateText: '',
   };
   const course = gecCourse(plan.course);
   const age = gecAge(input.age);
   const weeks = Math.max(0, Math.floor(plan.weeks));
-  const internship = gecInternshipActive(input, plan);
+  const internshipWeeks = gecInternshipWeeks(input, plan);
+  const weekendInternship = plan.internshipTiming === 'weekends';
   const internshipCourse = gecCourse('internship');
   result.weeks = weeks;
-  result.title = `${course.shortName}${internship ? '＋实习' : ''}·${weeks}周`;
+  result.internshipWeeks = internshipWeeks;
+  result.title = `${course.shortName}·${weeks}周${internshipWeeks ? `＋实习${internshipWeeks}周` : ''}`;
 
   if (!age.courses.includes(course.id)) {
     const names = age.courses.map(id => gecCourse(id).shortName).join('、');
@@ -354,21 +377,23 @@ export function computeGecPlan(input: GecQuoteInput, plan: GecPlanInput): GecPla
   }
   if (!plan.start || !isMonday(plan.start)) result.issues.push('请选择开课日期（每周一）');
   if (weeks < 1 || weeks > GEC_MAX_COURSE_WEEKS) result.issues.push(`课程周数需在1–${GEC_MAX_COURSE_WEEKS}周之间`);
+  if (weekendInternship && internshipWeeks > weeks) result.issues.push(`周末实习在上课期间，实习周数不能超过课程的${weeks}周`);
 
   if (weeks >= 1) {
     const tuition = course.weekly * weeks;
     result.required.push({ key: 'tuition', label: `课程学费：${course.name}`, note: `每周${course.weekly}美元 × ${weeks}周`, amount: tuition });
-    const internshipFee = internship ? internshipCourse.weekly * weeks : 0;
-    if (internship) {
+    const internshipFee = internshipCourse.weekly * internshipWeeks;
+    if (internshipWeeks) {
       result.required.push({
-        key: 'internship', label: '实习费', note: `每周${internshipCourse.weekly}美元 × ${weeks}周，和英语课同时；注册费不另收`,
+        key: 'internship', label: '实习费', note: `每周${internshipCourse.weekly}美元 × ${internshipWeeks}周；注册费不另收`,
         amount: internshipFee,
       });
     }
     if (gecDiscountApplies(plan)) {
+      // Each fee is discounted and rounded on its own, as the calculator's week options show them.
       result.required.push({
-        key: 'discount', label: `思达启航优惠：${internship ? '学费和实习费' : '学费'}减15%`, note: '2026年12月1日起开课，1周起，四舍五入到美元',
-        amount: -gecDiscountAmount(tuition + internshipFee),
+        key: 'discount', label: `思达启航优惠：${internshipWeeks ? '学费和实习费' : '学费'}减15%`, note: '2026年12月1日起开课，1周起，四舍五入到美元',
+        amount: -(gecDiscountAmount(tuition) + gecDiscountAmount(internshipFee)),
       });
     }
   }
@@ -376,26 +401,28 @@ export function computeGecPlan(input: GecQuoteInput, plan: GecPlanInput): GecPla
   // One set of books (user, 2026-12-02); a student who finishes it pays again for the next set.
   result.required.push({ key: 'textbooks', label: '教材和学习材料', note: '一套教材；学完换新一套时另付', amount: GEC_FEES.textbooks });
 
+  // The course name is in the fee row's label, so the text under it gives the hours and classes.
   result.includes.push(
-    { key: 'course', label: '课程', value: `{{${course.name}}}，${course.who}，每周约${course.hoursPerWeek}小时，周一至周五上课` },
+    { key: 'course', label: '课程', value: `每周约${course.hoursPerWeek}小时，周一至周五上课`, row: 'tuition' },
     {
       key: 'class',
       label: '班级',
+      row: 'tuition',
       value: course.id === 'children' || course.id === 'young-learners'
-        ? '到校至少2周前做在线分级测试，按水平分班；每班一般不超过10人'
-        : '到校至少2周前做在线分级测试，按水平分班；一般每班约10人、最多约15人，旺季可能最多约18人',
+        ? '到校至少2周前做在线分级测试，按水平分班，每班一般不超过10人'
+        : '到校至少2周前做在线分级测试，按水平分班，一般每班约10人、最多约15人，旺季可能最多约18人',
     },
   );
   if (course.id === 'young-learners') {
-    result.includes.push({ key: 'partner', label: '上课地点', value: '学校隔壁的合作幼儿中心，由当地老师授课，作息与GEC同步' });
+    result.includes.push({ key: 'partner', label: '上课地点', value: '在学校隔壁的合作幼儿中心上课，由当地老师授课，作息与GEC同步', row: 'tuition' });
   }
   if (course.id === 'volunteer') {
-    result.includes.push({ key: 'volunteer', label: '志愿活动', value: '由学校组织安排，具体项目和时间以学校实际安排为准' });
+    result.includes.push({ key: 'volunteer', label: '志愿活动', value: '另有学校组织的志愿活动，具体项目和时间以学校实际安排为准', row: 'tuition' });
   }
-  if (internship) {
+  if (internshipWeeks) {
     result.includes.push({
-      key: 'internship', label: '实习',
-      value: '{{和英语课同时}}，可以填3个意向（如酒店、旅行社、大学、商场、餐厅、诊所），学校尽量按意向安排；实习单位和时间以学校实际安排为准',
+      key: 'internship', label: '实习', row: 'internship',
+      value: `{{${weekendInternship ? '上课期间周末实习' : '课程结束后实习'}}}，可以填3个意向（如酒店、旅行社、大学、商场、餐厅、诊所），学校尽量按意向安排，实习单位和时间以学校实际安排为准`,
     });
   }
 
@@ -403,11 +430,11 @@ export function computeGecPlan(input: GecQuoteInput, plan: GecPlanInput): GecPla
   lunchLines(input, plan, result, weeks);
   shuttleLines(plan, result, weeks);
   transferLines(input, plan, result);
-  visaLines(plan, result);
+  visaLines(plan, result, gecPresenceWeeks(input, plan));
   result.optional.push(
     {
       key: 'tours', label: '周末自选活动和出游', price: `${GEC_FEES.toursMin}–${GEC_FEES.toursMax}美元`,
-      note: '如海岛浮潜、白水漂流、看长鼻猴和萤火虫、文化村、神山一日游，每次按项目收费，自愿报名',
+      note: '如海岛浮潜、白水漂流、萤火虫、神山一日游，按项目收费，自愿报名',
     },
     { key: 'extra-books', label: '加购教材', price: `每份${GEC_FEES.extraTextbooks}美元`, note: '需要额外教材时' },
   );
@@ -420,7 +447,10 @@ export function computeGecPlan(input: GecQuoteInput, plan: GecPlanInput): GecPla
     const stayText = plan.stay === 'none' || stayWeeks < 1
       ? ''
       : `\n住宿：${ukDateText(checkIn)}–${ukShortDateText(ukAddDays(checkIn, stayWeeks * 7))}，${stayWeeks}周（${stayWeeks * 7}晚），以学校确认为准`;
-    result.dateText = `课程：${ukDateText(plan.start)}–${ukShortDateText(end)}${stayText}`;
+    const internshipText = internshipWeeks && !weekendInternship
+      ? `\n实习：${ukDateText(ukAddDays(plan.start, weeks * 7))}起，${internshipWeeks}周，以学校安排为准`
+      : '';
+    result.dateText = `课程：${ukDateText(plan.start)}–${ukShortDateText(end)}${internshipText}${stayText}`;
   } else {
     result.dateText = '日期待选';
   }
@@ -458,12 +488,17 @@ export function buildGecSheet(input: GecQuoteInput, quoteDate: string, rate: Gec
     const sameLabel = new Set(labels.filter(Boolean)).size === 1;
     const label = sameLabel ? first.label : first.label.split('：')[0];
     const notes = sameLabel ? lines.map(line => line?.note) : lines.map(line => line ? [line.label.split('：')[1], line.note].filter(Boolean).join('，') : undefined);
-    return { label, note: combined(notes, tags), amounts: lines.map(line => line ? line.amount : null) };
-  });
-  const includeRows: UkQuoteTextRow[] = unionKeys(results.map(result => result.includes)).map(key => {
-    const values = results.map(result => result.includes.find(item => item.key === key)?.value ?? '不含');
-    const label = results.map(result => result.includes.find(item => item.key === key)).find(Boolean)!.label;
-    return { label, values: new Set(values).size === 1 ? [values[0]] : values };
+    // What the fee covers sits under it (user request 2026-12-04: one table instead of 必付费用 plus 费用包含).
+    // With two plans, a text both plans share (the same deposit, the same class size) is said once, after each plan's own.
+    const texts = results.map((result, index) => lines[index] ? result.includes.filter(item => item.row === key).map(item => item.value) : null);
+    const withRow = texts.filter((list): list is string[] => !!list);
+    const shared = withRow.length === results.length ? withRow[0].filter(text => withRow.every(list => list.includes(text))) : [];
+    const own = texts.map((list, index) => {
+      const text = (list ?? []).filter(item => !shared.includes(item)).join('；');
+      return text && multiple ? `${tags[index]}：${text}` : text;
+    });
+    const detail = [...own, shared.join('；')].filter(Boolean).join('\n') || undefined;
+    return { label, note: combined(notes, tags), detail, amounts: lines.map(line => line ? line.amount : null) };
   });
   const optionalRows: UkQuoteOptionalRow[] = unionKeys(results.map(result => result.optional)).map(key => {
     const rows = results.map(result => result.optional.find(item => item.key === key));
@@ -482,8 +517,10 @@ export function buildGecSheet(input: GecQuoteInput, quoteDate: string, rate: Gec
   const weeksText = weeksList.length === 1 && weeksList[0] > 0 ? `${weeksList[0]}周` : '';
   const courseIds = [...new Set(input.plans.map(plan => plan.course))];
   const course = courseIds.length === 1 ? gecCourse(courseIds[0]) : null;
-  const allInternship = input.plans.every(plan => gecInternshipActive(input, plan));
-  const title = `GEC ${weeksText}报价`;
+  const internshipList = [...new Set(results.map(result => result.internshipWeeks))];
+  const allInternship = results.every(result => result.internshipWeeks > 0);
+  const internshipText = internshipList.length === 1 && internshipList[0] > 0 ? `＋实习${internshipList[0]}周` : '';
+  const title = `GEC ${weeksText}${weeksText ? internshipText : ''}报价`;
 
   // The school is named in the title band and the level and placement test sit in 02, so the info list keeps only the
   // student and the dates (user request 2026-12-02: a shorter image, each fact said once).
@@ -501,12 +538,15 @@ export function buildGecSheet(input: GecQuoteInput, quoteDate: string, rate: Gec
 
   // The renminbi rate, the discount, the deposit and the activities are explained once, in their own rows.
   const notes = [
-    '以上按学校现行价格以美元计算；价格、课程、活动和住宿安排以学校最终确认为准。',
+    '以上按学校现行价格以美元计算，价格、课程、活动和住宿以学校最终确认为准；不含机票、个人医疗保险和个人花费。',
     '所有费用要在到校前付清；接受录取通知书后学校调价不影响本次报名，政府新增的税费除外。',
     '取消退款：开课前超过14天书面取消，学费全退；4–14天退学费的50%；3天内退25%；开课当天及以后不退。注册费、住宿费、签证费和保险费不退。',
     '马来西亚公共假日和沙巴州假日停课；停课、迟开课和缺课的课时不补，也不退费。',
-    '不含机票、个人医疗保险和个人花费。',
   ];
+  // Texts that explain no fee row (no stay booked, so no transfer either) become one note.
+  const unattached = results.map(result => result.includes.filter(item => !item.row).map(item => item.value).join('；'));
+  const unattachedNote = combined(unattached.map(text => text || undefined), tags);
+  if (unattachedNote) notes.unshift(`${unattachedNote}。`);
   if (input.plans.some(plan => plan.stay !== 'none')) notes.push('房间以学校分配为准，满房时学校可能安排其他房型。');
   if (input.plans.some(plan => {
     const stay = GEC_STAYS.find(item => item.id === plan.stay);
@@ -534,7 +574,7 @@ export function buildGecSheet(input: GecQuoteInput, quoteDate: string, rate: Gec
     rateNote: usableRate
       ? `人民币按1美元≈${usableRate.toFixed(4)}元估算（汇率日期${rate.date}），最终以实际支付汇率为准。`
       : '人民币汇率待更新，汇率更新后再保存报价图片。',
-    includeRows,
+    includeRows: [],
     // The activity examples are in the optional 周末自选活动和出游 row.
     examplesTitle: '',
     examples: [],

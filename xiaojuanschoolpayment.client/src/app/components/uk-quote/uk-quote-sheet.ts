@@ -17,6 +17,11 @@ export type UkQuoteAmount = number | 'included' | null;
 export interface UkQuoteMoneyRow {
   label: string;
   note?: string;
+  /**
+   * What the fee covers, shown under the row with `{{emphasis}}` (GEC, user request 2026-12-04: one fee table instead
+   * of 必付费用 plus 费用包含). Only GEC sets it; rows without it render as before.
+   */
+  detail?: string;
   amounts: UkQuoteAmount[];
 }
 
@@ -65,6 +70,7 @@ export interface UkQuoteSheet {
   /** Renminbi estimates of the totals, null while the rate is unavailable. */
   requiredTotalsCny: Array<number | null>;
   rateNote: string;
+  /** Empty (GEC, which puts this under the fee rows as `detail`): both renderers skip the 费用包含 section. */
   includeRows: UkQuoteTextRow[];
   examples: Array<{ label: string; text: string }>;
   examplesTitle: string;

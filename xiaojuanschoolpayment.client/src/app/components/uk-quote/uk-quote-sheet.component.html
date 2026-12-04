@@ -23,7 +23,7 @@
       </thead>
       <tbody>
         <tr *ngFor="let row of sheet.requiredRows">
-          <td><strong>{{ row.label }}</strong><span class="note" *ngIf="row.note">{{ row.note }}</span></td>
+          <td><strong>{{ row.label }}</strong><span class="note" *ngIf="row.note">{{ row.note }}</span><span class="detail" *ngIf="row.detail"><span class="line" *ngFor="let line of lines(row.detail)"><ng-container *ngFor="let run of line"><em *ngIf="run.emphasis">{{ run.text }}</em><ng-container *ngIf="!run.emphasis">{{ run.text }}</ng-container></ng-container></span></span></td>
           <td *ngFor="let amount of row.amounts" [class]="amountClass(amount)">{{ amountText(amount) }}</td>
         </tr>
         <tr class="total">
@@ -38,6 +38,7 @@
   </div>
   <p class="uk-rate">{{ sheet.rateNote }}</p>
 
+  <ng-container *ngIf="hasIncludes">
   <div class="uk-heading"><span class="uk-no">02</span><h3>费用包含</h3></div>
   <div class="uk-table-wrap">
     <table class="uk-table uk-includes" [class.two-plans]="sheet.plans.length > 1">
@@ -58,6 +59,7 @@
       </tbody>
     </table>
   </div>
+  </ng-container>
   <div class="uk-examples" *ngIf="sheet.examples.length">
     <strong>{{ sheet.examplesTitle }}</strong>
     <p *ngFor="let example of sheet.examples"><b>{{ example.label }}：</b>{{ example.text }}</p>

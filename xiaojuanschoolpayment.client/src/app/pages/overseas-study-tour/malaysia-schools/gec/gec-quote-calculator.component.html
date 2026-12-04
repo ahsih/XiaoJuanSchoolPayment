@@ -31,7 +31,7 @@
 
       <div class="gq-grid">
         <label>课程
-          <select [(ngModel)]="plan.course">
+          <select [ngModel]="plan.course" (ngModelChange)="changeCourse(plan, $event)">
             <option *ngFor="let course of courseOptions[input.age]" [ngValue]="course.id">{{ course.name }} · {{ course.weekly }}美元／周</option>
           </select>
           <small>{{ courseNote(plan) }}</small>
@@ -48,6 +48,21 @@
           <select [ngModel]="plan.weeks" (ngModelChange)="changeWeeks(plan, $event)">
             <option *ngFor="let weeks of weekOptions" [ngValue]="weeks">{{ weeks }}周 · {{ coursePrice(plan, weeks) }}</option>
           </select>
+        </label>
+
+        <label *ngIf="internshipAllowed(plan)">实习周数（每周{{ internshipWeekly }}美元）
+          <select [ngModel]="plan.internshipWeeks ?? 0" (ngModelChange)="changeInternshipWeeks(plan, $event)">
+            <option [ngValue]="0">不实习</option>
+            <option *ngFor="let weeks of internshipWeekOptions" [ngValue]="weeks">{{ weeks }}周 · {{ internshipPrice(plan, weeks) }}</option>
+          </select>
+          <small>和英语课一起报，按实习周数收费，注册费不另收</small>
+        </label>
+        <label *ngIf="internshipAllowed(plan) && (plan.internshipWeeks ?? 0) > 0">实习安排
+          <select [ngModel]="plan.internshipTiming ?? 'after'" (ngModelChange)="changeInternshipTiming(plan, $event)">
+            <option ngValue="after">课程结束后实习</option>
+            <option ngValue="weekends">上课期间周末实习</option>
+          </select>
+          <small>{{ plan.internshipTiming === 'weekends' ? '实习周数不超过课程周数' : '例如先上课4周、再实习4周；住宿默认按课程加实习的周数' }}</small>
         </label>
 
         <label>住宿
@@ -84,7 +99,6 @@
           <label class="check" *ngIf="!lunchRequired"><input type="checkbox" [(ngModel)]="plan.lunch" />学校午餐（每周{{ fees.lunchWeekly }}美元）</label>
           <span class="gq-fixed-note" *ngIf="lunchRequired">17岁以下必订学校午餐（每周{{ fees.lunchWeekly }}美元）</span>
           <label class="check" *ngIf="showShuttle(plan)"><input type="checkbox" [(ngModel)]="plan.shuttle" />{{ shuttleLabel(plan) }}</label>
-          <label class="check" *ngIf="internshipAllowed(plan)"><input type="checkbox" [(ngModel)]="plan.internship" />同时实习（每周另加{{ internshipWeekly }}美元，注册费不另收）</label>
         </div>
       </div>
     </section>

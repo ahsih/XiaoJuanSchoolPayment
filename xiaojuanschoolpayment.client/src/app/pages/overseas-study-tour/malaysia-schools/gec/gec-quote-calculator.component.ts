@@ -15,6 +15,7 @@ import {
   GEC_DISCOUNT,
   GEC_FEES,
   GEC_MAX_COURSE_WEEKS,
+  GEC_MAX_INTERNSHIP_WEEKS,
   GEC_STAYS,
   GEC_VISA_FEES,
   GecAge,
@@ -24,6 +25,7 @@ import {
 } from './gec-pricing';
 import {
   GEC_SHUTTLE_OPTIONAL,
+  GecInternshipTiming,
   GecPlanInput,
   GecQuoteInput,
   GecStayChoice,
@@ -35,6 +37,7 @@ import {
   gecDefaultStayWeeks,
   gecDiscountApplies,
   gecInternshipAllowed,
+  gecPresenceWeeks,
   gecShuttleRoute,
   gecShuttleWeekly,
   gecStarts,
@@ -71,6 +74,7 @@ export class GecQuoteCalculatorComponent {
   readonly consultants = GEC_CONSULTANTS;
   readonly starts = gecStarts(this.today);
   readonly weekOptions = Array.from({ length: GEC_MAX_COURSE_WEEKS }, (_, index) => index + 1);
+  readonly internshipWeekOptions = Array.from({ length: GEC_MAX_INTERNSHIP_WEEKS }, (_, index) => index + 1);
   readonly partyOptions = Array.from({ length: GEC_FEES.transferMaxParty }, (_, index) => index + 1);
   readonly planTags = ['方案一', '方案二'];
   readonly dateText = ukDateText;
@@ -158,8 +162,15 @@ export class GecQuoteCalculatorComponent {
     return `${(tuition - gecDiscountAmount(tuition)).toLocaleString('en-US')}美元（已减15%）`;
   }
 
-  /** Weekly internship fee added to the English course. */
+  /** Weekly internship fee, charged for the internship weeks the student chooses. */
   readonly internshipWeekly = gecCourse('internship').weekly;
+
+  /** Internship fee shown beside each week option, after the 15% discount when the course start qualifies. */
+  internshipPrice(plan: GecPlanInput, weeks: number): string {
+    const fee = this.internshipWeekly * weeks;
+    if (!gecDiscountApplies(plan)) return `${fee.toLocaleString('en-US')}美元`;
+    return `${(fee - gecDiscountAmount(fee)).toLocaleString('en-US')}美元（已减15%）`;
+  }
 
   internshipAllowed(plan: GecPlanInput): boolean {
     return gecInternshipAllowed(this.input.age, plan.course);
@@ -188,23 +199,47 @@ export class GecQuoteCalculatorComponent {
     return `坐学校班车，周一至周五往返（每周${gecShuttleWeekly(gecShuttleRoute(plan))}美元）`;
   }
 
+  /** The stay length a plan defaults to: the course plus an after-course internship. */
+  private defaultStayWeeks(plan: GecPlanInput, stay = plan.stay): number {
+    return gecDefaultStayWeeks(stay, gecPresenceWeeks(this.input, plan));
+  }
+
+  /** Applies a change and keeps the stay length following the course and internship, unless it was changed by hand. */
+  private keepStay(plans: GecPlanInput[], change: () => void): void {
+    const followed = plans.map(plan => plan.stayWeeks === this.defaultStayWeeks(plan));
+    change();
+    plans.forEach((plan, index) => { if (followed[index]) plan.stayWeeks = this.defaultStayWeeks(plan); });
+  }
+
   changeAge(age: GecAge): void {
-    this.input.age = age;
-    const allowed = gecAge(age).courses;
-    for (const plan of this.input.plans) {
-      if (!allowed.includes(plan.course)) plan.course = allowed[0];
-    }
+    this.keepStay(this.input.plans, () => {
+      this.input.age = age;
+      const allowed = gecAge(age).courses;
+      for (const plan of this.input.plans) {
+        if (!allowed.includes(plan.course)) plan.course = allowed[0];
+      }
+    });
+  }
+
+  changeCourse(plan: GecPlanInput, course: GecCourseId): void {
+    this.keepStay([plan], () => { plan.course = course; });
   }
 
   changeWeeks(plan: GecPlanInput, weeks: number): void {
-    const followed = plan.stayWeeks === gecDefaultStayWeeks(plan.stay, plan.weeks);
-    plan.weeks = weeks;
-    if (followed) plan.stayWeeks = gecDefaultStayWeeks(plan.stay, weeks);
+    this.keepStay([plan], () => { plan.weeks = weeks; });
+  }
+
+  changeInternshipWeeks(plan: GecPlanInput, weeks: number): void {
+    this.keepStay([plan], () => { plan.internshipWeeks = weeks; });
+  }
+
+  changeInternshipTiming(plan: GecPlanInput, timing: GecInternshipTiming): void {
+    this.keepStay([plan], () => { plan.internshipTiming = timing; });
   }
 
   changeStay(plan: GecPlanInput, stay: GecStayChoice): void {
     plan.stay = stay;
-    plan.stayWeeks = gecDefaultStayWeeks(stay, plan.weeks);
+    plan.stayWeeks = this.defaultStayWeeks(plan, stay);
     if (!this.showShuttle(plan)) plan.shuttle = false;
   }
 
@@ -212,7 +247,7 @@ export class GecQuoteCalculatorComponent {
     if (this.input.plans.length >= 2) return;
     const first = this.input.plans[0];
     const stay: GecStayChoice = first.stay === 'gec-hotel' ? 'homestay' : 'gec-hotel';
-    const second: GecPlanInput = { ...first, stay, stayWeeks: gecDefaultStayWeeks(stay, first.weeks), shuttle: false };
+    const second: GecPlanInput = { ...first, stay, stayWeeks: this.defaultStayWeeks(first, stay), shuttle: false };
     this.input.plans = [first, second];
   }
 

@@ -2,8 +2,9 @@
 // Sections: brand header, title band, student/school/date cards, 01 required fees with the
 // highlighted total, 02 what the fees include, 03 optional reference prices (never totalled),
 // 04 notes, consultant card with QR code, footer. A `compact` sheet (GEC) moves the consultant line and QR code
-// into the title band, drops the bottom card and draws the info and rows tighter; other sheets are drawn
-// exactly as before. QuoteImageDownloadButtonComponent draws it
+// into the title band, drops the bottom card and draws the info and rows tighter; its fee rows may carry a
+// `detail` (what the fee covers) under the label, and an empty include list skips 02 and renumbers the rest
+// (user request 2026-12-04). Other sheets are drawn exactly as before. QuoteImageDownloadButtonComponent draws it
 // with a browser canvas. Keep this file free of Angular, DOM types and regex lookbehind so the
 // WeChat mini program can bundle it like quote-image-detailed-renderer.ts.
 import {
@@ -259,13 +260,20 @@ function layout<TImage extends QuoteCanvasImage>(painter: UkPainter<TImage>, she
   const planWidth = plans === 1 ? 250 : 220;
   const labelWidth = CW - planWidth * plans;
   const columnRight = (index: number) => X0 + labelWidth + planWidth * (index + 1) - 20;
-  const headerHeight = Math.max(58, ...sheet.plans.map(plan =>
+  // Compact with one plan: no header row, the title band already names the plan.
+  const headerHeight = compact && sheet.plans.length <= 1 ? 0 : Math.max(58, ...sheet.plans.map(plan =>
     (plan.tag ? 22 : 8) + plainLines(p.context, plan.title, planWidth - 30, 15, 700).length * 21 + 16));
   // Compact: a note that fits beside its label stays on the label's line.
   const noteBeside = (row: { label: string; note?: string }) => compact && !!row.note && !row.note.includes('\n')
     && p.width(row.label, 16, 700) + 14 + p.width(row.note, 13) <= labelWidth - 36;
+  // Compact: what the fee covers (`detail`) follows in 14 px text under the label and note. The amount stays on the
+  // label's line, so with one plan the detail may run on under the amount column.
+  const detailWidth = plans === 1 ? CW - 36 - 110 : labelWidth - 36;
+  const detailHeight = (row: { detail?: string }) => compact && row.detail ? p.richHeight(row.detail, detailWidth, 14, 20) : 0;
+  const noteHeight = (row: { label: string; note?: string }) =>
+    !row.note || noteBeside(row) ? 0 : plainLines(p.context, row.note, labelWidth - 36, 13).length * 18;
   const rows = sheet.requiredRows.map(row => compact
-    ? (!row.note || noteBeside(row) ? 48 : 48 + plainLines(p.context, row.note, labelWidth - 36, 13).length * 18)
+    ? 48 + noteHeight(row) + detailHeight(row)
     : Math.max(56, 20 + 22 + (row.note ? plainLines(p.context, row.note, labelWidth - 36, 13).length * 19 : 0) + 12));
   const totalHeight = compact ? 76 : 88;
   const tableHeight = headerHeight + rows.reduce((sum, value) => sum + value, 0) + totalHeight;
@@ -275,18 +283,20 @@ function layout<TImage extends QuoteCanvasImage>(painter: UkPainter<TImage>, she
     roundedRectPath(p.context, X0, tableTop, CW, tableHeight, 12);
     p.context.clip();
   }
-  p.rect(X0, y, CW, headerHeight, COLORS.green);
-  p.text('项目', X0 + 18, y + headerHeight / 2 + 6, 16, 700, '#ffffff');
-  sheet.plans.forEach((plan, index) => {
-    const block = (plan.tag ? 20 : 0) + plainLines(p.context, plan.title, planWidth - 30, 15, 700).length * 21;
-    let top = y + (headerHeight - block) / 2;
-    if (plan.tag) { p.text(plan.tag, columnRight(index), top + 12, 12, 400, '#bfe0c9', 'right'); top += 20; }
-    p.paragraph(plan.title, columnRight(index), top + 16, planWidth - 30, 15, 21, '#ffffff', 700, 'right');
-  });
-  y += headerHeight;
+  if (headerHeight) {
+    p.rect(X0, y, CW, headerHeight, COLORS.green);
+    p.text('项目', X0 + 18, y + headerHeight / 2 + 6, 16, 700, '#ffffff');
+    sheet.plans.forEach((plan, index) => {
+      const block = (plan.tag ? 20 : 0) + plainLines(p.context, plan.title, planWidth - 30, 15, 700).length * 21;
+      let top = y + (headerHeight - block) / 2;
+      if (plan.tag) { p.text(plan.tag, columnRight(index), top + 12, 12, 400, '#bfe0c9', 'right'); top += 20; }
+      p.paragraph(plan.title, columnRight(index), top + 16, planWidth - 30, 15, 21, '#ffffff', 700, 'right');
+    });
+    y += headerHeight;
+  }
   sheet.requiredRows.forEach((row, rowIndex) => {
     const rowHeight = rows[rowIndex];
-    p.line(X0, y, X0 + CW, y);
+    if (headerHeight || rowIndex) p.line(X0, y, X0 + CW, y);
     if (!compact) {
       p.text(row.label, X0 + 18, y + 30, 16, 700, COLORS.ink);
       if (row.note) p.paragraph(row.note, X0 + 18, y + 52, labelWidth - 36, 13, 19, COLORS.muted);
@@ -297,10 +307,13 @@ function layout<TImage extends QuoteCanvasImage>(painter: UkPainter<TImage>, she
       p.text(row.label, X0 + 18, y + 28, 16, 700, COLORS.ink);
       p.paragraph(row.note, X0 + 18, y + 48, labelWidth - 36, 13, 18, COLORS.muted);
     }
+    const detail = compact && row.detail;
+    if (detail) p.rich(detail, X0 + 18, y + 52 + noteHeight(row), detailWidth, 14, 20, '#3d4741');
     row.amounts.forEach((amount, index) => {
       const text = ukAmountText(amount);
       const numeric = typeof amount === 'number';
-      p.text(text, columnRight(index), y + rowHeight / 2 + 7, numeric ? 19 : 15, numeric ? 800 : 700,
+      // A row with a detail keeps its amount on the label's line.
+      p.text(text, columnRight(index), detail ? y + 31 : y + rowHeight / 2 + 7, numeric ? 19 : 15, numeric ? 800 : 700,
         numeric ? COLORS.ink : amount === 'included' ? COLORS.green2 : '#9aa49d', 'right');
     });
     y += rowHeight;
@@ -322,61 +335,65 @@ function layout<TImage extends QuoteCanvasImage>(painter: UkPainter<TImage>, she
   y += 12;
   y += p.paragraph(sheet.rateNote, X0, y + 14, CW, 13, 20, COLORS.muted);
 
-  // 02 Included. Compact: 14 px text, and no header row for a single plan (01 already names it).
-  y += compact ? 22 : 26;
-  y += p.sectionHeading('02', '费用包含', '', y) + 6;
-  const incLabel = 130;
-  const incWidth = (CW - incLabel) / plans;
-  const incSize = compact ? 14 : 15;
-  const incLine = compact ? 21 : 23;
-  const incHeader = compact && sheet.plans.length <= 1 ? 0 : Math.max(compact ? 44 : 54, ...sheet.plans.map(plan =>
-    (plan.tag ? 22 : 8) + plainLines(p.context, plan.title, incWidth - 32, 15, 700).length * 21 + 14));
-  const incRows = sheet.includeRows.map(row => {
-    const widths = row.values.length === 1 ? [CW - incLabel] : row.values.map(() => incWidth);
-    return Math.max(compact ? 44 : 52,
-      ...row.values.map((value, index) => p.richHeight(value, widths[index] - 32, incSize, incLine) + (compact ? 20 : 26)));
-  });
-  const incTop = y;
-  const incHeight = incHeader + incRows.reduce((sum, value) => sum + value, 0);
-  if (p.draw) {
-    p.context.save();
-    roundedRectPath(p.context, X0, incTop, CW, incHeight, 12);
-    p.context.clip();
-  }
-  if (incHeader) {
-    p.rect(X0, y, CW, incHeader, COLORS.green);
-    p.text('内容', X0 + 18, y + incHeader / 2 + 6, 16, 700, '#ffffff');
-    sheet.plans.forEach((plan, index) => {
-      const x = X0 + incLabel + index * incWidth + 16;
-      const block = (plan.tag ? 20 : 0) + plainLines(p.context, plan.title, incWidth - 32, 15, 700).length * 21;
-      let top = y + (incHeader - block) / 2;
-      if (plan.tag) { p.text(plan.tag, x, top + 12, 12, 400, '#bfe0c9'); top += 20; }
-      p.paragraph(plan.title, x, top + 16, incWidth - 32, 15, 21, '#ffffff', 700);
+  // 02 Included. Compact: 14 px text, and no header row for a single plan (01 already names it); a compact sheet
+  // without include rows (GEC) skips the section.
+  const showIncludes = !compact || sheet.includeRows.length > 0;
+  if (showIncludes) {
+    y += compact ? 22 : 26;
+    y += p.sectionHeading('02', '费用包含', '', y) + 6;
+    const incLabel = 130;
+    const incWidth = (CW - incLabel) / plans;
+    const incSize = compact ? 14 : 15;
+    const incLine = compact ? 21 : 23;
+    const incHeader = compact && sheet.plans.length <= 1 ? 0 : Math.max(compact ? 44 : 54, ...sheet.plans.map(plan =>
+      (plan.tag ? 22 : 8) + plainLines(p.context, plan.title, incWidth - 32, 15, 700).length * 21 + 14));
+    const incRows = sheet.includeRows.map(row => {
+      const widths = row.values.length === 1 ? [CW - incLabel] : row.values.map(() => incWidth);
+      return Math.max(compact ? 44 : 52,
+        ...row.values.map((value, index) => p.richHeight(value, widths[index] - 32, incSize, incLine) + (compact ? 20 : 26)));
     });
-    y += incHeader;
-  }
-  const incBaseline = compact ? 15 : 17;
-  sheet.includeRows.forEach((row, rowIndex) => {
-    const rowHeight = incRows[rowIndex];
-    p.rect(X0, y, incLabel, rowHeight, COLORS.soft);
-    if (incHeader || rowIndex) p.line(X0, y, X0 + CW, y);
-    p.text(row.label, X0 + 18, y + rowHeight / 2 + (compact ? 5 : 6), incSize, 700, COLORS.green);
-    if (row.values.length === 1) {
-      const height = p.richHeight(row.values[0], CW - incLabel - 32, incSize, incLine);
-      p.rich(row.values[0], X0 + incLabel + 16, y + (rowHeight - height) / 2 + incBaseline, CW - incLabel - 32, incSize, incLine, COLORS.ink);
-    } else {
-      row.values.forEach((value, index) => {
-        const height = p.richHeight(value, incWidth - 32, incSize, incLine);
-        const muted = value === '不含';
-        p.rich(value, X0 + incLabel + index * incWidth + 16, y + (rowHeight - height) / 2 + incBaseline, incWidth - 32, incSize, incLine,
-          muted ? '#a3aaa5' : COLORS.ink);
-      });
+    const incTop = y;
+    const incHeight = incHeader + incRows.reduce((sum, value) => sum + value, 0);
+    if (p.draw) {
+      p.context.save();
+      roundedRectPath(p.context, X0, incTop, CW, incHeight, 12);
+      p.context.clip();
     }
-    y += rowHeight;
-  });
-  if (p.draw) {
-    p.context.restore();
-    drawRoundedRect(p.context, X0, incTop, CW, incHeight, 12, 'rgba(0,0,0,0)', COLORS.line);
+    if (incHeader) {
+      p.rect(X0, y, CW, incHeader, COLORS.green);
+      p.text('内容', X0 + 18, y + incHeader / 2 + 6, 16, 700, '#ffffff');
+      sheet.plans.forEach((plan, index) => {
+        const x = X0 + incLabel + index * incWidth + 16;
+        const block = (plan.tag ? 20 : 0) + plainLines(p.context, plan.title, incWidth - 32, 15, 700).length * 21;
+        let top = y + (incHeader - block) / 2;
+        if (plan.tag) { p.text(plan.tag, x, top + 12, 12, 400, '#bfe0c9'); top += 20; }
+        p.paragraph(plan.title, x, top + 16, incWidth - 32, 15, 21, '#ffffff', 700);
+      });
+      y += incHeader;
+    }
+    const incBaseline = compact ? 15 : 17;
+    sheet.includeRows.forEach((row, rowIndex) => {
+      const rowHeight = incRows[rowIndex];
+      p.rect(X0, y, incLabel, rowHeight, COLORS.soft);
+      if (incHeader || rowIndex) p.line(X0, y, X0 + CW, y);
+      p.text(row.label, X0 + 18, y + rowHeight / 2 + (compact ? 5 : 6), incSize, 700, COLORS.green);
+      if (row.values.length === 1) {
+        const height = p.richHeight(row.values[0], CW - incLabel - 32, incSize, incLine);
+        p.rich(row.values[0], X0 + incLabel + 16, y + (rowHeight - height) / 2 + incBaseline, CW - incLabel - 32, incSize, incLine, COLORS.ink);
+      } else {
+        row.values.forEach((value, index) => {
+          const height = p.richHeight(value, incWidth - 32, incSize, incLine);
+          const muted = value === '不含';
+          p.rich(value, X0 + incLabel + index * incWidth + 16, y + (rowHeight - height) / 2 + incBaseline, incWidth - 32, incSize, incLine,
+            muted ? '#a3aaa5' : COLORS.ink);
+        });
+      }
+      y += rowHeight;
+    });
+    if (p.draw) {
+      p.context.restore();
+      drawRoundedRect(p.context, X0, incTop, CW, incHeight, 12, 'rgba(0,0,0,0)', COLORS.line);
+    }
   }
 
   if (sheet.examples.length) {
@@ -400,7 +417,7 @@ function layout<TImage extends QuoteCanvasImage>(painter: UkPainter<TImage>, she
   // 03 Optional (reference only).
   if (sheet.optionalRows.length) {
     y += compact ? 24 : 30;
-    y += p.sectionHeading('03', '可选费用', sheet.optionalNote, y) + 6;
+    y += p.sectionHeading(showIncludes ? '03' : '02', '可选费用', sheet.optionalNote, y) + 6;
     const priceWidth = Math.max(...sheet.optionalRows.map(row => p.width(row.price, 14))) + 8;
     const textWidth = CW - 40 - priceWidth - 24;
     const labelRun = (row: { label: string; tag?: string }) => p.width(row.label, 14) + (row.tag ? p.width(row.tag, 11) + 18 : 0);
@@ -436,7 +453,7 @@ function layout<TImage extends QuoteCanvasImage>(painter: UkPainter<TImage>, she
 
   // 04 Notes.
   y += compact ? 24 : 30;
-  y += p.sectionHeading(sheet.optionalRows.length ? '04' : '03', '报价说明', '', y) + 8;
+  y += p.sectionHeading(`0${2 + (showIncludes ? 1 : 0) + (sheet.optionalRows.length ? 1 : 0)}`, '报价说明', '', y) + 8;
   const noteSize = compact ? 13 : 14;
   const noteLine = compact ? 20 : 22;
   sheet.notes.forEach((note, index) => {

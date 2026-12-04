@@ -129,40 +129,54 @@ describe('GEC quote engine', () => {
     }
   });
 
-  it('adds the internship to an English course at 50 a week, discounted with it, with one registration fee', () => {
-    const input = quote({}, [{ course: 'iep', start: '2027-01-04', weeks: 4, stay: 'gec-hotel', stayWeeks: 4, transfer: true, internship: true }]);
+  it('charges the internship by the weeks chosen: 4 weeks of IEP, then 4 weeks of internship', () => {
+    const input = quote({}, [{
+      course: 'iep', start: '2027-01-04', weeks: 4, stay: 'gec-hotel', stayWeeks: 8, transfer: true, internshipWeeks: 4,
+      internshipTiming: 'after',
+    }]);
     const result = computeGecPlan(input, input.plans[0]);
     expect(result.issues).toEqual([]);
-    expect(result.title).toBe('IEP＋实习·4周');
+    expect(result.warnings).toEqual([]);
+    expect(result.title).toBe('IEP·4周＋实习4周');
     expect(amount(result, 'tuition')).toBe(1120);
     expect(amount(result, 'internship')).toBe(200);
-    expect(amount(result, 'discount')).toBe(-198); // 15% of 1,320
+    expect(amount(result, 'discount')).toBe(-198); // 168 + 30
     expect(result.required.filter(line => line.key === 'registration').map(line => line.amount)).toEqual([300]);
-    expect(amount(result, 'textbooks')).toBe(75);
-    expect(result.total).toBe(1120 + 200 - 198 + 300 + 75 + 350 + 75);
-    expect(buildGecSheet(input, TODAY, { usdToCny: 7, date: TODAY }, CONTACT).subtitle).toContain('国际英语课程（IEP）＋实习');
+    expect(amount(result, 'stay')).toBe(700); // 8 weeks: course and internship
+    expect(result.total).toBe(1120 + 200 - 198 + 300 + 75 + 700 + 75);
+    expect(result.dateText).toContain('实习：2027年2月1日');
+    const sheet = buildGecSheet(input, TODAY, { usdToCny: 7, date: TODAY }, CONTACT);
+    expect(sheet.title).toBe('GEC 4周＋实习4周报价');
+    expect(sheet.subtitle).toContain('国际英语课程（IEP）＋实习');
 
-    const oneWeek = quote({}, [{ course: 'ielts', start: '2027-01-04', weeks: 1, internship: true }]);
-    expect(amount(computeGecPlan(oneWeek, oneWeek.plans[0]), 'discount')).toBe(-54); // 15% of 360 = 54
+    // 3 weeks of classes and 1 of internship: each fee rounded on its own (126 + 7.5).
+    const short = quote({}, [{ course: 'iep', start: '2027-01-04', weeks: 3, internshipWeeks: 1 }]);
+    const shortResult = computeGecPlan(short, short.plans[0]);
+    expect(amount(shortResult, 'internship')).toBe(50);
+    expect(amount(shortResult, 'discount')).toBe(-134);
 
-    const before = quote({}, [{ course: 'iep', start: '2026-11-30', weeks: 2, internship: true }]);
+    const before = quote({}, [{ course: 'iep', start: '2026-11-30', weeks: 2, internshipWeeks: 6 }]);
     const undiscounted = computeGecPlan(before, before.plans[0]);
-    expect(amount(undiscounted, 'internship')).toBe(100);
+    expect(amount(undiscounted, 'internship')).toBe(300);
     expect(amount(undiscounted, 'discount')).toBeUndefined();
   });
 
-  it('ignores the internship under 18 and with volunteer or children courses', () => {
-    const cases: Array<[GecQuoteInput]> = [
-      [quote({ age: 'seventeen' }, [{ course: 'iep', start: '2027-01-04', weeks: 4, internship: true }])],
-      [quote({ age: 'teen' }, [{ course: 'ielts', start: '2027-01-04', weeks: 4, internship: true }])],
-      [quote({}, [{ course: 'volunteer', start: '2027-01-04', weeks: 4, internship: true }])],
-      [quote({ age: 'child' }, [{ course: 'children', start: '2027-01-04', weeks: 4, internship: true }])],
-    ];
-    for (const [input] of cases) {
-      const result = computeGecPlan(input, input.plans[0]);
-      expect(amount(result, 'internship')).withContext(input.plans[0].course).toBeUndefined();
-      expect(result.title).not.toContain('实习');
-    }
+  it('keeps a weekend internship inside the course weeks and the stay at the course length', () => {
+    const input = quote({}, [{ course: 'iep', start: '2027-01-04', weeks: 4, stayWeeks: 4, internshipWeeks: 4, internshipTiming: 'weekends' }]);
+    const result = computeGecPlan(input, input.plans[0]);
+    expect(result.issues).toEqual([]);
+    expect(result.warnings).toEqual([]);
+    expect(amount(result, 'internship')).toBe(200);
+    expect(result.dateText).not.toContain('实习：');
+    const tooLong = quote({}, [{ course: 'iep', start: '2027-01-04', weeks: 2, internshipWeeks: 3, internshipTiming: 'weekends' }]);
+    expect(computeGecPlan(tooLong, tooLong.plans[0]).issues.length).toBe(1);
+  });
+
+  it('warns when the stay does not cover an after-course internship, and counts it toward the 3-month visa', () => {
+    const input = quote({}, [{ course: 'iep', start: '2027-01-04', weeks: 10, stayWeeks: 10, internshipWeeks: 4, visa: '3' }]);
+    const warnings = computeGecPlan(input, input.plans[0]).warnings;
+    expect(warnings.some(text => text.includes('课程和实习共14周'))).toBeTrue();
+    expect(warnings.some(text => text.startsWith('课程和实习超过3个月'))).toBeTrue();
   });
 
   it('charges compulsory lunch to an 8-year-old in English for Children at the Tune Hotel, whose bus is included', () => {
@@ -290,8 +304,21 @@ describe('GEC quote engine', () => {
     expect(sheet.issues).toEqual([]);
     expect(sheet.requiredTotals).toEqual([1120 - 168 + 300 + 75 + 1500 + 75]);
     expect(sheet.requiredTotalsCny).toEqual([Math.round((1120 - 168 + 300 + 75 + 1500 + 75) * 7.1)]);
-    expect(sheet.includeRows.find(row => row.label === '住宿押金')?.values[0]).toContain('100美元');
+    expect(sheet.requiredRows.find(row => row.label.startsWith('住宿'))?.detail).toContain('押金：入住时付现金100美元');
     expect(sheet.contact.website).toBe('sidaqihang.com');
+  });
+
+  it('puts what each fee covers under its row and turns a stay booked elsewhere into one note', () => {
+    const input = quote({ party: 2 }, [
+      { course: 'iep', start: '2027-01-04', weeks: 4, stay: 'tune', stayWeeks: 4, internshipWeeks: 2 },
+      { course: 'iep', start: '2027-01-04', weeks: 4, stay: 'none', transfer: false },
+    ]);
+    const sheet = buildGecSheet(input, '2026年12月4日', { usdToCny: 7, date: '2026-12-03' }, CONTACT);
+    const row = (prefix: string) => sheet.requiredRows.find(item => item.label.startsWith(prefix))!;
+    expect(row('课程学费').detail).toContain('每周约25小时');
+    expect(row('住宿').detail).toBe('方案一：大床房，独立卫浴，含床单毛巾，不含餐；陪读家人{{同住不另收住宿费}}，只按学生本人收费，床位以所订房型为准；押金：入住时付现金50美元（也可以付150林吉特），退房交还钥匙、房间正常即退还，不在合计内；{{已含周一至周五往返学校班车}}');
+    expect(row('实习费').detail).toBe('方案一：{{课程结束后实习}}，可以填3个意向（如酒店、旅行社、大学、商场、餐厅、诊所），学校尽量按意向安排，实习单位和时间以学校实际安排为准');
+    expect(sheet.notes[0]).toBe('方案二：住宿自己安排；不住学校安排的住宿，学校不提供接机，需自己安排。');
   });
 
   it('matches a school invoice of 2026-11 (4-week IEP from 2027-01-25, JQ Apartments, transfer) and carries its terms', () => {
@@ -300,16 +327,17 @@ describe('GEC quote engine', () => {
     expect(sheet.requiredTotals).toEqual([952 + 75 + 300 + 75 + 1500]);
     const dates = sheet.info.find(item => item.label.startsWith('日期'))?.value ?? '';
     expect(dates).toContain('住宿：2027年1月23日（周六）–2月20日（周六）');
-    const deposit = sheet.includeRows.find(row => row.label === '住宿押金')?.values[0] ?? '';
-    expect(deposit).toContain('100美元（也可以付400林吉特）');
-    expect(sheet.includeRows.find(row => row.label === '班级')?.values[0]).toContain('旺季可能最多约18人');
+    const stayDetail = sheet.requiredRows.find(row => row.label.startsWith('住宿'))?.detail ?? '';
+    expect(stayDetail).toContain('100美元（也可以付400林吉特）');
+    expect(sheet.requiredRows.find(row => row.label.startsWith('课程学费'))?.detail).toContain('旺季可能最多约18人');
     expect(sheet.notes.some(note => note.startsWith('所有费用要在到校前付清'))).toBeTrue();
     expect(sheet.notes.some(note => note.includes('开课前超过14天书面取消，学费全退') && note.includes('注册费、住宿费、签证费和保险费不退'))).toBeTrue();
     expect(sheet.requiredRows.find(row => row.label.startsWith('机场接送'))?.note ?? '').toContain('提前24小时');
     // One set of books; the next set is paid for again (user, 2026-12-02).
     expect(sheet.requiredRows.find(row => row.label === '教材和学习材料')?.note ?? '').toContain('学完换新一套时另付');
-    // The short image: each fact once (the rate is under the total, the deposit in 02, activities in 03).
+    // The short image: each fact once, what each fee covers under its own row (no 费用包含 table, user 2026-12-04).
     expect(sheet.compact).toBeTrue();
+    expect(sheet.includeRows).toEqual([]);
     expect(sheet.notes.some(note => note.includes('人民币') || note.includes('押金') || note.includes('思达启航优惠'))).toBeFalse();
     expect(sheet.info.map(item => item.label)).toEqual(['学生', '日期（课程4周）']);
     expect(sheet.examples).toEqual([]);
