@@ -41,7 +41,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
         var token = await _api.GetAccessTokenAsync(skipCache: attempt > 0, cancellationToken);
         if (token == null) return null;
         var client = _httpClientFactory.CreateClient("WeChat");
-        using var response = await client.PostAsJsonAsync($"wxa/getwxacodeunlimit?access_token={Uri.EscapeDataString(token)}", new
+        using var response = await client.PostWeChatJsonAsync($"wxa/getwxacodeunlimit?access_token={Uri.EscapeDataString(token)}", new
         {
           scene,
           page = ReferralPage,

@@ -100,7 +100,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
       {
         if (!skipCache && _accessToken != null && DateTime.UtcNow < _accessTokenExpiresAt) return _accessToken;
         var client = _httpClientFactory.CreateClient("WeChat");
-        using var response = await client.PostAsJsonAsync("cgi-bin/stable_token", new
+        using var response = await client.PostWeChatJsonAsync("cgi-bin/stable_token", new
         {
           grant_type = "client_credential",
           appid = _options.AppId.Trim(),
@@ -134,7 +134,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
           var token = await GetAccessTokenAsync(skipCache: attempt > 0, cancellationToken);
           if (token == null) return null;
           var client = _httpClientFactory.CreateClient("WeChat");
-          using var response = await client.PostAsJsonAsync($"wxa/getwxacodeunlimit?access_token={Uri.EscapeDataString(token)}", new
+          using var response = await client.PostWeChatJsonAsync($"wxa/getwxacodeunlimit?access_token={Uri.EscapeDataString(token)}", new
           {
             scene,
             page,
@@ -182,6 +182,48 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
     {
       [JsonPropertyName("access_token")] public string? AccessToken { get; set; }
       [JsonPropertyName("expires_in")] public int ExpiresIn { get; set; }
+      [JsonPropertyName("errcode")] public int? ErrCode { get; set; }
+    }
+
+    /// <summary>
+    /// Asks WeChat whether <paramref name="appSecret"/> belongs to this mini program (the stable-token call, which never
+    /// invalidates a token in use). Returns null when WeChat accepted it, otherwise a Chinese message for the owner.
+    /// </summary>
+    public async Task<string?> CheckAppSecretAsync(string appSecret, CancellationToken cancellationToken)
+    {
+      if (string.IsNullOrWhiteSpace(_options.AppId)) return "服务器没有设置小程序 AppID。";
+      try
+      {
+        var client = _httpClientFactory.CreateClient("WeChat");
+        using var response = await client.PostWeChatJsonAsync("cgi-bin/stable_token", new
+        {
+          grant_type = "client_credential",
+          appid = _options.AppId.Trim(),
+          secret = appSecret,
+          force_refresh = false,
+        }, cancellationToken);
+        if (!response.IsSuccessStatusCode) return "暂时连不上微信，请稍后再试。";
+        var body = await ReadJsonAsync<TokenResponse>(response, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(body?.AccessToken)) return null;
+        return body?.ErrCode switch
+        {
+          40001 or 40125 => "微信说这个密钥不对：请重新复制小程序后台刚生成的 AppSecret（不要多复制空格或别的字）。",
+          40164 => "微信拒绝了服务器的地址：请在小程序后台“开发设置”里关闭 IP 白名单，或把服务器 IP 加进去。",
+          40013 => "小程序 AppID 不对，请联系技术人员。",
+          _ => $"微信没有接受这个密钥（错误码 {body?.ErrCode?.ToString() ?? "未知"}），请重新复制后再试。",
+        };
+      }
+      catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+      {
+        return "暂时连不上微信，请稍后再试。";
+      }
+    }
+
+    /// <summary>Forgets the cached access token, after the owner saved a new AppSecret.</summary>
+    public void ForgetAccessToken()
+    {
+      _accessToken = null;
+      _accessTokenExpiresAt = default;
     }
   }
 
@@ -415,7 +457,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
       var token = await _api.GetAccessTokenAsync(skipTokenCache, cancellationToken);
       if (token == null) return (-1, "no access token");
       var client = _httpClientFactory.CreateClient("WeChat");
-      using var response = await client.PostAsJsonAsync($"cgi-bin/message/subscribe/send?access_token={Uri.EscapeDataString(token)}", new
+      using var response = await client.PostWeChatJsonAsync($"cgi-bin/message/subscribe/send?access_token={Uri.EscapeDataString(token)}", new
       {
         touser = message.OpenId,
         template_id = template.TemplateId.Trim(),

@@ -1301,6 +1301,14 @@ const routes: Routes = [
           ),
       },
       {
+        path: 'wechat-settings',
+        // 微信小程序密钥 (2026-12-04): the owner only.
+        data: { roles: ['admin'] },
+        canActivate: [RoleGuard],
+        loadComponent: () =>
+          import('./pages/admin-wechat-settings/admin-wechat-settings.component').then((m) => m.AdminWeChatSettingsComponent),
+      },
+      {
         path: 'finance-import',
         data: { roles: ['admin'] },
         canActivate: [RoleGuard],

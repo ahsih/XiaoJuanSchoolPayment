@@ -232,6 +232,9 @@ for (var attempt = 1; attempt <= 5; attempt++)
 
     await context.Database.MigrateAsync();
     await jwtSigningKey.LoadStoredKeyAsync(context);
+    // 微信小程序密钥 saved by the owner in the employee backend (2026-12-04).
+    await XiaoJuanSchoolPayment.Server.Controllers.WeChatSettingsController.LoadStoredAsync(context,
+      services.GetRequiredService<Microsoft.Extensions.Options.IOptions<XiaoJuanSchoolPayment.Server.Data.Config.WeChatMiniProgramOptions>>().Value);
     await UserRoleInitialize.Initialize(services);
     await DataInitialize.SeedAsync(services);
     break;

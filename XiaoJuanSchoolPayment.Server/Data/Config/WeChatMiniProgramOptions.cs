@@ -1,8 +1,9 @@
 namespace XiaoJuanSchoolPayment.Server.Data.Config;
 
 /// <summary>
-/// WeChat mini program settings for subscribe messages (微信订阅消息). AppSecret is a secret and comes only from the
-/// server environment (WeChatMiniProgram__AppSecret). Each template is picked in the mini program console
+/// WeChat mini program settings for subscribe messages (微信订阅消息). AppSecret is a secret: it comes from the server
+/// environment (WeChatMiniProgram__AppSecret) or, winning over it, from the owner's 微信小程序密钥 page in the employee
+/// backend (WeChatSettingsController, kept in ServerSecrets). Each template is picked in the mini program console
 /// (订阅消息 → 公共模板库); its TemplateId and field keys go here. A template with no id is simply not sent.
 /// </summary>
 public sealed class WeChatMiniProgramOptions
