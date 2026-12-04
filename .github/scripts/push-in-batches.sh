@@ -82,7 +82,14 @@ done
 
 started=$SECONDS
 echo "Sending commit $(git log -1 --format='%h %s' "$target")"
-git push --force --quiet "$remote" "$target:refs/heads/deploy"
+# The batches already carried the files, so only the folder listings and commits are left: small even
+# on the slowest link. On 2026-12-04 (run 245) this push hung for over two hours after the batches
+# arrived within a minute, holding back every later deploy; after 30 minutes it now fails, and the
+# next run skips the batches and tries again.
+if ! timeout 1800 git push --force --quiet "$remote" "$target:refs/heads/deploy"; then
+  echo "The final push did not finish within 30 minutes; the next run continues from the batches that arrived." >&2
+  exit 1
+fi
 echo "  arrived after $(( (SECONDS - started) / 60 )) min"
 
 # The real commit now holds every file, so the helper refs can go.

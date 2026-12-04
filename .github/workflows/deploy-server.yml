@@ -19,6 +19,12 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
+    # Deploys share one queue (concurrency above), so a run that hangs holds back every later push. On
+    # 2026-12-04 run 245 hung in its final SSH push for over two hours and nothing deployed until it was
+    # cancelled by hand; GitHub's own limit is 6 hours. Healthy runs take 13-31 minutes, but a slow
+    # cross-border push or a fresh .NET SDK download has taken 72 minutes and more, so the limit is 150
+    # minutes: a run that does not finish frees the queue, and the next one keeps the batches that arrived.
+    timeout-minutes: 150
 
     steps:
       # The server first fetches the commit itself through the gh-proxy.org
@@ -35,6 +41,11 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
+          # Every ssh below, git's included, gives up on a dead connection after 5 minutes without an
+          # answer instead of waiting for ever (run 245, 2026-12-04). A slow but live link still answers
+          # these checks, so slow transfers continue.
+          printf '%s\n' 'Host *' '  ServerAliveInterval 30' '  ServerAliveCountMax 10' '  ConnectTimeout 30' > ~/.ssh/config
+          chmod 600 ~/.ssh/config
 
       # Every --build leaves BuildKit cache and an untagged previous app image.
       # Without pruning they fill the server disk, after which git push and
@@ -47,6 +58,7 @@ jobs:
       # times, about 18 GB in November 2026; a build that started with 29 GB
       # free ran out of disk on 2026-11-27 while it still stored them five times.
       - name: Free server disk space
+        timeout-minutes: 15
         env:
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
           SERVER_USER: ${{ secrets.SERVER_USER }}
@@ -74,7 +86,8 @@ jobs:
       # The former mirror gh.gitwarp.top was down from 2026-11-09 to 2026-11-15,
       # so a mirror failure must never fail the deploy: it only switches to the
       # SSH push below. The fetch gives up when it stays under 10 KB/s for two
-      # minutes or runs for 40 minutes.
+      # minutes or runs for 40 minutes; the whole ssh call gives up after 45, so
+      # a hang there also falls back to the push instead of failing the run.
       - name: Fetch commit on server from GitHub mirror
         id: mirror
         env:
@@ -82,7 +95,7 @@ jobs:
           SERVER_USER: ${{ secrets.SERVER_USER }}
           MIRROR_URL: https://gh-proxy.org/https://github.com/${{ github.repository }}.git
         run: |
-          if ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes "$SERVER_USER@$SERVER_HOST" bash -se "$MIRROR_URL" "$GITHUB_SHA" <<'REMOTE'
+          if timeout 2700 ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes "$SERVER_USER@$SERVER_HOST" bash -se "$MIRROR_URL" "$GITHUB_SHA" <<'REMOTE'
           set -Eeuo pipefail
           mirror_url="$1"
           target_sha="$2"
@@ -101,6 +114,7 @@ jobs:
 
       - name: Check out repository
         if: steps.mirror.outputs.fetched != 'true'
+        timeout-minutes: 15
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -120,7 +134,9 @@ jobs:
           # the next run continues from there (see the script).
           bash .github/scripts/push-in-batches.sh "ssh://$SERVER_USER@$SERVER_HOST/opt/sida/app" "$GITHUB_SHA"
 
+      # 90 minutes: about 20 normally, 72 when the .NET SDK image had to be downloaded again (run 172).
       - name: Update production server
+        timeout-minutes: 90
         env:
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
           SERVER_USER: ${{ secrets.SERVER_USER }}
