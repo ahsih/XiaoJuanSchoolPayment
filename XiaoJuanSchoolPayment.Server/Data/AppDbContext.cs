@@ -61,6 +61,7 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<SchoolCommissionTransfer> SchoolCommissionTransfers { get; set; }
     public DbSet<SchoolCommissionAdjustment> SchoolCommissionAdjustments { get; set; }
     public DbSet<SchoolCommissionCheck> SchoolCommissionChecks { get; set; }
+    public DbSet<ServerSecret> ServerSecrets { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

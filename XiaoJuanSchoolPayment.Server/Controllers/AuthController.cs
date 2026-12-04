@@ -461,6 +461,26 @@ namespace MyProject.Controllers
     }
 
     /// <summary>
+    /// Renews a signed-in user's token (user request 2026-12-04: stay signed in while working). The admin area calls it once
+    /// the token is a day old, so someone who keeps using it is never signed out by the 7-day lifetime; after 7 idle days the
+    /// token still runs out. The sent token must still be valid: JwtSecurityStamp has already rejected revoked tokens and
+    /// deactivated accounts before this runs.
+    /// </summary>
+    [Authorize]
+    [HttpPost("refresh")]
+    public async Task<IActionResult> Refresh()
+    {
+      var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+      var user = string.IsNullOrWhiteSpace(userId) ? null : await _userManager.FindByIdAsync(userId);
+      if (user == null || user.DeactivatedAt != null)
+      {
+        return Unauthorized();
+      }
+
+      return Ok(await CreateTokenAsync(user));
+    }
+
+    /// <summary>
     /// The origin used in emailed reset links. Uses only configuration outside Development so an
     /// attacker-supplied Host header can never redirect a victim's reset token to another site.
     /// </summary>
@@ -491,6 +511,8 @@ namespace MyProject.Controllers
       {
         new(JwtRegisteredClaimNames.Sub, user.Id),
         new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+        // Lets the browser tell how old its token is, to renew it in time (POST /auth/refresh).
+        new(JwtRegisteredClaimNames.Iat, EpochTime.GetIntDate(DateTime.UtcNow).ToString(), ClaimValueTypes.Integer64),
         new(ClaimTypes.NameIdentifier, user.Id),
         new(ClaimTypes.Name, displayName),
         new(JwtSecurityStamp.ClaimType, JwtSecurityStamp.Hash(user.SecurityStamp!)),

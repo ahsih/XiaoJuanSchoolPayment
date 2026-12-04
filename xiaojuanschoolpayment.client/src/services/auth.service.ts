@@ -3,7 +3,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Router } from '@angular/router';
 import { JwtHelperService } from '@auth0/angular-jwt';
-import { map } from 'rxjs/operators';
+import { finalize, map } from 'rxjs/operators';
 import { SchoolUserDTO } from '../interfaces/SchoolUser.dto';
 import { JWTLoginTokenDTO } from '../interfaces/JWTLoginToken.dto';
 import {
@@ -12,12 +12,16 @@ import {
   ResetPasswordRequestDTO,
 } from '../interfaces/Auth.dto';
 
+/** A token is renewed once it is this old (or half its lifetime, if shorter), so an employee who keeps working stays signed in. */
+const SESSION_RENEW_AFTER_MS = 24 * 60 * 60 * 1000;
+
 @Injectable({
   providedIn: 'root'
 })
 export class AuthService {
   private apiUrl = 'auth';
   private jwtHelper = new JwtHelperService();
+  private renewing = false;
 
   constructor(private http: HttpClient, private router: Router) { }
 
@@ -125,6 +129,40 @@ export class AuthService {
         }
       }),
     );
+  }
+
+  /**
+   * Swaps a still-valid token for a fresh one once it is a day old (user request 2026-12-04: the admin signed out too often).
+   * Cheap to call often: it only decodes the stored token until a renewal is due. A token the server rejects signs the
+   * browser out through AuthSessionInterceptor; any other failure is retried on a later call.
+   */
+  renewSessionIfDue(): void {
+    const token = localStorage.getItem('token');
+    if (!token || this.renewing) return;
+    let payload: { iat?: unknown; exp?: unknown } | null = null;
+    try {
+      if (this.jwtHelper.isTokenExpired(token)) return;
+      payload = this.jwtHelper.decodeToken(token);
+    } catch {
+      return;
+    }
+    const issuedAtMs = typeof payload?.iat === 'number' ? payload.iat * 1000 : 0;
+    const lifetimeMs = typeof payload?.exp === 'number' && issuedAtMs > 0 ? payload.exp * 1000 - issuedAtMs : 0;
+    const renewAfterMs = lifetimeMs > 0 ? Math.min(SESSION_RENEW_AFTER_MS, lifetimeMs / 2) : 0;
+    if (Date.now() - issuedAtMs < renewAfterMs) return;
+
+    this.renewing = true;
+    this.http.post<JWTLoginTokenDTO>(`${this.apiUrl}/refresh`, {}, { headers: { Authorization: `Bearer ${token}` } })
+      .pipe(finalize(() => (this.renewing = false)))
+      .subscribe({
+        next: (response) => {
+          // Keep a sign-out or another account's sign-in that happened meanwhile.
+          if (response?.token && localStorage.getItem('token') === token) {
+            this.storeSession(response);
+          }
+        },
+        error: () => undefined,
+      });
   }
 
   logout() {

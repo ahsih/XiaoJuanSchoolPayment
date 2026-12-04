@@ -66,7 +66,8 @@ builder.Services.AddAuthentication(options =>
     ValidateIssuerSigningKey = true,
     ValidIssuer = builder.Configuration["Jwt:Issuer"],
     ValidAudience = builder.Configuration["Jwt:Audience"],
-    IssuerSigningKey = jwtSigningKey.Key,
+    // Resolved per token: when Jwt:Key is not configured, the database-kept key replaces the startup stand-in.
+    IssuerSigningKeyResolver = (_, _, _, _) => new[] { jwtSigningKey.Key },
     RoleClaimType = System.Security.Claims.ClaimTypes.Role
   };
   options.Events = new JwtBearerEvents
@@ -173,10 +174,6 @@ builder.Services.AddSwaggerGen();
 var app = builder.Build();
 var startupLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DatabaseStartup");
 var securityLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("SecurityConfiguration");
-if (jwtSigningKey.Warning != null)
-{
-  securityLogger.LogCritical("{Warning}", jwtSigningKey.Warning);
-}
 if (RevokedSecrets.IsRevoked(app.Configuration["AccessCode"]))
 {
   securityLogger.LogCritical(
@@ -231,6 +228,7 @@ for (var attempt = 1; attempt <= 5; attempt++)
     var context = services.GetRequiredService<AppDbContext>();
 
     await context.Database.MigrateAsync();
+    await jwtSigningKey.LoadStoredKeyAsync(context);
     await UserRoleInitialize.Initialize(services);
     await DataInitialize.SeedAsync(services);
     break;
@@ -240,6 +238,16 @@ for (var attempt = 1; attempt <= 5; attempt++)
     startupLogger.LogWarning(ex, "Database startup failed on attempt {Attempt}. Retrying...", attempt);
     await Task.Delay(TimeSpan.FromSeconds(5));
   }
+}
+if (jwtSigningKey.Warning != null)
+{
+  securityLogger.LogCritical("{Warning}", jwtSigningKey.Warning);
+}
+else if (jwtSigningKey.UsesStoredKey)
+{
+  securityLogger.LogInformation(
+    "{Problem}; signing sign-in tokens with the key kept in the database, so sign-ins survive restarts. " +
+    "Set Jwt__Key to use a key of your own instead.", jwtSigningKey.Problem);
 }
 
 app.UseHttpsRedirection();

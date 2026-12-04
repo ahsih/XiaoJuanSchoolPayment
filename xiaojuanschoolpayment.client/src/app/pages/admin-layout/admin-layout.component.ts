@@ -28,6 +28,8 @@ export class AdminLayoutComponent implements OnDestroy {
     private reviewQueue: AdminReviewQueueService,
     router: Router,
   ) {
+    // Renew the sign-in while the admin area stays open (2026-12-04): now, on every page change and every 3 minutes.
+    this.authService.renewSessionIfDue();
     const roles = this.authService.getRoles().map(role => role.toLowerCase());
     this.isAdmin = roles.includes('admin');
     this.isPublisher = this.isAdmin || roles.includes('manager');
@@ -42,8 +44,14 @@ export class AdminLayoutComponent implements OnDestroy {
     }
     this.subscriptions.add(this.reviewQueue.count$.subscribe((count) => (this.reviewCount = count)));
     // After a review elsewhere (order window, school workspace) the number follows on the next page change, and every 3 minutes.
-    this.subscriptions.add(router.events.pipe(filter((event) => event instanceof NavigationEnd)).subscribe(() => this.refreshReviews()));
-    this.subscriptions.add(interval(180_000).subscribe(() => this.refreshReviews(true)));
+    this.subscriptions.add(router.events.pipe(filter((event) => event instanceof NavigationEnd)).subscribe(() => {
+      this.authService.renewSessionIfDue();
+      this.refreshReviews();
+    }));
+    this.subscriptions.add(interval(180_000).subscribe(() => {
+      this.authService.renewSessionIfDue();
+      this.refreshReviews(true);
+    }));
   }
 
   private refreshReviews(force = false): void {

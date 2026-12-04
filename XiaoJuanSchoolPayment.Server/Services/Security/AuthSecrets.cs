@@ -3,7 +3,9 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using XiaoJuanSchoolPayment.Server.Data;
 using XiaoJuanSchoolPayment.Server.Data.Models;
 
 namespace XiaoJuanSchoolPayment.Server.Services.Security;
@@ -75,25 +77,37 @@ public static class RevokedSecrets
 }
 
 /// <summary>
-/// The single HMAC key used both to issue and to validate employee/student JWTs.
-/// A missing, too-short or revoked configured key falls back to a random per-process key so the
-/// public site keeps running; signed-in users are then signed out on every restart until
-/// <c>Jwt__Key</c> is configured.
+/// The single HMAC key used both to issue and to validate employee/student JWTs (and to derive the school-library link key).
+/// A configured <c>Jwt:Key</c> wins. When it is missing, too short or revoked, the server generates a key once and keeps it
+/// in the database (<see cref="ServerSecret"/>), so signed-in users stay signed in across restarts and every deploy
+/// (user report 2026-12-04: the admin signed out again and again, because each deploy made a new random key).
+/// Until the database is ready a random per-process key stands in; it is replaced before the first request is served.
 /// </summary>
 public sealed class JwtSigningKey
 {
   public const int MinimumKeyBytes = 32;
+  public const string StoredSecretName = "JwtSigningKey";
 
-  private JwtSigningKey(SymmetricSecurityKey key, string? warning)
+  private JwtSigningKey(SymmetricSecurityKey key, string? problem)
   {
     Key = key;
-    Warning = warning;
+    Problem = problem;
   }
 
-  public SymmetricSecurityKey Key { get; }
+  /// <summary>Read it on every use: the database-kept key replaces the startup stand-in.</summary>
+  public SymmetricSecurityKey Key { get; private set; }
 
-  /// <summary>Non-null when the random fallback key is in use; describes why.</summary>
-  public string? Warning { get; }
+  /// <summary>Why the configured Jwt:Key is not used; null when it is.</summary>
+  public string? Problem { get; }
+
+  /// <summary>True once the database-kept key is in use.</summary>
+  public bool UsesStoredKey { get; private set; }
+
+  /// <summary>Non-null while the random per-process key is in use; describes why.</summary>
+  public string? Warning => Problem == null || UsesStoredKey
+    ? null
+    : $"{Problem} and the database-kept key could not be loaded. Using a random per-process signing key, so every restart " +
+      $"signs all users out. Set Jwt__Key to a private random value of at least {MinimumKeyBytes} bytes.";
 
   public static JwtSigningKey FromConfiguration(IConfiguration configuration)
   {
@@ -112,14 +126,49 @@ public sealed class JwtSigningKey
       problem = "Jwt:Key matches a value that was committed to source control";
     }
 
-    if (problem == null)
+    return problem == null
+      ? new JwtSigningKey(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configured!)), null)
+      : new JwtSigningKey(new SymmetricSecurityKey(RandomNumberGenerator.GetBytes(64)), problem);
+  }
+
+  /// <summary>
+  /// When Jwt:Key is not usable, loads the key kept in the database, generating and saving it the first time.
+  /// Runs at startup after the migrations, before any request is served.
+  /// </summary>
+  public async Task LoadStoredKeyAsync(AppDbContext context, CancellationToken cancellationToken = default)
+  {
+    if (Problem == null || UsesStoredKey) return;
+
+    var stored = await context.ServerSecrets.AsNoTracking()
+      .FirstOrDefaultAsync(secret => secret.Name == StoredSecretName, cancellationToken);
+    if (stored == null)
     {
-      return new JwtSigningKey(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configured!)), null);
+      stored = new ServerSecret
+      {
+        Name = StoredSecretName,
+        Value = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64)),
+        CreatedAt = DateTime.UtcNow,
+      };
+      context.ServerSecrets.Add(stored);
+      try
+      {
+        await context.SaveChangesAsync(cancellationToken);
+      }
+      catch (DbUpdateException)
+      {
+        // Another starting instance saved one first: use that one.
+        context.ChangeTracker.Clear();
+        stored = await context.ServerSecrets.AsNoTracking()
+          .FirstAsync(secret => secret.Name == StoredSecretName, cancellationToken);
+      }
     }
 
-    return new JwtSigningKey(
-      new SymmetricSecurityKey(RandomNumberGenerator.GetBytes(64)),
-      $"{problem}. Using a random per-process signing key, so every restart signs all users out. " +
-      $"Set Jwt__Key to a private random value of at least {MinimumKeyBytes} bytes.");
+    var keyBytes = Convert.FromBase64String(stored.Value);
+    if (keyBytes.Length < MinimumKeyBytes)
+    {
+      throw new InvalidOperationException($"The stored {StoredSecretName} is shorter than {MinimumKeyBytes} bytes.");
+    }
+    Key = new SymmetricSecurityKey(keyBytes);
+    UsesStoredKey = true;
   }
 }
