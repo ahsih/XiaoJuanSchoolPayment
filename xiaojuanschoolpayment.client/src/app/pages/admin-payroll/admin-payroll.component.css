@@ -28,3 +28,12 @@ button.icon { display: inline-grid; place-items: center; width: 30px; height: 30
 .adjust small, .hint { color: #697782; font-size: 12px; }
 td small { display: block; color: #73817c; font-size: 12px; }
 .payroll td:first-child { white-space: nowrap; }
+.year .months { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.year .month { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid #e3e8eb; border-radius: 10px; background: #fff; color: #10233d; text-align: left; cursor: pointer; font: inherit; }
+.year .month span { color: #4b5b66; font-size: 13px; font-weight: 700; }
+.year .month b { font-size: 15px; }
+.year .month small { color: #9a4a12; font-size: 12px; }
+.year .month.paid small { color: #006b4f; }
+.year .month.growing { border-color: #9fd3bf; background: #f3faf7; }
+.year .month.on { border-color: #006b4f; box-shadow: 0 0 0 1px #006b4f inset; }
+.year .hint { margin: 8px 0 0; }

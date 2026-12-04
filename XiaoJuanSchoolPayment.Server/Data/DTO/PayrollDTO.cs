@@ -157,6 +157,58 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public IList<ReferralFeeDTO> ReferralFees { get; set; } = new List<ReferralFeeDTO>();
   }
 
+  /// <summary>One month already paid from an employee's own pay sheet, before the backend computed payroll (owner request 2026-12-04).</summary>
+  public class ImportPayrollHistoryDTO
+  {
+    [Required, MaxLength(255)]
+    public required string EmployeeUserId { get; set; }
+    [Required, MaxLength(7)]
+    public required string Month { get; set; }
+    /// <summary>实发工资 of the sheet.</summary>
+    public decimal PaidAmount { get; set; }
+    /// <summary>When it was paid, if the sheet says; otherwise the first day of the next month.</summary>
+    public DateTime? PaidAt { get; set; }
+    public IList<ImportPayrollLineDTO> Lines { get; set; } = new List<ImportPayrollLineDTO>();
+  }
+
+  public class ImportPayrollLineDTO
+  {
+    [Required, MaxLength(20)]
+    public required string Category { get; set; }
+    [Required, MaxLength(200)]
+    public required string Label { get; set; }
+    [MaxLength(300)]
+    public string? Detail { get; set; }
+    public decimal Amount { get; set; }
+    /// <summary>Student name as the sheet writes it, matched to the employee's orders for a link.</summary>
+    [MaxLength(100)]
+    public string? Student { get; set; }
+    public DateTime? Start { get; set; }
+    /// <summary>True when this line paid the order's whole or final commission (or the assistant amount), so the backend never pays it again.</summary>
+    public bool Settles { get; set; }
+  }
+
+  public class PayrollOverviewMonthDTO
+  {
+    public required string Month { get; set; }
+    /// <summary>已发, 待发 (a past month not paid yet) or 本月累计 (the current month, growing with registrations).</summary>
+    public required string Status { get; set; }
+    public decimal Total { get; set; }
+    public decimal? PaidAmount { get; set; }
+    public DateTime? PaidAt { get; set; }
+    /// <summary>Paid before the backend computed payroll; the amounts come from the employee's pay sheet.</summary>
+    public bool FromSheet { get; set; }
+  }
+
+  public class PayrollOverviewDTO
+  {
+    public required string UserId { get; set; }
+    public required string Name { get; set; }
+    public int Year { get; set; }
+    public required string StartMonth { get; set; }
+    public IList<PayrollOverviewMonthDTO> Months { get; set; } = new List<PayrollOverviewMonthDTO>();
+  }
+
   public class SavePayrollAdjustmentDTO
   {
     [Required, MaxLength(255)]

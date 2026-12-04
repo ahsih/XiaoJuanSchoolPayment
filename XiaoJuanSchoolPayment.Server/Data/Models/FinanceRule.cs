@@ -49,6 +49,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public const string AssistantPer4Weeks = "AssistantPer4Weeks";
     /// <summary>Assistant's share of what the student paid on online partner courses (0.15).</summary>
     public const string AssistantOnlineRate = "AssistantOnlineRate";
+    /// <summary>Assistant's share on 11 Talk fixed courses (0.2; 自由预约 keeps AssistantOnlineRate), from Lisa's and Iris's pay sheets.</summary>
+    public const string AssistantFixedCourseRate = "AssistantFixedCourseRate";
     /// <summary>Keyed by the MAIN consultant: factor on the assistant's online share (Zoe 0.5).</summary>
     public const string AssistantOnlineFactor = "AssistantOnlineFactor";
     /// <summary>Monthly base pay in yuan.</summary>
@@ -63,10 +65,10 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public const string PayrollStart = "PayrollStart";
 
     public static readonly string[] PerEmployee =
-      { OfflineRate, OnlinePartnerRate, Staged, AssistantPer4Weeks, AssistantOnlineRate, AssistantOnlineFactor, BaseSalary, NoCommission };
+      { OfflineRate, OnlinePartnerRate, Staged, AssistantPer4Weeks, AssistantOnlineRate, AssistantFixedCourseRate, AssistantOnlineFactor, BaseSalary, NoCommission };
     public static readonly string[] Keyed = { PartnerCostRate, FloorPrice };
     public static readonly string[] All =
-      { OfflineRate, OnlinePartnerRate, Staged, AssistantPer4Weeks, AssistantOnlineRate, AssistantOnlineFactor, BaseSalary, NoCommission, PartnerCostRate, FloorPrice, PayrollStart };
+      { OfflineRate, OnlinePartnerRate, Staged, AssistantPer4Weeks, AssistantOnlineRate, AssistantFixedCourseRate, AssistantOnlineFactor, BaseSalary, NoCommission, PartnerCostRate, FloorPrice, PayrollStart };
   }
 
   /// <summary>

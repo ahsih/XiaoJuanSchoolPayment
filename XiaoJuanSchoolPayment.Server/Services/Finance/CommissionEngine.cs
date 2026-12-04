@@ -138,7 +138,9 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
         var schoolFinal = SchoolPaidInFull(payments);
         if (cancelled)
         {
-          if (prepaid != 0)
+          // The backend stamps CancelledAt whenever staff cancel; an order without it was cancelled in the finance spreadsheet before
+          // the import, and the pay sheets already settled it (owner decision 2026-12-04, 方倩: 定金没退，不扣回).
+          if (prepaid != 0 && order.CancelledAt != null)
           {
             items.Add(new Entitlement(consultant, $"offline-final:{order.Id}", cancelMonth, -prepaid, "线下主顾问提成",
               $"{order.OrderNumber ?? "未编号"} {name} 取消冲回", order.Id, order.OrderNumber, false, "订单已取消，冲回已预发的提成"));
@@ -226,7 +228,10 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
         decimal assistantAmount = 0;
         if (order.AssistantUserId != null)
         {
-          var assistantRate = rules.Get(FinanceRuleKinds.AssistantOnlineRate, order.AssistantUserId, null, date);
+          // 11 Talk fixed courses pay the assistant 20%, 自由预约 15% (Lisa's and Iris's pay sheets, 2026-12-04).
+          var assistantRate = (order.Partner == "11 Talk" && order.CourseType == "固定课程"
+              ? rules.Get(FinanceRuleKinds.AssistantFixedCourseRate, order.AssistantUserId, null, date) : null)
+            ?? rules.Get(FinanceRuleKinds.AssistantOnlineRate, order.AssistantUserId, null, date);
           if (assistantRate == null) Issue("助理顾问缺“线上合作课提成比例”规则，按 0 计");
           else
           {

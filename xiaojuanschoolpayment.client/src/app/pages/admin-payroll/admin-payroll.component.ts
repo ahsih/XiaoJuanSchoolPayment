@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
-import { PayrollLineDTO, PayrollMonthDTO, PayrollSummaryDTO } from '../../../interfaces/student-order.dto';
+import { PAYROLL_SHEET_IMPORTER, PayrollLineDTO, PayrollMonthDTO, PayrollOverviewDTO, PayrollSummaryDTO } from '../../../interfaces/student-order.dto';
 import { AuthService } from '../../../services/auth.service';
 import { FinanceService } from '../../../services/finance.service';
 import { currentMonth } from '../admin-ledger/admin-ledger.component';
@@ -47,6 +47,9 @@ export class AdminPayrollComponent implements OnInit {
   adjustment = { kind: '报销', amount: null as number | null, note: '' };
   accounts: string[] = [];
   payAccount = '';
+  /** The year at a glance for the open employee (the employee themself when not the owner). */
+  overview: PayrollOverviewDTO | null = null;
+  readonly sheetImporter = PAYROLL_SHEET_IMPORTER;
 
   constructor() {
     if (this.canManage) {
@@ -67,6 +70,29 @@ export class AdminPayrollComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    if (!this.canManage) this.loadOverview();
+  }
+
+  /** Each month's pay for one employee; the owner sees it for the row they open. */
+  loadOverview(userId?: string): void {
+    this.finance.payrollOverview(userId, Number(this.month.slice(0, 4)) || undefined).subscribe({
+      next: (overview) => (this.overview = overview),
+      error: () => (this.overview = null),
+    });
+  }
+
+  pickMonth(month: string): void {
+    if (this.month === month) return;
+    const year = this.month.slice(0, 4);
+    this.month = month;
+    this.load();
+    if (month.slice(0, 4) !== year) this.loadOverview(this.canManage ? this.overview?.userId : undefined);
+  }
+
+  overviewNote(item: PayrollOverviewDTO['months'][number]): string {
+    if (item.status === '本月累计') return '本月累计，随报名增加';
+    if (item.status === '待发') return '待发';
+    return item.fromSheet ? '已发 · 工资表' : `已发 ${(item.paidAt ?? '').slice(5, 10).replace('-', '/')}`;
   }
 
   load(): void {
@@ -89,6 +115,10 @@ export class AdminPayrollComponent implements OnInit {
 
   toggle(row: PayrollSummaryDTO): void {
     this.openId = this.openId === row.userId ? null : row.userId;
+    if (this.canManage) {
+      if (this.openId) this.loadOverview(this.openId);
+      else this.overview = null;
+    }
     this.adjustment = { kind: '报销', amount: null, note: '' };
   }
 
@@ -137,6 +167,7 @@ export class AdminPayrollComponent implements OnInit {
         this.busy = false;
         after?.();
         this.load();
+        if (this.overview) this.loadOverview(this.canManage ? this.overview.userId : undefined);
       },
       error: (error) => {
         this.busy = false;

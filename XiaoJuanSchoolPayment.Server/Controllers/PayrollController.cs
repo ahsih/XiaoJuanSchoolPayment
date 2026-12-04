@@ -37,6 +37,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     private static readonly string[] AdjustmentKinds = { "报销", "补贴", "代扣", "借款扣回", "上月结转", "其他" };
     private static readonly HashSet<string> Currencies = new(StringComparer.OrdinalIgnoreCase) { "CNY", "USD", "PHP", "EUR", "GBP", "SGD", "MYR" };
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    /// <summary>PaidByName of a month loaded from an employee's own pay sheet (owner request 2026-12-04).</summary>
+    public const string SheetImporter = "工资表导入";
 
     private readonly AppDbContext _context;
     private readonly UserManager<SchoolUser> _userManager;
@@ -95,7 +97,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (request.Value < 0) return BadRequest("数值不能是负数。");
       if (request.Kind is FinanceRuleKinds.Staged or FinanceRuleKinds.NoCommission && request.Value is not (0 or 1)) return BadRequest("开关只能是是或否。");
       if (request.Kind is FinanceRuleKinds.OfflineRate or FinanceRuleKinds.OnlinePartnerRate or FinanceRuleKinds.AssistantOnlineRate
-        or FinanceRuleKinds.AssistantOnlineFactor or FinanceRuleKinds.PartnerCostRate && request.Value > 1) return BadRequest("比例请填 0 到 1 之间的小数，例如 51% 填 0.51。");
+        or FinanceRuleKinds.AssistantFixedCourseRate or FinanceRuleKinds.AssistantOnlineFactor or FinanceRuleKinds.PartnerCostRate && request.Value > 1) return BadRequest("比例请填 0 到 1 之间的小数，例如 51% 填 0.51。");
       if (await _context.FinanceRules.AnyAsync(x => x.Kind == request.Kind && x.EmployeeUserId == employee && x.Key == key
         && x.EffectiveFrom == request.EffectiveFrom.Date, cancellationToken)) return Conflict("同一天已经有这条规则，请删除后重新添加。");
 
@@ -500,6 +502,114 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return Ok(Summarize(await LoadAsync(cancellationToken), userId, name, target));
     }
 
+    /// <summary>
+    /// One employee's year at a glance (owner request 2026-12-04, "让顾问能看到一目了然"): every month with what was paid, the past
+    /// months still to pay, and the current month growing as students register. Employees see only their own; the owner anyone's.
+    /// </summary>
+    [HttpGet("payroll/overview")]
+    public async Task<ActionResult<PayrollOverviewDTO>> Overview([FromQuery] string? userId, [FromQuery] int? year, CancellationToken cancellationToken)
+    {
+      var me = await CurrentUserIdAsync();
+      var target = SeesAll() && !string.IsNullOrWhiteSpace(userId) ? userId.Trim() : me;
+      if (target == null) return Forbid();
+      var name = (await EmployeeNamesAsync(new[] { target }, cancellationToken)).GetValueOrDefault(target);
+      if (name == null) return NotFound();
+      var state = await LoadAsync(cancellationToken);
+      var current = RuleBook.Month(ChinaToday());
+      var shownYear = year is >= 2020 and <= 2100 ? year.Value : ChinaToday().Year;
+      var result = new PayrollOverviewDTO { UserId = target, Name = name, Year = shownYear, StartMonth = state.StartMonth };
+      decimal carried = 0;
+      for (var m = 1; m <= 12; m++)
+      {
+        var month = $"{shownYear:0000}-{m:00}";
+        if (string.CompareOrdinal(month, current) > 0) break;
+        var run = state.Runs.FirstOrDefault(x => x.EmployeeUserId == target && x.Month == month);
+        if (run != null)
+        {
+          carried = 0;
+          result.Months.Add(new PayrollOverviewMonthDTO
+          {
+            Month = month, Status = "已发", Total = run.Total, PaidAmount = run.PaidAmount, PaidAt = DateTime.SpecifyKind(run.PaidAt, DateTimeKind.Utc),
+            FromSheet = run.PaidByName == SheetImporter,
+          });
+          continue;
+        }
+        if (string.CompareOrdinal(month, state.StartMonth) < 0) continue;
+        // The payroll page counts every unpaid month up to the chosen one; here each month shows only what it adds.
+        var cumulative = Summarize(state, target, name, month).Total;
+        result.Months.Add(new PayrollOverviewMonthDTO { Month = month, Status = month == current ? "本月累计" : "待发", Total = cumulative - carried });
+        carried = cumulative;
+      }
+      return Ok(result);
+    }
+
+    /// <summary>
+    /// Loads one month an employee was already paid from their own pay sheet, before the backend computed payroll (owner request
+    /// 2026-12-04): the month shows as paid with the sheet's lines, and an order whose whole or final commission the sheet paid is never
+    /// paid again. Loading the same month again replaces it; a month paid in the backend is never overwritten.
+    /// </summary>
+    [Authorize(Roles = "Admin")]
+    [HttpPost("payroll/history")]
+    public async Task<IActionResult> ImportHistory([FromBody] ImportPayrollHistoryDTO request, CancellationToken cancellationToken)
+    {
+      if (string.IsNullOrWhiteSpace(request.Month) || !TryMonth(request.Month, out var month)) return BadRequest("月份格式应为 2026-10。");
+      var state = await LoadAsync(cancellationToken);
+      if (string.CompareOrdinal(month, state.StartMonth) >= 0) return BadRequest($"{state.StartMonth} 起的工资由后台计算，只能导入之前已发的月份。");
+      var userId = request.EmployeeUserId.Trim();
+      var name = (await EmployeeNamesAsync(new[] { userId }, cancellationToken)).GetValueOrDefault(userId);
+      if (name == null) return BadRequest("找不到这个员工。");
+      var existing = await _context.PayrollRuns.FirstOrDefaultAsync(x => x.EmployeeUserId == userId && x.Month == month, cancellationToken);
+      if (existing != null && existing.PaidByName != SheetImporter) return BadRequest("这个月已在后台发过工资，不能用工资表覆盖。");
+
+      var orders = await _context.StudentApplications.AsNoTracking()
+        .Where(x => x.ConsultantUserId == userId || x.AssistantUserId == userId)
+        .Select(x => new { x.Id, x.OrderNumber, x.StudentFirstName, x.StudentLastName, x.StartDate, x.ConsultantUserId })
+        .ToListAsync(cancellationToken);
+      static string Plain(string? value) => new string((value ?? "").Where(char.IsLetter).ToArray()).ToLowerInvariant();
+      var lines = new List<PayrollLineDTO>();
+      int linked = 0, settles = 0;
+      foreach (var (line, index) in request.Lines.Select((x, i) => (x, i)))
+      {
+        var student = Plain(line.Student);
+        var byName = student.Length < 2 ? new() : orders.Where(o =>
+        {
+          var plain = Plain(o.StudentFirstName + o.StudentLastName);
+          return plain.Length >= 2 && (student.Contains(plain) || plain.Contains(student));
+        }).ToList();
+        var sameStart = line.Start is DateTime start ? byName.Where(o => o.StartDate?.Date == start.Date).ToList() : new();
+        var order = sameStart.Count == 1 ? sameStart[0] : byName.Count == 1 ? byName[0] : null;
+        var key = $"sheet:{month}:{index + 1}";
+        // Only a line matched by name and start date settles the order's commission.
+        if (order != null && line.Settles && sameStart.Count == 1)
+        {
+          key = order.ConsultantUserId == userId ? $"offline-final:{order.Id}" : $"offline-assistant:{order.Id}";
+          settles++;
+        }
+        if (order != null) linked++;
+        lines.Add(new PayrollLineDTO
+        {
+          Key = key, Category = line.Category.Trim(), Label = line.Label.Trim(), Detail = Clean(line.Detail), Month = month, Amount = line.Amount,
+          OrderId = order?.Id, OrderNumber = order?.OrderNumber,
+        });
+      }
+      var total = lines.Sum(x => x.Amount);
+      var paidAt = request.PaidAt ?? DateTime.ParseExact(NextMonth(month), "yyyy-MM", CultureInfo.InvariantCulture);
+      if (existing == null)
+      {
+        existing = new PayrollRun { Id = Guid.NewGuid(), EmployeeUserId = userId, Month = month, ItemsJson = "[]", PaidByName = SheetImporter };
+        _context.PayrollRuns.Add(existing);
+      }
+      existing.Total = total;
+      existing.PaidAmount = request.PaidAmount;
+      existing.ItemsJson = JsonSerializer.Serialize(lines, Json);
+      existing.PaidByName = SheetImporter;
+      existing.PaidAt = DateTime.SpecifyKind(paidAt, DateTimeKind.Utc);
+      new ChangeLog(_context, User).Field(LogPayroll, $"{userId}:{month}", null, $"工资表导入 · {name} {month}", null,
+        $"{lines.Count} 项，合计 ¥{total:#,0.##}，实发 ¥{request.PaidAmount:#,0.##}");
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(new { month, name, lines = lines.Count, linked, settles, total });
+    }
+
     /// <summary>Unlocks a paid month (Admin only, owner decision 2026-12-01); its items become unpaid again.</summary>
     [Authorize(Roles = "Admin")]
     [HttpDelete("payroll/{userId}/{month}")]
@@ -583,8 +693,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         await _context.PayrollRuns.AsNoTracking().ToListAsync(cancellationToken));
     }
 
-    private static PayrollSummaryDTO Summarize(PayrollState state, string userId, string name, string month)
+    /// <param name="fromMonth">First month whose items count; the payroll page counts from the start month, so a month left unpaid carries on.</param>
+    private static PayrollSummaryDTO Summarize(PayrollState state, string userId, string name, string month, string? fromMonth = null)
     {
+      var from = fromMonth ?? state.StartMonth;
       var summary = new PayrollSummaryDTO { UserId = userId, Name = name, Status = "待发" };
       var run = state.Runs.FirstOrDefault(x => x.EmployeeUserId == userId && x.Month == month);
       if (run != null)
@@ -598,12 +710,18 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       else if (string.CompareOrdinal(month, state.StartMonth) >= 0)
       {
         var paid = new Dictionary<string, decimal>();
-        foreach (var line in state.Runs.Where(x => x.EmployeeUserId == userId)
-          .SelectMany(x => JsonSerializer.Deserialize<List<PayrollLineDTO>>(x.ItemsJson, Json) ?? new()))
+        // An order the employee's own pay sheet already paid in full (before the backend computed payroll) is settled: the sheet's
+        // amount stands, so the backend neither pays it again nor adds a difference.
+        var settled = new HashSet<string>();
+        foreach (var earlier in state.Runs.Where(x => x.EmployeeUserId == userId))
         {
-          paid[line.Key] = paid.GetValueOrDefault(line.Key) + line.Amount;
+          foreach (var line in JsonSerializer.Deserialize<List<PayrollLineDTO>>(earlier.ItemsJson, Json) ?? new())
+          {
+            paid[line.Key] = paid.GetValueOrDefault(line.Key) + line.Amount;
+            if (earlier.PaidByName == SheetImporter) settled.Add(line.Key);
+          }
         }
-        bool InRange(string m) => string.CompareOrdinal(m, state.StartMonth) >= 0 && string.CompareOrdinal(m, month) <= 0;
+        bool InRange(string m) => string.CompareOrdinal(m, from) >= 0 && string.CompareOrdinal(m, month) <= 0;
         var candidates = new List<PayrollLineDTO>();
         foreach (var item in state.Items.Where(x => x.EmployeeUserId == userId && InRange(x.Month)))
         {
@@ -613,7 +731,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
             OrderId = item.OrderId, OrderNumber = item.OrderNumber, Online = item.Online,
           });
         }
-        for (var m = state.StartMonth; string.CompareOrdinal(m, month) <= 0; m = NextMonth(m))
+        for (var m = from; string.CompareOrdinal(m, month) <= 0; m = NextMonth(m))
         {
           var monthStart = DateTime.ParseExact(m, "yyyy-MM", CultureInfo.InvariantCulture);
           var salary = state.Rules.Get(FinanceRuleKinds.BaseSalary, userId, null, monthStart);
@@ -629,6 +747,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         }
         foreach (var candidate in candidates)
         {
+          if (settled.Contains(candidate.Key)) continue;
           var already = paid.GetValueOrDefault(candidate.Key);
           var open = candidate.Amount - already;
           if (Math.Abs(open) < 0.005m) continue;

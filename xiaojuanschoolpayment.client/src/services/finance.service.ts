@@ -9,6 +9,7 @@ import {
   FinanceOverviewDTO,
   FinanceRuleDTO,
   PayrollMonthDTO,
+  PayrollOverviewDTO,
   PayrollSummaryDTO,
   SchoolPaymentDTO,
   LedgerEntryDTO,
@@ -144,6 +145,14 @@ export class FinanceService {
 
   payroll(month: string): Observable<PayrollMonthDTO> {
     return this.http.get<PayrollMonthDTO>('/finance/payroll', { headers: this.authHeaders(), params: { month } });
+  }
+
+  /** One employee's year (their own; the owner may pass anyone's id). */
+  payrollOverview(userId?: string, year?: number): Observable<PayrollOverviewDTO> {
+    const params: Record<string, string> = {};
+    if (userId) params['userId'] = userId;
+    if (year) params['year'] = String(year);
+    return this.http.get<PayrollOverviewDTO>('/finance/payroll/overview', { headers: this.authHeaders(), params });
   }
 
   payPayroll(userId: string, month: string, account?: string): Observable<PayrollSummaryDTO> {

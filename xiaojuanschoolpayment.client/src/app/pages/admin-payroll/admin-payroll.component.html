@@ -3,7 +3,7 @@
     <div>
       <span class="eyebrow">财务</span>
       <h1>工资单</h1>
-      <p>选的月份显示到这个月为止还没发的项目：底薪、线下提成、助理提成、线上提成和手工项目，每一项都能点到订单。发出后这个月锁定，以后订单有变化，差额自动进下一个还没发的月份。{{ data ? data.startMonth + ' 之前的工资已在财务总表发过，不再计算。' : '' }}</p>
+      <p>选的月份显示到这个月为止还没发的项目：底薪、线下提成、助理提成、线上提成和手工项目，每一项都能点到订单。发出后这个月锁定，以后订单有变化，差额自动进下一个还没发的月份。{{ data ? data.startMonth + ' 之前的月份按员工工资表记为已发，不再计算。' : '' }}</p>
     </div>
     <div class="toolbar">
       <label>月份<input type="month" [(ngModel)]="month" (change)="openId = null; load()" /></label>
@@ -30,6 +30,20 @@
       </ul>
     </section>
 
+    <section class="card year" *ngIf="overview">
+      <h2><mat-icon>calendar_month</mat-icon>{{ overview.name }} · {{ overview.year }} 年每月工资 <small>点月份看明细</small></h2>
+      <p class="empty" *ngIf="!overview.months.length">今年还没有工资记录。</p>
+      <div class="months" *ngIf="overview.months.length">
+        <button type="button" *ngFor="let item of overview.months" class="month" [class.on]="item.month === month" [class.paid]="item.status === '已发'"
+          [class.growing]="item.status === '本月累计'" (click)="pickMonth(item.month)">
+          <span>{{ +item.month.slice(5) }} 月</span>
+          <b [class.negative]="item.total < 0">{{ money(item.status === '已发' ? (item.paidAmount ?? item.total) : item.total) }}</b>
+          <small>{{ overviewNote(item) }}</small>
+        </button>
+      </div>
+      <p class="hint">{{ overview.startMonth }} 起由后台按订单计算：学生交定金、入学、尾款付清后，对应月份的工资自动增加；上个月的工资次月月初发放。之前的月份按员工工资表记录。</p>
+    </section>
+
     <section class="card">
       <h2><mat-icon>payments</mat-icon>{{ data.month }} 工资 <small *ngIf="canManage">合计 {{ money(totals) }}</small></h2>
       <p class="empty" *ngIf="!data.employees.length">这个月没有待发的工资。</p>
@@ -52,7 +66,8 @@
             <tr class="detail" *ngIf="openId === row.userId">
               <td colspan="8">
                 <div class="detail-head">
-                  <span *ngIf="row.status === '已发'">{{ row.paidByName }} {{ row.paidAt | date: 'yyyy-MM-dd HH:mm' }} 记为已发，实发 {{ money(row.paidAmount ?? 0) }}</span>
+                  <span *ngIf="row.status === '已发' && row.paidByName === sheetImporter">按员工工资表已发，实发 {{ money(row.paidAmount ?? 0) }}</span>
+                  <span *ngIf="row.status === '已发' && row.paidByName !== sheetImporter">{{ row.paidByName }} {{ row.paidAt | date: 'yyyy-MM-dd HH:mm' }} 记为已发，实发 {{ money(row.paidAmount ?? 0) }}</span>
                   <span *ngIf="row.status === '待发'">还没发</span>
                   <span class="actions">
                     <select *ngIf="canManage && row.status === '待发' && row.lines.length && accounts.length" [(ngModel)]="payAccount" (click)="$event.stopPropagation()" aria-label="发工资的账户">

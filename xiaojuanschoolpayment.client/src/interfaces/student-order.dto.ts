@@ -330,7 +330,8 @@ export const FINANCE_RULE_KINDS: FinanceRuleKindInfo[] = [
   { kind: 'Staged', label: '线下按阶段发', scope: 'employee', unit: 'switch', hint: '定金预发、学校尾款付清后补发（Perrin、Lemon）' },
   { kind: 'OnlinePartnerRate', label: '线上合作课提成比例', scope: 'employee', unit: 'percent', hint: '（实收 − 合作方成本 − 助理提成）× 比例' },
   { kind: 'AssistantPer4Weeks', label: '线下助理每 4 周金额', scope: 'employee', unit: 'yuan', hint: '按课程周数折算，学生入学当月计' },
-  { kind: 'AssistantOnlineRate', label: '助理线上合作课比例', scope: 'employee', unit: 'percent', hint: '学生实收 × 比例（Lisa 15%）' },
+  { kind: 'AssistantOnlineRate', label: '助理线上合作课比例', scope: 'employee', unit: 'percent', hint: '学生实收 × 比例（11 Talk 自由预约、CPILS 等，Lisa 15%）' },
+  { kind: 'AssistantFixedCourseRate', label: '助理 11 Talk 固定课程比例', scope: 'employee', unit: 'percent', hint: '学生实收 × 比例（Lisa、Iris 20%）；没填按上一条' },
   { kind: 'AssistantOnlineFactor', label: '主顾问的助理线上系数', scope: 'employee', unit: 'factor', hint: '选主顾问；Zoe 的单助理拿一半填 0.5' },
   { kind: 'BaseSalary', label: '底薪（每月）', scope: 'employee', unit: 'yuan', hint: '每月计入工资单' },
   { kind: 'NoCommission', label: '不参与提成', scope: 'employee', unit: 'switch', hint: '例如 Jenny；不能出现在提成比例里' },
@@ -389,6 +390,18 @@ export interface PayrollSummaryDTO {
   paidByName?: string;
   lines: PayrollLineDTO[];
 }
+
+/** One employee's year at a glance (2026-12-04): paid months, past months still to pay, and the current month so far. */
+export interface PayrollOverviewDTO {
+  userId: string;
+  name: string;
+  year: number;
+  startMonth: string;
+  months: { month: string; status: '已发' | '待发' | '本月累计'; total: number; paidAmount?: number; paidAt?: string; fromSheet: boolean }[];
+}
+
+/** PaidByName of a month loaded from the employee's own pay sheet. */
+export const PAYROLL_SHEET_IMPORTER = '工资表导入';
 
 export interface PayrollMonthDTO {
   month: string;
