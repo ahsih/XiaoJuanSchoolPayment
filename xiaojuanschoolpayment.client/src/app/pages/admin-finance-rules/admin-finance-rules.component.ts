@@ -151,12 +151,16 @@ export class AdminFinanceRulesComponent implements OnInit {
     this.planMessage = '';
     this.plan.rows = template.kinds.map(({ kind, on }) => {
       const info = this.kinds.find((item) => item.kind === kind)!;
-      const latest = this.plan.referenceUserId
+      // A deduction (social insurance) is personal: never copied from the reference employee.
+      const copied = !!this.plan.referenceUserId && kind !== 'MonthlyDeduction';
+      const latest = copied
         ? this.rules.filter((rule) => rule.kind === kind && rule.employeeUserId === this.plan.referenceUserId)
           .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0]
         : undefined;
       const value = latest == null ? null : info.unit === 'percent' ? +(latest.value * 100).toFixed(4) : latest.value;
-      return { kind, info, on: latest ? latest.value !== 0 || info.unit !== 'switch' : on, value: info.unit === 'switch' ? null : value, switchOn: latest ? latest.value === 1 : true, note: '' };
+      // With a reference, a rule that person does not have starts unticked.
+      const ticked = copied ? !!latest && (info.unit !== 'switch' || latest.value === 1) : on;
+      return { kind, info, on: ticked, value: info.unit === 'switch' ? null : value, switchOn: latest ? latest.value === 1 : true, note: '' };
     });
   }
 

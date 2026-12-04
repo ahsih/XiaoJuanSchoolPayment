@@ -2752,10 +2752,13 @@ export class AdminStudentApplicationsComponent implements OnInit {
     return this.renewSteps.find((step) => !step.done) ?? null;
   }
 
-  /** The step shown open: the one picked, else the current one. */
+  /** The step shown open: the one picked (a done one, to look again), else the current one; a step whose tick fell off comes first. */
   get renewShown(): RenewStep | null {
     const steps = this.renewSteps;
-    return steps.find((step) => step.key === this.renewal?.open) ?? steps.find((step) => !step.done) ?? null;
+    const current = steps.findIndex((step) => !step.done);
+    const picked = steps.findIndex((step) => step.key === this.renewal?.open);
+    if (picked >= 0 && (current < 0 || picked <= current)) return steps[picked];
+    return current >= 0 ? steps[current] : null;
   }
 
   renewFocus(key: RenewStepKey): boolean {
