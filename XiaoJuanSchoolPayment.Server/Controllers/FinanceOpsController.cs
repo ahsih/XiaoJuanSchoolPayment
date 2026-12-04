@@ -409,9 +409,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         }
         var rules = new RuleBook(await _context.FinanceRules.AsNoTracking().ToListAsync(cancellationToken));
         var (_, issues) = await CommissionEngine.ComputeAsync(_context, rules, cancellationToken);
-        // Started and finished students are done in this list (user decision 2026-12-03); the 工资 page still shows their issues.
-        var startedIds = orders.Where(StudentApplicationsController.HasStarted).Select(x => x.Id).ToHashSet();
-        foreach (var issue in issues.Where(x => x.Online || x.OrderId is not Guid id || !startedIds.Contains(id)))
+        // Started and finished students are done in this list (user decision 2026-12-03), and so are the orders from the spreadsheet
+        // import, whose commission the spreadsheet settled (user decision 2026-12-04); the 工资 page still shows their issues.
+        var skipIds = orders.Where(x => StudentApplicationsController.HasStarted(x) || importRuns.Contains(x.CreatedAt)).Select(x => x.Id)
+          .Concat(onlineOrders.Where(x => x.CreatedByName == SpreadsheetImport.Importer).Select(x => x.Id)).ToHashSet();
+        foreach (var issue in issues.Where(x => x.OrderId is not Guid id || !skipIds.Contains(id)))
         {
           list.Add(new AnomalyDTO { Type = "提成算不出", OrderId = issue.OrderId, OrderNumber = issue.OrderNumber, Online = issue.Online, Message = issue.Message });
         }
@@ -427,7 +429,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       "差异", "差额", "不一致", "不符", "不同", "风险", "待付", "待支付", "未付", "未发", "未支付", "返佣", "佣金", "留佣", "计佣", "余额",
       "退款", "返款", "返利", "违约金", "押金", "推荐费", "重复", "冲回", "作废", "借款", "已取消订单出现", "取消续费", "发放状态",
     };
-    private static readonly string[] DetailWords = { "口径", "退款日期", "历史退款", "退款缺日期", "课程节数", "抵扣日期", "来源流水", "重复订单号", "重复报名表" };
+    private static readonly string[] DetailWords = { "口径", "退款日期", "历史退款", "退款缺日期", "课程节数", "抵扣日期", "来源流水", "重复订单号", "订单号重复", "重复报名表" };
     private static readonly string[] UnpaidStatusWords = { "待付", "未支付", "未发" };
     private static readonly string[] FixedStatuses = { "已修复", "已更正", "已去重", "已重算" };
 

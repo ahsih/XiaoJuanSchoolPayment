@@ -32,8 +32,12 @@ namespace MyProject.Controllers
     private readonly IWebHostEnvironment _environment;
     private readonly ILogger<AuthController> _logger;
 
-    /// <summary>Upper bound on token lifetime regardless of configuration; revocation also relies on the security stamp.</summary>
-    private const double MaxTokenLifetimeMinutes = 30 * 24 * 60;
+    /// <summary>
+    /// Every sign-in lasts 30 days (owner decision 2026-12-04: the production server's Jwt__ExpiresInMinutes=60 made employees sign
+    /// in again after every idle hour). Jwt:ExpiresInMinutes is no longer read. A password change or reset, an employee-type change
+    /// and deactivation still revoke a token at once through the security stamp.
+    /// </summary>
+    private const double TokenLifetimeMinutes = 30 * 24 * 60;
 
     private readonly EmployeeNotifier _notifier;
 
@@ -541,9 +545,7 @@ namespace MyProject.Controllers
         claims.Add(new Claim(ClaimTypes.Role, role));
       }
 
-      var expiresMinutes = double.TryParse(_config["Jwt:ExpiresInMinutes"], out var configuredMinutes) && configuredMinutes > 0
-        ? Math.Min(configuredMinutes, MaxTokenLifetimeMinutes)
-        : 120;
+      var expiresMinutes = TokenLifetimeMinutes;
       var token = new JwtSecurityToken(
         issuer: _config["Jwt:Issuer"],
         audience: _config["Jwt:Audience"],
