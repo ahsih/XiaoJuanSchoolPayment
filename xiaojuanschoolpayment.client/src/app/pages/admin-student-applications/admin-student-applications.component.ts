@@ -1494,15 +1494,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.rememberFilters();
     const query = this.search.trim().toLocaleLowerCase();
     return this.applications.filter((application) => {
-      if (this.activeFilter === 'incomplete' && !this.needsInfo(application)) return false;
-      if (this.activeFilter === 'draft' && application.reviewStatus !== 'Draft') return false;
-      if (this.activeFilter === 'review' && application.reviewStatus !== 'PendingReview') return false;
-      if (this.activeFilter === 'published' && application.reviewStatus !== 'Published') return false;
-      if (this.activeFilter === 'payment-review' && !application.payments.some((payment) => payment.reviewStatus === 'PendingReview')) return false;
-      if (this.activeFilter === 'uploads' && this.pendingUploads(application) === 0) return false;
-      if (this.activeFilter === 'due-soon' && !this.isDueSoon(application)) return false;
-      if (this.activeFilter === 'departing' && !this.isDepartingUnready(application)) return false;
-      if (this.activeFilter === 'follow-up' && !this.followUps(application).some((item) => item.actionable && (!this.followUpKind || item.kind === this.followUpKind))) return false;
+      if (!this.matchesProgressFilter(application)) return false;
       if (!this.matchesRecordState(application, this.recordStateFilter)) return false;
       if (this.monthCategory && !this.monthCategoryIds.has(application.id)) return false;
       if (this.schoolFilter && application.schoolId !== this.schoolFilter) return false;
@@ -1995,6 +1987,76 @@ export class AdminStudentApplicationsComponent implements OnInit {
 
   get incompleteCount(): number {
     return this.applications.filter((application) => this.needsInfo(application)).length;
+  }
+
+  /** The 进度 chip alone (资料待补, 付款待确认, 今天要提醒 …), without the tabs, selects and search. */
+  private matchesProgressFilter(application: StudentApplicationDTO): boolean {
+    if (this.activeFilter === 'incomplete' && !this.needsInfo(application)) return false;
+    if (this.activeFilter === 'draft' && application.reviewStatus !== 'Draft') return false;
+    if (this.activeFilter === 'review' && application.reviewStatus !== 'PendingReview') return false;
+    if (this.activeFilter === 'published' && application.reviewStatus !== 'Published') return false;
+    if (this.activeFilter === 'payment-review' && !application.payments.some((payment) => payment.reviewStatus === 'PendingReview')) return false;
+    if (this.activeFilter === 'uploads' && this.pendingUploads(application) === 0) return false;
+    if (this.activeFilter === 'due-soon' && !this.isDueSoon(application)) return false;
+    if (this.activeFilter === 'departing' && !this.isDepartingUnready(application)) return false;
+    if (this.activeFilter === 'follow-up' && !this.followUps(application).some((item) => item.actionable && (!this.followUpKind || item.kind === this.followUpKind))) return false;
+    return true;
+  }
+
+  /**
+   * An empty list whose chosen 进度 chip (or 状态 tab) does have orders: names the other filters that hide them, so the empty state
+   * can say so and clear only those (user request 2026-12-04: 付款待确认 showed 34 but the list was empty, because 30天内入学 was
+   * still selected from an earlier visit).
+   */
+  get hiddenByFilters(): { label: string; count: number; blockers: string[] } | null {
+    if (this.loading || this.todoMode || this.applications.length === 0 || this.filteredApplications.length > 0) return null;
+    const chip = this.activeFilter !== 'all';
+    if (!chip && this.recordStateFilter === 'all') return null;
+    const count = this.applications.filter((application) =>
+      chip ? this.matchesProgressFilter(application) : this.matchesRecordState(application, this.recordStateFilter)).length;
+    if (count === 0) return null;
+    const stateLabels: Record<StudentRecordStateFilter, string> = {
+      all: '全部', 'not-enrolled': '未入学', studying: '在读', finished: '已结课', 'on-hold': '保留', cancelled: '已取消',
+    };
+    const startLabels: Record<string, string> = {
+      upcoming: '待入学', 'next-30': '30天内入学', 'this-month': '本月入学', 'next-month': '下月入学', none: '还没填入学日期',
+    };
+    const paymentLabels: Record<string, string> = { owing: '还有未付', overdue: '已过付款日未付', paid: '已付清', overpaid: '多收了' };
+    const visaLabels: Record<StudentVisaFilter, string> = {
+      all: '', 'not-started': '签证未办理／未确认', 'in-progress': '签证办理中', approved: '已获签', 'not-required': '无需办理签证', rework: '签证被拒／重新办理',
+    };
+    const consultant = this.consultantFilter === '__none' ? '未关联顾问'
+      : this.consultantFilterOptions.find((option) => option.id === this.consultantFilter)?.name ?? '所选顾问';
+    const blockers = [
+      chip && this.recordStateFilter !== 'all' ? `「${stateLabels[this.recordStateFilter]}」` : '',
+      this.monthCategory ? `「${this.monthSummary?.categories.find((item) => item.key === this.monthCategory)?.label ?? '按月统计'}」` : '',
+      this.consultantFilter ? `「${consultant}」` : '',
+      this.schoolFilter ? `「${this.schoolFilterOptions.find((option) => option.id === this.schoolFilter)?.name ?? '所选学校'}」` : '',
+      this.startFilter ? `「${startLabels[this.startFilter] ?? this.startMonthOptions.find((option) => option.month === this.startFilter)?.label ?? '所选入学时间'}」` : '',
+      this.paymentFilter ? `「${paymentLabels[this.paymentFilter]}」` : '',
+      this.visaFilter !== 'all' ? `「${visaLabels[this.visaFilter]}」` : '',
+      this.search.trim() ? `搜索“${this.search.trim()}”` : '',
+    ].filter(Boolean);
+    if (!blockers.length) return null;
+    const chipLabels: Partial<Record<StudentWorkbenchFilter, string>> = {
+      incomplete: '资料待补', draft: this.canPublish ? '全部草稿' : '我的草稿', review: '待审核', 'payment-review': '付款待确认',
+      uploads: '学员上传待确认', departing: '14天内出发、未齐',
+    };
+    const label = chip ? chipLabels[this.activeFilter] ?? this.filterTitle : stateLabels[this.recordStateFilter];
+    return { label, count, blockers };
+  }
+
+  /** Keeps the 进度 chip (or the 状态 tab when no chip is chosen) and clears every other filter. */
+  showHiddenOrders(): void {
+    if (this.activeFilter !== 'all') this.recordStateFilter = 'all';
+    this.monthCategory = '';
+    this.monthCategoryIdsCache = null;
+    this.schoolFilter = '';
+    this.visaFilter = 'all';
+    this.consultantFilter = '';
+    this.startFilter = '';
+    this.paymentFilter = '';
+    this.search = '';
   }
 
   get filterTitle(): string {

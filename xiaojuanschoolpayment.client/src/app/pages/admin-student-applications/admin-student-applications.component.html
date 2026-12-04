@@ -119,7 +119,14 @@
 
   <p class="loading" *ngIf="loading">正在加载订单…</p>
 
-  <div class="empty-state" *ngIf="!loading && filteredApplications.length === 0">
+  <div class="empty-state" *ngIf="!loading && filteredApplications.length === 0 && hiddenByFilters as hidden">
+    <span><mat-icon>filter_alt_off</mat-icon></span>
+    <h3>「{{ hidden.label }}」有 {{ hidden.count }} 单，被其他筛选挡住了</h3>
+    <p>还选着{{ hidden.blockers.join('、') }}，和「{{ hidden.label }}」叠在一起就一单都没有。</p>
+    <button mat-flat-button color="primary" type="button" (click)="showHiddenOrders()">去掉{{ hidden.blockers.join('、') }}，看这 {{ hidden.count }} 单</button>
+  </div>
+
+  <div class="empty-state" *ngIf="!loading && filteredApplications.length === 0 && !hiddenByFilters">
     <span><mat-icon>{{ applications.length === 0 ? 'person_add' : 'filter_alt_off' }}</mat-icon></span>
     <h3>{{ applications.length === 0 ? '先建立第一张订单' : todoMode ? '都处理完了' : '这个筛选条件暂时没有订单' }}</h3>
     <p>{{ applications.length === 0 ? '先登记姓名和报名学校，联系方式、课程和日期都可以后面再补充。' : todoMode ? '今天这一项没有要提醒的学生了。' : '可以换一个分类，或者清空筛选条件。' }}</p>
