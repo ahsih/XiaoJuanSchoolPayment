@@ -50,6 +50,8 @@ sources on the page.
 | Source | Used for |
 | --- | --- |
 | School YouTube channel `@cwaschool`, "Curious World Academy Campus Tour" (2:37, about 2026-07) | `campus-tour.mp4` with Chinese subtitles; Wi-Fi label, a student's name tag and a clinic company's QR posters mosaicked |
+| School YouTube channel `@cwaschool`: student interviews (2025-11 to 2026-05), Shorts (2026-05/06), events, intro film `Hm44BEM5hwc` (2026-01), drone and yoga clips | `CWA_OFFICIAL_VIDEOS` (2026-12-04) with Chinese subtitles and mosaics; details and exclusions in `docs/agents/schools/cwa.md` |
+| School Drive folder 视频指南: `1cn`–`6cn`, `8cn`, `10cn` (the school's Chinese versions of its Shorts) | Same list, re-encoded with mosaics; they replace the YouTube copies of those Shorts |
 
 ## User decisions 2026-12-03 (answers to the open questions)
 

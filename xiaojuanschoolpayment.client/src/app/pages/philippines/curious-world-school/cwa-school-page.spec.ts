@@ -9,6 +9,7 @@ import { SchoolContentService } from '../../../../services/school-content.servic
 import { SchoolService } from '../../../../services/school.service';
 import { SchoolQuoteAccessService } from '../../../../services/school-quote-access.service';
 import { createDefaultCwaContentConfig } from './cwa-content-config';
+import { CWA_OFFICIAL_VIDEOS } from './cwa-page-content';
 import { CWA_PAGE_PROFILE } from './cwa-page-profile';
 import { cwaWorkcationAllowed } from './cwa-page-quote';
 import { CwaSchoolPageComponent } from './cwa-school-page.component';
@@ -194,12 +195,25 @@ describe('CWA school page on the shared template', () => {
       expect(card.poster).toBe(card.videoSrc.replace(/([a-z-]+)\.mp4$/, 'poster-$1.jpg'));
     }
     for (const item of (CWA_PAGE_PROFILE.videoTabs ?? []).flatMap(tab => tab.items)) {
-      expect(item.src).toMatch(/^\/assets\/cwa\/videos\/[a-z-]+\.mp4$/);
-      expect(item.poster).toBe(item.src.replace(/([a-z-]+)\.mp4$/, 'poster-$1.jpg'));
+      expect(item.src).toMatch(/^\/assets\/cwa\/videos\/[a-z0-9-]+\.mp4$/);
+      expect(item.poster).toBe(item.src.replace(/([a-z0-9-]+)\.mp4$/, 'poster-$1.jpg'));
     }
     expect(CWA_PAGE_PROFILE.videoTabs?.[0].items[0].src).toBe('/assets/cwa/videos/campus-tour.mp4');
     for (const id of Object.keys(CWA_PAGE_PROFILE.roomVideos ?? {})) {
       expect(CWA_PAGE_PROFILE.roomProfiles.some(profile => profile.id === id)).withContext(id).toBeTrue();
+    }
+  });
+
+  it('lists each official video once, grouped, with safe Chinese wording', () => {
+    const slugs = CWA_OFFICIAL_VIDEOS.map(video => video.slug);
+    expect(new Set(slugs).size).toBe(slugs.length);
+    expect((CWA_PAGE_PROFILE.videoTabs ?? []).map(tab => tab.label))
+      .toEqual(['校园视频', '宿舍视频', '课程视频', '访谈视频', '活动视频']);
+    for (const video of CWA_OFFICIAL_VIDEOS) {
+      const words = `${video.title} ${video.text}`;
+      expect(video.title.length).withContext(video.slug).toBeLessThanOrEqual(14);
+      expect(words).withContext(video.slug).not.toMatch(/(^|[^国])台湾|国籍|第一(?!天)|唯一|首选|最好|最便宜|保证|100%|成功率/);
+      expect(video.duration).withContext(video.slug).toMatch(/^\d{1,2}:\d{2}$/);
     }
   });
 });

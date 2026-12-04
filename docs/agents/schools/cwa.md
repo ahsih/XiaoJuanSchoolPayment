@@ -71,10 +71,35 @@ and the place labels such as MAIN LOBBY and CLINIC take the space above it). Mad
 140) and the Swift AVFoundation renderer described in the mac-video-tools memory; the cue list and mosaic boxes were
 kept in the session scratchpad only.
 
-Other official videos not used yet: the school's student interviews (foreign languages; the 中国台湾 interview needs a
-flag check), a yoga class, a drone clip, short room clips and the Shorts series (the school's Drive folder 视频指南 holds
-Chinese versions of those Shorts, `1cn`–`6cn`, `8cn`, `10cn`). Not usable: "Korean Partners Visit", "x Superkid" (a
-Taiwanese agency), the school-corporation interviews and every peer-agency video.
+Official videos (added 2026-12-04, user request 2026-12-03 "没用的官方视频也用吧"): the rest of the school's own
+videos, listed in `CWA_OFFICIAL_VIDEOS` (`cwa-page-content.ts`, each entry names its YouTube id or Drive file) and
+grouped in the hero album as 校园视频 (after the campus tour), 课程视频, 访谈视频 and 活动视频. Files:
+`public/assets/cwa/videos/<slug>.mp4` + `poster-<slug>.jpg`, 720p (vertical Shorts 720x1280), 30 fps, about 1.0 Mbps
+for interviews, 1.2 Mbps for Shorts and 1.5 Mbps for moving-camera films, original sound kept, nothing cut.
+- Sources: the school's YouTube channel `@cwaschool` (downloaded with yt-dlp) and the eight Chinese versions of its
+  Shorts in the school's Drive folder 视频指南 (`1cn`–`6cn`, `8cn`, `10cn`), which replace the YouTube copies of the same
+  Shorts. The Drive Shorts keep the school's own Chinese subtitles (a few typos such as 钱来接你 and 香型车, and dated
+  lines such as 才运营了一年, cannot be changed).
+- Subtitles: Chinese replaces the school's burned-in captions in their place (soft blur band, one fixed spot per video;
+  Shorts in the middle like the school's Chinese versions, interviews at the bottom); videos without captions get one
+  fixed bottom line from YouTube's automatic captions (ja, vi, ar, de, ru). Students appear by first name only; Taiwan
+  is 中国台湾; a speaker's absolute words are rendered without 最好/第一/100%; other schools named in speech become
+  别的学校.
+- Covered: other schools' pickup signs at the airport (CELLA, SMEAG), the stand sign and paper bags of a Japanese
+  high school's Cebu ESL centre (柳川高等学校 セブESLセンター) in the CWA lobby, QR codes on notice boards, a tour operator's boat branding, the IDP logo on
+  an IELTS paper, a hotel brand's amenity pouch and URL in the welcome set, router labels with Wi-Fi passwords,
+  students' names on certificates, test sheets and name labels, a video-editing app logo, globe maps without China's
+  full territory (blurred), and the flag of the Taiwan authorities on the 中国台湾 student's title card (gray mosaic).
+- Left out: the native-teacher class advert XM_JYm3JAEE (pass-rate and rating claims, sales message), the
+  student-health Short 1AzDtNei664 (a clinic company's promotion, possibly filmed outside Cebu), wWejpYvS3Uw and
+  Rv7AU2bKvDs (rooms before the renovation), h-If_v_LCxw (filmed at another venue), uploads from before the July 2024
+  move, older versions of the intro film, the single-and-family-room clip, the typhoon clip, the whale
+  shark Short `9cn`, "Korean Partners Visit", "x Superkid" (a Taiwanese agency), the school-corporation interviews and
+  every peer-agency video.
+- Known points: the intro film's presenter says weekends have breakfast only, while the school's own note in the same
+  film (and the 2027 price list) says three meals every day; the 中国台湾 student rates the school 7.5/10 and says it
+  suits intermediate learners more than beginners; some students say their surname aloud (the captions and subtitles
+  show first names only).
 
 ## Holiday table
 

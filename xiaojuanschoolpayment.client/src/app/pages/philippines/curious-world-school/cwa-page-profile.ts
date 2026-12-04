@@ -36,9 +36,13 @@ import {
   CWA_SCHEDULE,
   CWA_SUITABLE_FOR,
   CWA_CAMPUS_TOUR,
+  CWA_OFFICIAL_VIDEOS,
   CWA_VIDEOS,
   cwaVideoPoster,
   cwaVideoSrc,
+  cwaOfficialVideoPoster,
+  cwaOfficialVideoSrc,
+  type CwaOfficialVideoCategory,
   type CwaVideo,
 } from './cwa-page-content';
 
@@ -179,11 +183,26 @@ const albumVideo = (item: CwaVideo): PhVideoItem => ({
   title: item.title, text: item.description, src: cwaVideoSrc(item), poster: cwaVideoPoster(item), duration: item.duration, shape: 'wide',
 });
 
-/** The school's campus tour, then the room videos (each also opens its own room's album). */
-const CWA_VIDEO_TABS: PhVideoTab[] = [
-  { label: '校园视频', icon: 'school', items: [{ ...CWA_CAMPUS_TOUR, text: CWA_CAMPUS_TOUR.description, shape: 'wide' }] },
+const officialVideos = (category: CwaOfficialVideoCategory): PhVideoItem[] => CWA_OFFICIAL_VIDEOS
+  .filter(video => video.category === category)
+  .map(video => ({
+    title: video.title, text: video.text, src: cwaOfficialVideoSrc(video), poster: cwaOfficialVideoPoster(video),
+    duration: video.duration, shape: video.shape,
+  }));
+
+/** The campus tour and the school's other campus films, the room videos (each also opens its own room's album), then
+ * the school's class, interview and activity videos. */
+const CWA_ALL_VIDEO_TABS: PhVideoTab[] = [
+  {
+    label: '校园视频', icon: 'school',
+    items: [{ ...CWA_CAMPUS_TOUR, text: CWA_CAMPUS_TOUR.description, shape: 'wide' }, ...officialVideos('campus')],
+  },
   { label: '宿舍视频', icon: 'videocam', items: CWA_VIDEOS.map(albumVideo) },
+  { label: '课程视频', icon: 'menu_book', items: officialVideos('class') },
+  { label: '访谈视频', icon: 'record_voice_over', items: officialVideos('interview') },
+  { label: '活动视频', icon: 'celebration', items: officialVideos('activity') },
 ];
+const CWA_VIDEO_TABS = CWA_ALL_VIDEO_TABS.filter(tab => tab.items.length > 0);
 
 export const CWA_PAGE_PROFILE: PhSchoolProfile = {
   code: 'CWA',
