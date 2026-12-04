@@ -69,7 +69,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         .CountAsync(v => v.ReviewStatus == SchoolLibraryService.Pending && v.Document!.ArchivedAt == null
           && (IsOwner || v.Document.Visibility != SchoolLibraryService.Internal), cancellationToken);
 
-      return Ok(new SchoolLibraryListDTO
+      var list = new SchoolLibraryListDTO
       {
         CanReview = me.CanReview,
         CanDelete = me.IsPublisher,
@@ -81,7 +81,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           .ThenBy(d => d.Title, StringComparer.Ordinal)
           .Select(d => ToDocumentDto(d, me, counts.GetValueOrDefault(d.Id)))
           .ToList(),
-      });
+      };
+      var waiting = await WaitingCountsAsync(cancellationToken);
+      foreach (var dto in list.Documents) dto.NoticeWaiting = waiting.GetValueOrDefault(dto.Id);
+      return Ok(list);
     }
 
     [Authorize(Roles = Employees)]
@@ -216,9 +219,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       document.Campus = campus;
       document.Visibility = visibility;
       await _context.SaveChangesAsync(cancellationToken);
-      if (becameVisible) await NotifyDocumentAsync(document, "新增", cancellationToken);
-      var counts = await StudentCountsAsync([document], cancellationToken);
-      return Ok(ToDocumentDto(document, me, counts.GetValueOrDefault(document.Id)));
+      if (becameVisible) await QueueDocumentAsync(document, "新增", cancellationToken);
+      else if (visibility != SchoolLibraryService.StudentVisible) await DropDocumentAsync(document.Id, cancellationToken);
+      return Ok(await DocumentDtoAsync(document, me, cancellationToken));
     }
 
     [Authorize(Roles = Employees)]
@@ -246,9 +249,104 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       _notifier.Send(Recipients.Users(version.UploadedByUserId), new Notice(NoticeCategory.Review, "library-approved",
         $"资料已审核通过：{LibraryLabel(document)}", $"第 {version.VersionNumber} 版 · {version.OriginalFileName}",
         AdminLinks.Library("all", document.SchoolId)), User);
-      await NotifyDocumentAsync(document, hadApprovedVersion ? "有更新" : "新增", cancellationToken);
-      var counts = await StudentCountsAsync([document], cancellationToken);
-      return Ok(ToDocumentDto(document, me, counts.GetValueOrDefault(document.Id)));
+      // The students who see it are not told yet (user decision 2026-12-04): each order waits in 提醒学生, and the library page's
+      // 通知学生 tells them in one go.
+      await QueueDocumentAsync(document, hadApprovedVersion ? "有更新" : "新增", cancellationToken);
+      return Ok(await DocumentDtoAsync(document, me, cancellationToken));
+    }
+
+    /// <summary>
+    /// 通知学生 for one file (user decision 2026-12-04): the students this employee can see who were not told about it yet, with what the
+    /// system can send them. 顾问 see their own students; OthersWaiting counts the rest, for their own consultants.
+    /// </summary>
+    [Authorize(Roles = Employees)]
+    [HttpGet("{id:guid}/student-notice")]
+    public async Task<ActionResult<LibraryNoticeDTO>> NoticeRecipients(Guid id, CancellationToken cancellationToken)
+    {
+      var document = await _context.SchoolLibraryDocuments.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id && d.ArchivedAt == null, cancellationToken);
+      if (document == null) return NotFound();
+      var key = StudentNotice.DocumentKey(id);
+      var mine = await WaitingOrdersAsync(id, tracking: false, cancellationToken);
+      var all = await _context.StudentApplications.AsNoTracking()
+        .CountAsync(a => a.StudentNoticeSince != null && a.StudentNoticeExtraJson != null && a.StudentNoticeExtraJson.Contains(key), cancellationToken);
+      return Ok(new LibraryNoticeDTO
+      {
+        DocumentId = id,
+        Line = mine.Select(a => StudentNotice.Extras(a).FirstOrDefault(x => x.Key == key)?.Text).FirstOrDefault(x => x != null)
+          ?? $"学校资料有更新：{document.Title}（{document.Category}，适用 {document.AppliesTo}）",
+        Recipients = mine
+          .OrderBy(a => a.ConsultantName ?? "", StringComparer.Ordinal).ThenBy(a => a.StudentFirstName, StringComparer.Ordinal)
+          .Select(a => new LibraryNoticeRecipientDTO
+          {
+            ApplicationId = a.Id,
+            OrderNumber = a.OrderNumber,
+            StudentName = $"{a.StudentFirstName} {a.StudentLastName}".Trim(),
+            ConsultantName = a.ConsultantName,
+            StartDate = a.StartDate,
+            CanEmail = StudentNotifications.CanEmail(a.StudentUser),
+            CanWeChat = StudentNotifications.CanWeChat(a.StudentUser),
+          }).ToList(),
+        OthersWaiting = Math.Max(0, all - mine.Count),
+      });
+    }
+
+    /// <summary>Sends the file's line to the chosen students (once per student account), by email, WeChat or both.</summary>
+    [Authorize(Roles = Employees)]
+    [HttpPost("{id:guid}/student-notice")]
+    public async Task<ActionResult<LibraryNoticeResultDTO>> SendNotice(Guid id, LibraryNoticeSendDTO request, CancellationToken cancellationToken)
+    {
+      if (!request.Email && !request.WeChat) return BadRequest("请选择发邮件或发微信。");
+      var key = StudentNotice.DocumentKey(id);
+      var chosen = (await WaitingOrdersAsync(id, tracking: true, cancellationToken)).Where(a => request.ApplicationIds.Contains(a.Id)).ToList();
+      if (chosen.Count == 0) return BadRequest("选中的学生都已经提醒过了，请刷新页面。");
+      var me = await CurrentAsync();
+      var sent = 0;
+      var notes = new List<string>();
+      var failed = new List<string>();
+      foreach (var perStudent in chosen.GroupBy(a => a.StudentUserId))
+      {
+        var first = perStudent.First();
+        var line = StudentNotice.Extras(first).First(x => x.Key == key).Text;
+        var result = _notifications.SchoolFileNotice(StudentApplicationsController.StudentView(first) ?? StudentApplicationsController.WorkingView(first),
+          line, first.StudentUser!, new NoticeChannels(request.Email, request.WeChat));
+        var name = $"{first.StudentFirstName} {first.StudentLastName}".Trim();
+        if (!result.Sent)
+        {
+          failed.Add($"{name}（{result.Note}）");
+          continue;
+        }
+        sent++;
+        if (result.Note != null) notes.Add($"{name}：{result.Note}");
+        foreach (var application in perStudent)
+        {
+          StudentNotice.DoneFile(application, id);
+          if (application.StudentNoticeSince == null)
+          {
+            application.StudentNoticeSentAt = DateTime.UtcNow;
+            application.StudentNoticeSentByName = me.Name;
+            application.StudentNoticeSentHow = result.How;
+          }
+          new ChangeLog(_context, User).Field("StudentApplication", application.Id.ToString(), application.Id, "提醒学生", null, $"{result.How}：{line}");
+        }
+      }
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(new LibraryNoticeResultDTO { Sent = sent, Notes = notes, Failed = failed });
+    }
+
+    /// <summary>不用通知: the chosen students' orders stop waiting for this file; nobody is messaged.</summary>
+    [Authorize(Roles = Employees)]
+    [HttpPost("{id:guid}/student-notice/skip")]
+    public async Task<ActionResult<LibraryNoticeResultDTO>> SkipNotice(Guid id, LibraryNoticeSendDTO request, CancellationToken cancellationToken)
+    {
+      var chosen = (await WaitingOrdersAsync(id, tracking: true, cancellationToken)).Where(a => request.ApplicationIds.Contains(a.Id)).ToList();
+      foreach (var application in chosen)
+      {
+        var line = StudentNotice.Extras(application).FirstOrDefault(x => x.Key == StudentNotice.DocumentKey(id))?.Text;
+        StudentNotice.DoneFile(application, id);
+        new ChangeLog(_context, User).Field("StudentApplication", application.Id.ToString(), application.Id, "提醒学生", null, $"不用提醒：{line}");
+      }
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(new LibraryNoticeResultDTO { Sent = 0, Skipped = chosen.Count });
     }
 
     [Authorize(Roles = Employees)]
@@ -310,6 +408,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       document.ArchivedByName = me.Name;
       new ChangeLog(_context, User).Field("SchoolLibrary", document.Id.ToString(), null, "删除资料", document.Title, null);
       await _context.SaveChangesAsync(cancellationToken);
+      await DropDocumentAsync(document.Id, cancellationToken);
       return NoContent();
     }
 
@@ -336,6 +435,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         CanReview = me.CanReview,
         ToReview = me.CanReview ? waiting.Count(uploader => me.IsPublisher || uploader != me.UserId) : 0,
         MyReturned = newest.Count(v => v != null && v.ReviewStatus == SchoolLibraryService.Returned && v.UploadedByUserId == me.UserId),
+        ToNotify = (await WaitingCountsAsync(cancellationToken)).Count,
       });
     }
 
@@ -492,7 +592,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       }
       await _context.SaveChangesAsync(cancellationToken);
       var view = await ApplicationViewAsync(application, cancellationToken);
-      Notify(application, "已开放", view.Files.Where(f => f.Source == "auto").Select(FileLine).ToList());
+      await QueueFilesAsync(application.Id, "已开放", view.Files.Where(f => f.Source == "auto"), cancellationToken);
       return Ok(view);
     }
 
@@ -519,7 +619,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         application.PublishedSnapshotJson = StudentApplicationsController.WithSnapshotStatus(application.PublishedSnapshotJson, "等待学校审核");
       }
       await _context.SaveChangesAsync(cancellationToken);
-      return Ok(await ApplicationViewAsync(application, cancellationToken));
+      var view = await ApplicationViewAsync(application, cancellationToken);
+      await PruneFilesAsync(application.Id, view, cancellationToken);
+      return Ok(view);
     }
 
     [Authorize(Roles = Employees)]
@@ -536,8 +638,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       application.Campus = campus;
       await _context.SaveChangesAsync(cancellationToken);
       var view = await ApplicationViewAsync(application, cancellationToken);
-      // A campus picked after 合同已签 can open that campus's files: tell the student about the new ones only.
-      Notify(application, "新增", view.Files.Where(f => before.All(b => b.DocumentId != f.DocumentId)).Select(FileLine).ToList());
+      // A campus picked after 合同已签 can open that campus's files: the new ones wait in 提醒学生; files of the old campus go.
+      await QueueFilesAsync(application.Id, "新增", view.Files.Where(f => before.All(b => b.DocumentId != f.DocumentId)), cancellationToken);
+      await PruneFilesAsync(application.Id, view, cancellationToken);
       return Ok(view);
     }
 
@@ -572,7 +675,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       new ChangeLog(_context, User).Field("StudentApplication", applicationId.ToString(), applicationId, "学校资料", null, $"添加：{document.Title}");
       await _context.SaveChangesAsync(cancellationToken);
       var view = await ApplicationViewAsync(application, cancellationToken);
-      Notify(application, "新增", view.Files.Where(f => f.DocumentId == document.Id).Select(FileLine).ToList());
+      await QueueFilesAsync(application.Id, "新增", view.Files.Where(f => f.DocumentId == document.Id), cancellationToken);
       return Ok(view);
     }
 
@@ -589,43 +692,113 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       _context.StudentLibraryGrants.Remove(grant);
       new ChangeLog(_context, User).Field("StudentApplication", applicationId.ToString(), applicationId, "学校资料", $"添加：{grant.Document?.Title}", "已移除");
       await _context.SaveChangesAsync(cancellationToken);
-      return Ok(await ApplicationViewAsync(application, cancellationToken));
+      var view = await ApplicationViewAsync(application, cancellationToken);
+      await PruneFilesAsync(application.Id, view, cancellationToken);
+      return Ok(view);
     }
 
     // ================= helpers =================
 
     private static string FileLine(StudentLibraryFileDTO file) => $"{file.Title}（{file.Category}，适用 {file.AppliesTo}）";
 
-    /// <summary>Emails (and, when bound, WeChat-messages) the order's student about library files; nothing without an account.</summary>
-    private void Notify(StudentApplication application, string headline, IList<string> lines)
+    /// <summary>Library files the order's student now sees wait in the order's 提醒学生 (user decision 2026-12-04).</summary>
+    private async Task QueueFilesAsync(Guid applicationId, string headline, IEnumerable<StudentLibraryFileDTO> files, CancellationToken cancellationToken)
     {
-      if (application.StudentUser == null || lines.Count == 0) return;
-      _notifications.SchoolFilesShared(StudentApplicationsController.WorkingView(application), headline, lines, application.StudentUser);
+      var list = files.Select(f => (f.DocumentId, FileLine(f))).ToList();
+      if (list.Count == 0) return;
+      var application = await _context.StudentApplications.FindAsync([applicationId], cancellationToken);
+      if (application == null) return;
+      StudentNotice.AddFiles(application, headline, list);
+      await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>File lines of files the student no longer sees are dropped from the waiting notice.</summary>
+    private async Task PruneFilesAsync(Guid applicationId, ApplicationLibraryDTO view, CancellationToken cancellationToken)
+    {
+      var application = await _context.StudentApplications.FindAsync([applicationId], cancellationToken);
+      if (application?.StudentNoticeExtraJson == null) return;
+      var visible = view.Files.Select(f => StudentNotice.DocumentKey(f.DocumentId)).ToHashSet();
+      StudentNotice.RemoveFiles(application, key => key.StartsWith("doc:", StringComparison.Ordinal) && !visible.Contains(key));
+      await _context.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>
-    /// A 学生可见 document was approved (first version or a new one) or made 学生可见 again: tell every student who sees it, once per
-    /// student even with several orders.
+    /// A 学生可见 document was approved (first version or a new one) or made 学生可见 again: every order whose student sees it gets the
+    /// file in its waiting 提醒学生. Nobody is messaged here.
     /// </summary>
-    private async Task NotifyDocumentAsync(SchoolLibraryDocument document, string headline, CancellationToken cancellationToken)
+    private async Task QueueDocumentAsync(SchoolLibraryDocument document, string headline, CancellationToken cancellationToken)
     {
       var version = SchoolLibraryService.CurrentVersion(document);
       if (document.ArchivedAt != null || document.Visibility != SchoolLibraryService.StudentVisible || version == null) return;
+      var line = $"{document.Title}（{document.Category}，适用 {document.AppliesTo}）";
+      foreach (var application in await RecipientOrdersAsync(document, cancellationToken))
+      {
+        StudentNotice.AddFiles(application, headline, [(document.Id, line)]);
+      }
+      await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The orders whose student sees the document (tracked): its school's signed or published orders, by campus, and grants.</summary>
+    private async Task<List<StudentApplication>> RecipientOrdersAsync(SchoolLibraryDocument document, CancellationToken cancellationToken)
+    {
       var granted = await _context.StudentLibraryGrants.AsNoTracking()
         .Where(g => g.DocumentId == document.Id).Select(g => g.StudentApplicationId).ToListAsync(cancellationToken);
-      var applications = await _context.StudentApplications.AsNoTracking()
-        .Include(a => a.School).Include(a => a.StudentUser).Include(a => a.Payments)
+      var applications = await _context.StudentApplications
         .Where(a => a.StudentUserId != null && (granted.Contains(a.Id) ||
           ((a.ContractSignedAt != null || a.PublishedAt != null) && !a.SchoolPending && a.Status != SchoolLibraryService.CancelledStatus && a.SchoolId == document.SchoolId)))
-        .AsSplitQuery()
         .ToListAsync(cancellationToken);
-      var line = $"{document.Title}（{document.Category}，适用 {document.AppliesTo}）";
-      foreach (var perStudent in applications
-        .Where(a => granted.Contains(a.Id) || SchoolLibraryService.MatchesOrder(document, a.SchoolId, a.Campus))
-        .GroupBy(a => a.StudentUserId))
+      return applications.Where(a => granted.Contains(a.Id) || SchoolLibraryService.MatchesOrder(document, a.SchoolId, a.Campus)).ToList();
+    }
+
+    /// <summary>A document hidden or deleted: no order waits to tell its students about it any more.</summary>
+    private async Task DropDocumentAsync(Guid documentId, CancellationToken cancellationToken)
+    {
+      var key = StudentNotice.DocumentKey(documentId);
+      var applications = await _context.StudentApplications.Where(a => a.StudentNoticeExtraJson != null && a.StudentNoticeExtraJson.Contains(key))
+        .ToListAsync(cancellationToken);
+      foreach (var application in applications) StudentNotice.DoneFile(application, documentId);
+      if (applications.Count > 0) await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// For each document, how many orders this employee can see still wait to tell their student about it (通知学生 on the library page).
+    /// 顾问 count their own students only, as on the order list.
+    /// </summary>
+    private async Task<Dictionary<Guid, int>> WaitingCountsAsync(CancellationToken cancellationToken)
+    {
+      var counts = new Dictionary<Guid, int>();
+      foreach (var application in await WaitingOrdersAsync(null, tracking: false, cancellationToken))
       {
-        Notify(perStudent.First(), headline, [line]);
+        foreach (var extra in StudentNotice.Extras(application))
+        {
+          if (!extra.Key.StartsWith("doc:", StringComparison.Ordinal) || !Guid.TryParseExact(extra.Key[4..], "N", out var documentId)) continue;
+          counts[documentId] = counts.GetValueOrDefault(documentId) + 1;
+        }
       }
+      return counts;
+    }
+
+    /// <summary>Orders this employee can see that wait to tell their student about library files (one document, or any).</summary>
+    private async Task<List<StudentApplication>> WaitingOrdersAsync(Guid? documentId, bool tracking, CancellationToken cancellationToken)
+    {
+      var key = documentId.HasValue ? StudentNotice.DocumentKey(documentId.Value) : "doc:";
+      var query = _context.StudentApplications.Include(a => a.School).Include(a => a.StudentUser).Include(a => a.Payments)
+        .Where(a => a.StudentNoticeSince != null && a.StudentNoticeExtraJson != null && a.StudentNoticeExtraJson.Contains(key));
+      if (!tracking) query = query.AsNoTracking();
+      var result = new List<StudentApplication>();
+      foreach (var application in await query.AsSplitQuery().ToListAsync(cancellationToken))
+      {
+        if (await CanAccessAsync(application, cancellationToken)) result.Add(application);
+      }
+      return result;
+    }
+
+    private async Task<SchoolLibraryDocumentDTO> DocumentDtoAsync(SchoolLibraryDocument document, Me me, CancellationToken cancellationToken)
+    {
+      var counts = await StudentCountsAsync([document], cancellationToken);
+      var dto = ToDocumentDto(document, me, counts.GetValueOrDefault(document.Id));
+      dto.NoticeWaiting = (await WaitingCountsAsync(cancellationToken)).GetValueOrDefault(document.Id);
+      return dto;
     }
 
     /// <summary>

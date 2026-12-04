@@ -25,7 +25,11 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
       new(StudentNotifications.Money(amount, currencyCode), amount, currencyCode);
   }
 
-  public sealed record WeChatMessage(string OpenId, string Kind, IReadOnlyDictionary<string, WeChatValue> Values);
+  /// <summary>
+  /// <paramref name="FallbackEmail"/>: a notice an employee sent by WeChat only (user decision 2026-12-04); when WeChat does not deliver it
+  /// (no permission left, template or server not configured), the student gets this email instead.
+  /// </summary>
+  public sealed record WeChatMessage(string OpenId, string Kind, IReadOnlyDictionary<string, WeChatValue> Values, StudentEmail? FallbackEmail = null);
 
   public sealed class WeChatMessageQueue
   {
@@ -274,8 +278,8 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
 
   /// <summary>
   /// Sends queued subscribe messages. A student who has no quota left for a template (they have not tapped
-  /// 允许 again since the last message) makes WeChat answer 43101; that message is simply dropped, and the
-  /// student still has the email.
+  /// 允许 again since the last message) makes WeChat answer 43101; that message is dropped, and the student still has the email
+  /// (sent with it, or the message's FallbackEmail sent now).
   /// </summary>
   public sealed class WeChatMessageSender : BackgroundService
   {
@@ -283,6 +287,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
     private const int NoQuota = 43101;
     private const int InvalidData = 47003;
     private readonly WeChatMessageQueue _queue;
+    private readonly StudentEmailQueue _emailQueue;
     private readonly WeChatApiClient _api;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly WeChatMiniProgramOptions _options;
@@ -290,12 +295,14 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
 
     public WeChatMessageSender(
       WeChatMessageQueue queue,
+      StudentEmailQueue emailQueue,
       WeChatApiClient api,
       IHttpClientFactory httpClientFactory,
       IOptions<WeChatMiniProgramOptions> options,
       ILogger<WeChatMessageSender> logger)
     {
       _queue = queue;
+      _emailQueue = emailQueue;
       _api = api;
       _httpClientFactory = httpClientFactory;
       _options = options.Value;
@@ -309,7 +316,11 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
         await foreach (var message in _queue.Reader.ReadAllAsync(stoppingToken))
         {
           var template = _options.Template(message.Kind);
-          if (template == null || !_api.Enabled) continue;
+          if (template == null || !_api.Enabled)
+          {
+            if (message.FallbackEmail != null) _emailQueue.Enqueue(message.FallbackEmail);
+            continue;
+          }
           try
           {
             var result = await SendAsync(message, template, skipTokenCache: false, timeOfDayRequired: false, stoppingToken);
@@ -321,6 +332,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
             {
               result = await SendAsync(message, template, skipTokenCache: false, timeOfDayRequired: true, stoppingToken);
             }
+            if (result.Code != 0 && message.FallbackEmail != null) _emailQueue.Enqueue(message.FallbackEmail);
             if (result.Code is not (0 or NoQuota))
             {
               // Never log the openid or the message text: they identify the student. WeChat's own error text
@@ -336,6 +348,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.WeChat
           catch (Exception exception)
           {
             _logger.LogError(exception, "WeChat subscribe message ({Kind}) could not be sent.", message.Kind);
+            if (message.FallbackEmail != null) _emailQueue.Enqueue(message.FallbackEmail);
           }
         }
       }

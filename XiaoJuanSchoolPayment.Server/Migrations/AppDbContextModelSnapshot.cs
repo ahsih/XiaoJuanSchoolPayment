@@ -2648,9 +2648,6 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.Property<string>("PublishedSnapshotJson")
                         .HasColumnType("longtext");
 
-                    b.Property<bool>("QuietPublish")
-                        .HasColumnType("tinyint(1)");
-
                     b.Property<decimal?>("QuoteAmount")
                         .HasColumnType("decimal(18,2)");
 
@@ -2766,6 +2763,26 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.Property<string>("StudentLastName")
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
+
+                    b.Property<string>("StudentNoticeBaseJson")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("StudentNoticeExtraJson")
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime?>("StudentNoticeSentAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("StudentNoticeSentByName")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("StudentNoticeSentHow")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime?>("StudentNoticeSince")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<string>("StudentPhone")
                         .HasMaxLength(32)

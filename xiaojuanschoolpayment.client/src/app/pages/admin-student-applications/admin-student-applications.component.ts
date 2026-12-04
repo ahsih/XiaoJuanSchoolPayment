@@ -62,7 +62,7 @@ import { AdminAskService } from '../../components/admin-ask.service';
 import type { QuickStatusChange } from './quick-status';
 
 /** Parts of the 资料、付款与提醒 window that links can open directly (?open=…). */
-export type OrderWindowSection = 'sync' | 'follow-ups' | 'money' | 'service' | 'files' | 'school';
+export type OrderWindowSection = 'sync' | 'notice' | 'follow-ups' | 'money' | 'service' | 'files' | 'school';
 import { OrderTodoListComponent, OrderTodoRow, OrderTodoSection } from './order-todo-list.component';
 import { formatDay, parseDay, reminderWeek } from '../admin-home/admin-todo';
 import {
@@ -190,7 +190,9 @@ export class AdminStudentApplicationsComponent implements OnInit {
   reviewBusyId: string | null = null;
   reviewNotes: Record<string, string> = {};
   /** The sync card's 通知学生 switch per order, until it is synced; starts from what the consultant chose at submit. */
-  notifyChoice: Record<string, boolean> = {};
+  /** 提醒学生: the channels picked per order; by default every channel the student can receive (user decision 2026-12-04). */
+  noticeChannels: Record<string, { email: boolean; weChat: boolean }> = {};
+  noticeBusyId: string | null = null;
   targetApplicationId: string | null = null;
   targetPaymentId: string | null = null;
   targetSubmissionId: string | null = null;
@@ -1433,7 +1435,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
           this.returnHome = !!target && !!open && this.route.snapshot.queryParamMap.get('from') === 'home';
           if (!target) this.notify('没找到这张订单：可能已删除，或不在你能看到的订单里');
           else if (open === 'edit') this.edit(target);
-          else if (open && ['sync', 'follow-ups', 'money', 'service', 'files', 'school'].includes(open)) this.openAt(target, open as OrderWindowSection, item);
+          else if (open && ['sync', 'notice', 'follow-ups', 'money', 'service', 'files', 'school'].includes(open)) this.openAt(target, open as OrderWindowSection, item);
           else if (this.targetPaymentId) {
             this.selectApplication(target);
             this.jumpTo('money', `payment-${this.targetPaymentId}`);
@@ -2766,6 +2768,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     const uploads = this.pendingUploads(application);
     const refunds = this.moneyWaiting.get(application.id)?.refunds.length ?? 0;
     return [
+      ...(application.studentNotice?.pending ? [{ key: 'notice' as OrderWindowSection, label: '提醒学生', badge: '未发', alert: true }] : []),
       { key: 'follow-ups', label: '提醒', badge: follow ? `${follow}` : undefined, alert: follow > 0 },
       { key: 'money', label: '费用付款', badge: waitingPay ? `${waitingPay} 待确认` : refunds ? `${refunds} 待退款` : owing ? '未付清' : undefined, alert: owing > 0 || refunds > 0 },
       { key: 'service', label: '学生服务', badge: red ? `${red} 标红` : undefined, alert: red > 0 },
@@ -3197,11 +3200,6 @@ export class AdminStudentApplicationsComponent implements OnInit {
    * 同步给学生 (user request 2026-12-03): one button per role. The consultant submits, 管理 and the owner publish; both see the list of
    * what the student will see change (server StudentChangeList), so nobody types a change summary unless they want to add one.
    */
-  /** Whether this sync tells the student what changed (email and WeChat message); the content is synced either way. */
-  notifyFor(application: StudentApplicationDTO): boolean {
-    return this.notifyChoice[application.id] ?? application.notifyStudent ?? true;
-  }
-
   async syncToStudent(application: StudentApplicationDTO): Promise<void> {
     if (this.reviewBusyId) return;
     const changes = application.pendingChanges?.length ? application.pendingChanges : ['学生看到的内容没有变化（只改了内部信息）'];
@@ -3215,7 +3213,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     const note = await this.ask.prompt({
       title: reviewer ? `同步“${application.studentName}”给学生？` : `提交“${application.studentName}”给${this.reviewerLabel(application)}审核？`,
       message: (reviewer ? '同步后学生账号和专属链接马上显示新内容' : `${this.reviewerLabel(application)}审核同步后学生才会看到`)
-        + (this.notifyFor(application) ? '，并收到下面这些变化的提醒（邮件和微信消息）：' : '。这次不发变化提醒，学生打开时会看到：'),
+        + '。同步不会发邮件或微信，同步后可以在订单里点“提醒学生”。学生会看到：',
       lines: changes,
       input: { label: '补充说明（可不填）', placeholder: '不填就用上面的变化作为说明', value: typed, required: false },
       okText: reviewer ? '同步给学生' : '提交审核',
@@ -3228,10 +3226,9 @@ export class AdminStudentApplicationsComponent implements OnInit {
   submitForReview(application: StudentApplicationDTO, note?: string): void {
     const summary = (note ?? this.reviewNotes[application.id] ?? '').trim();
     this.reviewBusyId = application.id;
-    this.applicationService.submitForReview(application.id, summary, this.notifyFor(application)).subscribe({
+    this.applicationService.submitForReview(application.id, summary).subscribe({
       next: () => {
         this.reviewNotes[application.id] = '';
-        delete this.notifyChoice[application.id];
         this.reviewBusyId = null;
         this.notify(`已提交给${this.reviewerLabel(application)}审核，学生端暂时保持原内容`);
         this.loadApplications();
@@ -3264,7 +3261,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     const ok = await this.ask.confirm({
       title: `审核通过并同步“${application.studentName}”？`,
       message: `${this.ownNote(application) ? `${application.submittedByName || '顾问'}补充：${this.ownNote(application)}\n` : ''}`
-        + (this.notifyFor(application) ? '同步后学生会收到这些变化的提醒（邮件和微信消息）：' : '这次不发变化提醒，学生打开时会看到：'),
+        + '同步后学生马上能看到下面这些变化；不会自动发邮件或微信，同步后可以点“提醒学生”：',
       lines: application.pendingChanges?.length ? application.pendingChanges : ['学生看到的内容没有变化（只改了内部信息）'],
       okText: '审核并同步',
     });
@@ -3274,12 +3271,12 @@ export class AdminStudentApplicationsComponent implements OnInit {
   private runPublish(application: StudentApplicationDTO, note?: string): void {
     const isDirectPublish = application.reviewStatus === 'Draft';
     this.reviewBusyId = application.id;
-    this.applicationService.publish(application.id, isDirectPublish ? (note ?? '').trim() : undefined, this.notifyFor(application)).subscribe({
-      next: () => {
+    this.applicationService.publish(application.id, isDirectPublish ? (note ?? '').trim() : undefined).subscribe({
+      next: (saved) => {
         this.reviewNotes[application.id] = '';
-        delete this.notifyChoice[application.id];
         this.reviewBusyId = null;
-        this.notify(isDirectPublish ? '已同步给学生' : '审核通过，已同步给学生');
+        const told = saved.studentNotice?.pending ? '，还没提醒学生（要告诉学生请点“提醒学生”）' : '';
+        this.notify((isDirectPublish ? '已同步给学生' : '审核通过，已同步给学生') + told);
         this.loadApplications();
       },
       error: (error) => {
@@ -3315,6 +3312,66 @@ export class AdminStudentApplicationsComponent implements OnInit {
   /** Red flags matter only until the student starts (the server blocks submitting only then); closed orders hide them. */
   isClosedOrAtSchool(application: StudentApplicationDTO): boolean {
     return ['已入学', '已完成', '已取消', '保留'].includes(application.status);
+  }
+
+  /** 提醒学生: the channels this order will be told by; a channel the student cannot receive is off. */
+  noticeChoice(application: StudentApplicationDTO): { email: boolean; weChat: boolean } {
+    const notice = application.studentNotice;
+    const picked = this.noticeChannels[application.id] ?? { email: true, weChat: true };
+    return { email: !!notice?.canEmail && picked.email, weChat: !!notice?.canWeChat && picked.weChat };
+  }
+
+  setNoticeChannel(application: StudentApplicationDTO, channel: 'email' | 'weChat', event: Event): void {
+    const current = this.noticeChannels[application.id] ?? { email: true, weChat: true };
+    this.noticeChannels[application.id] = { ...current, [channel]: (event.target as HTMLInputElement).checked };
+  }
+
+  /** Whether the system can reach the student at all (an account with an email, or WeChat reminders on). */
+  canSendNotice(application: StudentApplicationDTO): boolean {
+    const notice = application.studentNotice;
+    return !!notice?.hasAccount && (notice.canEmail || notice.canWeChat);
+  }
+
+  /** 提醒学生 (user decision 2026-12-04): sends what waits by the picked channels; the card shows the text first. */
+  sendNotice(application: StudentApplicationDTO): void {
+    const choice = this.noticeChoice(application);
+    if (this.noticeBusyId || (!choice.email && !choice.weChat)) return;
+    this.noticeBusyId = application.id;
+    this.applicationService.sendStudentNotice(application.id, choice.email, choice.weChat).subscribe({
+      next: (result) => {
+        this.noticeBusyId = null;
+        delete this.noticeChannels[application.id];
+        this.replaceApplication(result.application);
+        this.notify(`已提醒学生（${result.how}）${result.note ? '：' + result.note : ''}`);
+      },
+      error: (error) => {
+        this.noticeBusyId = null;
+        this.notify(this.errorMessage(error));
+      },
+    });
+  }
+
+  /** 不用提醒, or 已自己告诉学生 when the consultant told the student by phone or WeChat. */
+  async skipNotice(application: StudentApplicationDTO, toldInPerson: boolean): Promise<void> {
+    if (this.noticeBusyId) return;
+    const ok = await this.ask.confirm({
+      title: toldInPerson ? `已经自己告诉“${application.studentName}”了？` : `这次不提醒“${application.studentName}”？`,
+      message: toldInPerson ? '系统不会再发提醒，订单记录里会写“已自己告诉学生”。' : '学生仍然能看到新内容，只是系统不发邮件和微信。',
+      okText: toldInPerson ? '已告诉学生' : '不用提醒',
+    });
+    if (!ok) return;
+    this.noticeBusyId = application.id;
+    this.applicationService.skipStudentNotice(application.id, toldInPerson).subscribe({
+      next: (saved) => {
+        this.noticeBusyId = null;
+        this.replaceApplication(saved);
+        this.notify(toldInPerson ? '已记下：已自己告诉学生' : '已记下：这次不提醒学生');
+      },
+      error: (error) => {
+        this.noticeBusyId = null;
+        this.notify(this.errorMessage(error));
+      },
+    });
   }
 
   /** Short sync state for the table and the window: 未同步 (draft), 待审核, or nothing when the student sees the current version. */

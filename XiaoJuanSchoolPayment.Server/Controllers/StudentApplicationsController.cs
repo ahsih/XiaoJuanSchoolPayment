@@ -343,15 +343,19 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return true;
     }
 
-    /// <summary>After 合同已签 is confirmed: tell the student which school files their account now shows.</summary>
+    /// <summary>
+    /// After 合同已签 is confirmed: the school files the student's account now shows wait in the order's 提醒学生 (user decision
+    /// 2026-12-04: nothing reaches the student before an employee presses it).
+    /// </summary>
     private async Task NotifyContractFilesAsync(StudentApplication application, CancellationToken cancellationToken)
     {
-      if (application.StudentUser == null) return;
       var files = (await _library.FilesForApplicationsAsync([application], false, null, cancellationToken))[application.Id]
         .Where(file => file.Source == "auto")
-        .Select(file => $"{file.Title}（{file.Category}，适用 {file.AppliesTo}）")
+        .Select(file => (file.DocumentId, $"{file.Title}（{file.Category}，适用 {file.AppliesTo}）"))
         .ToList();
-      if (files.Count > 0) _notifications.SchoolFilesShared(WorkingView(application), "已开放", files, application.StudentUser);
+      if (files.Count == 0) return;
+      StudentNotice.AddFiles(application, "已开放", files);
+      await _context.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>Sets the status in the published snapshot too (合同已签 is a confirmed fact, not a draft change).</summary>
@@ -363,7 +367,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return JsonSerializer.Serialize(snapshot);
     }
 
-    private static StudentApplicationDTO? DeserializeSnapshot(string? json)
+    internal static StudentApplicationDTO? DeserializeSnapshot(string? json)
     {
       if (string.IsNullOrWhiteSpace(json)) return null;
       try
@@ -1582,7 +1586,6 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       // An empty summary is written from the changes the student will see (user request 2026-12-03: no typing needed).
       var summary = TrimToNull(request.ChangeSummary) ?? StudentChangeList.Summary(ToDto(application, includeInternalNotes: true).PendingChanges.ToList());
       application.ChangeSummary = summary.Length <= 500 ? summary : summary[..500];
-      application.QuietPublish = request.NotifyStudent == false;
       application.ReviewStatus = PendingReviewStatus;
       application.SubmittedByUserId = await GetCurrentUserIdAsync();
       application.SubmittedByName = CurrentUserName();
@@ -1612,23 +1615,22 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       {
         var summary = TrimToNull(request?.ChangeSummary) ?? StudentChangeList.Summary(ToDto(application, includeInternalNotes: true).PendingChanges.ToList());
         application.ChangeSummary = summary.Length <= 500 ? summary : summary[..500];
-        if (request?.NotifyStudent == null) application.QuietPublish = false;
         application.SubmittedByUserId = await GetCurrentUserIdAsync();
         application.SubmittedByName = CurrentUserName();
         application.SubmittedAt = DateTime.UtcNow;
       }
 
-      if (request?.NotifyStudent is bool notify) application.QuietPublish = !notify;
-      var quiet = application.QuietPublish;
-      application.QuietPublish = false;
       var now = DateTime.UtcNow;
-      var previousVersion = DeserializeSnapshot(application.PublishedSnapshotJson);
+      var previousSnapshotJson = application.PublishedSnapshotJson;
       application.PublishedByUserId = await GetCurrentUserIdAsync();
       application.PublishedByName = CurrentUserName();
       application.PublishedAt = now;
       application.PublishedSnapshotJson = CreatePublishedSnapshot(application, now);
       application.ReviewStatus = PublishedReviewStatus;
       application.LastUpdated = now;
+      // Syncing never emails or WeChats the student (user decision 2026-12-04): what changed waits in 提醒学生.
+      StudentNotice.Published(application, previousSnapshotJson);
+      var waiting = StudentNotice.Lines(application).Count > 0 && application.StudentUserId != null;
 
       var pendingDeletions = application.Documents.Where(document => document.IsPendingDeletion).ToList();
       _context.StudentApplicationDocuments.RemoveRange(pendingDeletions);
@@ -1639,21 +1641,58 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
       }
 
-      var publishedVersion = DeserializeSnapshot(application.PublishedSnapshotJson);
-      // The student is told what changed unless whoever submitted or published chose not to (user request 2026-12-03).
-      if (publishedVersion != null && !quiet)
-      {
-        _notifications.ApplicationPublished(previousVersion, publishedVersion, application.StudentUser);
-      }
       _notifier.Resolve(Topics.OrderReview(application.Id), User);
       _notifier.Send(
         Recipients.Combine(Recipients.Users(reviewedSubmitter), Recipients.Users(application.ConsultantUserId, application.AssistantUserId)),
         new Notice(NoticeCategory.Review, "order-published",
           reviewedSubmitter != null
-            ? $"{NoticeText.Order(application)} 的档案修改已审核通过" + (quiet ? "（没有通知学生）" : "，已同步给学生")
-            : $"{NoticeText.Order(application)} 的档案已同步给学生" + (quiet ? "（没有通知学生）" : ""),
+            ? $"{NoticeText.Order(application)} 的档案修改已审核通过，已同步给学生" + (waiting ? "，还没提醒学生" : "")
+            : $"{NoticeText.Order(application)} 的档案已同步给学生" + (waiting ? "，还没提醒学生" : ""),
           application.ChangeSummary, AdminLinks.Order(application.Id)), User);
 
+      return Ok(ToDto(application, includeInternalNotes: true));
+    }
+
+    /// <summary>
+    /// 提醒学生 (user decision 2026-12-04): tells the student what they can already see but were not told, by the channels the employee
+    /// picked. Anyone who works on the order may send it; the content was reviewed when it was synced.
+    /// </summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    [HttpPost("{id:guid}/student-notice")]
+    public async Task<ActionResult<StudentNoticeResultDTO>> SendStudentNotice(Guid id, [FromBody] SendStudentNoticeDTO request, CancellationToken cancellationToken)
+    {
+      var application = await BaseQuery().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (application == null) return NotFound();
+      if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
+      if (!request.Email && !request.WeChat) return BadRequest("请选择发邮件或发微信。");
+      var lines = StudentNotice.Lines(application);
+      if (lines.Count == 0) return BadRequest("没有要提醒学生的变化，可能别人已经提醒过了。");
+      if (application.StudentUser == null) return BadRequest("学生还没有账号，系统发不了提醒。请用微信或电话告诉学生，然后点“已自己告诉学生”。");
+      var view = StudentView(application) ?? WorkingView(application);
+      var result = _notifications.OrderNotice(view, StudentNotice.IsFirst(application), lines, application.StudentUser, new NoticeChannels(request.Email, request.WeChat));
+      if (!result.Sent) return BadRequest(result.Note ?? "提醒没有发出去。");
+      StudentNotice.Done(application, CurrentUserName(), result.How);
+      new ChangeLog(_context, User).Field(LogApplication, application.Id.ToString(), application.Id, "提醒学生", null,
+        $"{result.How}：{string.Join("；", lines)}");
+      await _context.SaveChangesAsync(cancellationToken);
+      return Ok(new StudentNoticeResultDTO { Application = ToDto(application, includeInternalNotes: true), How = result.How, Note = result.Note });
+    }
+
+    /// <summary>不用提醒 / 已自己告诉学生: the waiting notice is set aside without a message from the system.</summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    [HttpPost("{id:guid}/student-notice/skip")]
+    public async Task<ActionResult<StudentApplicationDTO>> SkipStudentNotice(Guid id, [FromBody] SkipStudentNoticeDTO? request, CancellationToken cancellationToken)
+    {
+      var application = await BaseQuery().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (application == null) return NotFound();
+      if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
+      var lines = StudentNotice.Lines(application);
+      if (lines.Count == 0) return Ok(ToDto(application, includeInternalNotes: true));
+      var how = request?.ToldInPerson == true ? "已自己告诉学生" : "不用提醒";
+      StudentNotice.Done(application, CurrentUserName(), how);
+      new ChangeLog(_context, User).Field(LogApplication, application.Id.ToString(), application.Id, "提醒学生", null,
+        $"{how}：{string.Join("；", lines)}");
+      await _context.SaveChangesAsync(cancellationToken);
       return Ok(ToDto(application, includeInternalNotes: true));
     }
 
@@ -1915,7 +1954,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     /// <summary>
     /// Quick 学生状态 / 签证状态 change from the 提醒 to-do list (user request 2026-12-03: update each student in place and watch the
     /// count drop). The working record changes at once and both fields are logged. A reviewer of the order (管理, the owner, or its
-    /// 主顾问, user decision 2026-12-03) changes the student's published view too and the student gets the usual update email; a
+    /// 主顾问, user decision 2026-12-03) changes the student's published view too and the change waits in 提醒学生 (2026-12-04); a
     /// 助理顾问's change leaves the order 待发布 for the 主顾问, like any edit in the editor.
     /// </summary>
     [Authorize(Roles = "Admin,Manager,Staff")]
@@ -1964,16 +2003,18 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (before.All(field => field.Value == after[field.Key])) return Ok(ToDto(application, includeInternalNotes: true));
 
       application.LastUpdated = DateTime.UtcNow;
-      StudentApplicationDTO? studentBefore = null, studentAfter = null;
+      string? studentBeforeJson = null;
       if (await CanReviewApplicationAsync(application, cancellationToken))
       {
-        studentBefore = DeserializeSnapshot(application.PublishedSnapshotJson);
-        studentAfter = DeserializeSnapshot(application.PublishedSnapshotJson);
+        studentBeforeJson = application.PublishedSnapshotJson;
+        var studentAfter = DeserializeSnapshot(application.PublishedSnapshotJson);
         if (studentAfter != null)
         {
           studentAfter.Status = application.Status;
           studentAfter.VisaStatus = application.VisaStatus;
           application.PublishedSnapshotJson = JsonSerializer.Serialize(studentAfter);
+          // The student sees it at once but is told only by 提醒学生 (user decision 2026-12-04).
+          StudentNotice.Published(application, studentBeforeJson);
         }
       }
       else
@@ -2016,7 +2057,6 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var contractConfirmed = ApplyContractStatus(application);
       await _context.SaveChangesAsync(cancellationToken);
       if (contractConfirmed) await NotifyContractFilesAsync(application, cancellationToken);
-      if (studentBefore != null && studentAfter != null) _notifications.ApplicationPublished(studentBefore, studentAfter, application.StudentUser);
       if (reviewBefore != PendingReviewStatus && application.ReviewStatus == PendingReviewStatus) NotifyReviewSubmitted(application);
       if (application.Status != statusBefore)
       {
@@ -2420,9 +2460,29 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (includeInternalNotes && application.ReviewStatus != PublishedReviewStatus)
       {
         dto.PendingChanges = StudentChangeList.Describe(DeserializeSnapshot(application.PublishedSnapshotJson), dto);
-        dto.NotifyStudent = !application.QuietPublish;
       }
+      if (includeInternalNotes) dto.StudentNotice = NoticeDto(application);
       return dto;
+    }
+
+    /// <summary>The order's 提醒学生 state for employees (user decision 2026-12-04).</summary>
+    private static StudentNoticeDTO NoticeDto(StudentApplication application)
+    {
+      var lines = StudentNotice.Lines(application);
+      var first = StudentNotice.IsFirst(application);
+      return new StudentNoticeDTO
+      {
+        Pending = lines.Count > 0,
+        Since = lines.Count > 0 ? application.StudentNoticeSince : null,
+        Lines = lines,
+        Preview = lines.Count > 0 ? StudentNotifications.OrderNoticeHeadline(application.School?.Name ?? "", first).TrimEnd() : null,
+        HasAccount = application.StudentUserId != null,
+        CanEmail = StudentNotifications.CanEmail(application.StudentUser),
+        CanWeChat = StudentNotifications.CanWeChat(application.StudentUser),
+        SentAt = application.StudentNoticeSentAt,
+        SentByName = application.StudentNoticeSentByName,
+        SentHow = application.StudentNoticeSentHow,
+      };
     }
 
     private static StudentApplicationDocumentDTO ToDocumentDto(StudentApplicationDocument document) => new()

@@ -7,6 +7,7 @@ import {
   ChangeLogEntryDTO,
   CreateStudentApplicationDTO,
   StudentApplicationDTO,
+  StudentNoticeResultDTO,
   StudentApplicationDocumentDTO,
   StudentPaymentDTO,
   StudentPaymentSubmissionDTO,
@@ -67,21 +68,31 @@ export class StudentApplicationService {
     return this.http.get<ChangeLogEntryDTO[]>(`${this.apiUrl}/${id}/change-log`, { headers: this.authHeaders() });
   }
 
-  /** notifyStudent: whether the student gets the change list by email and WeChat after publishing (user request 2026-12-03). */
-  submitForReview(id: string, changeSummary: string, notifyStudent = true): Observable<StudentApplicationDTO> {
+  submitForReview(id: string, changeSummary: string): Observable<StudentApplicationDTO> {
     return this.http.post<StudentApplicationDTO>(
       `${this.apiUrl}/${id}/submit-review`,
-      { changeSummary, notifyStudent },
+      { changeSummary },
       { headers: this.authHeaders() },
     );
   }
 
-  publish(id: string, changeSummary?: string, notifyStudent?: boolean): Observable<StudentApplicationDTO> {
+  /** Syncs the order to the student; it never messages them (user decision 2026-12-04): that is sendStudentNotice. */
+  publish(id: string, changeSummary?: string): Observable<StudentApplicationDTO> {
     return this.http.post<StudentApplicationDTO>(
       `${this.apiUrl}/${id}/publish`,
-      { changeSummary, notifyStudent },
+      { changeSummary },
       { headers: this.authHeaders() },
     );
+  }
+
+  /** 提醒学生: tells the student what waits (studentNotice.lines) by email, WeChat or both. */
+  sendStudentNotice(id: string, email: boolean, weChat: boolean): Observable<StudentNoticeResultDTO> {
+    return this.http.post<StudentNoticeResultDTO>(`${this.apiUrl}/${id}/student-notice`, { email, weChat }, { headers: this.authHeaders() });
+  }
+
+  /** 不用提醒 (toldInPerson false) or 已自己告诉学生 (true): the waiting notice is set aside without a message. */
+  skipStudentNotice(id: string, toldInPerson = false): Observable<StudentApplicationDTO> {
+    return this.http.post<StudentApplicationDTO>(`${this.apiUrl}/${id}/student-notice/skip`, { toldInPerson }, { headers: this.authHeaders() });
   }
 
   returnToDraft(id: string, reason: string): Observable<StudentApplicationDTO> {

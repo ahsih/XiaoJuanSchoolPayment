@@ -67,6 +67,7 @@
       <button type="button" role="tab" [class.on]="statusFilter === 'all'" (click)="statusFilter = 'all'">全部</button>
       <button type="button" role="tab" [class.on]="statusFilter === 'pending'" (click)="statusFilter = 'pending'">待审核 <b *ngIf="pendingCount">{{ pendingCount }}</b></button>
       <button type="button" role="tab" [class.on]="statusFilter === 'returned'" (click)="statusFilter = 'returned'">已退回 <b *ngIf="returnedCount">{{ returnedCount }}</b></button>
+      <button type="button" role="tab" [class.on]="statusFilter === 'notice'" (click)="statusFilter = 'notice'">待通知学生 <b *ngIf="noticeCount">{{ noticeCount }}</b></button>
       <button type="button" role="tab" *ngIf="canSeeInternal" [class.on]="statusFilter === 'internal'" (click)="statusFilter = 'internal'">仅内部</button>
     </div>
   </section>
@@ -87,6 +88,7 @@
           <span class="badge" [class.ok]="!!doc.current" [class.wait]="!doc.current && !!doc.pending" [class.bad]="!doc.current && !!doc.returned">{{ statusText(doc) }}</span>
           <span class="badge wait" *ngIf="doc.current && doc.pending">新版本待审核</span>
           <span class="badge plain" *ngIf="doc.studentCount">{{ doc.studentCount }} 个订单的学生能看到</span>
+          <button type="button" class="badge notice" *ngIf="doc.noticeWaiting" (click)="openNotice(doc)" title="学生已经能看到这份资料，系统还没通知他们">{{ doc.noticeWaiting }} 个学生还没通知</button>
         </div>
       </div>
 
@@ -132,6 +134,42 @@
         <input *ngIf="note.url" readonly [value]="note.url" (focus)="selectAll($event)" aria-label="转发链接" />
         <a [href]="doc.forwardPath" target="_blank" rel="noopener">看看学生打开的样子</a>
         <button type="button" class="close" (click)="forwarded = null" aria-label="关闭提示"><mat-icon>close</mat-icon></button>
+      </div>
+
+      <!-- 通知学生 (user decision 2026-12-04): nothing is sent until someone presses 发送 here or 提醒学生 in an order. -->
+      <div class="notice-panel" *ngIf="notice?.documentId === doc.id && notice as panel">
+        <p class="notice-line" *ngIf="panel.data as data">学生会收到：<b>{{ data.line }}</b></p>
+        <p class="notice-result" *ngIf="panel.result" role="status">{{ panel.result }}</p>
+        <p class="muted" *ngIf="!panel.data">正在读取要通知的学生…</p>
+        <ng-container *ngIf="panel.data as data">
+          <p class="muted" *ngIf="!data.recipients.length">你负责的学生都已经通知过了{{ data.othersWaiting ? '；还有 ' + data.othersWaiting + ' 个其他顾问的学生，由他们的顾问通知' : '' }}。</p>
+          <ng-container *ngIf="data.recipients.length">
+            <div class="notice-tools">
+              <label><input type="checkbox" [checked]="panel.email" (change)="panel.email = $any($event.target).checked" />发邮件</label>
+              <label><input type="checkbox" [checked]="panel.weChat" (change)="panel.weChat = $any($event.target).checked" />发微信</label>
+              <small>没开微信提醒的学生改发邮件</small>
+              <span class="spacer"></span>
+              <button type="button" (click)="pickAll(panel, true)">全选</button>
+              <button type="button" (click)="pickAll(panel, false)">全不选</button>
+            </div>
+            <ul class="notice-list">
+              <li *ngFor="let r of data.recipients">
+                <label>
+                  <input type="checkbox" [checked]="panel.picked[r.applicationId]" (change)="panel.picked[r.applicationId] = $any($event.target).checked" />
+                  <b>{{ r.studentName }}</b>
+                  <small>{{ r.orderNumber || '' }}{{ r.consultantName ? ' · ' + r.consultantName : '' }}{{ r.startDate ? ' · ' + (r.startDate | date: 'yyyy-MM-dd') + ' 入学' : '' }}</small>
+                </label>
+                <span class="reach" [class.none]="!r.canEmail && !r.canWeChat">{{ reachText(panel, r) }}</span>
+              </li>
+            </ul>
+            <p class="muted" *ngIf="data.othersWaiting">还有 {{ data.othersWaiting }} 个其他顾问的学生在等，由他们的顾问通知。</p>
+            <div class="form-actions">
+              <button type="button" (click)="notice = null">关闭</button>
+              <button type="button" (click)="skipNotice(doc, panel)" [disabled]="busy || !pickedIds(panel).length">选中的不用通知</button>
+              <button type="button" class="primary" (click)="sendNotice(doc, panel)" [disabled]="busy || !pickedIds(panel).length || (!panel.email && !panel.weChat)"><mat-icon>send</mat-icon>通知选中的 {{ pickedIds(panel).length }} 个学生</button>
+            </div>
+          </ng-container>
+        </ng-container>
       </div>
 
       <!-- version waiting for review -->

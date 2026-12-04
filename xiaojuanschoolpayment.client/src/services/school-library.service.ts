@@ -43,6 +43,8 @@ export interface SchoolLibraryDocumentDTO {
   returned?: SchoolLibraryVersionDTO;
   versionCount: number;
   studentCount: number;
+  /** Orders this employee sees whose student was not told about this file yet (通知学生, user decision 2026-12-04). */
+  noticeWaiting?: number;
   /** 转发: the /file/<token> page for a student's WeChat; only on approved 学生可见 files (never 仅内部). */
   forwardPath?: string | null;
   forwardTitle?: string | null;
@@ -69,6 +71,35 @@ export interface SchoolLibraryTodoDTO {
   canReview: boolean;
   toReview: number;
   myReturned: number;
+  /** Files whose update this employee's students were not told about yet. */
+  toNotify?: number;
+}
+
+/** 通知学生 for one file: who waits, and how the system can reach each of them. */
+export interface LibraryNoticeDTO {
+  documentId: string;
+  /** The line the students read, for example 学校资料有更新：2027 假期表（假期表，适用 2027）. */
+  line: string;
+  recipients: LibraryNoticeRecipientDTO[];
+  /** Other consultants' students who wait too (not shown to a 顾问). */
+  othersWaiting: number;
+}
+
+export interface LibraryNoticeRecipientDTO {
+  applicationId: string;
+  orderNumber?: string;
+  studentName: string;
+  consultantName?: string;
+  startDate?: string;
+  canEmail: boolean;
+  canWeChat: boolean;
+}
+
+export interface LibraryNoticeResultDTO {
+  sent: number;
+  skipped: number;
+  notes: string[];
+  failed: string[];
 }
 
 export interface SchoolLibraryListDTO {
@@ -169,6 +200,20 @@ export class SchoolLibraryService {
 
   update(documentId: string, fields: SchoolLibraryFields): Observable<SchoolLibraryDocumentDTO> {
     return this.http.put<SchoolLibraryDocumentDTO>(`${this.apiUrl}/${documentId}`, fields, { headers: this.headers() });
+  }
+
+  noticeRecipients(documentId: string): Observable<LibraryNoticeDTO> {
+    return this.http.get<LibraryNoticeDTO>(`${this.apiUrl}/${documentId}/student-notice`, { headers: this.headers() });
+  }
+
+  /** Sends the file's line to the chosen students (once per student account) by email, WeChat or both. */
+  sendNotice(documentId: string, applicationIds: string[], email: boolean, weChat: boolean): Observable<LibraryNoticeResultDTO> {
+    return this.http.post<LibraryNoticeResultDTO>(`${this.apiUrl}/${documentId}/student-notice`, { applicationIds, email, weChat }, { headers: this.headers() });
+  }
+
+  /** 不用通知: the chosen students stop waiting for this file; nobody is messaged. */
+  skipNotice(documentId: string, applicationIds: string[]): Observable<LibraryNoticeResultDTO> {
+    return this.http.post<LibraryNoticeResultDTO>(`${this.apiUrl}/${documentId}/student-notice/skip`, { applicationIds, email: false, weChat: false }, { headers: this.headers() });
   }
 
   approve(versionId: string): Observable<SchoolLibraryDocumentDTO> {

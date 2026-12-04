@@ -208,8 +208,8 @@ export interface StudentApplicationDTO {
   publishedAt?: string;
   /** Employees only, while not published: what the student will see change when it is published (server StudentChangeList). */
   pendingChanges?: string[];
-  /** Employees only: whether publishing this version tells the student what changed. */
-  notifyStudent?: boolean;
+  /** Employees only: what the student can see but was not told yet, and the last 提醒学生 (user decision 2026-12-04). */
+  studentNotice?: StudentNoticeDTO;
   documents: StudentApplicationDocumentDTO[];
   payments: StudentPaymentDTO[];
   feeItems?: StudentFeeItemDTO[];
@@ -336,4 +336,30 @@ export const STUDENT_SECTIONS = [
 /** Whether the student is shown a section of this order. */
 export function studentSees(application: { studentHiddenSections?: string[] }, key: string): boolean {
   return !(application.studentHiddenSections ?? []).includes(key);
+}
+
+/**
+ * 提醒学生 (user decision 2026-12-04): syncing never messages the student; what they can already see but were not told waits here
+ * until an employee sends it (email, WeChat or both) or sets it aside.
+ */
+export interface StudentNoticeDTO {
+  pending: boolean;
+  since?: string;
+  /** What waits, in the student's words (the lines of the email). */
+  lines: string[];
+  /** The message's first line. */
+  preview?: string;
+  hasAccount: boolean;
+  canEmail: boolean;
+  canWeChat: boolean;
+  sentAt?: string;
+  sentByName?: string;
+  /** 邮件、微信 / 邮件 / 微信 / 不用提醒 / 已自己告诉学生 */
+  sentHow?: string;
+}
+
+export interface StudentNoticeResultDTO {
+  application: StudentApplicationDTO;
+  how: string;
+  note?: string;
 }

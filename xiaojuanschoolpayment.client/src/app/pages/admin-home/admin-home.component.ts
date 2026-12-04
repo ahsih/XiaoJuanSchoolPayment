@@ -2,8 +2,8 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
-import { Observable, catchError, forkJoin, of, switchMap } from 'rxjs';
-import { StudentApplicationDTO, StudentPaymentDTO } from '../../../interfaces/student-application.dto';
+import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { StudentApplicationDTO, StudentNoticeResultDTO, StudentPaymentDTO } from '../../../interfaces/student-application.dto';
 import { SchoolContentReviewDTO } from '../../../interfaces/school-content.dto';
 import { AuthService } from '../../../services/auth.service';
 import { SchoolContentService } from '../../../services/school-content.service';
@@ -132,7 +132,7 @@ export class AdminHomeComponent implements OnInit {
 
   get nothingToDo(): boolean {
     return !this.balance.length && !this.followUps.length && !this.departures.length && !this.holds.length && !this.returned.length && !this.drafts.length && !this.reviewCount
-      && !this.libraryTodo.toReview && !this.libraryTodo.myReturned && !this.referralDue.dueUnpaid && !this.serviceTodo.length;
+      && !this.libraryTodo.toReview && !this.libraryTodo.myReturned && !this.libraryTodo.toNotify && !this.referralDue.dueUnpaid && !this.serviceTodo.length;
   }
 
   ngOnInit(): void {
@@ -216,6 +216,61 @@ export class AdminHomeComponent implements OnInit {
     this.runAction(row, this.service.markFollowUp(row.applicationId, key), () => {
       this.lastMark = { row, key, label };
       this.actionNotice = `${row.name}：「${label}」标记${task.markText ?? '已回访'}`;
+    });
+  }
+
+  /** 提醒学生 on a row: the channels the student can receive (邮件和微信, 邮件, 微信), empty when the system cannot reach them. */
+  noticeChannels(row: StudentTodoRow): string {
+    const notice = row.application?.studentNotice;
+    return [notice?.canEmail ? '邮件' : '', notice?.canWeChat ? '微信' : ''].filter(Boolean).join('和');
+  }
+
+  /**
+   * 提醒学生 right on the row (user decision 2026-12-04): shows what the student will read, then sends it by every channel they can
+   * receive. To send only one of them, the chip opens the order's 提醒学生 card.
+   */
+  async sendNotice(row: StudentTodoRow): Promise<void> {
+    const notice = row.application?.studentNotice;
+    const channels = this.noticeChannels(row);
+    if (!notice?.pending || !channels || this.actionBusy) return;
+    const ok = await this.ask.confirm({
+      title: `给${row.name}发${channels}提醒？`,
+      message: `${notice.preview ?? ''}（只发邮件或只发微信：点左边的“提醒学生”到订单里选）`,
+      lines: notice.lines,
+      okText: '发送',
+    });
+    if (!ok) return;
+    this.noticeRequest(row, this.students.sendStudentNotice(row.applicationId, notice.canEmail, notice.canWeChat),
+      (result) => `${row.name}：已提醒学生（${result.how}）${result.note ? '，' + result.note : ''}`);
+  }
+
+  /** 不用提醒, or 已自己告诉学生 when the system cannot reach the student. */
+  async skipNotice(row: StudentTodoRow, toldInPerson: boolean): Promise<void> {
+    if (this.actionBusy) return;
+    const ok = await this.ask.confirm(toldInPerson
+      ? { title: `已经自己告诉${row.name}了？`, message: '学生账号收不到系统提醒（没有邮箱，也没开微信提醒）。', okText: '已告诉学生' }
+      : { title: `这次不提醒${row.name}？`, message: '学生仍然能看到新内容，只是系统不发邮件和微信。', okText: '不用提醒' });
+    if (!ok) return;
+    this.noticeRequest(row, this.students.skipStudentNotice(row.applicationId, toldInPerson).pipe(map((application) => ({ application, how: '' }))),
+      () => `${row.name}：${toldInPerson ? '已记下已自己告诉学生' : '这次不提醒学生'}`);
+  }
+
+  private noticeRequest(row: StudentTodoRow, request: Observable<StudentNoticeResultDTO>, done: (result: StudentNoticeResultDTO) => string): void {
+    this.actionBusy = row.applicationId;
+    this.actionError = '';
+    this.actionNotice = '';
+    this.lastMark = null;
+    request.subscribe({
+      next: (result) => {
+        this.actionBusy = null;
+        this.applications = this.applications.map((item) => (item.id === result.application.id ? result.application : item));
+        this.buildFromApplications();
+        this.actionNotice = done(result);
+      },
+      error: (error) => {
+        this.actionBusy = null;
+        this.actionError = `${row.name}：${serviceErrorText(error, '没有发出去，请稍后再试。')}`;
+      },
     });
   }
 

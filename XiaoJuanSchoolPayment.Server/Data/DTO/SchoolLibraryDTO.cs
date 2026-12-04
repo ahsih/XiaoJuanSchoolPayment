@@ -36,6 +36,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public int VersionCount { get; set; }
     /// <summary>Orders that currently show this file to their student (合同已签 or added by hand).</summary>
     public int StudentCount { get; set; }
+    /// <summary>Orders this employee can see whose student was not told about this file yet (通知学生, user decision 2026-12-04).</summary>
+    public int NoticeWaiting { get; set; }
     /// <summary>
     /// 转发: the /file/&lt;token&gt; page a consultant sends to a student's WeChat. Only for approved 学生可见 files; null for
     /// 仅内部 files and files with no approved version. Made when the list is read, so the button works inside the tap.
@@ -137,6 +139,47 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public int ToReview { get; set; }
     /// <summary>This employee's uploads that were returned and not replaced yet.</summary>
     public int MyReturned { get; set; }
+    /// <summary>Files whose update this employee's students were not told about yet.</summary>
+    public int ToNotify { get; set; }
+  }
+
+  /// <summary>通知学生 for one library file: who waits, and how the system can reach each of them.</summary>
+  public class LibraryNoticeDTO
+  {
+    public Guid DocumentId { get; set; }
+    /// <summary>The line the students will read, for example 学校资料有更新：2027 假期表（假期表，适用 2027）.</summary>
+    public required string Line { get; set; }
+    public List<LibraryNoticeRecipientDTO> Recipients { get; set; } = [];
+    /// <summary>Waiting orders of other consultants' students, which this employee does not see.</summary>
+    public int OthersWaiting { get; set; }
+  }
+
+  public class LibraryNoticeRecipientDTO
+  {
+    public Guid ApplicationId { get; set; }
+    public string? OrderNumber { get; set; }
+    public required string StudentName { get; set; }
+    public string? ConsultantName { get; set; }
+    public DateTime? StartDate { get; set; }
+    public bool CanEmail { get; set; }
+    public bool CanWeChat { get; set; }
+  }
+
+  public class LibraryNoticeSendDTO
+  {
+    public List<Guid> ApplicationIds { get; set; } = [];
+    public bool Email { get; set; }
+    public bool WeChat { get; set; }
+  }
+
+  public class LibraryNoticeResultDTO
+  {
+    public int Sent { get; set; }
+    public int Skipped { get; set; }
+    /// <summary>Per student: a change of channel (no WeChat reminders, so email instead).</summary>
+    public List<string> Notes { get; set; } = [];
+    /// <summary>Students the system could not reach (no email and no WeChat), to be told by the consultant.</summary>
+    public List<string> Failed { get; set; } = [];
   }
 
   /// <summary>One library file on a student's account, as the student (and the order's 学校资料 panel) sees it.</summary>

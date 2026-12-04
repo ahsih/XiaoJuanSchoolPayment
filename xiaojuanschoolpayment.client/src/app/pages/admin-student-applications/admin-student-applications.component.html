@@ -163,6 +163,8 @@
                 <span class="row-flags" *ngIf="syncState(application) as sync">
                   <button type="button" class="sync-chip" *ngIf="sync.kind !== 'synced'" [attr.data-kind]="sync.kind" [title]="sync.hint"
                           (click)="selectApplication(application, 'sync')">{{ sync.kind === 'pending' ? '待审核' : '未同步' }}</button>
+                  <button type="button" class="sync-chip" *ngIf="application.studentNotice?.pending" data-kind="notice" [title]="application.studentNotice?.lines?.join('；')"
+                          (click)="selectApplication(application, 'notice')">未提醒学生</button>
                   <button type="button" class="flag-chip" *ngIf="application.order?.openChecks?.length && !isClosedOrAtSchool(application)" [title]="application.order?.openChecks?.join('；')"
                           (click)="selectApplication(application, 'service')"><mat-icon>error</mat-icon>{{ application.order?.openChecks?.length }} 项标红</button>
                 </span>
@@ -912,11 +914,7 @@
             <li *ngFor="let line of selectedApplication.pendingChanges">{{ line }}</li>
             <li class="quiet" *ngIf="!selectedApplication.pendingChanges?.length">学生看到的内容没有变化（只改了内部信息）</li>
           </ul>
-          <label class="sync-notify" *ngIf="sync.kind === 'draft' || (sync.kind === 'pending' && canReview(selectedApplication)); else notifyState">
-            <input type="checkbox" [checked]="notifyFor(selectedApplication)" (change)="notifyChoice[selectedApplication.id] = $any($event.target).checked" />
-            同步后把这些变化告诉学生（邮件和微信消息）<small>不勾：内容照样同步，只是不发提醒</small>
-          </label>
-          <ng-template #notifyState><small *ngIf="sync.kind === 'pending'">{{ notifyFor(selectedApplication) ? '同步后会提醒学生这些变化' : '同步后不提醒学生' }}</small></ng-template>
+          <small *ngIf="sync.kind !== 'synced'">同步不会发邮件或微信；同步后在下面点“提醒学生”才会告诉学生</small>
         </div>
         <div class="sync-actions" *ngIf="sync.kind !== 'synced'">
           <ng-container *ngIf="sync.kind === 'draft'">
@@ -931,6 +929,38 @@
             </ng-container>
             <ng-template #waitReview><span class="waiting"><mat-icon>hourglass_top</mat-icon>已提交，等{{ reviewerLabel(selectedApplication) }}审核</span></ng-template>
           </ng-container>
+        </div>
+      </section>
+
+      <!-- 提醒学生 (user decision 2026-12-04): what the student sees but was not told; sent only by this button. -->
+      <section id="order-section-notice" class="notice-card" *ngIf="selectedApplication.studentNotice as notice"
+               [hidden]="!notice.pending && !notice.sentAt" [attr.data-kind]="notice.pending ? 'pending' : 'done'">
+        <mat-icon>{{ notice.pending ? 'mark_email_unread' : 'mark_email_read' }}</mat-icon>
+        <div class="notice-body" *ngIf="notice.pending; else noticeDone">
+          <strong>学生已经能看到，还没提醒学生</strong>
+          <small>{{ notice.since | date: 'MM-dd HH:mm' }} 同步 · 发送前请看一下学生会收到的内容</small>
+          <div class="notice-preview">
+            <p>{{ notice.preview }}</p>
+            <ul><li *ngFor="let line of notice.lines">{{ line }}</li></ul>
+          </div>
+          <div class="notice-channels" *ngIf="canSendNotice(selectedApplication); else cannotSend">
+            <label [class.off]="!notice.canEmail"><input type="checkbox" [checked]="noticeChoice(selectedApplication).email" [disabled]="!notice.canEmail" (change)="setNoticeChannel(selectedApplication, 'email', $event)" />发邮件<small *ngIf="!notice.canEmail">学生账号没有邮箱</small></label>
+            <label [class.off]="!notice.canWeChat"><input type="checkbox" [checked]="noticeChoice(selectedApplication).weChat" [disabled]="!notice.canWeChat" (change)="setNoticeChannel(selectedApplication, 'weChat', $event)" />发微信<small *ngIf="!notice.canWeChat">学生没开微信提醒</small></label>
+            <small *ngIf="notice.canWeChat && notice.canEmail && !noticeChoice(selectedApplication).email && noticeChoice(selectedApplication).weChat">微信发不出去时（学生没有剩余的提醒次数）会自动改发邮件</small>
+          </div>
+          <ng-template #cannotSend><p class="notice-warn">系统发不了：{{ notice.hasAccount ? '学生账号没有邮箱，也没开微信提醒' : '学生还没有账号' }}。请用微信或电话告诉学生，然后点“已自己告诉学生”。</p></ng-template>
+        </div>
+        <ng-template #noticeDone>
+          <div class="notice-body"><small>上次提醒学生：{{ notice.sentByName || '员工' }} · {{ notice.sentAt | date: 'yyyy-MM-dd HH:mm' }} · {{ notice.sentHow }}</small></div>
+        </ng-template>
+        <div class="notice-actions" *ngIf="notice.pending">
+          <button mat-stroked-button type="button" (click)="skipNotice(selectedApplication, !canSendNotice(selectedApplication))" [disabled]="noticeBusyId === selectedApplication.id">
+            <mat-icon>{{ canSendNotice(selectedApplication) ? 'notifications_off' : 'done' }}</mat-icon>{{ canSendNotice(selectedApplication) ? '不用提醒' : '已自己告诉学生' }}
+          </button>
+          <button mat-flat-button color="primary" type="button" *ngIf="canSendNotice(selectedApplication)" (click)="sendNotice(selectedApplication)"
+                  [disabled]="noticeBusyId === selectedApplication.id || (!noticeChoice(selectedApplication).email && !noticeChoice(selectedApplication).weChat)">
+            <mat-icon>send</mat-icon>提醒学生
+          </button>
         </div>
       </section>
 

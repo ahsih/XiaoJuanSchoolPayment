@@ -238,10 +238,21 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public DateTime? DepartureAt { get; set; }
 
     /// <summary>
-    /// True when publishing the current version should not tell the student what changed (no update email or WeChat message).
-    /// Set by whoever submits, 管理 may change it before publishing, and it goes back to false once published (user request 2026-12-03).
+    /// Telling the student is a separate click (user decision 2026-12-04, "先自己确认了，再手动点击同步给学生"): syncing and school files
+    /// opening never email or WeChat the student; they leave a notice here until an employee presses 提醒学生 or 不用提醒
+    /// (Services/Students/StudentNotice.cs). Since: when the first untold change was synced; null = nothing waits.
     /// </summary>
-    public bool QuietPublish { get; set; }
+    public DateTime? StudentNoticeSince { get; set; }
+    /// <summary>The published snapshot the student was last told about; null while a notice waits = never told (the first sync).</summary>
+    public string? StudentNoticeBaseJson { get; set; }
+    /// <summary>School library lines waiting for the notice (files opened, added or updated), JSON list of key + text, one per file.</summary>
+    public string? StudentNoticeExtraJson { get; set; }
+    public DateTime? StudentNoticeSentAt { get; set; }
+    [MaxLength(256)]
+    public string? StudentNoticeSentByName { get; set; }
+    /// <summary>How the last notice ended: 邮件、微信 / 邮件 / 微信 / 不用提醒 / 已自己告诉学生.</summary>
+    [MaxLength(100)]
+    public string? StudentNoticeSentHow { get; set; }
 
     /// <summary>
     /// 小红书 review after the course (user request 2026-12-03): the student posts a review, and if the post is still there a

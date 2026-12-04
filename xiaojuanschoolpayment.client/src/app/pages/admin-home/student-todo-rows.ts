@@ -9,7 +9,7 @@ import type { BalanceTodo, DepartureTodo } from './admin-todo';
  */
 
 /** The part of the order's 资料、付款与提醒 window a task opens (see OrderWindowSection). */
-export type StudentTodoSection = 'money' | 'follow-ups' | 'service' | 'files';
+export type StudentTodoSection = 'money' | 'follow-ups' | 'service' | 'files' | 'notice';
 
 export interface StudentTodoTask {
   key: string;
@@ -25,7 +25,7 @@ export interface StudentTodoTask {
    * A one-click button beside the chip (user requests 2026-12-03/04): 确认已到校, the 小红书 one-month check, or 标记已回访 /
    * 标记已祝福 for a 回访 or 生日 (followUpKey).
    */
-  action?: 'arrived' | 'review' | 'follow-up';
+  action?: 'arrived' | 'review' | 'follow-up' | 'notice';
   /** The 小红书 link to open before the check. */
   link?: string;
   /** The follow-up's key for the follow-up action. */
@@ -116,6 +116,17 @@ export function studentTodoRows(input: {
     rowFor(item.application.id).tasks.push({
       key: 'balance', label: '尾款', text: `还欠 ${remaining}，${due}（${item.deadline.slice(5)}）`,
       overdue: item.overdue, days: item.daysLeft, section: 'money',
+    });
+  }
+  // 提醒学生 (user decision 2026-12-04): synced but not told; due the day after the sync, so a forgotten one turns red.
+  for (const application of input.applications) {
+    const notice = application.studentNotice;
+    if (!notice?.pending || !notice.lines.length) continue;
+    const days = notice.since ? daysBetween(input.today, notice.since.slice(0, 10)) + 1 : 0;
+    const more = notice.lines.length > 1 ? ` 等 ${notice.lines.length} 项` : '';
+    rowFor(application.id).tasks.push({
+      key: 'notice', label: '提醒学生', text: `已同步，还没告诉学生：${notice.lines[0]}${more}`,
+      overdue: days < 0, days, section: 'notice', action: 'notice',
     });
   }
   for (const todo of input.followUps) {

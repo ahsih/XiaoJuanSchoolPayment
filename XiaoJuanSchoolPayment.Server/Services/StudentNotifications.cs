@@ -21,15 +21,31 @@ namespace XiaoJuanSchoolPayment.Server.Services
   /// </summary>
   public interface IStudentNotifications
   {
-    void ApplicationPublished(StudentApplicationDTO? before, StudentApplicationDTO after, SchoolUser? student);
+    /// <summary>
+    /// Tells the student what waits on the order (StudentNotice): sent only when an employee presses 提醒学生 (user decision
+    /// 2026-12-04). <paramref name="first"/>: the first sync, written as 档案已经建立.
+    /// </summary>
+    NoticeResult OrderNotice(StudentApplicationDTO application, bool first, IList<string> lines, SchoolUser student, NoticeChannels channels);
     void PaymentConfirmed(StudentApplicationDTO application, StudentPaymentDTO payment, SchoolUser? student);
     void SubmissionReturned(StudentApplicationDTO application, StudentSubmissionDTO submission, SchoolUser? student);
     void SubmissionReceived(StudentApplicationDTO application, StudentSubmissionDTO submission);
     void FeesDueSoon(StudentApplicationDTO application, IList<FeeReminder> fees, SchoolUser student);
     void DepartureSoon(StudentApplicationDTO application, DepartureReminder departure, SchoolUser student);
     void StaffFollowUps(IList<StaffFollowUp> items);
-    /// <summary>School library files became visible to the student, or one of them got a new version (school-library.md).</summary>
-    void SchoolFilesShared(StudentApplicationDTO application, string headline, IList<string> fileLines, SchoolUser student);
+    /// <summary>One school library file, sent from the library page's 通知学生 (school-library.md).</summary>
+    NoticeResult SchoolFileNotice(StudentApplicationDTO application, string line, SchoolUser student, NoticeChannels channels);
+  }
+
+  /// <summary>The channels an employee picked for a notice.</summary>
+  public readonly record struct NoticeChannels(bool Email, bool WeChat);
+
+  /// <summary>
+  /// What a notice did: <paramref name="How"/> is the channels actually used (邮件、微信 / 邮件 / 微信), empty when nothing could be sent;
+  /// <paramref name="Note"/> explains a change of channel (no WeChat reminders, so email instead).
+  /// </summary>
+  public sealed record NoticeResult(string How, string? Note)
+  {
+    public bool Sent => How.Length > 0;
   }
 
   /// <summary>A fee item and the part of it that confirmed payments do not cover yet.</summary>
@@ -83,36 +99,83 @@ namespace XiaoJuanSchoolPayment.Server.Services
     private readonly WeChatMessageQueue _weChatQueue;
     private readonly IConfiguration _configuration;
     private readonly ContactFormOptions _options;
+    private readonly WeChatMiniProgramOptions _weChatOptions;
 
     public StudentNotifications(
       StudentEmailQueue queue,
       WeChatMessageQueue weChatQueue,
       IConfiguration configuration,
-      IOptions<ContactFormOptions> options)
+      IOptions<ContactFormOptions> options,
+      IOptions<WeChatMiniProgramOptions> weChatOptions)
     {
       _queue = queue;
       _weChatQueue = weChatQueue;
       _configuration = configuration;
       _options = options.Value;
+      _weChatOptions = weChatOptions.Value;
     }
 
-    public void ApplicationPublished(StudentApplicationDTO? before, StudentApplicationDTO after, SchoolUser? student)
+    public NoticeResult OrderNotice(StudentApplicationDTO application, bool first, IList<string> lines, SchoolUser student, NoticeChannels channels)
     {
-      if (student == null) return;
-      var changes = DescribeChanges(before, after);
-      if (changes.Count == 0) return;
-
+      if (lines.Count == 0) return new NoticeResult("", "没有要告诉学生的变化。");
       var body = new StringBuilder();
-      body.Append(Greeting(after.StudentName));
-      body.Append(before == null
-        ? $"你在思达启航的报名档案（{after.SchoolName}）已经建立：\r\n"
-        : $"你在思达启航的报名信息（{after.SchoolName}）有更新：\r\n");
-      foreach (var change in changes) body.Append($"· {change}\r\n");
+      body.Append(Greeting(application.StudentName));
+      body.Append(OrderNoticeHeadline(application.SchoolName, first));
+      foreach (var line in lines) body.Append($"· {line}\r\n");
       AppendPortalLinks(body);
-      SendEmail(student, $"报名进度更新：{after.SchoolName}", body);
-      SendWeChat(student, WeChatTemplateKinds.Progress, after, "报名进度更新", "有更新",
-        changes.Count == 1 ? changes[0] : $"{changes[0]}等{changes.Count}项");
+      return Send(student, channels, $"报名进度更新：{application.SchoolName}", body, () => WeChatMessageFor(student, WeChatTemplateKinds.Progress, application,
+        "报名进度更新", "有更新", lines.Count == 1 ? lines[0] : $"{lines[0]}等{lines.Count}项"));
     }
+
+    /// <summary>The email's first line, also shown to employees before they send (the order window's preview).</summary>
+    public static string OrderNoticeHeadline(string schoolName, bool first) => first
+      ? $"你在思达启航的报名档案（{schoolName}）已经建立：\r\n"
+      : $"你在思达启航的报名信息（{schoolName}）有更新：\r\n";
+
+    /// <summary>Whether the student can get an email: a real address, not the placeholder of a WeChat sign-in account.</summary>
+    public static bool CanEmail(SchoolUser? student) =>
+      student != null && !string.IsNullOrWhiteSpace(student.Email) && !WeChatBindCodes.IsPlaceholderEmail(student.Email.Trim());
+
+    /// <summary>Whether the student turned on WeChat reminders in the mini program (the server must also be configured to send).</summary>
+    public static bool CanWeChat(SchoolUser? student) => student != null && !string.IsNullOrWhiteSpace(student.WeChatOpenId);
+
+    /// <summary>
+    /// Sends by the chosen channels. WeChat chosen but not possible (not turned on, or not configured) falls back to email; a WeChat
+    /// message WeChat refuses later (no permission left) is sent as the email by WeChatMessageSender, unless the email went anyway.
+    /// </summary>
+    private NoticeResult Send(SchoolUser student, NoticeChannels channels, string subject, StringBuilder body, Func<WeChatMessage?> weChat)
+    {
+      var canEmail = CanEmail(student);
+      var email = channels.Email && canEmail;
+      var weChatMessage = channels.WeChat && WeChatConfigured() ? weChat() : null;
+      string? note = null;
+      if (channels.WeChat && weChatMessage == null)
+      {
+        if (canEmail && !email)
+        {
+          email = true;
+          note = "学生没有开微信提醒，已改发邮件";
+        }
+        else if (!email)
+        {
+          return new NoticeResult("", "学生没有开微信提醒，也没有可用的邮箱，请用微信或电话告诉学生");
+        }
+        else
+        {
+          note = "学生没有开微信提醒，只发了邮件";
+        }
+      }
+      if (channels.Email && !canEmail && weChatMessage == null) return new NoticeResult("", "学生账号没有可用的邮箱，请用微信或电话告诉学生");
+      if (channels.Email && !canEmail) note = "学生账号没有可用的邮箱，只发了微信";
+
+      var studentEmail = new StudentEmail(canEmail ? student.Email!.Trim() : "", subject, body.ToString());
+      if (email) _queue.Enqueue(studentEmail);
+      if (weChatMessage != null) _weChatQueue.Enqueue(email || !canEmail ? weChatMessage : weChatMessage with { FallbackEmail = studentEmail });
+      var how = string.Join("、", new[] { email ? "邮件" : null, weChatMessage != null ? "微信" : null }.Where(x => x != null));
+      return new NoticeResult(how, note);
+    }
+
+    private bool WeChatConfigured() => _weChatOptions.CanCallApi && _weChatOptions.Template(WeChatTemplateKinds.Progress) != null;
 
     public void PaymentConfirmed(StudentApplicationDTO application, StudentPaymentDTO payment, SchoolUser? student)
     {
@@ -134,18 +197,16 @@ namespace XiaoJuanSchoolPayment.Server.Services
         amount: WeChatValue.OfMoney(payment.Amount, payment.CurrencyCode), item: payment.PaymentType);
     }
 
-    public void SchoolFilesShared(StudentApplicationDTO application, string headline, IList<string> fileLines, SchoolUser student)
+    public NoticeResult SchoolFileNotice(StudentApplicationDTO application, string line, SchoolUser student, NoticeChannels channels)
     {
-      if (fileLines.Count == 0) return;
       var body = new StringBuilder();
       body.Append(Greeting(application.StudentName));
-      body.Append($"{application.SchoolName}的学校资料{headline}：\r\n");
-      foreach (var line in fileLines) body.Append($"· {line}\r\n");
+      body.Append($"{application.SchoolName}的学校资料有变化：\r\n");
+      body.Append($"· {line}\r\n");
       body.Append("\r\n资料在学员中心的“学校资料”里，学校更新后会自动换成最新版本。\r\n");
       AppendPortalLinks(body);
-      SendEmail(student, $"学校资料{headline}：{application.SchoolName}", body);
-      SendWeChat(student, WeChatTemplateKinds.Progress, application, "学校资料" + headline, headline.Contains("更新") ? "有更新" : "已开放",
-        fileLines.Count == 1 ? fileLines[0] : $"{fileLines[0]}等{fileLines.Count}份");
+      return Send(student, channels, $"学校资料更新：{application.SchoolName}", body, () => WeChatMessageFor(student, WeChatTemplateKinds.Progress, application,
+        "学校资料更新", line.Contains("更新") ? "有更新" : "已开放", line));
     }
 
     public void SubmissionReturned(StudentApplicationDTO application, StudentSubmissionDTO submission, SchoolUser? student)
@@ -352,7 +413,23 @@ namespace XiaoJuanSchoolPayment.Server.Services
       string? item = null,
       WeChatValue? date = null)
     {
-      if (string.IsNullOrWhiteSpace(student.WeChatOpenId)) return;
+      var message = WeChatMessageFor(student, kind, application, title, state, detail, amount, item, date);
+      if (message != null) _weChatQueue.Enqueue(message);
+    }
+
+    /// <summary>The subscribe message for a student who turned WeChat reminders on; null otherwise.</summary>
+    private static WeChatMessage? WeChatMessageFor(
+      SchoolUser student,
+      string kind,
+      StudentApplicationDTO application,
+      string title,
+      string state,
+      string detail,
+      WeChatValue? amount = null,
+      string? item = null,
+      WeChatValue? date = null)
+    {
+      if (string.IsNullOrWhiteSpace(student.WeChatOpenId)) return null;
       var values = new Dictionary<string, WeChatValue>(StringComparer.OrdinalIgnoreCase)
       {
         ["title"] = WeChatValue.OfText(title),
@@ -367,7 +444,7 @@ namespace XiaoJuanSchoolPayment.Server.Services
         // Progress messages carry the moment of the update; reminders pass their own due or start date.
         ["date"] = date ?? WeChatValue.OfDateTime(ChinaNow()),
       };
-      _weChatQueue.Enqueue(new WeChatMessage(student.WeChatOpenId.Trim(), kind, values));
+      return new WeChatMessage(student.WeChatOpenId.Trim(), kind, values);
     }
 
     /// <summary>The time in China, where students and staff are.</summary>

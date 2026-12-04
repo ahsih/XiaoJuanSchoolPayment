@@ -29,6 +29,22 @@ describe('studentTodoRows', () => {
     expect(rows[1].section).toBe('service');
   });
 
+  it('adds 提醒学生 for a synced order the student was not told about, red from the day after the sync', () => {
+    const notice = (since: string) => ({
+      ...a,
+      studentNotice: { pending: true, since, lines: ['课程、住宿或日期已更新', '费用明细已更新'], hasAccount: true, canEmail: true, canWeChat: false },
+    }) as unknown as StudentApplicationDTO;
+    const fresh = studentTodoRows({ today, applications: [notice('2026-12-03T02:00:00Z'), b], balance: [], followUps: [], departures: [], service: [] });
+    expect(fresh.length).toBe(1);
+    expect(fresh[0].tasks[0]).toEqual(jasmine.objectContaining({
+      label: '提醒学生', action: 'notice', section: 'notice', overdue: false, text: '已同步，还没告诉学生：课程、住宿或日期已更新 等 2 项',
+    }));
+    const old = studentTodoRows({ today, applications: [notice('2026-12-01T02:00:00Z')], balance: [], followUps: [], departures: [], service: [] });
+    expect(old[0].tasks[0].overdue).toBeTrue();
+    const told = { ...a, studentNotice: { pending: false, lines: [], hasAccount: true, canEmail: true, canWeChat: true } } as unknown as StudentApplicationDTO;
+    expect(studentTodoRows({ today, applications: [told], balance: [], followUps: [], departures: [], service: [] }).length).toBe(0);
+  });
+
   it('does not repeat 费用未付清 under 出发 when the row already has a money chip', () => {
     const balance = [{ application: a, deadline: '2026-11-20', daysLeft: -13, overdue: true, remaining: [{ currencyCode: 'USD', amount: 1800 }] }];
     const onlyUnpaid = studentTodoRows({

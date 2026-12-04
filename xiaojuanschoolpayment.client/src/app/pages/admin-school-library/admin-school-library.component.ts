@@ -11,6 +11,7 @@ import { FileDropDirective } from '../../components/file-drop.directive';
 import { markVideoShareHint } from '../../components/video-share-hint';
 import {
   forwardUntil,
+  LibraryNoticeDTO,
   LIBRARY_ACCEPT,
   LIBRARY_CATEGORIES,
   LIBRARY_MAX_BYTES,
@@ -24,7 +25,17 @@ import {
   libraryPreviewable,
 } from '../../../services/school-library.service';
 
-type StatusFilter = 'all' | 'pending' | 'returned' | 'internal';
+type StatusFilter = 'all' | 'pending' | 'returned' | 'internal' | 'notice';
+
+/** 通知学生 for one file (user decision 2026-12-04): who waits, who is ticked, and the channels. */
+interface NoticePanel {
+  documentId: string;
+  data: LibraryNoticeDTO | null;
+  picked: Record<string, boolean>;
+  email: boolean;
+  weChat: boolean;
+  result: string;
+}
 
 interface CompareItem {
   key: string;
@@ -88,12 +99,14 @@ export class AdminSchoolLibraryComponent implements OnInit {
   historyOpen: Record<string, SchoolLibraryVersionDTO[] | 'loading'> = {};
   versionNotes: Record<string, string> = {};
 
+  notice: NoticePanel | null = null;
+
   compare: CompareItem[] = [];
   comparing = false;
 
   ngOnInit(): void {
     const status = this.route.snapshot.queryParamMap.get('status');
-    if (status === 'pending' || status === 'returned') this.statusFilter = status;
+    if (status === 'pending' || status === 'returned' || status === 'notice') this.statusFilter = status;
     this.schoolFilter = this.route.snapshot.queryParamMap.get('schoolId') ?? '';
     this.schoolsApi.getSchools().subscribe({
       next: list => this.schools = [...list].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN')),
@@ -127,6 +140,7 @@ export class AdminSchoolLibraryComponent implements OnInit {
       (!this.categoryFilter || doc.category === this.categoryFilter) &&
       (this.statusFilter !== 'pending' || !!doc.pending) &&
       (this.statusFilter !== 'returned' || !!doc.returned) &&
+      (this.statusFilter !== 'notice' || !!doc.noticeWaiting) &&
       (this.statusFilter !== 'internal' || doc.visibility === 'Internal') &&
       (!term || `${doc.title} ${doc.schoolName} ${doc.campus ?? ''} ${doc.appliesTo}`.toLowerCase().includes(term)));
   }
@@ -209,13 +223,17 @@ export class AdminSchoolLibraryComponent implements OnInit {
   // ---------- review ----------
 
   approve(doc: SchoolLibraryDocumentDTO, version: SchoolLibraryVersionDTO): void {
-    const audience = doc.visibility === 'Student' ? '审核通过后可以给学生（合同已签的订单会自动显示）。' : '这份是仅内部资料，只有员工能看到。';
+    const audience = doc.visibility === 'Student'
+      ? '审核通过后合同已签的订单的学生就能看到，但不会自动通知学生：通过后点“通知学生”再发。'
+      : '这份是仅内部资料，只有员工能看到。';
     if (!window.confirm(`审核通过“${doc.title}”第 ${version.versionNumber} 版？${audience}`)) return;
     this.run(this.library.approve(version.id), updated => {
       this.replace(updated);
       this.pendingCount = Math.max(0, this.pendingCount - 1);
       delete this.historyOpen[doc.id];
-      this.show('success', `已通过“${doc.title}”第 ${version.versionNumber} 版。`);
+      this.show('success', `已通过“${doc.title}”第 ${version.versionNumber} 版。` + (updated.noticeWaiting
+        ? `${updated.noticeWaiting} 个学生已经能看到，还没通知：点这份资料的“通知学生”。` : ''));
+      if (updated.noticeWaiting) this.openNotice(updated);
     }, '审核失败，请稍后再试。');
   }
 
@@ -418,6 +436,90 @@ export class AdminSchoolLibraryComponent implements OnInit {
   private dropCompare(versionId: string): void {
     this.compare = this.compare.filter(item => item.key !== versionId);
     if (this.compare.length < 2) this.comparing = false;
+  }
+
+  get noticeCount(): number {
+    return this.documents.filter(doc => !!doc.noticeWaiting).length;
+  }
+
+  // ---------- 通知学生 (user decision 2026-12-04) ----------
+
+  /** Opens the file's 通知学生 panel: the students who see it but were not told, all ticked, with both channels. */
+  openNotice(doc: SchoolLibraryDocumentDTO): void {
+    if (this.notice?.documentId === doc.id) {
+      this.notice = null;
+      return;
+    }
+    const panel: NoticePanel = { documentId: doc.id, data: null, picked: {}, email: true, weChat: true, result: '' };
+    this.notice = panel;
+    this.library.noticeRecipients(doc.id).subscribe({
+      next: data => {
+        panel.data = data;
+        for (const recipient of data.recipients) panel.picked[recipient.applicationId] = true;
+        this.setWaiting(doc.id, data.recipients.length);
+      },
+      error: error => {
+        this.notice = null;
+        this.show('error', libraryErrorText(error, '读取要通知的学生失败，请稍后再试。'));
+      },
+    });
+  }
+
+  pickedIds(panel: NoticePanel): string[] {
+    return (panel.data?.recipients ?? []).filter(r => panel.picked[r.applicationId]).map(r => r.applicationId);
+  }
+
+  pickAll(panel: NoticePanel, on: boolean): void {
+    for (const recipient of panel.data?.recipients ?? []) panel.picked[recipient.applicationId] = on;
+  }
+
+  /** How the system reaches one student with the channels ticked: 邮件和微信, 邮件, 微信, or 收不到. */
+  reachText(panel: NoticePanel, recipient: { canEmail: boolean; canWeChat: boolean }): string {
+    const email = recipient.canEmail && (panel.email || (panel.weChat && !recipient.canWeChat));
+    const weChat = recipient.canWeChat && panel.weChat;
+    if (!email && !weChat) return recipient.canEmail || recipient.canWeChat ? '这次不发' : '收不到：没有邮箱，也没开微信提醒';
+    return [email ? '邮件' : '', weChat ? '微信' : ''].filter(Boolean).join('和');
+  }
+
+  sendNotice(doc: SchoolLibraryDocumentDTO, panel: NoticePanel): void {
+    const ids = this.pickedIds(panel);
+    if (!ids.length || (!panel.email && !panel.weChat)) return;
+    this.run(this.library.sendNotice(doc.id, ids, panel.email, panel.weChat), result => {
+      panel.result = [
+        `“${doc.title}”已通知 ${result.sent} 个学生。`,
+        ...result.notes,
+        ...(result.failed.length ? [`发不了（请顾问自己告诉学生）：${result.failed.join('、')}`] : []),
+      ].join(' ');
+      // Shown at the top too: once nobody waits, the file leaves the 待通知学生 tab and its panel closes.
+      this.show(result.failed.length ? 'error' : 'success', panel.result);
+      this.reloadNotice(doc, panel);
+    }, '通知没有发出去，请稍后再试。');
+  }
+
+  skipNotice(doc: SchoolLibraryDocumentDTO, panel: NoticePanel): void {
+    const ids = this.pickedIds(panel);
+    if (!ids.length) return;
+    this.run(this.library.skipNotice(doc.id, ids), result => {
+      panel.result = `“${doc.title}”：已记下 ${result.skipped} 个学生不用通知。`;
+      this.show('success', panel.result);
+      this.reloadNotice(doc, panel);
+    }, '没有保存成功，请稍后再试。');
+  }
+
+  private reloadNotice(doc: SchoolLibraryDocumentDTO, panel: NoticePanel): void {
+    this.library.noticeRecipients(doc.id).subscribe({
+      next: data => {
+        panel.data = data;
+        panel.picked = {};
+        for (const recipient of data.recipients) panel.picked[recipient.applicationId] = true;
+        this.setWaiting(doc.id, data.recipients.length);
+        if (!data.recipients.length && this.notice === panel) this.notice = null;
+      },
+    });
+  }
+
+  private setWaiting(documentId: string, count: number): void {
+    this.documents = this.documents.map(doc => doc.id === documentId ? { ...doc, noticeWaiting: count } : doc);
   }
 
   private replace(updated: SchoolLibraryDocumentDTO): void {

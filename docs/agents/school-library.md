@@ -11,7 +11,7 @@ Each school has a fixed library of files (规章制度, 新生手册, 假期表,
 - Every employee uploads (Admin, 管理, 顾问, 助理顾问). Each new file and each replacement version is reviewed once, by a 主顾问 (Staff who is not `IsAssistantConsultant`), 管理 or the owner. Until it is approved nobody can give it to a student.
 - Giving an approved file to a student needs no further review; any employee, assistants included, may add it to an order by hand.
 - After the deposit is in and the contract is signed, the consultant presses 合同已签 on the order. From then on the student's account shows the approved 学生可见 files of the order's school (school-wide files plus files for the order's campus).
-- Link, don't copy: a student always sees the current approved version, so an updated 假期表 reaches everyone at once. Older versions stay in the history with uploader, reviewer and dates.
+- Link, don't copy: a student always sees the current approved version, so an updated 假期表 reaches everyone at once (in their account; they are told only by 通知学生, below). Older versions stay in the history with uploader, reviewer and dates.
 - Each file has school, optional campus, category, title, the year or dates it applies to (free text), and visibility 学生可见 or 仅内部. 仅内部 files never reach a student, by any route (no 合同已签 display, no manual add, no student link). Agency material (commission, agency rules, NET rates, payment deadlines) must be 仅内部, which only the owner account can upload and see; the upload form tells other employees not to upload it.
 - The mini program is required; its release is planned with the user (below).
 
@@ -76,3 +76,12 @@ Checked locally 2026-12-04 against a separate database with COS off: an API scri
 ## Related
 
 - 中介发票, the 助理顾问 ledger filter and the order editor review (statuses: 已签合同 is the 合同已签 confirmation), decided the same day, are recorded in `finance.md`.
+
+## 通知学生 (user decision 2026-12-04)
+
+Approving a 学生可见 version, making a file 学生可见, 合同已签, a campus change and adding a file to an order no longer email or WeChat anybody. Each order whose student sees the file gets a waiting line in its 提醒学生 (`StudentNotice`, see `student-portal.md`).
+
+- The library page shows `N 个学生还没通知` on the file and a 待通知学生 tab (`?status=notice`; 我的待办 links it as 学校资料更新了、还没通知学生). The badge opens the 通知学生 panel (it also opens by itself after approving): the line the students read, the waiting students this employee can see (顾问 their own students, 管理 and the owner everyone; others are only counted), all ticked, with how each can be reached, 发邮件 / 发微信, 通知选中的 N 个学生 and 选中的不用通知.
+- Sending goes once per student account (several orders of one student get one message) and clears only that file's line; the rest of the order's notice keeps waiting. Students the system cannot reach are listed for their consultant.
+- Endpoints: `GET /school-library/{id}/student-notice`, `POST /school-library/{id}/student-notice` (`{ applicationIds, email, weChat }`), `POST /school-library/{id}/student-notice/skip`; the document list carries `noticeWaiting`, the to-do `toNotify`.
+

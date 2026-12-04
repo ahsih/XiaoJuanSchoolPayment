@@ -170,6 +170,7 @@ app-order-alert-board { display: block; margin-bottom: 14px; }
 }
 .ledger-table .sync-chip[data-kind='draft'] { background: #fff1e0; color: #9a4a00; }
 .ledger-table .sync-chip[data-kind='pending'] { background: #e8f0ff; color: #1d4ed8; }
+.ledger-table .sync-chip[data-kind='notice'] { background: #f3e8ff; color: #6b21a8; }
 .ledger-table .flag-chip { background: #fdecec; color: #b42318; }
 .ledger-table .flag-chip mat-icon { width: 14px; height: 14px; font-size: 14px; }
 .ledger-table .money-cell span { display: block; }
@@ -211,13 +212,34 @@ app-order-alert-board { display: block; margin-bottom: 14px; }
 .sync-card .sync-body small { color: #5b6d7c; }
 .sync-card .sync-changes { margin: 2px 0 0; padding-left: 18px; color: #24394d; font-size: 13.5px; line-height: 1.6; }
 .sync-card .sync-changes .quiet { color: #6b7c8c; list-style: none; margin-left: -18px; }
-.sync-card .sync-notify { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 6px; color: #24394d; font-size: 13px; font-weight: 600; cursor: pointer; }
-.sync-card .sync-notify input { width: 16px; height: 16px; margin: 0; }
-.sync-card .sync-notify small { color: #6b7c8c; font-weight: 500; }
 .sync-card .sync-note { margin: 0; color: #24394d; font-size: 13.5px; }
 .sync-card .return-reason { margin: 0; color: #b42318; font-weight: 600; }
 .sync-card .sync-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex-shrink: 0; }
 .sync-card .waiting { display: inline-flex; align-items: center; gap: 4px; color: #1d4ed8; font-weight: 600; }
+/* 提醒学生 (2026-12-04): the student sees it but was not told; the text is shown before sending. */
+.notice-card { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid #e3d3f5; background: #faf5ff; scroll-margin-top: 140px; }
+.notice-card[hidden] { display: none; }
+.notice-card > mat-icon { color: #7e22ce; flex-shrink: 0; }
+.notice-card[data-kind='done'] { padding: 8px 14px; border-color: #e6ecf0; background: #f8fafb; }
+.notice-card[data-kind='done'] > mat-icon { color: #6b7c8c; }
+.notice-card .notice-body { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.notice-card .notice-body small { color: #5b6d7c; }
+.notice-card .notice-preview { padding: 8px 10px; border-radius: 8px; background: #fff; border: 1px solid #eee4f8; color: #24394d; font-size: 13.5px; line-height: 1.6; }
+.notice-card .notice-preview p { margin: 0; }
+.notice-card .notice-preview ul { margin: 2px 0 0; padding-left: 18px; }
+.notice-card .notice-channels { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 4px; }
+.notice-card .notice-channels label { display: inline-flex; align-items: center; gap: 5px; color: #24394d; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.notice-card .notice-channels label.off { color: #8a99a8; cursor: default; }
+.notice-card .notice-channels input { width: 16px; height: 16px; margin: 0; }
+.notice-card .notice-channels label small { font-weight: 500; }
+.notice-card .notice-warn { margin: 2px 0 0; color: #9a4a00; font-size: 13.5px; font-weight: 600; }
+.notice-card .notice-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex-shrink: 0; }
+@media (max-width: 720px) {
+  /* Phones: the buttons go under the text instead of squeezing it into a narrow column. */
+  .notice-card { flex-wrap: wrap; }
+  .notice-card .notice-body { flex-basis: calc(100% - 36px); }
+  .notice-card .notice-actions { width: 100%; justify-content: flex-end; }
+}
 .document-modal [id^='order-section-'] { scroll-margin-top: 140px; }
 .document-modal .flash { animation: section-flash 1.6s ease-out; }
 @keyframes section-flash { 0% { box-shadow: 0 0 0 3px #f59e0b; } 100% { box-shadow: 0 0 0 3px transparent; } }

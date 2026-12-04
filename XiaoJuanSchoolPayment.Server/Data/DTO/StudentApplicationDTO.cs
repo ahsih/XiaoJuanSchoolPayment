@@ -55,8 +55,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public IList<StudentSubmissionDTO> Submissions { get; set; } = new List<StudentSubmissionDTO>();
     /// <summary>Employees only, while not published: what the student will see change (StudentChangeList).</summary>
     public IList<string> PendingChanges { get; set; } = new List<string>();
-    /// <summary>Employees only: whether publishing this version tells the student what changed (StudentApplication.QuietPublish).</summary>
-    public bool NotifyStudent { get; set; } = true;
+    /// <summary>Employees only: what the student can see but has not been told, and the last 提醒学生 (StudentNotice).</summary>
+    public StudentNoticeDTO? StudentNotice { get; set; }
   }
 
   public class StudentFeeItemDTO
@@ -401,16 +401,12 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     /// <summary>Optional since 2026-12-03: an empty summary is filled from StudentChangeList.</summary>
     [MaxLength(500)]
     public string? ChangeSummary { get; set; }
-    /// <summary>False: publish without telling the student what changed. Null keeps telling them.</summary>
-    public bool? NotifyStudent { get; set; }
   }
 
   public class PublishStudentApplicationDTO
   {
     [MaxLength(500)]
     public string? ChangeSummary { get; set; }
-    /// <summary>Null keeps what the submitter chose.</summary>
-    public bool? NotifyStudent { get; set; }
   }
 
   public class ReturnStudentApplicationReviewDTO
@@ -428,5 +424,45 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
   {
     [Range(0, 100000000)]
     public decimal SchoolNetAmount { get; set; }
+  }
+
+  /// <summary>
+  /// 提醒学生 (user decision 2026-12-04): what waits to be told (Lines, in the student's words), whether the system can send it
+  /// (an account; an email address; WeChat reminders turned on) and the last time someone sent it or set it aside.
+  /// </summary>
+  public class StudentNoticeDTO
+  {
+    public bool Pending { get; set; }
+    public DateTime? Since { get; set; }
+    public IList<string> Lines { get; set; } = new List<string>();
+    /// <summary>The message's first line, so the employee sees what the student will read.</summary>
+    public string? Preview { get; set; }
+    public bool HasAccount { get; set; }
+    public bool CanEmail { get; set; }
+    public bool CanWeChat { get; set; }
+    public DateTime? SentAt { get; set; }
+    public string? SentByName { get; set; }
+    public string? SentHow { get; set; }
+  }
+
+  public class SendStudentNoticeDTO
+  {
+    public bool Email { get; set; }
+    public bool WeChat { get; set; }
+  }
+
+  public class SkipStudentNoticeDTO
+  {
+    /// <summary>True: the consultant told the student themself (no account, or by phone); false: nothing to tell.</summary>
+    public bool ToldInPerson { get; set; }
+  }
+
+  public class StudentNoticeResultDTO
+  {
+    public required StudentApplicationDTO Application { get; set; }
+    /// <summary>The channels used: 邮件、微信 / 邮件 / 微信.</summary>
+    public required string How { get; set; }
+    /// <summary>A change of channel, for example no WeChat reminders so an email instead.</summary>
+    public string? Note { get; set; }
   }
 }
