@@ -63,6 +63,45 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public IList<string> PendingChanges { get; set; } = new List<string>();
     /// <summary>Employees only: what the student can see but has not been told, and the last 提醒学生 (StudentNotice).</summary>
     public StudentNoticeDTO? StudentNotice { get; set; }
+    /// <summary>Employees only: 改期, 保留 and 取消 recorded with the 4-week deposit rule, newest first.</summary>
+    public IList<StudentApplicationChangeDTO> Changes { get; set; } = new List<StudentApplicationChangeDTO>();
+  }
+
+  public class StudentApplicationChangeDTO
+  {
+    public Guid Id { get; set; }
+    public required string ChangeType { get; set; }
+    public DateTime RequestedOn { get; set; }
+    public required string Reason { get; set; }
+    public DateTime? OriginalStartDate { get; set; }
+    public DateTime? NewStartDate { get; set; }
+    public int? DaysBeforeStart { get; set; }
+    public required string DepositOutcome { get; set; }
+    public DateTime? DepositRetainedUntil { get; set; }
+    public required string PreviousStatus { get; set; }
+    public required string NewStatus { get; set; }
+    public string? SpecialApprovalReason { get; set; }
+    public string? InternalNote { get; set; }
+    public string? CreatedByName { get; set; }
+    public DateTime CreatedAt { get; set; }
+  }
+
+  /// <summary>A consultant records what the student asked for: Reschedule, Hold or Cancel.</summary>
+  public class CreateStudentApplicationChangeDTO
+  {
+    [Required, MaxLength(20)]
+    public required string ChangeType { get; set; }
+    public DateTime RequestedOn { get; set; }
+    /// <summary>For a cancellation also the refund handling, like the editor's 取消原因.</summary>
+    [Required, MaxLength(500)]
+    public required string Reason { get; set; }
+    /// <summary>Reschedule only: the new first day; every course and accommodation period moves by the same number of days.</summary>
+    public DateTime? NewStartDate { get; set; }
+    [MaxLength(1000)]
+    public string? InternalNote { get; set; }
+    /// <summary>Admin/Manager only, required when a reschedule or hold is asked for less than 4 weeks before the start.</summary>
+    [MaxLength(500)]
+    public string? SpecialApprovalReason { get; set; }
   }
 
   public class StudentFeeItemDTO

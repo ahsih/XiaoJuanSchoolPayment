@@ -6,6 +6,7 @@ import { watermarkIdentityFile } from './id-watermark';
 import { OrderMonthSummaryDTO, OrderReminderKind } from '../interfaces/student-order.dto';
 import {
   ChangeLogEntryDTO,
+  CreateStudentApplicationChangeDTO,
   CreateStudentApplicationDTO,
   StudentApplicationDTO,
   StudentNoticeResultDTO,
@@ -63,6 +64,11 @@ export class StudentApplicationService {
   }
 
   /** 提醒 to-do list: change 学生状态 and/or 签证状态 in place (管理's change reaches the student at once, a 顾问's waits for 发布). */
+  /** 改期, 保留 or 取消 with the 4-week deposit rule; saved like quickStatus (a 助理顾问's change goes to review). */
+  recordChange(id: string, request: CreateStudentApplicationChangeDTO): Observable<StudentApplicationDTO> {
+    return this.http.post<StudentApplicationDTO>(`${this.apiUrl}/${id}/changes`, request, { headers: this.authHeaders() });
+  }
+
   quickStatus(id: string, change: { status?: string; visaStatus?: string; cancelReason?: string }): Observable<StudentApplicationDTO> {
     return this.http.post<StudentApplicationDTO>(`${this.apiUrl}/${id}/quick-status`, change, { headers: this.authHeaders() });
   }

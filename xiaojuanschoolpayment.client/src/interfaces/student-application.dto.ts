@@ -213,6 +213,8 @@ export interface StudentApplicationDTO {
   pendingChanges?: string[];
   /** Employees only: what the student can see but was not told yet, and the last 提醒学生 (user decision 2026-12-04). */
   studentNotice?: StudentNoticeDTO;
+  /** Employees only: 改期, 保留 and 取消 recorded with the 4-week deposit rule, newest first. */
+  changes?: StudentApplicationChangeDTO[];
   documents: StudentApplicationDocumentDTO[];
   payments: StudentPaymentDTO[];
   feeItems?: StudentFeeItemDTO[];
@@ -365,4 +367,40 @@ export interface StudentNoticeResultDTO {
   application: StudentApplicationDTO;
   how: string;
   note?: string;
+}
+
+/** 改期, 保留 or 取消, recorded by a consultant (POST student-applications/{id}/changes); students cannot create one. */
+export type StudentApplicationChangeType = 'Reschedule' | 'Hold' | 'Cancel';
+
+export const STUDENT_CHANGE_LABELS: Record<StudentApplicationChangeType, string> = {
+  Reschedule: '改期',
+  Hold: '保留',
+  Cancel: '取消',
+};
+
+export interface StudentApplicationChangeDTO {
+  id: string;
+  changeType: StudentApplicationChangeType;
+  requestedOn: string;
+  reason: string;
+  originalStartDate?: string;
+  newStartDate?: string;
+  daysBeforeStart?: number;
+  depositOutcome: string;
+  depositRetainedUntil?: string;
+  previousStatus: string;
+  newStatus: string;
+  specialApprovalReason?: string;
+  internalNote?: string;
+  createdByName?: string;
+  createdAt: string;
+}
+
+export interface CreateStudentApplicationChangeDTO {
+  changeType: StudentApplicationChangeType;
+  requestedOn: string;
+  reason: string;
+  newStartDate?: string;
+  internalNote?: string;
+  specialApprovalReason?: string;
 }

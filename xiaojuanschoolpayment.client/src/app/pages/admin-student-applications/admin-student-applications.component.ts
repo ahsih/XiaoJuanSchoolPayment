@@ -31,7 +31,11 @@ import {
   StudentSubmissionDTO,
   UpdateStudentApplicationDTO,
   studentCurrencyName,
-  studentMoney, STUDENT_SECTIONS } from '../../../interfaces/student-application.dto';
+  studentMoney, STUDENT_SECTIONS,
+  STUDENT_CHANGE_LABELS,
+  StudentApplicationChangeDTO,
+  StudentApplicationChangeType } from '../../../interfaces/student-application.dto';
+import { StudentChangePreview, depositRetainedUntil, previewStudentChange } from './student-change-rules';
 import { SchoolService } from '../../../services/school.service';
 import { StudentApplicationService } from '../../../services/student-application.service';
 import { AuthService } from '../../../services/auth.service';
@@ -141,7 +145,7 @@ export function looksLikeAgencyFile(...names: (string | null | undefined)[]): bo
     StudentRefundsPanelComponent,
   ],
   templateUrl: './admin-student-applications.component.html',
-  styleUrls: ['./admin-student-applications.component.css', './admin-student-extras.css', './admin-student-orders.css'],
+  styleUrls: ['./admin-student-applications.component.css', './admin-student-extras.css', './admin-student-orders.css', './admin-student-changes.css'],
   // Dates are 'yyyy-MM-dd' strings shown by the Material datepicker: Safari shows an empty native date input as today's date.
   providers: [...DAY_STRING_DATE_PROVIDERS],
 })
@@ -199,6 +203,12 @@ export class AdminStudentApplicationsComponent implements OnInit {
   saving = false;
   search = '';
   canPublish = false;
+  // 改期／保留／取消 window (RecordChange); students never see it.
+  readonly changeTypes: StudentApplicationChangeType[] = ['Reschedule', 'Hold', 'Cancel'];
+  readonly changeLabels = STUDENT_CHANGE_LABELS;
+  changeApplication: StudentApplicationDTO | null = null;
+  changeForm = this.emptyChangeForm();
+  changeBusy = false;
   /** Who confirms money (user decision 2026-12-03): the owner, or an employee the owner opened it to. */
   moneyRights: MoneyRightsDTO = { receipts: false, schoolPayments: false, refunds: false };
   readonly paidTime = moneyTime;
@@ -359,11 +369,15 @@ export class AdminStudentApplicationsComponent implements OnInit {
     return this.applicationForm.controls.status.value === '保留';
   }
 
-  /** 保留 keeps the deposit at most one year: the latest allowed 保留到期日. */
+  /** 保留 keeps the deposit at most one year, counted from the original start (user decision 2026-12-03); never less than a year from today. */
   get holdUntilMax(): string {
     const date = new Date();
     date.setFullYear(date.getFullYear() + 1);
-    return this.localDate(date);
+    const fromToday = this.localDate(date);
+    const start = [...this.coursePlansArray.controls, ...this.accommodationPlansArray.controls]
+      .map((plan) => `${plan.controls.startDate.value ?? ''}`.slice(0, 10)).filter(Boolean).sort()[0];
+    const fromStart = start ? depositRetainedUntil(start) : '';
+    return fromStart > fromToday ? fromStart : fromToday;
   }
 
   get profilePrefill(): Partial<SaveStudentProfileDTO> {
@@ -2148,6 +2162,97 @@ export class AdminStudentApplicationsComponent implements OnInit {
 
   private notifyWithUndo(message: string, undo: () => void): void {
     this.snackBar.open(message, '撤销', { duration: 6000 }).onAction().subscribe(undo);
+  }
+
+  // ---------- 改期／保留／取消 (RecordChange: the 4-week deposit rule; the mini program staff page has the same) ----------
+
+  canRecordChange(application: StudentApplicationDTO): boolean {
+    return !['已取消', '已完成'].includes(application.status);
+  }
+
+  openChange(application: StudentApplicationDTO): void {
+    this.changeApplication = application;
+    this.changeForm = this.emptyChangeForm();
+  }
+
+  closeChange(): void {
+    if (!this.changeBusy) this.changeApplication = null;
+  }
+
+  get changeToday(): string {
+    return this.todayInput();
+  }
+
+  get changePreview(): StudentChangePreview {
+    const application = this.changeApplication;
+    if (!application) return { needsSpecialApproval: false, lines: [], blocked: '' };
+    return previewStudentChange({
+      changeType: this.changeForm.changeType,
+      status: application.status,
+      originalStart: application.startDate?.slice(0, 10),
+      requestedOn: this.changeForm.requestedOn,
+      newStart: this.changeForm.newStartDate || undefined,
+      retainedUntil: application.order?.holdUntil?.slice(0, 10),
+      today: this.todayInput(),
+      canApproveSpecial: this.canPublish,
+    });
+  }
+
+  latestChange(application: StudentApplicationDTO): StudentApplicationChangeDTO | undefined {
+    return application.changes?.[0];
+  }
+
+  async submitChange(): Promise<void> {
+    const application = this.changeApplication;
+    if (!application || this.changeBusy) return;
+    const preview = this.changePreview;
+    const form = this.changeForm;
+    const problem = preview.blocked ||
+      (!form.reason.trim() ? (form.changeType === 'Cancel' ? '请填写取消原因和退款处理。' : '请填写学生提出的原因。') : '') ||
+      (preview.needsSpecialApproval && !form.specialApprovalReason.trim() ? '不足4周，特批时请填写特批理由。' : '');
+    if (problem) {
+      this.notify(problem);
+      return;
+    }
+    const label = this.changeLabels[form.changeType];
+    if (form.changeType === 'Cancel' && !(await this.ask.confirm({
+      title: `取消 ${application.studentName} 的订单？`,
+      message: '订单改成“已取消”，报名定金不退。之后还能在编辑订单里改回来。',
+      okText: '确认取消',
+      danger: true,
+    }))) return;
+
+    this.changeBusy = true;
+    this.applicationService.recordChange(application.id, {
+      changeType: form.changeType,
+      requestedOn: form.requestedOn,
+      reason: form.reason.trim(),
+      newStartDate: form.changeType === 'Reschedule' ? form.newStartDate : undefined,
+      internalNote: form.internalNote.trim() || undefined,
+      specialApprovalReason: preview.needsSpecialApproval ? form.specialApprovalReason.trim() : undefined,
+    }).subscribe({
+      next: (saved) => {
+        this.changeBusy = false;
+        this.replaceApplication(saved);
+        this.changeApplication = null;
+        this.notify(saved.reviewStatus === 'PendingReview' ? `已${label}，等主顾问审核后学生能看到` : `已${label}`);
+      },
+      error: (error) => {
+        this.changeBusy = false;
+        this.notify(this.errorMessage(error));
+      },
+    });
+  }
+
+  private emptyChangeForm() {
+    return {
+      changeType: 'Reschedule' as StudentApplicationChangeType,
+      requestedOn: this.localDate(new Date()),
+      newStartDate: '',
+      reason: '',
+      internalNote: '',
+      specialApprovalReason: '',
+    };
   }
 
   /** Puts a record the server returned in place of the old one (the list, the open window and the reminder caches follow). */

@@ -275,5 +275,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public ICollection<StudentApplicationDocument> Documents { get; set; } = new List<StudentApplicationDocument>();
     public ICollection<StudentPayment> Payments { get; set; } = new List<StudentPayment>();
     public ICollection<StudentSubmission> Submissions { get; set; } = new List<StudentSubmission>();
+    /// <summary>改期, 保留 and 取消 recorded with the 4-week deposit rule (StudentApplicationsController.RecordChange).</summary>
+    public ICollection<StudentApplicationChange> Changes { get; set; } = new List<StudentApplicationChange>();
   }
 }

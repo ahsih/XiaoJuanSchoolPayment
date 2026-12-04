@@ -24,6 +24,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     private const string DraftReviewStatus = "Draft";
     private const string PendingReviewStatus = "PendingReview";
     private const string PublishedReviewStatus = "Published";
+    // 改期／保留／取消 (RecordChange): the change types and the 思达启航 deposit rule's 4 weeks.
+    private const string ChangeReschedule = "Reschedule";
+    private const string ChangeHold = "Hold";
+    private const string ChangeCancel = "Cancel";
+    private const int MinDaysBeforeStartForDeposit = 28;
     private const string PendingPaymentStatus = "PendingReview";
     private const string ConfirmedPaymentStatus = "Confirmed";
     private const string ReturnedPaymentStatus = "Returned";
@@ -1862,7 +1867,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
     private IQueryable<StudentApplication> BaseQuery() => _context.StudentApplications
       .Include(x => x.StudentUser).Include(x => x.School).Include(x => x.StudentProfile).Include(x => x.ReferralAgent).Include(x => x.Documents).Include(x => x.Payments).ThenInclude(x => x.Refunds)
-      .Include(x => x.Submissions).AsSplitQuery();
+      .Include(x => x.Submissions).Include(x => x.Changes).AsSplitQuery();
 
     private async Task<string?> GetCurrentUserIdAsync()
     {
@@ -2051,7 +2056,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (status != null) application.Status = NormalizeStatus(status);
       if (visa != null) application.VisaStatus = NormalizeVisaStatus(visa);
       // The editor's rules for 已取消 and 保留 hold here too: a cancellation needs its reason (user request 2026-12-03), and 保留
-      // keeps the deposit one year from today unless a date was already set.
+      // keeps the deposit one year from the original start (DefaultHoldUntil) unless a date was already set.
       if (application.Status != statusBefore)
       {
         if (application.Status == "已取消")
@@ -2066,12 +2071,29 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           application.CancelReason = null;
           application.CancelledAt = null;
         }
-        if (application.Status == "保留") application.HoldUntil ??= DateTime.UtcNow.Date.AddYears(1);
+        if (application.Status == "保留") application.HoldUntil ??= DefaultHoldUntil(application.StartDate);
         else application.HoldUntil = null;
       }
       var after = await LoggedFieldsAsync(application);
       if (before.All(field => field.Value == after[field.Key])) return Ok(ToDto(application, includeInternalNotes: true));
 
+      await SaveDirectChangeAsync(application, before, after, statusBefore, reviewBefore, autoSummaryBefore, reason: null, published =>
+      {
+        published.Status = application.Status;
+        published.VisaStatus = application.VisaStatus;
+      }, cancellationToken);
+      return Ok(ToDto(application, includeInternalNotes: true));
+    }
+
+    /// <summary>
+    /// Saves a change made in place rather than in the editor (快速改状态, 改期／保留／取消). A reviewer of the order changes the student's
+    /// published view at once through <paramref name="updatePublished"/>, and the change waits in 提醒学生; a 助理顾问's change goes to
+    /// the 主顾问's review. Every changed field is logged with <paramref name="reason"/>, and a new status is told to the consultants.
+    /// </summary>
+    private async Task SaveDirectChangeAsync(StudentApplication application, Dictionary<string, string?> before, Dictionary<string, string?> after,
+      string statusBefore, string reviewBefore, string? autoSummaryBefore, string? reason, Action<StudentApplicationDTO> updatePublished,
+      CancellationToken cancellationToken)
+    {
       application.LastUpdated = DateTime.UtcNow;
       string? studentBeforeJson = null;
       if (await CanReviewApplicationAsync(application, cancellationToken))
@@ -2080,8 +2102,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         var studentAfter = DeserializeSnapshot(application.PublishedSnapshotJson);
         if (studentAfter != null)
         {
-          studentAfter.Status = application.Status;
-          studentAfter.VisaStatus = application.VisaStatus;
+          updatePublished(studentAfter);
           application.PublishedSnapshotJson = JsonSerializer.Serialize(studentAfter);
           // The student sees it at once but is told only by 提醒学生 (user decision 2026-12-04).
           StudentNotice.Published(application, studentBeforeJson);
@@ -2119,7 +2140,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         var summary = StudentChangeList.Summary(ToDto(application, includeInternalNotes: true).PendingChanges.ToList());
         application.ChangeSummary = summary.Length <= 500 ? summary : summary[..500];
       }
-      var log = new ChangeLog(_context, User);
+      var log = new ChangeLog(_context, User) { Reason = reason };
       foreach (var (field, oldValue) in before)
       {
         log.Field(LogApplication, application.Id.ToString(), application.Id, field, oldValue, after[field]);
@@ -2134,8 +2155,210 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           $"{NoticeText.Order(application)} 的状态改为「{application.Status}」",
           application.Status == "已取消" ? application.CancelReason : $"原来是「{statusBefore}」", AdminLinks.Order(application.Id)), User);
       }
+    }
+
+    /// <summary>
+    /// 改期／保留／取消 (user decisions 2026-12-03): a consultant records what an enrolled student asked for, from the admin page or the
+    /// mini program staff page. Asked at least 4 weeks before the original start, a 改期 moves every course and room period by the same
+    /// number of days and the deposit follows, and a 保留 keeps the deposit until one year after the original start (HoldUntil). Under
+    /// 4 weeks the deposit is neither moved nor kept, unless 管理 or the owner approves it with a reason. A 取消 is 已取消 with its reason
+    /// and refund handling; the deposit is not refunded (an exception is a 定金例外 refund request). A 改期 of an order on 保留 resumes it
+    /// at the status it had before. The order is saved like 快速改状态 (SaveDirectChangeAsync), and the change log gets the moved
+    /// 入学日期, so 本月改期 counts it.
+    /// </summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    [HttpPost("{id:guid}/changes")]
+    public async Task<ActionResult<StudentApplicationDTO>> RecordChange(Guid id, [FromBody] CreateStudentApplicationChangeDTO request, CancellationToken cancellationToken)
+    {
+      var changeType = request.ChangeType?.Trim() ?? "";
+      if (changeType is not (ChangeReschedule or ChangeHold or ChangeCancel)) return BadRequest("请选择改期、保留或取消。");
+      var reason = TrimToNull(request.Reason);
+      if (reason == null) return BadRequest(changeType == ChangeCancel ? "请填写取消原因和退款处理。" : "请填写学生提出的原因。");
+      var requestedOn = request.RequestedOn.Date;
+      var today = DateTime.UtcNow.AddHours(8).Date;
+      if (requestedOn == default) return BadRequest("请填写学生提出的日期。");
+      if (requestedOn > today) return BadRequest("学生提出的日期不能晚于今天。");
+
+      var application = await BaseQuery().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      if (application == null) return NotFound();
+      if (!await CanAccessApplication(application, cancellationToken) ||
+          !await CanManageStudents(application.SchoolId, cancellationToken)) return Forbid();
+
+      var current = EffectiveStatus(application.Status, application.StartDate, application.EndDate);
+      if (current == "已取消") return BadRequest("这份订单已经取消，不能再改期、保留或取消。");
+      if (current == "已完成") return BadRequest("这份订单已经结课，不能再改期、保留或取消。");
+      if (current == "已入学" && changeType != ChangeCancel) return BadRequest("学生已经入学，不能在这里改期或保留；请按学校的规定处理，再在订单里修改。");
+      if (changeType == ChangeHold && current == "保留") return BadRequest("这份订单已经是保留状态。");
+
+      var originalStart = application.StartDate?.Date;
+      int? daysBeforeStart = originalStart.HasValue ? (int)(originalStart.Value - requestedOn).TotalDays : null;
+      var resumingHold = changeType == ChangeReschedule && current == "保留";
+      DateTime? newStart = null;
+      if (changeType == ChangeReschedule)
+      {
+        if (!originalStart.HasValue) return BadRequest("这份订单还没有入学日期，请在编辑订单里填写课程和住宿日期。");
+        newStart = request.NewStartDate?.Date;
+        if (!newStart.HasValue) return BadRequest("请填写新的入学日期。");
+        if (newStart.Value == originalStart.Value) return BadRequest("新的入学日期和原来的一样。");
+        if (newStart.Value <= today) return BadRequest("新的入学日期须晚于今天。");
+      }
+      if (changeType == ChangeHold && !originalStart.HasValue)
+      {
+        return BadRequest("这份订单还没有入学日期，算不出定金保留到哪天；请先在编辑订单里填写原定入学日期。");
+      }
+
+      // The 4-week rule: a reschedule or hold keeps the deposit only when asked at least 28 days before the start.
+      var needsSpecialApproval = changeType != ChangeCancel && !resumingHold &&
+        daysBeforeStart.HasValue && daysBeforeStart.Value < MinDaysBeforeStartForDeposit;
+      string? specialApprovalReason = null;
+      if (needsSpecialApproval)
+      {
+        if (!SeesAllStudents())
+        {
+          return BadRequest($"学生提出时离原定入学只有 {Math.Max(daysBeforeStart!.Value, 0)} 天，不足4周，按规定报名定金不退也不保留。如需特批，请管理操作并填写特批理由。");
+        }
+        specialApprovalReason = TrimToNull(request.SpecialApprovalReason);
+        if (specialApprovalReason == null) return BadRequest("不足4周，特批时请填写特批理由。");
+      }
+
+      EnsurePublishedSnapshot(application);
+      var before = await LoggedFieldsAsync(application);
+      var autoSummaryBefore = application.ReviewStatus == PendingReviewStatus
+        ? StudentChangeList.Summary(ToDto(application, includeInternalNotes: true).PendingChanges.ToList()) : null;
+      var statusBefore = application.Status;
+      var reviewBefore = application.ReviewStatus;
+      var heldUntil = application.HoldUntil?.Date;
+      var special = needsSpecialApproval ? "不足4周，管理特批，" : "";
+      string depositOutcome;
+      DateTime? retainedUntil = null;
+      switch (changeType)
+      {
+        case ChangeReschedule when resumingHold:
+          // Back to the status the order had before 保留 (from the change log, which also has holds set in the editor).
+          var heldFrom = await _context.ChangeLogEntries.AsNoTracking()
+            .Where(x => x.StudentApplicationId == application.Id && x.Field == "学生状态" && (x.NewValue == "保留" || x.NewValue == "保留/延期"))
+            .OrderByDescending(x => x.ChangedAt).Select(x => x.OldValue).FirstOrDefaultAsync(cancellationToken);
+          var resumed = CurrentStatus(heldFrom);
+          application.Status = heldFrom != null && AllowedStatuses.Contains(resumed) && resumed is not ("保留" or "已取消" or "已入学" or "已完成")
+            ? resumed : application.ContractSignedAt != null ? "已签合同" : "已注册";
+          application.HoldUntil = null;
+          depositOutcome = !heldUntil.HasValue
+            ? "从保留恢复，定金转入新入学日期"
+            : newStart!.Value <= heldUntil.Value
+              ? $"使用保留的定金（保留至 {heldUntil.Value:yyyy-MM-dd}）"
+              : $"新日期晚于定金保留期（至 {heldUntil.Value:yyyy-MM-dd}），定金不退";
+          break;
+        case ChangeReschedule:
+          depositOutcome = $"{(special == "" ? "满4周，" : special)}定金转入新入学日期";
+          break;
+        case ChangeHold:
+          application.Status = "保留";
+          retainedUntil = DefaultHoldUntil(originalStart);
+          application.HoldUntil = retainedUntil;
+          depositOutcome = $"{special}定金保留至 {retainedUntil.Value:yyyy-MM-dd}";
+          break;
+        default:
+          application.Status = "已取消";
+          application.CancelReason = Limit(reason, 500);
+          application.CancelledAt = DateTime.UtcNow;
+          application.HoldUntil = null;
+          depositOutcome = "报名定金不退";
+          break;
+      }
+      if (changeType == ChangeReschedule)
+      {
+        var shift = newStart!.Value - originalStart!.Value;
+        var coursePlans = DeserializeDetails<StudentApplicationPlanDTO>(application.CoursePlansJson);
+        var accommodationPlans = DeserializeDetails<StudentApplicationPlanDTO>(application.AccommodationPlansJson);
+        ShiftPlans(coursePlans, shift);
+        ShiftPlans(accommodationPlans, shift);
+        application.CoursePlansJson = SerializeDetails(coursePlans);
+        application.AccommodationPlansJson = SerializeDetails(accommodationPlans);
+        application.StartDate = EarliestStart(coursePlans, accommodationPlans) ?? application.StartDate?.Add(shift);
+        application.EndDate = LatestEnd(coursePlans, accommodationPlans) ?? application.EndDate?.Add(shift);
+      }
+
+      var change = new StudentApplicationChange
+      {
+        Id = Guid.NewGuid(),
+        StudentApplicationId = application.Id,
+        ChangeType = changeType,
+        RequestedOn = requestedOn,
+        Reason = Limit(reason, 500)!,
+        OriginalStartDate = originalStart,
+        NewStartDate = newStart,
+        DaysBeforeStart = daysBeforeStart,
+        DepositOutcome = Limit(depositOutcome, 100)!,
+        DepositRetainedUntil = retainedUntil,
+        PreviousStatus = Limit(current, 50)!,
+        NewStatus = Limit(application.Status, 50)!,
+        SpecialApprovalReason = Limit(specialApprovalReason, 500),
+        InternalNote = Limit(TrimToNull(request.InternalNote), 1000),
+        CreatedByUserId = await GetCurrentUserIdAsync(),
+        CreatedByName = Limit(CurrentUserName(), 256),
+        CreatedAt = DateTime.UtcNow,
+      };
+      _context.StudentApplicationChanges.Add(change);
+      application.Changes.Add(change);
+
+      var label = changeType == ChangeReschedule ? "改期" : changeType == ChangeHold ? "保留" : "取消";
+      var after = await LoggedFieldsAsync(application);
+      var logReason = $"{label}（学生 {requestedOn:yyyy-MM-dd} 提出）：{reason}；{depositOutcome}" +
+        (specialApprovalReason == null ? "" : $"；特批理由：{specialApprovalReason}");
+      await SaveDirectChangeAsync(application, before, after, statusBefore, reviewBefore, autoSummaryBefore, logReason, published =>
+      {
+        published.Status = application.Status;
+        if (changeType != ChangeReschedule) return;
+        var publishedStart = EarliestStart(published.CoursePlans, published.AccommodationPlans) ?? published.StartDate;
+        if (!publishedStart.HasValue) return;
+        var publishedShift = newStart!.Value - publishedStart.Value.Date;
+        ShiftPlans(published.CoursePlans, publishedShift);
+        ShiftPlans(published.AccommodationPlans, publishedShift);
+        published.StartDate = EarliestStart(published.CoursePlans, published.AccommodationPlans) ?? published.StartDate?.Add(publishedShift);
+        published.EndDate = LatestEnd(published.CoursePlans, published.AccommodationPlans) ?? published.EndDate?.Add(publishedShift);
+      }, cancellationToken);
       return Ok(ToDto(application, includeInternalNotes: true));
     }
+
+    /// <summary>保留 keeps the deposit until one year after the original start (user decision 2026-12-03); without a start date, one year from today.</summary>
+    internal static DateTime DefaultHoldUntil(DateTime? start) =>
+      start is DateTime first ? first.Date.AddYears(1).AddDays(-1) : DateTime.UtcNow.AddHours(8).Date.AddYears(1);
+
+    /// <summary>The latest 保留到期日 the editor accepts: one year from the original start, and never less than one year from today.</summary>
+    internal static DateTime MaxHoldUntil(DateTime? start)
+    {
+      var fromToday = DateTime.UtcNow.AddHours(8).Date.AddYears(1);
+      var fromStart = DefaultHoldUntil(start);
+      return fromStart > fromToday ? fromStart : fromToday;
+    }
+
+    private static void ShiftPlans(IList<StudentApplicationPlanDTO> plans, TimeSpan shift)
+    {
+      foreach (var plan in plans)
+      {
+        plan.StartDate = plan.StartDate?.Add(shift);
+        plan.EndDate = plan.EndDate?.Add(shift);
+      }
+    }
+
+    private static StudentApplicationChangeDTO ToChangeDto(StudentApplicationChange change) => new()
+    {
+      Id = change.Id,
+      ChangeType = change.ChangeType,
+      RequestedOn = change.RequestedOn,
+      Reason = change.Reason,
+      OriginalStartDate = change.OriginalStartDate,
+      NewStartDate = change.NewStartDate,
+      DaysBeforeStart = change.DaysBeforeStart,
+      DepositOutcome = change.DepositOutcome,
+      DepositRetainedUntil = change.DepositRetainedUntil,
+      PreviousStatus = change.PreviousStatus,
+      NewStatus = change.NewStatus,
+      SpecialApprovalReason = change.SpecialApprovalReason,
+      InternalNote = change.InternalNote,
+      CreatedByName = change.CreatedByName,
+      CreatedAt = DateTime.SpecifyKind(change.CreatedAt, DateTimeKind.Utc),
+    };
 
     /// <summary>The history of one student record and its payments, newest first; anyone who can open the record may read it.</summary>
     [Authorize(Roles = "Admin,Manager,Staff")]
@@ -2315,12 +2538,12 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         application.CancelReason = null;
         application.CancelledAt = null;
       }
-      // 保留 keeps the deposit at most one year (user rule 2026-11-24): default one year from today, never longer.
+      // 保留 keeps the deposit at most one year (user rule 2026-11-24), counted from the original start (user decision 2026-12-03):
+      // default DefaultHoldUntil, never later than MaxHoldUntil.
       if (application.Status == "保留")
       {
-        var today = DateTime.UtcNow.Date;
-        var holdUntil = order.HoldUntil?.Date ?? application.HoldUntil ?? today.AddYears(1);
-        if (holdUntil > today.AddYears(1)) return "保留最长一年，保留到期日不能晚于一年后的今天。";
+        var holdUntil = order.HoldUntil?.Date ?? application.HoldUntil ?? DefaultHoldUntil(application.StartDate);
+        if (holdUntil > MaxHoldUntil(application.StartDate)) return "定金最长保留一年（从原定入学日算起），保留到期日不能再晚。";
         application.HoldUntil = holdUntil;
       }
       else
@@ -2532,6 +2755,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         dto.PendingChanges = StudentChangeList.Describe(DeserializeSnapshot(application.PublishedSnapshotJson), dto);
       }
       if (includeInternalNotes) dto.StudentNotice = NoticeDto(application);
+      if (includeInternalNotes) dto.Changes = application.Changes.OrderByDescending(x => x.CreatedAt).Select(ToChangeDto).ToList();
       return dto;
     }
 

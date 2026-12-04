@@ -203,6 +203,7 @@
               </td>
               <td class="row-actions">
                 <button type="button" class="row-action" (click)="selectApplication(application)" title="资料、付款、退款和提醒"><mat-icon>folder_open</mat-icon>资料·付款</button>
+                <button type="button" class="row-action" *ngIf="canRecordChange(application)" (click)="openChange(application)" title="学生要改期、保留或取消时登记"><mat-icon>event</mat-icon>改期·保留·取消</button>
               </td>
             </tr>
           </tbody>
@@ -237,6 +238,7 @@
         <div class="record-actions">
           <button mat-stroked-button type="button" (click)="edit(application)"><mat-icon>edit</mat-icon>编辑资料</button>
           <button mat-stroked-button type="button" (click)="selectApplication(application)"><mat-icon>folder</mat-icon>资料与付款</button>
+          <button *ngIf="canRecordChange(application)" mat-stroked-button type="button" (click)="openChange(application)"><mat-icon>event</mat-icon>改期·保留·取消</button>
         </div>
       </div>
 
@@ -244,6 +246,15 @@
         <li class="flag-red" *ngFor="let text of application.order?.openChecks"><mat-icon>error</mat-icon>{{ text }}</li>
         <li class="flag-warn" *ngFor="let text of application.order?.warnings"><mat-icon>warning</mat-icon>{{ text }}</li>
       </ul>
+
+      <p class="change-note" *ngIf="latestChange(application) as change">
+        <mat-icon>event</mat-icon>
+        <span>
+          {{ change.createdAt | date:'yyyy-MM-dd' }} {{ changeLabels[change.changeType] }}<ng-container *ngIf="change.newStartDate">，新入学 {{ change.newStartDate | date:'yyyy-MM-dd' }}</ng-container>
+          · {{ application.status === '保留' && application.order?.holdUntil ? '报名定金保留至 ' + (application.order?.holdUntil | date:'yyyy-MM-dd') : change.depositOutcome }}
+          · {{ change.createdByName || '员工' }}
+        </span>
+      </p>
 
       <div class="completion-row" *ngIf="!isSettled(application); else settledRow">
         <span>资料完整度</span>
@@ -527,7 +538,7 @@
             <mat-form-field appearance="outline" *ngIf="isHolding">
               <mat-label>保留到期日</mat-label>
               <input matInput [matDatepicker]="datePicker2" formControlName="holdUntil" [max]="holdUntilMax" /><mat-datepicker-toggle matIconSuffix [for]="datePicker2"></mat-datepicker-toggle><mat-datepicker #datePicker2></mat-datepicker>
-              <mat-hint>定金最长保留一年；不填就是一年后的今天，到期前会提醒</mat-hint>
+              <mat-hint>定金从原定入学日起最长保留一年；不填就按这个算，到期前会提醒</mat-hint>
             </mat-form-field>
             <mat-form-field appearance="outline" class="wide" *ngIf="isCancelling">
               <mat-label>取消原因和退款处理（必填）</mat-label>
@@ -900,6 +911,76 @@
       </footer>
     </form>
   </aside>
+</div>
+
+<div class="modal-backdrop" *ngIf="changeApplication as target" (click)="closeChange()">
+  <mat-card class="change-modal" (click)="$event.stopPropagation()">
+    <header class="document-header">
+      <div>
+        <p class="section-label">改期·保留·取消</p>
+        <h2>{{ target.studentName }}</h2>
+        <p>{{ target.schoolName }} · 当前状态 {{ target.status }} · 入学 {{ target.startDate ? (target.startDate | date:'yyyy-MM-dd') : '待定' }}<ng-container *ngIf="target.status === '保留' && target.order?.holdUntil"> · 定金保留至 {{ target.order?.holdUntil | date:'yyyy-MM-dd' }}</ng-container></p>
+      </div>
+      <button class="icon-button" type="button" aria-label="关闭" (click)="closeChange()"><mat-icon>close</mat-icon></button>
+    </header>
+    <mat-card-content>
+      <div class="change-type-row" role="radiogroup" aria-label="变更类型">
+        <button *ngFor="let type of changeTypes" type="button" role="radio" [attr.aria-checked]="changeForm.changeType === type" [class.active]="changeForm.changeType === type" (click)="changeForm.changeType = type">{{ changeLabels[type] }}</button>
+      </div>
+
+      <div class="change-fields">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>学生提出日期</mat-label>
+          <input matInput type="date" [max]="changeToday" [(ngModel)]="changeForm.requestedOn" [ngModelOptions]="{ standalone: true }">
+        </mat-form-field>
+        <mat-form-field *ngIf="changeForm.changeType === 'Reschedule'" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>新的入学日期</mat-label>
+          <input matInput type="date" [min]="changeToday" [(ngModel)]="changeForm.newStartDate" [ngModelOptions]="{ standalone: true }">
+        </mat-form-field>
+        <mat-form-field class="wide" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ changeForm.changeType === 'Cancel' ? '取消原因和退款处理' : '学生提出的原因' }}</mat-label>
+          <textarea matInput rows="2" maxlength="500" [(ngModel)]="changeForm.reason" [ngModelOptions]="{ standalone: true }"
+                    [placeholder]="changeForm.changeType === 'Cancel' ? '例如：签证被拒，学校退学费 800 美元；或：学生个人原因，定金不退' : '例如：工作时间调整，想推迟到暑假'"></textarea>
+        </mat-form-field>
+        <mat-form-field class="wide" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>内部备注（仅员工可见，可不填）</mat-label>
+          <textarea matInput rows="2" maxlength="1000" [(ngModel)]="changeForm.internalNote" [ngModelOptions]="{ standalone: true }" placeholder="学校的答复、改期费等"></textarea>
+        </mat-form-field>
+        <mat-form-field *ngIf="changePreview.needsSpecialApproval && canPublish" class="wide" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>特批理由（不足4周）</mat-label>
+          <textarea matInput rows="2" maxlength="500" [(ngModel)]="changeForm.specialApprovalReason" [ngModelOptions]="{ standalone: true }"></textarea>
+        </mat-form-field>
+      </div>
+
+      <ul class="change-preview" [class.warn]="changePreview.needsSpecialApproval" *ngIf="changePreview.lines.length">
+        <li *ngFor="let line of changePreview.lines">{{ line }}</li>
+      </ul>
+      <p class="change-blocked" *ngIf="changePreview.blocked"><mat-icon>block</mat-icon>{{ changePreview.blocked }}</p>
+
+      <footer class="change-actions">
+        <small>确认后订单马上更新；助理顾问改的，主顾问审核后学生才看到。</small>
+        <button mat-button type="button" (click)="closeChange()" [disabled]="changeBusy">关闭</button>
+        <button mat-flat-button color="primary" type="button" (click)="submitChange()" [disabled]="changeBusy || !!changePreview.blocked">确认{{ changeLabels[changeForm.changeType] }}</button>
+      </footer>
+
+      <section class="change-history" *ngIf="target.changes?.length">
+        <h3>变更记录</h3>
+        <article *ngFor="let change of target.changes">
+          <strong>{{ changeLabels[change.changeType] }}</strong>
+          <span>{{ change.createdAt | date:'yyyy-MM-dd HH:mm' }} · {{ change.createdByName || '员工' }}</span>
+          <p>学生 {{ change.requestedOn | date:'yyyy-MM-dd' }} 提出：{{ change.reason }}</p>
+          <p>
+            <ng-container *ngIf="change.originalStartDate">原定 {{ change.originalStartDate | date:'yyyy-MM-dd' }}</ng-container>
+            <ng-container *ngIf="change.newStartDate"> → {{ change.newStartDate | date:'yyyy-MM-dd' }}</ng-container>
+            <ng-container *ngIf="change.daysBeforeStart != null">（提出时离入学 {{ change.daysBeforeStart }} 天）</ng-container>
+            · {{ change.previousStatus }} → {{ change.newStatus }} · {{ change.depositOutcome }}
+          </p>
+          <p *ngIf="change.specialApprovalReason">特批理由：{{ change.specialApprovalReason }}</p>
+          <p class="internal" *ngIf="change.internalNote">内部备注：{{ change.internalNote }}</p>
+        </article>
+      </section>
+    </mat-card-content>
+  </mat-card>
 </div>
 
 <div class="modal-backdrop" *ngIf="selectedApplication && !editorOpen" (click)="closeWindow()">

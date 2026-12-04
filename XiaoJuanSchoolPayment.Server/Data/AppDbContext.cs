@@ -18,6 +18,7 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<Currency> SchoolCurrency { get; set; }
     public DbSet<StudentApplication> StudentApplications { get; set; }
     public DbSet<StudentApplicationDocument> StudentApplicationDocuments { get; set; }
+    public DbSet<StudentApplicationChange> StudentApplicationChanges { get; set; }
     public DbSet<StudentPayment> StudentPayments { get; set; }
     public DbSet<StudentSubmission> StudentSubmissions { get; set; }
     public DbSet<StudentReminderLog> StudentReminderLogs { get; set; }
@@ -96,6 +97,11 @@ namespace XiaoJuanSchoolPayment.Server.Data
       builder.Entity<SchoolInvoiceFile>().HasIndex(x => x.StudentApplicationId);
       builder.Entity<SchoolUser>().HasIndex(x => x.WeChatLoginOpenId).IsUnique();
       builder.Entity<StudentApplication>().HasIndex(x => x.WeChatBindCodeHash);
+      builder.Entity<StudentApplicationChange>()
+        .HasOne(x => x.StudentApplication)
+        .WithMany(x => x.Changes)
+        .HasForeignKey(x => x.StudentApplicationId)
+        .OnDelete(DeleteBehavior.Cascade);
       builder.Entity<SchoolInvoiceFile>()
         .HasOne(x => x.StudentApplication)
         .WithMany()
