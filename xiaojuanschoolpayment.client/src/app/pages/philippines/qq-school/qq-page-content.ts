@@ -68,7 +68,7 @@ export interface QqVideo {
  */
 export const QQ_VIDEOS: Readonly<Record<QqCampus, readonly QqVideo[]>> = {
   itp: [
-    { name: 'campustop-intro', title: 'QQ English 学校介绍', duration: '3:03', topic: '校园视频', description: '学校2024年拍的介绍片：IT Park校区的教室、休息区，老师和管理人员讲学校的教学，以及周边的IT Park。英文原声和字幕。' },
+    { name: 'campustop-intro', title: 'CampusTop 学校介绍', duration: '3:03', topic: '校园视频', description: '学校2024年拍的介绍片：IT Park校区的教室、休息区，老师和管理人员讲学校的教学，以及周边的IT Park。英文原声和字幕。' },
     { name: 'day-in-life', title: 'IT Park校区学生的一天', duration: '2:56', topic: '校园视频', description: '跟着一位学生过一天：IT Park商务区、一对一课、餐厅、太空舱宿舍和休息区。' },
     { name: 'angela-story', title: '中国学员Angela的游学', duration: '2:56', topic: '学员访谈', description: '学校2026年拍的中国学员Angela：在IT Park校区上课、自习、吃饭，讲第一周的感受和学习计划。英文字幕。' },
   ],
@@ -258,10 +258,10 @@ const BFC_GALLERY: GalleryImage[] = [
 ];
 
 const ITP_PAGE: QqCampusPage = {
-  shortName: 'QQ English IT Park校区',
-  breadcrumb: '菲律宾游学 / 宿务学校 / QQ English IT Park校区',
-  title: '菲律宾宿务 QQ English IT Park校区',
-  heroLead: 'QQ English 2009年成立，IT Park校区在宿务市的IT Park商务区，周边是商场、餐厅和夜市。课程全部按“每天几节一对一”选，4岁起收，可以带孩子一起来；住学校的太空舱宿舍或步行约7–10分钟的Treewoods酒店。',
+  shortName: 'CampusTop IT Park校区',
+  breadcrumb: '菲律宾游学 / 宿务学校 / CampusTop IT Park校区',
+  title: '菲律宾宿务 CampusTop IT Park校区（原QQ English）',
+  heroLead: 'CampusTop（原QQ English，2027年1月1日起统一使用新名）2009年成立，IT Park校区在宿务市的IT Park商务区，周边是商场、餐厅和夜市。课程全部按“每天几节一对一”选，4岁起收，可以带孩子一起来；住学校的太空舱宿舍或步行约7–10分钟的Treewoods酒店。',
   heroTags: [
     { icon: 'location_on', text: '宿务市 IT Park' },
     { icon: 'person', text: '每天4–8节一对一' },
@@ -271,7 +271,7 @@ const ITP_PAGE: QqCampusPage = {
   advisorText: 'IT Park校区在城市商务区里，下课后吃饭、购物都方便，适合想边学边体验城市生活的成人，和带孩子来读一对一的家庭。课程只有“每天几节一对一（可加2节小团课）”的组合，老师和时段在App上自己约，比较灵活；没有斯巴达式的晚自习管理，需要自己安排学习。4–14岁只能上一对一，要有家长陪同，住合作酒店。',
   campusIntro: '校区在IT Park商务区的写字楼里，有一对一教室、小团课教室和自习室；住宿是学校的太空舱宿舍（15岁以上）或合作的Treewoods酒店。',
   roomsPhotoIntro: '点选房型查看实景；各房型价格见上方住宿费表。',
-  finalCtaTitle: '想确认 QQ English IT Park校区的空房和课程？',
+  finalCtaTitle: '想确认 CampusTop IT Park校区的空房和课程？',
   finalCtaText: '告诉顾问入学日期、周数、每天几节一对一和住宿；带孩子来的请说明孩子年龄和陪同人数，我们帮你向学校确认并做一份完整报价。',
   quoteImageHero: '/assets/campustop/itp/front-office.webp',
   overviewFacts: [
@@ -289,7 +289,7 @@ const ITP_PAGE: QqCampusPage = {
     { icon: 'location_city', title: '城市商务区', text: '下课吃饭购物方便' },
   ],
   basicInfo: [
-    { label: '学校', value: 'QQ English IT Park校区' },
+    { label: '学校', value: 'CampusTop IT Park校区（原QQ English）' },
     { label: '创立', value: '2009年' },
     { label: '位置', value: '菲律宾宿务市IT Park' },
     { label: '管理方式', value: '自律型，没有强制晚自习' },
@@ -313,7 +313,7 @@ const ITP_PAGE: QqCampusPage = {
       id: 'capsule', rateIds: ['capsule'], label: '太空舱宿舍', location: '校内', bed: '单人床位（上下两层）',
       service: '按学校宿舍规定', suitable: '15岁以上、预算优先、想住得离教室近的学生',
       note: '按人收费；只收15岁以上学生；另付宿舍电费每晚110比索。床位分配以学校安排为准。',
-      image: itp('capsule'), gallery: [itp('capsule'), itp('capsule-hall')], imageAlt: 'QQ English IT Park校区太空舱宿舍',
+      image: itp('capsule'), gallery: [itp('capsule'), itp('capsule-hall')], imageAlt: 'CampusTop IT Park校区太空舱宿舍',
     },
     {
       id: 'treewood', rateIds: ['treewood'], label: 'Treewoods酒店客房', location: '校外', bed: '默认一张双人床，需要单人床请提前说明',
@@ -321,7 +321,7 @@ const ITP_PAGE: QqCampusPage = {
       note: '按间收费，每间最多2人；含水电；加床每天25美元。入住15:00后，退房12:00前。',
       image: itp('treewoods-room'),
       gallery: [itp('treewoods-room'), itp('treewoods-room-2'), itp('treewoods-room-3'), itp('treewoods-kitchenette'), itp('treewoods-bathroom')],
-      imageAlt: 'QQ English IT Park校区合作酒店Treewoods客房',
+      imageAlt: 'CampusTop IT Park校区合作酒店Treewoods客房',
     },
   ],
   practicalGuides: [
@@ -366,10 +366,10 @@ const ITP_PAGE: QqCampusPage = {
 };
 
 const BFC_PAGE: QqCampusPage = {
-  shortName: 'QQ English Beach Front校区',
-  breadcrumb: '菲律宾游学 / 宿务学校 / QQ English Beach Front校区',
-  title: '菲律宾宿务 QQ English Beach Front校区',
-  heroLead: 'QQ English 2009年成立，Beach Front校区（BFC）在麦克坦岛的Mactan Newtown，离宿务国际机场约15–20分钟车程。教学、宿舍、餐厅都在同一栋大楼；课程按“每天几节一对一”选，4岁起收，可以带孩子来；住学校的太空舱宿舍或离校约50米的Savoy酒店。',
+  shortName: 'CampusTop Beach Front校区',
+  breadcrumb: '菲律宾游学 / 宿务学校 / CampusTop Beach Front校区',
+  title: '菲律宾宿务 CampusTop Beach Front校区（原QQ English）',
+  heroLead: 'CampusTop（原QQ English，2027年1月1日起统一使用新名）2009年成立，Beach Front校区（BFC）在麦克坦岛的Mactan Newtown，离宿务国际机场约15–20分钟车程。教学、宿舍、餐厅都在同一栋大楼；课程按“每天几节一对一”选，4岁起收，可以带孩子来；住学校的太空舱宿舍或离校约50米的Savoy酒店。',
   heroTags: [
     { icon: 'location_on', text: '麦克坦 Mactan Newtown' },
     { icon: 'person', text: '每天4–8节一对一' },
@@ -379,7 +379,7 @@ const BFC_PAGE: QqCampusPage = {
   advisorText: 'Beach Front校区在海边的Mactan Newtown，离机场近，教学、住宿、餐饮在同一栋楼，适合想边学英语边度假的家庭和成人。课程只有“每天几节一对一（可加2节小团课）”的组合，在App上自己约老师和时段，比较灵活；没有斯巴达式管理，需要自己安排学习。4–14岁只能上一对一，要有家长陪同，住Savoy酒店。',
   campusIntro: '校区在Mactan Newtown的一栋14层大楼里，集教学、住宿、餐饮和休闲于一体；4、5楼是教学区，太空舱宿舍在大楼内（15岁以上）。合作的Savoy酒店离校约50米。',
   roomsPhotoIntro: '点选房型查看实景；各房型价格见上方住宿费表。',
-  finalCtaTitle: '想确认 QQ English Beach Front校区的空房和课程？',
+  finalCtaTitle: '想确认 CampusTop Beach Front校区的空房和课程？',
   finalCtaText: '告诉顾问入学日期、周数、每天几节一对一和住宿；带孩子来的请说明孩子年龄和陪同人数，我们帮你向学校确认并做一份完整报价。',
   quoteImageHero: '/assets/campustop/bfc/campus-tower.webp',
   overviewFacts: [
@@ -397,7 +397,7 @@ const BFC_PAGE: QqCampusPage = {
     { icon: 'beach_access', title: '海边新城', text: '离机场约15–20分钟车程' },
   ],
   basicInfo: [
-    { label: '学校', value: 'QQ English Beach Front校区' },
+    { label: '学校', value: 'CampusTop Beach Front校区（原QQ English）' },
     { label: '创立', value: '2009年' },
     { label: '位置', value: '菲律宾宿务麦克坦岛Mactan Newtown' },
     { label: '管理方式', value: '自律型，没有强制晚自习；午夜12点至早上5点门禁' },
@@ -421,7 +421,7 @@ const BFC_PAGE: QqCampusPage = {
       id: 'capsule', rateIds: ['capsule'], label: '太空舱宿舍', location: '校内', bed: '单人床位（上下两层）',
       service: '按学校宿舍规定', suitable: '15岁以上、预算优先、想住得离教室近的学生',
       note: '按人收费；只收15岁以上学生；另付宿舍电费每晚110比索。床位分配以学校安排为准。',
-      image: bfc('capsule'), gallery: [bfc('capsule'), bfc('capsule-hall')], imageAlt: 'QQ English Beach Front校区太空舱宿舍',
+      image: bfc('capsule'), gallery: [bfc('capsule'), bfc('capsule-hall')], imageAlt: 'CampusTop Beach Front校区太空舱宿舍',
     },
     {
       id: 'savoy', rateIds: ['savoy-standard', 'savoy-suite'], label: 'Savoy酒店（标准间／高级套房）', location: '校外',
@@ -429,7 +429,7 @@ const BFC_PAGE: QqCampusPage = {
       note: '按间收费，标准间和高级套房价格不同（见住宿费表）；住客可免费使用游泳池、健身房和Mactan Newtown海滩。房型以预订为准，照片仅示意客房。',
       image: bfc('savoy-room-double'),
       gallery: [bfc('savoy-room-double'), bfc('savoy-room-twin'), bfc('savoy-desk'), bfc('savoy-wardrobe'), bfc('savoy-shower')],
-      imageAlt: 'QQ English Beach Front校区合作酒店Savoy客房',
+      imageAlt: 'CampusTop Beach Front校区合作酒店Savoy客房',
     },
   ],
   practicalGuides: [

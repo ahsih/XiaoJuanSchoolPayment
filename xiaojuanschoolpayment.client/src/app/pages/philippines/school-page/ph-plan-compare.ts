@@ -32,6 +32,8 @@ export interface PhPlanComparisonOptions<S extends PhCompareStudent> {
   courseGroups: ReadonlyArray<{ id: string; label: string; courseIds: readonly string[] }>;
   /** Weekly peak surcharge named in the notes; defaults to the published rate. */
   peakRate?(): number;
+  /** A school's own surcharge note in place of the weekly one (QQ charges by class day). */
+  peakNote?(): string;
   /** School-specific notes placed after the surcharge note. */
   extraNotes?(results: readonly PhComparePlanResult[]): string[];
   /**
@@ -252,7 +254,7 @@ export class PhPlanComparison<S extends PhCompareStudent> {
 
     const notes = [
       '学校费用与到校学杂费分开支付；到校学杂费在到校后当地缴纳，不含接机和可退押金。',
-      ...(results.some(result => result.surcharge > 0) ? [`旺季附加费${this.options.peakRate?.() ?? this.pricing.seasonalFeePerWeek}美元／周，课程与住宿重叠周只计一次，不参与折扣。`] : []),
+      ...(results.some(result => result.surcharge > 0) ? [this.options.peakNote?.() ?? `旺季附加费${this.options.peakRate?.() ?? this.pricing.seasonalFeePerWeek}美元／周，课程与住宿重叠周只计一次，不参与折扣。`] : []),
       ...(this.options.extraNotes?.(results) ?? []),
       this.rateNote,
       '以上为预估对比，最终以学校最新价格、空房、优惠及思达启航顾问确认为准。',

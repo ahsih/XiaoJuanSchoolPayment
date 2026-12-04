@@ -385,12 +385,12 @@ export const mainNavigation: NavigationItem[] = [
           },
           {
             id: 'qqenglish-it-park-campus',
-            label: '菲律宾宿务QQ English IT Park校区',
+            label: '菲律宾宿务CampusTop IT Park校区（原QQ English）',
             route: '/philippines-study/cebu/qqenglish-it-park-campus',
           },
           {
             id: 'qqenglish-beachfront-campus',
-            label: '菲律宾宿务QQ English Beach Front校区',
+            label: '菲律宾宿务CampusTop Beach Front校区（原QQ English）',
             route: '/philippines-study/cebu/qqenglish-beachfront-campus',
           },
           {

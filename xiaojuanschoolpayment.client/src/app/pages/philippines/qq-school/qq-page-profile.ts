@@ -25,7 +25,7 @@ import {
   qqVideoPoster,
   qqVideoSrc,
 } from './qq-page-content';
-import { QQ_PEAK_2027, type QqCampus } from './qq-pricing';
+import { QQ_PEAK_2027, QQ_PEAK_SURCHARGE_2027, type QqCampus } from './qq-pricing';
 
 /** Database school name; both campuses share one school record and one content document. */
 export const QQ_SCHOOL_NAME = '菲律宾宿务QQEnglish（Beachfront Campus）';
@@ -33,7 +33,7 @@ export const QQ_SCHOOL_NAME = '菲律宾宿务QQEnglish（Beachfront Campus）';
 function qqCopy(campus: QqCampus): PhPageCopy {
   const page = QQ_PAGE_CONTENT[campus];
   const short = campus === 'itp' ? 'IT Park校区' : 'Beach Front校区';
-  const brand = (text: string) => text.replace(/CIA/g, 'QQ English');
+  const brand = (text: string) => text.replace(/CIA/g, 'CampusTop');
   return {
     swipeHint: CIA_PAGE_COPY.swipeHint,
     referenceNote: QQ_REFERENCE_NOTE,
@@ -82,11 +82,11 @@ function qqCopy(campus: QqCampus): PhPageCopy {
     },
     calendar: {
       eyebrow: 'ACADEMIC CALENDAR',
-      title: 'QQ English 2027年停课日',
+      title: 'CampusTop 2027年停课日',
       intro: '下表是学校停课的日子，当天不上课，课程费按实际上课天数计算，不收这几天。其他菲律宾公众假期学校照常上课，按学校报价系统每天另收35美元假期上课费（报价器会自动算）。',
       peakEyebrow: '2027 PEAK SEASON',
       peakTitle: '2027年旺季',
-      peakIntro: 'QQ English没有旺季附加费；7/11–8/14有用餐和陪同的特别规定，7/25–8/7入学最少报名2周。',
+      peakIntro: '2027/07/05–08/20每个上课日收旺季附加费12美元（每周60美元），不上课的陪同家长不收；7/11–8/14有用餐和陪同的特别规定，7/25–8/7入学最少报名2周。',
       peakNote: '旺季房间紧张，请尽早确认空房。',
       footnote: '',
     },
@@ -94,7 +94,7 @@ function qqCopy(campus: QqCampus): PhPageCopy {
       eyebrow: 'SCHOOL VIDEOS',
       title: `用视频了解 ${short}`,
       intro: '学校官方频道的校园介绍和学员访谈。',
-      badge: 'QQ English 视频',
+      badge: 'CampusTop 视频',
     },
     rooms: {
       photoTitle: '房型实景',
@@ -127,7 +127,7 @@ function qqCopy(campus: QqCampus): PhPageCopy {
     finalCta: {
       title: page.finalCtaTitle,
       text: page.finalCtaText,
-      primaryLabel: '获取 QQ English 完整报价单',
+      primaryLabel: '获取 CampusTop 完整报价单',
       secondaryLabel: '咨询当前空房',
     },
   };
@@ -210,9 +210,14 @@ export function qqPageProfile(campus: QqCampus): PhSchoolProfile {
       { label: '怎么算', text: '按实际上课天数：读3–7周和8周以上每天的单价不同，学校停课日不收费' },
       { label: '住宿', text: '按晚：太空舱1–3周每晚17.15美元、4周以上每晚13美元；酒店按间计' },
     ],
+    // The template's weekly association surcharge does not fit CampusTop's day rate, so the 2027 peak ranges are shown
+    // here and the quote adds the surcharge itself (qq-page-quote.ts).
     peakSeasonsWithoutSurcharge: {
-      title: '2027年旺季（不收附加费）',
-      ranges: [{ start: QQ_PEAK_2027.start, end: QQ_PEAK_2027.end, label: '用餐和陪同有特别规定；7/25–8/7入学最少2周' }],
+      title: '2027年旺季',
+      ranges: [
+        { start: QQ_PEAK_SURCHARGE_2027.start, end: QQ_PEAK_SURCHARGE_2027.end, label: '旺季附加费每个上课日12美元（每周60美元）' },
+        { start: QQ_PEAK_2027.start, end: QQ_PEAK_2027.end, label: '用餐和陪同有特别规定；7/25–8/7入学最少2周' },
+      ],
     },
     ieltsResults: [],
     studentReviews: [],
@@ -222,7 +227,7 @@ export function qqPageProfile(campus: QqCampus): PhSchoolProfile {
     studentCareServices: [],
     campusPracticalGuides: page.practicalGuides,
     studentTracks: [],
-    sidaReasons: CIA_SIDA_REASONS.map(reason => ({ ...reason, alt: reason.alt.replace(/CIA/g, 'QQ English') })),
+    sidaReasons: CIA_SIDA_REASONS.map(reason => ({ ...reason, alt: reason.alt.replace(/CIA/g, 'CampusTop') })),
     sidaTrustBadges: CIA_SIDA_TRUST_BADGES,
     ctaBadges: QQ_FINAL_CTA_BADGES,
     ctaConsultants: CIA_CTA_CONSULTANTS,

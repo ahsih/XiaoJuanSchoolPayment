@@ -1,6 +1,6 @@
 // CampusTop on the shared Philippine school quote and plan comparison, one campus per page. Courses are priced by
-// class days and rooms by nights, as the school's own quote system does (qq-pricing.ts); meals, pickup and the 2027
-// meal and companion rules are calculated here per student. The template's PhSchoolQuote and PhPlanComparison only
+// class days and rooms by nights, as the school's own quote system does (qq-pricing.ts); meals, pickup, the 2027
+// meal and companion rules and the 2027 peak surcharge (12 dollars a class day) are calculated here per student. The template's PhSchoolQuote and PhPlanComparison only
 // add students up and lay out the result. Keep this file free of Angular, DOM and storage access, so the WeChat mini
 // program can bundle it later.
 import { SCHOOL_VISA_OPTIONS, SchoolLocalFee, SchoolPaymentLine } from '../../../components/school-group-quote';
@@ -21,6 +21,7 @@ import {
   QQ_MEAL_DAILY,
   QQ_PEAK_2027,
   QQ_PEAK_MINIMUM,
+  QQ_PEAK_SURCHARGE_2027,
   QQ_PICKUP_FEE,
   QQ_ROOMS,
   qqClassDays,
@@ -30,6 +31,7 @@ import {
   qqFourWeekRoomPrice,
   qqHolidayClassDays,
   qqMealPrice,
+  qqPeakSurchargeDays,
   qqRoomPrice,
   qqStayDays,
   qqVisaFee,
@@ -259,8 +261,22 @@ export class QqPageStudent implements PhPageStudent {
 
   get tuition(): number { return this.quotePlan.total('course'); }
   get accommodation(): number { return this.quotePlan.total('room'); }
-  readonly peakWeeks = 0;
-  readonly seasonalSurcharge = 0;
+  /** Class days inside the 2027 surcharge window (7/5–8/20); the school charges each studying person for them. */
+  get peakSurchargeDays(): number {
+    return this.quotePlan.courses.reduce((sum, row) => sum + qqPeakSurchargeDays(this.campus, row.startDate, row.weeks), 0);
+  }
+  /** Course weeks with class inside the surcharge window. */
+  get peakWeeks(): number {
+    return this.quotePlan.courses.reduce((sum, row) => {
+      let weeks = 0;
+      for (let week = 0; week < row.weeks; week++) {
+        const sunday = isoDay(Date.parse(`${row.startDate}T00:00:00Z`) + week * 7 * DAY);
+        if (qqPeakSurchargeDays(this.campus, sunday, 1) > 0) weeks++;
+      }
+      return sum + weeks;
+    }, 0);
+  }
+  get seasonalSurcharge(): number { return this.peakSurchargeDays * QQ_PEAK_SURCHARGE_2027.perDay; }
   readonly promotionDiscountTotal = 0;
   readonly discountNames = '';
 
@@ -303,7 +319,8 @@ export class QqPageStudent implements PhPageStudent {
   get pickupFee(): number { return this.pickup ? QQ_PICKUP_FEE * (1 + this.companionCount) : 0; }
 
   get quoteUsd(): number {
-    return Math.max(0, roundCents(this.registration + this.tuition + this.accommodation + this.mealFee + this.companionMealFee + this.holidayFee + this.pickupFee));
+    return Math.max(0, roundCents(this.registration + this.tuition + this.accommodation + this.seasonalSurcharge + this.mealFee
+      + this.companionMealFee + this.holidayFee + this.pickupFee));
   }
 
   /** Class days and the closed holidays inside the course, for the course note. */
@@ -316,6 +333,12 @@ export class QqPageStudent implements PhPageStudent {
 
   get paymentLines(): SchoolPaymentLine[] {
     const lines: SchoolPaymentLine[] = [];
+    if (this.seasonalSurcharge) {
+      lines.push({
+        icon: '旺', label: '旺季附加费', value: this.seasonalSurcharge,
+        note: `2027/07/05–08/20每个上课日12美元（每周60美元），共${this.peakSurchargeDays}个上课日${this.companionCount ? '；不上课的陪同家长不收' : ''}`,
+      });
+    }
     if (this.mealFee) {
       const partial = this.childWithoutMealsInPeak && this.mealDays < this.daysInSpan(() => true);
       lines.push({
@@ -403,7 +426,7 @@ export class QqQuote extends PhSchoolQuote<QqPageStudent> {
       image: {
         schoolCode: 'QQ',
         schoolName: `菲律宾宿务${QQ_CAMPUS_NAMES[campus]}`,
-        filePrefix: campus === 'itp' ? 'QQEnglish-IT-Park' : 'QQEnglish-Beach-Front',
+        filePrefix: campus === 'itp' ? 'CampusTop-IT-Park' : 'CampusTop-Beach-Front',
         heroSrc: QQ_PAGE_CONTENT[campus].quoteImageHero,
       },
       priceMultiplier: weeks => weeks / 4,
@@ -427,7 +450,8 @@ export class QqPlanComparison extends PhPlanComparison<QqPageStudent> {
       },
       heading: `${QQ_CAMPUS_NAMES[campus]} 方案对比报价`,
       courseGroups: QQ_COMPARE_COURSE_GROUPS,
-      peakRate: () => 0,
+      peakRate: () => QQ_PEAK_SURCHARGE_2027.perDay * 5,
+      peakNote: () => '旺季附加费：2027/07/05–08/20每个上课日12美元（每周60美元），按上课日计，不上课的陪同家长不收。',
       extraNotes: () => ['课程费按实际上课天数计算，学校停课的假期不收课程费；餐食和接机已计入学校费用。'],
       layoutVersion: 2,
     });

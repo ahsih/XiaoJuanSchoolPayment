@@ -131,7 +131,7 @@ export class CebuStudyComponent {
         'CELLA Uni',
         "B'Cebu",
         'GLC',
-        'QQEnglish BFC',
+        'CampusTop BFC',
       ],
     },
     {
@@ -183,7 +183,7 @@ export class CebuStudyComponent {
         'Genius English',
         'EMO',
         'HLA',
-        'QQEnglish BFC',
+        'CampusTop BFC',
         'BTES',
         'CELLA Premium',
         'Winning 海滨校区',
@@ -398,15 +398,15 @@ export class CebuStudyComponent {
 
   readonly directoryCategorySchools: Record<Exclude<DirectoryCategory, '全部学校'>, string[]> = {
     雅思名校: ['CIA', 'EV Academy', 'SMEAG Capital', 'CPILS', 'Philinter', 'English Fella 第一校区', 'CELLA Uni', 'CG斯巴达校区'],
-    斯巴达管理: ['EV Academy', 'CPI', 'SMEAG Capital', 'CPILS', 'CG斯巴达校区', 'Philinter', 'CELLA Uni', 'English Fella 第一校区', "B'Cebu", 'GLC', 'QQEnglish BFC'],
+    斯巴达管理: ['EV Academy', 'CPI', 'SMEAG Capital', 'CPILS', 'CG斯巴达校区', 'Philinter', 'CELLA Uni', 'English Fella 第一校区', "B'Cebu", 'GLC', 'CampusTop BFC'],
     高性价比: ['CPI', 'I.BREEZE', "B'Cebu", 'ICL', 'IU Academy', 'CG Banilad', 'CG斯巴达校区', 'ELSA', 'BTES', 'CELLA Uni', 'Winning 海滨校区', '3D Academy', 'CPILS'],
-    亲子友好: ['EV La Mer', 'CPI', 'CIEC', 'I.BREEZE', "B'Cebu", 'ICL', 'IU Academy', 'CG Banilad', 'English Fella 第二校区', 'ELSA', 'SMEAG Encanto 海滨校区', 'Cebu Blue Ocean', 'Philinter', 'Genius English', 'EMO', 'HLA', 'QQEnglish BFC', 'BTES', 'CELLA Premium', 'Winning 海滨校区', 'IMS Banilad', 'GLC'],
+    亲子友好: ['EV La Mer', 'CPI', 'CIEC', 'I.BREEZE', "B'Cebu", 'ICL', 'IU Academy', 'CG Banilad', 'English Fella 第二校区', 'ELSA', 'SMEAG Encanto 海滨校区', 'Cebu Blue Ocean', 'Philinter', 'Genius English', 'EMO', 'HLA', 'CampusTop BFC', 'BTES', 'CELLA Premium', 'Winning 海滨校区', 'IMS Banilad', 'GLC'],
   };
 
   readonly directoryPopularityOrder = [
     'CIA', 'EV Academy', 'EV La Mer', 'CPI', 'CPILS', 'SMEAG Capital', 'SMEAG Encanto 海滨校区', 'English Fella 第一校区', 'English Fella 第二校区', 'Philinter', "B'Cebu",
     'I.BREEZE', 'Cebu Blue Ocean', 'CELLA Uni', 'CG斯巴达校区', 'GLC', 'CELLA Premium', 'CG Banilad',
-    'IU Academy', 'Winning 海滨校区', 'QQEnglish BFC', 'ELSA', '3D Academy', 'ICL', 'IMS Banilad',
+    'IU Academy', 'Winning 海滨校区', 'CampusTop BFC', 'ELSA', '3D Academy', 'ICL', 'IMS Banilad',
     'TARGET', 'First English', 'CIEC', 'Genius English', 'STARGATE', 'BTES', 'CIJ Premium',
     'HLA', 'EMO', 'Curious World', 'ETHOS', 'Howdy English', 'GLANT', 'Lapulapu',
   ];
@@ -480,7 +480,7 @@ export class CebuStudyComponent {
       image: '/assets/glc/campus-main.webp', highlights: ['强化口语', '雅思 / 托业', '商务英语', '斯巴达副楼', '亲子 / 青少年英语'],
     },
     {
-      name: 'QQEnglish BFC', route: '/philippines-study/cebu/qqenglish-beachfront-campus', tag: '海滨校区',
+      name: 'CampusTop BFC', route: '/philippines-study/cebu/qqenglish-beachfront-campus', tag: '海滨校区',
       location: 'Mactan Newtown', summary: '海滨新校区，菲律宾外教一对一和自理住宿方案灵活。',
       image: 'https://qqeng.net/wp-content/uploads/2024/04/newtown.png', highlights: ['4 / 6 / 8节一对一', '凯伦学习法 / R.E.M.S.', '商务英语', '雅思 / 托业', '少儿英语'],
     },

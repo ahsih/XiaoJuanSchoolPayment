@@ -340,7 +340,7 @@ const libraryPages: Record<string, LibraryPage> = {
       },
       {
         icon: 'beach_access',
-        title: 'QQEnglish Beachfront Campus',
+        title: 'CampusTop Beach Front Campus（原QQEnglish）',
         tag: '宿务 / Mactan海边一对一',
         text: '适合想在Mactan Newtown海边新校区学习，重视一对一课量、短期弹性和自理住宿选择的学生。',
         route: '/philippines-study/cebu/qqenglish-beachfront-campus',

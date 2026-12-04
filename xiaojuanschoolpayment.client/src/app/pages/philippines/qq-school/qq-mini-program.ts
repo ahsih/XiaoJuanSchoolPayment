@@ -10,7 +10,7 @@ import { QQ_SCHOOL_NAME, qqPageProfile } from './qq-page-profile';
 export const buildQqItParkMiniProgramPage = (): SchoolMiniPage => buildTemplateSchoolMiniPage(qqPageProfile('itp'), {
   id: 'qq-it-park',
   sitePath: '/philippines-study/cebu/qqenglish-it-park-campus',
-  navigationTitle: 'QQ English IT Park校区',
+  navigationTitle: 'CampusTop IT Park校区',
   schoolName: QQ_SCHOOL_NAME,
   quoteEngine: 'qq-it-park',
   tuitionLabel: '4周学费',
@@ -19,7 +19,7 @@ export const buildQqItParkMiniProgramPage = (): SchoolMiniPage => buildTemplateS
 export const buildQqBeachFrontMiniProgramPage = (): SchoolMiniPage => buildTemplateSchoolMiniPage(qqPageProfile('bfc'), {
   id: 'qq-beachfront',
   sitePath: '/philippines-study/cebu/qqenglish-beachfront-campus',
-  navigationTitle: 'QQ English Beach Front校区',
+  navigationTitle: 'CampusTop Beach Front校区',
   schoolName: QQ_SCHOOL_NAME,
   quoteEngine: 'qq-beachfront',
   tuitionLabel: '4周学费',

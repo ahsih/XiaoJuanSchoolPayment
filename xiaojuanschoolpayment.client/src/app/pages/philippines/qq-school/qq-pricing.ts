@@ -8,8 +8,8 @@
 export type QqCampus = 'itp' | 'bfc';
 
 export const QQ_CAMPUS_NAMES: Readonly<Record<QqCampus, string>> = {
-  itp: 'QQ English IT Park校区',
-  bfc: 'QQ English Beach Front校区',
+  itp: 'CampusTop IT Park校区',
+  bfc: 'CampusTop Beach Front校区',
 };
 
 const DAY = 86400000;
@@ -235,6 +235,29 @@ export const QQ_EXTRA_DAY_FEE = 35;
 export const QQ_PEAK_2027 = { start: '2027-07-11', end: '2027-08-14' } as const;
 /** Arrivals 2027/07/25–08/07 book at least 2 weeks (10 class days). */
 export const QQ_PEAK_MINIMUM = { start: '2027-07-25', end: '2027-08-07', weeks: 2 } as const;
+/**
+ * 2027 BESA/CALA peak surcharge (school notice of 2026-12): 12 dollars for each class day from 2027/07/05 to 08/20
+ * (60 a week), for every student who has class then, also when the course started earlier. The school's quote system
+ * adds it to the course price for each studying person (children and studying parents too, every package);
+ * guardians who do not study pay none (checked against the system 2026-12-04).
+ */
+export const QQ_PEAK_SURCHARGE_2027 = { start: '2027-07-05', end: '2027-08-20', perDay: 12 } as const;
+
+/** Class days (weekdays the school is open) of a course that fall inside the 2027 surcharge window. */
+export function qqPeakSurchargeDays(campus: QqCampus, startSunday: string, weeks: number): number {
+  const start = Date.parse(`${startSunday}T00:00:00Z`);
+  if (Number.isNaN(start) || weeks <= 0) return 0;
+  const closed = new Set(QQ_CLOSED_HOLIDAYS[campus]);
+  let days = 0;
+  for (let week = 0; week < weeks; week++) {
+    for (let weekday = 1; weekday <= 5; weekday++) {
+      const day = isoDay(start + (week * 7 + weekday) * DAY);
+      if (!closed.has(day) && day >= QQ_PEAK_SURCHARGE_2027.start && day <= QQ_PEAK_SURCHARGE_2027.end) days++;
+    }
+  }
+  return days;
+}
+
 /** Applications sent by this date follow the 2026 meal rules (meals optional) even for a 2027 start. */
 export const QQ_2026_MEAL_RULE_UNTIL = '2026-12-31';
 

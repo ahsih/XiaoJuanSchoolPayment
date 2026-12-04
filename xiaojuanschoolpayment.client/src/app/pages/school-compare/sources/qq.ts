@@ -57,14 +57,14 @@ function createQqCampusSource(campus: QqCampus, info: { id: string; tag: string;
 
 export function createQqItParkCompareSource(): CompareSchoolSource {
   return createQqCampusSource('itp', {
-    id: 'qq-it-park', tag: 'QQ IT Park', name: '菲律宾宿务 QQ English IT Park校区',
+    id: 'qq-it-park', tag: 'CampusTop IT Park', name: '菲律宾宿务 CampusTop IT Park校区',
     location: '宿务市区 IT Park', pagePath: '/philippines-study/cebu/qqenglish-it-park-campus',
   });
 }
 
 export function createQqBeachFrontCompareSource(): CompareSchoolSource {
   return createQqCampusSource('bfc', {
-    id: 'qq-beachfront', tag: 'QQ Beach Front', name: '菲律宾宿务 QQ English Beach Front校区',
+    id: 'qq-beachfront', tag: 'CampusTop Beach Front', name: '菲律宾宿务 CampusTop Beach Front校区',
     location: '麦克坦岛 Mactan Newtown', pagePath: '/philippines-study/cebu/qqenglish-beachfront-campus',
   });
 }

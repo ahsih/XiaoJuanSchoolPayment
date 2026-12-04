@@ -114,3 +114,41 @@ describe('CampusTop day students', () => {
     expect(quote.localFees.find(fee => fee.item === '宿舍电费')?.total ?? 0).toBe(0);
   });
 });
+
+// School notice of 2026-12 (BESA/CALA): 12 dollars a class day from 2027/07/05 to 08/20. Expected course figures are
+// the school system's course price for China as the country, queried 2026-12-04; the page shows the surcharge on its
+// own line, so course + surcharge equals the system's course price.
+describe('CampusTop 2027 peak surcharge', () => {
+  const coursePlusSurcharge = (quote: QqPageStudent) => quote.tuition + quote.seasonalSurcharge;
+
+  it('charges 12 dollars for each class day inside 7/5–8/20', () => {
+    const july = student('itp', '2027-07-04', 4, 'one4', 'capsule');
+    expect(july.peakSurchargeDays).toBe(20);
+    expect(july.seasonalSurcharge).toBe(240);
+    expect(coursePlusSurcharge(july)).toBe(1024);
+    expect(july.paymentLines.find(line => line.label === '旺季附加费')?.value).toBe(240);
+    expect(coursePlusSurcharge(student('bfc', '2027-07-04', 4, 'one4-group2', 'capsule'))).toBe(1124);
+  });
+
+  it('charges only the days inside the window when the course starts before or ends after it', () => {
+    expect(coursePlusSurcharge(student('itp', '2027-06-27', 4, 'one4', 'capsule'))).toBe(964);
+    const august = student('itp', '2027-08-15', 4, 'one4', 'capsule');
+    expect(coursePlusSurcharge(august)).toBe(844);
+    expect(august.holidayFee).toBe(70);
+    expect(student('itp', '2027-08-22', 1, 'one4', 'capsule').seasonalSurcharge).toBe(0);
+  });
+
+  it('matches the system for short courses', () => {
+    expect(coursePlusSurcharge(student('itp', '2027-07-04', 1, 'one4', 'capsule'))).toBe(336);
+    expect(coursePlusSurcharge(student('itp', '2027-08-08', 2, 'one4', 'capsule'))).toBe(610);
+  });
+
+  it('charges the child but not a guardian who does not study', () => {
+    const child = student('itp', '2027-07-04', 4, 'one4', 'treewood');
+    child.ageBand = 'child';
+    child.companions = 1;
+    expect(child.seasonalSurcharge).toBe(240);
+    expect(child.quoteUsd).toBe(child.registration + child.tuition + child.accommodation + 240 + child.mealFee
+      + child.companionMealFee + child.holidayFee + child.pickupFee);
+  });
+});

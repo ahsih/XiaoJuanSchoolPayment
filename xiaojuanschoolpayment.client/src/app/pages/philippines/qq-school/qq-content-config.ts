@@ -88,7 +88,7 @@ const createPromotions = (): CiaPromotionRule[] => [
     id: QQ_RETURNING_RULE_ID, name: '老学员返校', enabled: true, priority: 10, stackable: true, newStudentsOnly: false,
     discountType: 'none', discountValue: 0, appliesTo: 'school-total', waiveRegistration: true,
     minimumCourseWeeks: 0, minimumAccommodationWeeks: 0, coverageTarget: 'none', sortOrder: 0,
-    description: '2022年7月1日以后在QQ English读过书的老学员免收注册费。',
+    description: '2022年7月1日以后在CampusTop（原QQ English）读过书的老学员免收注册费。',
   },
 ];
 
@@ -133,12 +133,12 @@ export const createDefaultQqContentConfig = (): CiaContentConfig => {
     peakSeasonFeePerWeek: 0, peakSeasonRanges: [],
     promotions: createPromotions(),
     localFeeIntro: LOCAL_FEE_INTRO,
-    courseTableTitle: 'QQ English 4周课程费',
+    courseTableTitle: 'CampusTop 4周课程费',
     courseTableNote: '表中是4周（20个上课日）的价格。学校按实际上课天数收费：1周276美元起，读3–7周和8周以上每天的单价不同，学校停课的假期不收费；报价器会按你的日期算。',
     groupClassNote: '每节课50分钟；小团课一般最多8人，只收15岁以上学生。',
-    roomTableTitle: 'QQ English 4周住宿费',
+    roomTableTitle: 'CampusTop 4周住宿费',
     roomTableNote: '按晚计算，周日入住、课程结束后的周六退房，4周共27晚；酒店按间收费，太空舱按人收费；也可以走读，自己安排住宿，不收住宿费。餐食另付。',
-    stayPolicyTitle: 'QQ English 入住与退房提醒',
+    stayPolicyTitle: 'CampusTop 入住与退房提醒',
     stayPolicies: [
       { label: '入住日期', value: '开课前一天（周日）入住', note: '周一开课。' },
       { label: '退房日期', value: '课程结束后的周六', note: '酒店退房时间按酒店规定。' },

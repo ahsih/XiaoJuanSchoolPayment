@@ -223,7 +223,7 @@ const fellaSchool = (campus: FellaCampus): MiniQuoteSchool => plainSchool(
 );
 
 /** QqCampusPage's short names (qq-page-content.ts). */
-const QQ_NAMES: Record<QqCampus, string> = { itp: 'QQ English IT Park校区', bfc: 'QQ English Beach Front校区' };
+const QQ_NAMES: Record<QqCampus, string> = { itp: 'CampusTop IT Park校区', bfc: 'CampusTop Beach Front校区' };
 
 const qqSchool = (campus: QqCampus): MiniQuoteSchool => plainSchool(
   QQ_NAMES[campus], QQ_SCHOOL_CODE, value => qqCampusContent(value, campus),

@@ -63,7 +63,7 @@ export const SCHOOL_WORKSPACES: readonly SchoolWorkspaceEntry[] = [
   { key: 'genius', shortName: 'Genius', city: '宿务', editable: false, names: ['菲律宾宿务Genius English Academy语言学校'], pages: one(CEBU + 'genius-english-academy') },
   { key: 'pj', shortName: 'PJ', city: '宿务', editable: false, names: ['菲律宾宿务PJ Academy语言学校'], pages: one(CEBU + 'pj-academy') },
   {
-    key: 'qq', shortName: 'QQEnglish', city: '宿务', editable: false, names: ['菲律宾宿务QQEnglish（Beachfront Campus）'],
+    key: 'qq', shortName: 'CampusTop', city: '宿务', editable: false, names: ['菲律宾宿务QQEnglish（Beachfront Campus）'],
     pages: [{ label: 'IT Park 校区', path: CEBU + 'qqenglish-it-park-campus' }, { label: 'Beach Front 校区', path: CEBU + 'qqenglish-beachfront-campus' }],
   },
   {
