@@ -29,7 +29,7 @@ import { SchoolInvoicePanelComponent } from './school-invoice-panel.component';
         <button type="button" class="rq-primary" *ngIf="!formOpen" (click)="openForm()"><mat-icon>add</mat-icon>提交付款申请</button>
       </div>
       <ul class="rq-list" *ngIf="requests.length">
-        <li *ngFor="let request of requests; trackBy: trackById" [class.paid]="request.status === 'Paid'" [class.returned]="request.status === 'Returned'">
+        <li *ngFor="let request of requests; trackBy: trackById" [id]="'school-request-' + request.id" [class.paid]="request.status === 'Paid'" [class.returned]="request.status === 'Returned'">
           <div class="rq-main">
             <div class="rq-title">
               <strong>{{ request.stage }} {{ money(request.amount, request.currencyCode) }}</strong>

@@ -25,7 +25,7 @@ import { AdminAskService } from './admin-ask.service';
         <button type="button" class="rf-primary" *ngIf="!formOpen && refundablePayments.length" (click)="openForm()"><mat-icon>add</mat-icon>申请退款</button>
       </div>
       <ul class="rf-list" *ngIf="refunds.length">
-        <li *ngFor="let refund of refunds; trackBy: trackById" [class.done]="refund.status === 'Confirmed'" [class.returned]="refund.status === 'Returned'">
+        <li *ngFor="let refund of refunds; trackBy: trackById" [id]="'refund-' + refund.id" [class.done]="refund.status === 'Confirmed'" [class.returned]="refund.status === 'Returned'">
           <div class="rf-main">
             <div class="rf-title">
               <strong>退 {{ money(refund.amount, refund.currencyCode) }}</strong>

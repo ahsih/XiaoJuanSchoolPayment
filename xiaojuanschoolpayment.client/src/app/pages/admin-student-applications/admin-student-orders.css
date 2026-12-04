@@ -222,8 +222,6 @@ app-order-alert-board { display: block; margin-bottom: 14px; }
 .document-modal .flash { animation: section-flash 1.6s ease-out; }
 @keyframes section-flash { 0% { box-shadow: 0 0 0 3px #f59e0b; } 100% { box-shadow: 0 0 0 3px transparent; } }
 /* The one line a 我的待办 chip opened (user request 2026-12-04). */
-.document-modal .flash-item { animation: item-flash 3.2s ease-out; }
-@keyframes item-flash { 0%, 60% { background-color: #fff4d6; box-shadow: 0 0 0 3px #f59e0b; } 100% { box-shadow: 0 0 0 3px transparent; } }
 
 @media (max-width: 720px) {
   /* Phones: the header scrolls away and only the section bar stays on top, so the window keeps room for its content. */

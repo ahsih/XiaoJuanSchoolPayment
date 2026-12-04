@@ -1425,14 +1425,19 @@ export class AdminStudentApplicationsComponent implements OnInit {
           const open = this.route.snapshot.queryParamMap.get('open');
           const item = this.route.snapshot.queryParamMap.get('item') ?? '';
           this.returnHome = !!target && !!open && this.route.snapshot.queryParamMap.get('from') === 'home';
-          if (target && open === 'edit') this.edit(target);
-          else if (target && open && ['sync', 'follow-ups', 'money', 'service', 'files', 'school'].includes(open)) this.openAt(target, open as OrderWindowSection, item);
-          else if (target && (this.targetPaymentId || this.targetSubmissionId)) this.selectApplication(target);
-          window.setTimeout(() => document.getElementById(`application-${this.targetApplicationId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
-          if (this.targetPaymentId) {
-            window.setTimeout(() => document.getElementById(`payment-${this.targetPaymentId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+          if (!target) this.notify('没找到这张订单：可能已删除，或不在你能看到的订单里');
+          else if (open === 'edit') this.edit(target);
+          else if (open && ['sync', 'follow-ups', 'money', 'service', 'files', 'school'].includes(open)) this.openAt(target, open as OrderWindowSection, item);
+          else if (this.targetPaymentId) {
+            this.selectApplication(target);
+            this.jumpTo('money', `payment-${this.targetPaymentId}`);
           } else if (this.targetSubmissionId) {
-            window.setTimeout(() => document.getElementById(`submission-${this.targetSubmissionId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+            this.selectApplication(target);
+            this.jumpTo('files', `submission-${this.targetSubmissionId}`);
+          } else {
+            // Every other link to one order (账本、工资、学生档案 and the like, "打开这张订单") opens its window rather than leaving the
+            // reader to find the row in a list of hundreds (user report 2026-12-04: 去退款并确认 opened only the list).
+            this.selectApplication(target);
           }
         }
       },
@@ -2665,6 +2670,10 @@ export class AdminStudentApplicationsComponent implements OnInit {
     } else if (section === 'follow-ups' && /^remind-[a-z]+$/.test(item)) {
       this.selectApplication(application);
       this.jumpTo(section, `order-${item}`);
+    } else if (section === 'money' && /^(payment|refund|school-request)-[0-9a-f-]+$/.test(item)) {
+      // 审核与发布's 去退款并确认 and 核对发票并付款: the very refund or 付学校申请 line (2026-12-04).
+      this.selectApplication(application);
+      this.jumpTo(section, item);
     } else {
       this.selectApplication(application, section);
     }
@@ -2675,21 +2684,46 @@ export class AdminStudentApplicationsComponent implements OnInit {
    * line in it (itemId), which then lights up a little longer.
    */
   jumpTo(section: OrderWindowSection, itemId = ''): void {
-    window.setTimeout(() => {
+    let tries = 0;
+    const go = (): void => {
       const item = itemId ? document.getElementById(itemId) : null;
+      // A line that a panel loads after the window opens (a refund, a 付学校申请) appears a moment later: wait for it up to about 4 s.
+      if (itemId && !item && ++tries < 30) {
+        window.setTimeout(go, 130);
+        return;
+      }
       const target = item ?? document.getElementById(`order-section-${section}`);
       const container = document.querySelector('.document-modal') as HTMLElement | null;
-      const top = container?.querySelector('.window-top') as HTMLElement | null;
-      if (target && container) {
+      if (!target || !container) return;
+      const place = (): number => {
+        if (section === 'sync' && !item) return 0;
         // Below what stays on top: header and section bar, or on phones (window-top display: contents) the section bar alone.
+        const top = container.querySelector('.window-top') as HTMLElement | null;
         const sticky = top && getComputedStyle(top).display === 'contents' ? container.querySelector('.window-sections') as HTMLElement | null : top;
         const offset = target.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop - (sticky?.offsetHeight ?? 0) - 10;
-        container.scrollTo({ top: section === 'sync' && !item ? 0 : Math.max(0, offset), behavior: 'smooth' });
+        return Math.max(0, Math.round(offset));
+      };
+      container.scrollTo({ top: place(), behavior: 'smooth' });
+      // Parts above that are still loading push the line down, and a smooth scroll started while the window opens can stop short:
+      // once they have settled, finish the move.
+      window.setTimeout(() => {
+        const settled = place();
+        if (Math.abs(container.scrollTop - settled) > 4) container.scrollTo({ top: settled, behavior: 'smooth' });
+      }, 700);
+      if (item) {
+        // Lines inside the money panels are other components, out of reach of this page's styles: light them up directly.
+        const background = getComputedStyle(item).backgroundColor;
+        item.animate?.([
+          { backgroundColor: '#fff4d6', boxShadow: '0 0 0 3px #f59e0b' },
+          { backgroundColor: '#fff4d6', boxShadow: '0 0 0 3px #f59e0b', offset: 0.6 },
+          { backgroundColor: background, boxShadow: '0 0 0 3px transparent' },
+        ], { duration: 3200, easing: 'ease-out' });
+      } else {
+        target.classList.add('flash');
+        window.setTimeout(() => target.classList.remove('flash'), 1600);
       }
-      const flash = item ? 'flash-item' : 'flash';
-      target?.classList.add(flash);
-      window.setTimeout(() => target?.classList.remove(flash), item ? 3200 : 1600);
-    }, 60);
+    };
+    window.setTimeout(go, 60);
   }
 
   /** The parts of the window with a count or state for the section bar. */
