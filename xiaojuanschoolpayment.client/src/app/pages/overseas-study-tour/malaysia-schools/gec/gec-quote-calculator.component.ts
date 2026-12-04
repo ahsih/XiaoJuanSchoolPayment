@@ -183,9 +183,9 @@ export class GecQuoteCalculatorComponent {
     return gecInternshipAllowed(this.input.age, plan.course);
   }
 
-  /** 13–17: English and Volunteer and the internship go through a consultant, who asks the school (user, 2026-12-04). */
+  /** 15–17: English and Volunteer goes through a consultant; the internship may be applied for (user, 2026-12-04). */
   get workAgeHint(): boolean {
-    return this.input.age === 'seventeen' || this.input.age === 'teen';
+    return this.input.age === 'seventeen' || this.input.age === 'fifteen';
   }
 
   stayWeeksFor(plan: GecPlanInput): number[] {

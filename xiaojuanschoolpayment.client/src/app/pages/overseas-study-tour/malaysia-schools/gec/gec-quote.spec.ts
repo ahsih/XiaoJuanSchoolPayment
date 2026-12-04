@@ -7,6 +7,7 @@ import {
   computeGecPlan,
   defaultGecPlan,
   defaultGecQuote,
+  gecAge,
   gecDefaultStayWeeks,
   gecStarts,
 } from './gec-quote';
@@ -123,7 +124,7 @@ describe('GEC quote engine', () => {
     expect(amount(result, 'textbooks')).toBe(75);
     expect(result.total).toBe(1120 - 168 + 300 + 75 + 350 + 75);
     expect(result.includes.some(item => item.key === 'volunteer')).toBeTrue();
-    for (const age of ['seventeen', 'teen'] as const) {
+    for (const age of ['seventeen', 'fifteen', 'teen'] as const) {
       const young = quote({ age }, [{ course: 'volunteer', start: '2027-01-04', weeks: 4 }]);
       expect(computeGecPlan(young, young.plans[0]).issues.length).withContext(age).toBe(1);
     }
@@ -173,6 +174,27 @@ describe('GEC quote engine', () => {
     // Without an internship nothing is asked.
     const none = quote({}, [{ course: 'iep', start: '2027-01-04', weeks: 4 }]);
     expect(computeGecPlan(none, none.plans[0]).issues).toEqual([]);
+  });
+
+  it('lets students of 15 and over add the internship, noting that it is usually 18 and over', () => {
+    const plan = { course: 'iep' as const, start: '2027-01-04', weeks: 4, internshipWeeks: 2, internshipFee: 100 };
+    const note = '实习常规18岁以上，15–17岁需顾问向学校确认后安排';
+    for (const age of ['seventeen', 'fifteen'] as const) {
+      const input = quote({ age }, [plan]);
+      const result = computeGecPlan(input, input.plans[0]);
+      expect(result.issues).withContext(age).toEqual([]);
+      expect(amount(result, 'internship')).withContext(age).toBe(100);
+      expect(buildGecSheet(input, TODAY, { usdToCny: 7, date: TODAY }, CONTACT).requiredRows
+        .find(row => row.label === '实习费')!.detail).withContext(age).toContain(note);
+    }
+    const adult = quote({}, [plan]);
+    expect(computeGecPlan(adult, adult.plans[0]).includes.some(item => item.value === note)).toBeFalse();
+    const young = quote({ age: 'teen' }, [plan]);
+    const youngResult = computeGecPlan(young, young.plans[0]);
+    expect(youngResult.internshipWeeks).toBe(0);
+    expect(amount(youngResult, 'internship')).toBeUndefined();
+    expect(gecAge('fifteen').lunchRequired).toBeTrue();
+    expect(gecAge('teen').name).toBe('13–14岁');
   });
 
   it('keeps a weekend internship inside the course weeks and the stay at the course length', () => {

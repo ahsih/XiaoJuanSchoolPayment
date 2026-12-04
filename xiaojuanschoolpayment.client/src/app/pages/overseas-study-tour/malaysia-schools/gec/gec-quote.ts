@@ -26,7 +26,7 @@ import {
   GEC_MAX_INTERNSHIP_WEEKS,
   GEC_STAYS,
   GEC_VISA_FEES,
-  GEC_WORK_AGES,
+  GEC_INTERNSHIP_AGES,
   GecAge,
   GecCourseId,
   GecStayId,
@@ -196,7 +196,7 @@ export function gecDefaultStayWeeks(stay: GecStayChoice, weeks: number): number 
 
 /** Whether this student and course may add the internship. */
 export function gecInternshipAllowed(age: GecAge, course: GecCourseId): boolean {
-  return GEC_WORK_AGES.includes(age) && GEC_INTERNSHIP_COURSES.includes(course);
+  return GEC_INTERNSHIP_AGES.includes(age) && GEC_INTERNSHIP_COURSES.includes(course);
 }
 
 /** Internship weeks charged: the weeks chosen when the student's age and course allow it, else 0. */
@@ -443,6 +443,9 @@ export function computeGecPlan(input: GecQuoteInput, plan: GecPlanInput): GecPla
       key: 'internship', label: '实习', row: 'internship',
       value: `{{${weekendInternship ? '上课期间周末实习' : '课程结束后实习'}}}，可以填3个意向（如酒店、旅行社、大学、商场、餐厅、诊所），学校尽量按意向安排，实习单位和时间以学校实际安排为准`,
     });
+    if (input.age !== 'adult') {
+      result.includes.push({ key: 'internship-age', label: '实习年龄', row: 'internship', value: '实习常规18岁以上，15–17岁需顾问向学校确认后安排' });
+    }
   }
 
   stayLines(input, plan, result);

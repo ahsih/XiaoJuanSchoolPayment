@@ -55,7 +55,8 @@ export const GEC_COURSES: GecCourse[] = [
   {
     // English classes Monday to Friday, 25 hours a week, Beginner to Advanced, plus volunteer activities the school
     // organises (the school's website page "English and Volunteer", read 2026-12-04). Usually 18 and over; 15–17 only
-    // after a consultant asks the school (user, 2026-12-04).
+    // after a consultant asks the school (user, 2026-12-04). Usually 18 and over for the internship too, which 15–17
+    // may apply for through a consultant (user, 2026-12-04).
     id: 'volunteer', name: '英语＋志愿者', shortName: '英语＋志愿者', englishName: 'English and Volunteer',
     registration: 300, weekly: 280, listed: row(280), hoursPerWeek: 25, who: '一般18岁以上，零基础到高级',
   },
@@ -200,16 +201,19 @@ export function gecDiscountAmount(tuition: number): number {
  * Ages the calculator asks about. Lunch is compulsory under 17 (price list); the course list follows the school's age
  * groups, and a 6-year-old may take English for Children or Young Learners (user decision 2026-11-30).
  */
-export type GecAge = 'adult' | 'seventeen' | 'teen' | 'child' | 'six' | 'young';
+export type GecAge = 'adult' | 'seventeen' | 'fifteen' | 'teen' | 'child' | 'six' | 'young';
 
 /**
- * English and Volunteer and the internship are usually for students of 18 and over; a student of 15–17 asks a
- * consultant, who checks with the school (user, 2026-12-04), so the calculator offers them only to the 'adult' group.
+ * English and Volunteer and the internship are usually for students of 18 and over (school). English and Volunteer: a
+ * student of 15–17 asks a consultant, who checks with the school, so the calculator offers it only to 'adult'. The
+ * internship: 15 and over may apply, a consultant confirms it with the school (user, 2026-12-04), so 15–16 is its own
+ * group ('teen' is 13–14).
  */
 export const GEC_AGES: Array<{ id: GecAge; name: string; courses: GecCourseId[]; lunchRequired: boolean }> = [
   { id: 'adult', name: '18岁及以上', courses: ['iep', 'ielts', 'toefl', 'volunteer'], lunchRequired: false },
   { id: 'seventeen', name: '17岁', courses: ['iep', 'ielts', 'toefl'], lunchRequired: false },
-  { id: 'teen', name: '13–16岁', courses: ['iep', 'ielts', 'toefl'], lunchRequired: true },
+  { id: 'fifteen', name: '15–16岁', courses: ['iep', 'ielts', 'toefl'], lunchRequired: true },
+  { id: 'teen', name: '13–14岁', courses: ['iep', 'ielts', 'toefl'], lunchRequired: true },
   { id: 'child', name: '7–12岁', courses: ['children'], lunchRequired: true },
   { id: 'six', name: '6岁', courses: ['children', 'young-learners'], lunchRequired: true },
   { id: 'young', name: '2–5岁', courses: ['young-learners'], lunchRequired: true },
@@ -227,8 +231,11 @@ export function gecTransferFee(party: number): number {
 /** Longest internship the calculator prices (the price list's last column). */
 export const GEC_MAX_INTERNSHIP_WEEKS = 24;
 
-/** English courses an 18-year-old or older student may add the internship to (user, 2026-12-04). */
+/** English courses the internship may be added to (user, 2026-12-04). */
 export const GEC_INTERNSHIP_COURSES: GecCourseId[] = ['iep', 'ielts', 'toefl'];
 
-/** Ages offered English and Volunteer and the internship in the calculator. */
-export const GEC_WORK_AGES: GecAge[] = ['adult'];
+/**
+ * Ages that may add the internship: 15 and over (user, 2026-12-04: "15岁以上可以申请去实习…需要顾问找学校确认…备注常规
+ * 18以上"); under 18 the quote says so.
+ */
+export const GEC_INTERNSHIP_AGES: GecAge[] = ['adult', 'seventeen', 'fifteen'];
