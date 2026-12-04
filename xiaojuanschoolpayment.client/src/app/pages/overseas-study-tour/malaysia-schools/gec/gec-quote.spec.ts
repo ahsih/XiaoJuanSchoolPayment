@@ -129,10 +129,10 @@ describe('GEC quote engine', () => {
     }
   });
 
-  it('charges the internship by the weeks chosen: 4 weeks of IEP, then 4 weeks of internship', () => {
+  it('quotes the internship fee the consultant entered: 4 weeks of IEP, then 4 weeks of internship', () => {
     const input = quote({}, [{
       course: 'iep', start: '2027-01-04', weeks: 4, stay: 'gec-hotel', stayWeeks: 8, transfer: true, internshipWeeks: 4,
-      internshipTiming: 'after',
+      internshipTiming: 'after', internshipFee: 200, internshipFeeNote: '  每周50美元\n × 4周 ',
     }]);
     const result = computeGecPlan(input, input.plans[0]);
     expect(result.issues).toEqual([]);
@@ -140,35 +140,53 @@ describe('GEC quote engine', () => {
     expect(result.title).toBe('IEP·4周＋实习4周');
     expect(amount(result, 'tuition')).toBe(1120);
     expect(amount(result, 'internship')).toBe(200);
-    expect(amount(result, 'discount')).toBe(-198); // 168 + 30
+    expect(result.required.find(line => line.key === 'internship')!.note).toBe('每周50美元 × 4周；注册费不另收');
+    // The 15% is taken from the tuition only; the consultant's fee is what the student pays.
+    expect(amount(result, 'discount')).toBe(-168);
+    expect(result.required.find(line => line.key === 'discount')!.label).toBe('思达启航优惠：学费减15%');
     expect(result.required.filter(line => line.key === 'registration').map(line => line.amount)).toEqual([300]);
     expect(amount(result, 'stay')).toBe(700); // 8 weeks: course and internship
-    expect(result.total).toBe(1120 + 200 - 198 + 300 + 75 + 700 + 75);
+    expect(result.total).toBe(1120 + 200 - 168 + 300 + 75 + 700 + 75);
     expect(result.dateText).toContain('实习：2027年2月1日');
     const sheet = buildGecSheet(input, TODAY, { usdToCny: 7, date: TODAY }, CONTACT);
     expect(sheet.title).toBe('GEC 4周＋实习4周报价');
     expect(sheet.subtitle).toContain('国际英语课程（IEP）＋实习');
 
-    // 3 weeks of classes and 1 of internship: each fee rounded on its own (126 + 7.5).
-    const short = quote({}, [{ course: 'iep', start: '2027-01-04', weeks: 3, internshipWeeks: 1 }]);
-    const shortResult = computeGecPlan(short, short.plans[0]);
-    expect(amount(shortResult, 'internship')).toBe(50);
-    expect(amount(shortResult, 'discount')).toBe(-134);
+    // A weekend fee without a note, rounded to the dollar; the row says only that registration is not charged again.
+    const weekend = quote({}, [{ course: 'iep', start: '2027-01-04', weeks: 3, internshipWeeks: 1, internshipFee: 59.6 }]);
+    const weekendResult = computeGecPlan(weekend, weekend.plans[0]);
+    expect(amount(weekendResult, 'internship')).toBe(60);
+    expect(weekendResult.required.find(line => line.key === 'internship')!.note).toBe('注册费不另收');
+    expect(amount(weekendResult, 'discount')).toBe(-126);
+  });
 
-    const before = quote({}, [{ course: 'iep', start: '2026-11-30', weeks: 2, internshipWeeks: 6 }]);
-    const undiscounted = computeGecPlan(before, before.plans[0]);
-    expect(amount(undiscounted, 'internship')).toBe(300);
-    expect(amount(undiscounted, 'discount')).toBeUndefined();
+  it('blocks the quote until a consultant enters the internship fee', () => {
+    for (const fee of [undefined, null, Number.NaN, -1]) {
+      const input = quote({}, [{ course: 'iep', start: '2027-01-04', weeks: 4, internshipWeeks: 2, internshipFee: fee }]);
+      const result = computeGecPlan(input, input.plans[0]);
+      expect(result.issues).withContext(String(fee)).toEqual(['实习费按工作类型和安排收费，需由顾问向学校确认后填写']);
+      expect(amount(result, 'internship')).withContext(String(fee)).toBeUndefined();
+      expect(result.total).withContext(String(fee)).toBeNull();
+    }
+    const free = quote({}, [{ course: 'iep', start: '2027-01-04', weeks: 4, internshipWeeks: 2, internshipFee: 0 }]);
+    expect(computeGecPlan(free, free.plans[0]).issues).toEqual([]);
+    // Without an internship nothing is asked.
+    const none = quote({}, [{ course: 'iep', start: '2027-01-04', weeks: 4 }]);
+    expect(computeGecPlan(none, none.plans[0]).issues).toEqual([]);
   });
 
   it('keeps a weekend internship inside the course weeks and the stay at the course length', () => {
-    const input = quote({}, [{ course: 'iep', start: '2027-01-04', weeks: 4, stayWeeks: 4, internshipWeeks: 4, internshipTiming: 'weekends' }]);
+    const input = quote({}, [{
+      course: 'iep', start: '2027-01-04', weeks: 4, stayWeeks: 4, internshipWeeks: 4, internshipTiming: 'weekends', internshipFee: 120,
+    }]);
     const result = computeGecPlan(input, input.plans[0]);
     expect(result.issues).toEqual([]);
     expect(result.warnings).toEqual([]);
-    expect(amount(result, 'internship')).toBe(200);
+    expect(amount(result, 'internship')).toBe(120);
     expect(result.dateText).not.toContain('实习：');
-    const tooLong = quote({}, [{ course: 'iep', start: '2027-01-04', weeks: 2, internshipWeeks: 3, internshipTiming: 'weekends' }]);
+    const tooLong = quote({}, [{
+      course: 'iep', start: '2027-01-04', weeks: 2, internshipWeeks: 3, internshipTiming: 'weekends', internshipFee: 90,
+    }]);
     expect(computeGecPlan(tooLong, tooLong.plans[0]).issues.length).toBe(1);
   });
 
@@ -310,7 +328,7 @@ describe('GEC quote engine', () => {
 
   it('puts what each fee covers under its row and turns a stay booked elsewhere into one note', () => {
     const input = quote({ party: 2 }, [
-      { course: 'iep', start: '2027-01-04', weeks: 4, stay: 'tune', stayWeeks: 4, internshipWeeks: 2 },
+      { course: 'iep', start: '2027-01-04', weeks: 4, stay: 'tune', stayWeeks: 4, internshipWeeks: 2, internshipFee: 100 },
       { course: 'iep', start: '2027-01-04', weeks: 4, stay: 'none', transfer: false },
     ]);
     const sheet = buildGecSheet(input, '2026年12月4日', { usdToCny: 7, date: '2026-12-03' }, CONTACT);

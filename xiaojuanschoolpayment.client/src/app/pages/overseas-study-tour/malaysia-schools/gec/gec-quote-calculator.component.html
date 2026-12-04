@@ -50,12 +50,12 @@
           </select>
         </label>
 
-        <label *ngIf="internshipAllowed(plan)">实习周数（每周{{ internshipWeekly }}美元）
+        <label *ngIf="internshipAllowed(plan)">实习周数
           <select [ngModel]="plan.internshipWeeks ?? 0" (ngModelChange)="changeInternshipWeeks(plan, $event)">
             <option [ngValue]="0">不实习</option>
-            <option *ngFor="let weeks of internshipWeekOptions" [ngValue]="weeks">{{ weeks }}周 · {{ internshipPrice(plan, weeks) }}</option>
+            <option *ngFor="let weeks of internshipWeekOptions" [ngValue]="weeks">{{ weeks }}周</option>
           </select>
-          <small>和英语课一起报，按实习周数收费，注册费不另收</small>
+          <small>和英语课一起报，注册费不另收；实习费按工作类型和安排不同，{{ employee ? '向学校确认后填在下面' : '请找顾问向学校确认' }}</small>
         </label>
         <label *ngIf="internshipAllowed(plan) && (plan.internshipWeeks ?? 0) > 0">实习安排
           <select [ngModel]="plan.internshipTiming ?? 'after'" (ngModelChange)="changeInternshipTiming(plan, $event)">
@@ -64,6 +64,18 @@
           </select>
           <small>{{ plan.internshipTiming === 'weekends' ? '实习周数不超过课程周数' : '例如先上课4周、再实习4周；住宿默认按课程加实习的周数' }}</small>
         </label>
+        <ng-container *ngIf="employee && internshipAllowed(plan) && (plan.internshipWeeks ?? 0) > 0">
+          <label>实习费（美元，顾问填写）
+            <input type="number" min="0" step="1" inputmode="numeric" placeholder="向学校确认的总额"
+              [ngModel]="plan.internshipFee ?? null" (ngModelChange)="plan.internshipFee = $event" />
+            <small>整段实习一共多少，学生实付，不再减15%</small>
+          </label>
+          <label>计费说明（选填）
+            <input type="text" maxlength="40" placeholder="如：每周50美元 × 4周"
+              [ngModel]="plan.internshipFeeNote ?? ''" (ngModelChange)="plan.internshipFeeNote = $event" />
+            <small>按周、按周末或其他方式，写在报价单的实习费旁边</small>
+          </label>
+        </ng-container>
 
         <label>住宿
           <select [ngModel]="plan.stay" (ngModelChange)="changeStay(plan, $event)">

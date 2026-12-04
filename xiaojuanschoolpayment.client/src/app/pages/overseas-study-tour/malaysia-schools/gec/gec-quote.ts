@@ -63,12 +63,20 @@ export interface GecPlanInput {
   transfer: boolean;
   visa: GecVisa;
   /**
-   * Internship weeks the student chooses, 0 for none (user, 2026-12-04): 50 dollars a week, discounted like the course,
-   * no second registration. Only for 18 and over with IEP, IELTS or TOEFL; ignored otherwise.
+   * Internship weeks the student chooses, 0 for none (user, 2026-12-04), for the dates and the stay length. No second
+   * registration. Only for 18 and over with IEP, IELTS or TOEFL; ignored otherwise.
    */
   internshipWeeks?: number;
   /** After the course (default: its weeks add to the stay) or on weekends during the course. */
   internshipTiming?: GecInternshipTiming;
+  /**
+   * The internship fee in dollars, as a whole: the amount the student pays, entered by a signed-in consultant after
+   * asking the school (user, 2026-12-04: the fee depends on the type of work and may be charged by the week, by the
+   * weekend or otherwise; no 15% discount). Missing, the quote cannot be exported.
+   */
+  internshipFee?: number | null;
+  /** How the school charges it, in the consultant's words (for example 每周50美元 × 4周); shown under the fee. */
+  internshipFeeNote?: string;
 }
 
 export interface GecQuoteInput {
@@ -195,6 +203,17 @@ export function gecInternshipAllowed(age: GecAge, course: GecCourseId): boolean 
 export function gecInternshipWeeks(input: Pick<GecQuoteInput, 'age'>, plan: GecPlanInput): number {
   if (!gecInternshipAllowed(input.age, plan.course)) return 0;
   return Math.min(GEC_MAX_INTERNSHIP_WEEKS, Math.max(0, Math.floor(Number(plan.internshipWeeks) || 0)));
+}
+
+/** The consultant's internship fee rounded to the dollar, or null while none is entered. */
+export function gecInternshipFee(plan: GecPlanInput): number | null {
+  const fee = plan.internshipFee;
+  return typeof fee === 'number' && Number.isFinite(fee) && fee >= 0 ? Math.round(fee) : null;
+}
+
+/** The consultant's note on how the internship is charged: one short line. */
+export function gecInternshipFeeNote(plan: GecPlanInput): string {
+  return (plan.internshipFeeNote ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
 }
 
 /** Weeks of course plus an after-course internship: the length the stay defaults to and the visa must cover. */
@@ -366,7 +385,6 @@ export function computeGecPlan(input: GecQuoteInput, plan: GecPlanInput): GecPla
   const weeks = Math.max(0, Math.floor(plan.weeks));
   const internshipWeeks = gecInternshipWeeks(input, plan);
   const weekendInternship = plan.internshipTiming === 'weekends';
-  const internshipCourse = gecCourse('internship');
   result.weeks = weeks;
   result.internshipWeeks = internshipWeeks;
   result.title = `${course.shortName}·${weeks}周${internshipWeeks ? `＋实习${internshipWeeks}周` : ''}`;
@@ -378,22 +396,23 @@ export function computeGecPlan(input: GecQuoteInput, plan: GecPlanInput): GecPla
   if (!plan.start || !isMonday(plan.start)) result.issues.push('请选择开课日期（每周一）');
   if (weeks < 1 || weeks > GEC_MAX_COURSE_WEEKS) result.issues.push(`课程周数需在1–${GEC_MAX_COURSE_WEEKS}周之间`);
   if (weekendInternship && internshipWeeks > weeks) result.issues.push(`周末实习在上课期间，实习周数不能超过课程的${weeks}周`);
+  const internshipFee = internshipWeeks ? gecInternshipFee(plan) : null;
+  if (internshipWeeks && internshipFee === null) result.issues.push('实习费按工作类型和安排收费，需由顾问向学校确认后填写');
 
   if (weeks >= 1) {
     const tuition = course.weekly * weeks;
     result.required.push({ key: 'tuition', label: `课程学费：${course.name}`, note: `每周${course.weekly}美元 × ${weeks}周`, amount: tuition });
-    const internshipFee = internshipCourse.weekly * internshipWeeks;
-    if (internshipWeeks) {
+    if (internshipFee !== null) {
       result.required.push({
-        key: 'internship', label: '实习费', note: `每周${internshipCourse.weekly}美元 × ${internshipWeeks}周；注册费不另收`,
+        key: 'internship', label: '实习费', note: [gecInternshipFeeNote(plan), '注册费不另收'].filter(Boolean).join('；'),
         amount: internshipFee,
       });
     }
     if (gecDiscountApplies(plan)) {
-      // Each fee is discounted and rounded on its own, as the calculator's week options show them.
+      // Tuition only: the internship fee is what the consultant confirmed with the school (user, 2026-12-04).
       result.required.push({
-        key: 'discount', label: `思达启航优惠：${internshipWeeks ? '学费和实习费' : '学费'}减15%`, note: '2026年12月1日起开课，1周起，四舍五入到美元',
-        amount: -(gecDiscountAmount(tuition) + gecDiscountAmount(internshipFee)),
+        key: 'discount', label: '思达启航优惠：学费减15%', note: '2026年12月1日起开课，1周起，四舍五入到美元',
+        amount: -gecDiscountAmount(tuition),
       });
     }
   }

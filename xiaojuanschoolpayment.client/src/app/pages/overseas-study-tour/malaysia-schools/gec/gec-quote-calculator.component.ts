@@ -44,6 +44,20 @@ import {
   gecStayWeekOptions,
 } from './gec-quote';
 
+/**
+ * Whether an employee (admin, manager, staff) is signed in: only they enter the internship fee they confirmed with the
+ * school (user, 2026-12-04), so a visitor cannot print a consultant's quote with a fee of their own. False on the
+ * server (prerender) and for students.
+ */
+function signedInEmployee(auth: AuthService): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return auth.isAuthenticated() && auth.getRoles().some(role => ['admin', 'manager', 'staff'].includes(role.toLowerCase()));
+  } catch {
+    return false;
+  }
+}
+
 function localToday(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -80,8 +94,11 @@ export class GecQuoteCalculatorComponent {
   readonly dateText = ukDateText;
 
   input: GecQuoteInput = defaultGecQuote(this.today);
+  private readonly auth = inject(AuthService);
   // The signed-in employee's own consultant when in this list (owner decision 2026-12-02), else today's first.
-  consultantName = defaultQuoteConsultantName(this.consultants, inject(AuthService));
+  consultantName = defaultQuoteConsultantName(this.consultants, this.auth);
+  /** Employees enter the internship fee; visitors are asked to contact a consultant. */
+  readonly employee = signedInEmployee(this.auth);
 
   private usdToCny: number | null = null;
   private rateDate = '';
@@ -160,16 +177,6 @@ export class GecQuoteCalculatorComponent {
     const tuition = gecCourse(plan.course).weekly * weeks;
     if (!gecDiscountApplies(plan)) return `${tuition.toLocaleString('en-US')}美元`;
     return `${(tuition - gecDiscountAmount(tuition)).toLocaleString('en-US')}美元（已减15%）`;
-  }
-
-  /** Weekly internship fee, charged for the internship weeks the student chooses. */
-  readonly internshipWeekly = gecCourse('internship').weekly;
-
-  /** Internship fee shown beside each week option, after the 15% discount when the course start qualifies. */
-  internshipPrice(plan: GecPlanInput, weeks: number): string {
-    const fee = this.internshipWeekly * weeks;
-    if (!gecDiscountApplies(plan)) return `${fee.toLocaleString('en-US')}美元`;
-    return `${(fee - gecDiscountAmount(fee)).toLocaleString('en-US')}美元（已减15%）`;
   }
 
   internshipAllowed(plan: GecPlanInput): boolean {

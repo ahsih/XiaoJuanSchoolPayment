@@ -60,10 +60,11 @@ export const GEC_COURSES: GecCourse[] = [
     registration: 300, weekly: 280, listed: row(280), hoursPerWeek: 25, who: '一般18岁以上，零基础到高级',
   },
   {
-    // Booked only together with an English course (user, 2026-12-04): 50 a week for the internship weeks the student
-    // chooses, discounted like the course, with no second registration fee; usually after the course (4 weeks of
-    // classes, then 4 of internship), sometimes on weekends during it (school, WeChat 2026-12-04). The price list's own
-    // 300 registration is not charged.
+    // Booked only together with an English course, with no second registration fee (the price list's own 300 is not
+    // charged); usually after the course (4 weeks of classes, then 4 of internship), sometimes on weekends during it
+    // (school, WeChat 2026-12-04). The 50 a week is the school's list and its WeChat answer, but the fee depends on the
+    // type of work and may be charged by the week, the weekend or otherwise (user, 2026-12-04): the page shows no
+    // amount, and the quote takes the whole fee a signed-in consultant confirmed with the school, without the 15%.
     id: 'internship', name: '实习／工作体验', shortName: '实习', englishName: 'Work Experience / Internship',
     registration: 300, weekly: 50, listed: row(50), hoursPerWeek: 0, who: '和英语课同时报',
   },
@@ -186,7 +187,8 @@ export const GEC_VISA_FEES = {
 export const GEC_DISCOUNT: { rate: number; startFrom: string; courses: GecCourseId[] } = {
   rate: 0.15,
   startFrom: '2026-12-01',
-  courses: GEC_COURSES.map(course => course.id),
+  // Every course from one week; not the internship, whose fee the consultant confirms (user, 2026-12-04).
+  courses: GEC_COURSES.filter(course => course.id !== 'internship').map(course => course.id),
 };
 
 /** The discount on a course fee, rounded to the dollar (odd weeks of 310, 150 or 50 a week end in 50 cents). */
