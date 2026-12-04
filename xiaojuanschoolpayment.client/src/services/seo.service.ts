@@ -132,8 +132,8 @@ export const SEO_PAGES: Record<string, SeoPage> = {
   },
   '/overseas-study-tour/malaysia/gec-global-english-centre': {
     title: '马来西亚亚庇GEC英语学校｜课程学费、住宿价格与在线报价',
-    description: 'GEC英语学校（Global English Centre）2011年在马来西亚沙巴州亚庇创办：IEP综合英语、雅思托福备考、7–12岁儿童英语每周一开课、1周起报，学校对面有学生酒店，也有寄宿家庭和公寓；查看学费和住宿价格，在线计算费用并保存报价图片。',
-    keywords: 'GEC英语学校, Global English Centre, 马来西亚游学, 亚庇游学, 沙巴英语学校, 马来西亚语言学校, 马来西亚亲子游学, GEC报价',
+    description: 'GEC英语学校（Global English Centre）2011年在马来西亚沙巴州亚庇创办：IEP综合英语、雅思托福备考、7–12岁儿童英语每周一开课、1周起报，学校是雅思官方机考考点，对面有学生酒店，也有寄宿家庭和公寓；查看学费和住宿价格，在线计算费用并保存报价图片。',
+    keywords: 'GEC英语学校, Global English Centre, 马来西亚游学, 亚庇游学, 沙巴英语学校, 马来西亚语言学校, 马来西亚亲子游学, 亚庇雅思考点, GEC报价',
     image: '/assets/gec/school-reception.jpg',
   },
   '/overseas-study-tour/singapore/canadian-education-college': {

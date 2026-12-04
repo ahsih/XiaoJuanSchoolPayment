@@ -95,6 +95,10 @@ Not a source for the page. Course fees match. Accommodation 1, 2, 3, 4, 8 and 12
 - An extra "与老师一起生活" stay (270 a week, 580 for 4 weeks) that is in none of the school's files.
 - Fees: "学生签证延期 90" (list: extension 200, renewal 90); deposit 50 only (list: 100 for Courtyard and apartments); "GEC穿梭巴士 K-Avenue 100" (list: Bay Suites 50); family transfer 5–8 people 150 (list: 20 per additional member); lunch compulsory for children's and teenage courses in December–February and June–August (list: under 17); nights 30/60/90 (list: 28/56/84); no visa medical exam or insurance.
 
+## IELTS test centre (2026-12-04)
+
+- ielts.org test-centre page "IDP IELTS Malaysia - Global English Centre Kota Kinabalu" (read 2026-12-04): IELTS Academic on computer and IELTS General Training on computer, 990 ringgit each; no paper test, UKVI or Life Skills listed; address at Plaza Kingfisher, Kota Kinabalu (the school's). A second ielts.org URL for "IELTS on Computer - Global English Centre" returned 404. Used for the page's 雅思官方机考考点 lines, without the organiser's name or the fee.
+
 ## Decisions taken without the user
 
 - ~~Online quote covers IEP, IELTS, TOEFL, English for Children and Young Learners; volunteer and internship are quoted by a consultant.~~ Replaced on 2026-12-04 by the user's decision below.
