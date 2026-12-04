@@ -1,6 +1,7 @@
 // Philinter as a comparison entry. Mirrors PhilinterSchoolPageComponent: prices come only from the content document
 // (applyCiaQuoteContent after syncSingleCoursePrices), plus the 2027 room prices, the 2027 registration fee and the
-// 2027 switch date the page reads from the applied document. Keep this file free of Angular, DOM and storage access.
+// 2027 registration start the page reads from the applied document; each student's registration date is the
+// comparison's. Keep this file free of Angular, DOM and storage access.
 import type { CiaContentConfig } from '../../philippines/cia-school/cia-content-config';
 import { applyCiaQuoteContent, createCiaQuotePricing, type CiaQuotePricing } from '../../philippines/cia-school/cia-quote-engine';
 import {
@@ -11,6 +12,7 @@ import {
 } from '../../philippines/philinter-school/philinter-content-config';
 import { PhilinterPageStudent, PhilinterQuote, type PhilinterQuotePricing } from '../../philippines/philinter-school/philinter-page-quote';
 import { syncSingleCoursePrices } from '../../philippines/school-page/course-price-years';
+import { chinaToday } from '../../../../services/exchange-rate-rules';
 import { PhCompareSchool } from '../ph-compare-school';
 import type { CompareSchoolSource } from '../school-compare';
 
@@ -28,6 +30,8 @@ export function createPhilinterCompareSource(): CompareSchoolSource {
     },
     registrationFee2027: { get: () => settings().registrationFee2027 ?? base.registrationFee, enumerable: true },
     priceSwitchArrival: { get: () => settings().priceSwitchArrival ?? '', enumerable: true },
+    priceRegistrationStart: { get: () => settings().futurePriceRegistrationStart ?? '', enumerable: true },
+    registrationDate: { value: () => chinaToday(), enumerable: true },
   }) as CiaQuotePricing & PhilinterQuotePricing;
   applyCiaQuoteContent(pricing, applied);
   const school = new PhCompareSchool<PhilinterPageStudent>({
@@ -43,6 +47,7 @@ export function createPhilinterCompareSource(): CompareSchoolSource {
     applyConditions: (student, conditions) => {
       student.selectedAgeGroup = conditions.ageGroup;
       student.visaType = conditions.visaType;
+      student.selectedRegistrationDate = conditions.registrationDate;
       student.returningStudent = false;
     },
     goals: {

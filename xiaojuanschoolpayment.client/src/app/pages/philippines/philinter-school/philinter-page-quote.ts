@@ -38,12 +38,21 @@ export interface PhilinterQuotePricing extends PhComparePricing {
   courseFees: CiaQuoteCourse[];
   roomFees: CiaQuoteRoom[];
   shortTermPriceRatios: Record<string, number>;
-  /** Four-week room prices for stays whose first arrival is on or after priceSwitchArrival. */
+  /** Four-week room prices on the 2027 price list. */
   roomFees2027: Record<string, number>;
   registrationFee2027: number;
-  /** Empty while the school has not said when its 2027 list takes effect: every stay pays the 2026 prices. */
+  /** Registrations from this date pay the 2027 list (2027-01-01); empty means every student pays the 2026 list. */
+  priceRegistrationStart: string;
+  /** The registration date a new student's quote assumes: today in China (YYYY-MM-DD). */
+  registrationDate(): string;
+  /** Unused (kept empty): a first arrival from which the 2027 list would apply. */
   priceSwitchArrival: string;
 }
+
+/** Whether a registration on `date` (default: today in China) pays the 2027 price list. */
+export const philinterRegistersAt2027Prices = (
+  pricing: Pick<PhilinterQuotePricing, 'priceRegistrationStart' | 'registrationDate'>, date = pricing.registrationDate(),
+): boolean => !!pricing.priceRegistrationStart && date >= pricing.priceRegistrationStart;
 
 /** Courses a student usually weighs against each other, for the comparison's “同类课程” shortcut. */
 export const PHILINTER_COMPARE_COURSE_GROUPS = [
@@ -93,8 +102,11 @@ export class PhilinterPageStudent implements PhPageStudent {
   visaType = 'tourist59';
   selectedAgeGroup: 'adult' | 'minor' = 'adult';
   returningStudent = false;
+  /** The registration date the price list follows (the school's notice): today in China, or the comparison's date. */
+  selectedRegistrationDate: string;
 
   constructor(private readonly pricing: PhilinterQuotePricing) {
+    this.selectedRegistrationDate = pricing.registrationDate();
     this.quotePlan = new SchoolQuotePlan(
       'general-esl', 'in-campus-triple', nextQuoteSunday(), Array.from({ length: 24 }, (_, index) => index + 1),
       kind => kind === 'course'
@@ -109,16 +121,17 @@ export class PhilinterPageStudent implements PhPageStudent {
     );
   }
 
-  /** First arrival of the stay; the 2027 price list applies to the whole stay from its switch date. */
+  /** First arrival of the stay. */
   private get firstArrival(): string {
     const plan = this.quotePlan;
     if (!plan) return '';
     return [...plan.courses, ...plan.rooms].map(row => row.startDate).sort()[0] ?? plan.startDate;
   }
 
+  /** The school's notice: the registration date decides the price list, whatever the arrival date. */
   get uses2027Prices(): boolean {
-    const start = this.pricing.priceSwitchArrival;
-    return !!start && this.firstArrival >= start;
+    const arrival = this.pricing.priceSwitchArrival;
+    return philinterRegistersAt2027Prices(this.pricing, this.selectedRegistrationDate) || (!!arrival && this.firstArrival >= arrival);
   }
 
   private roomFee(id: string): number {
@@ -345,7 +358,7 @@ export class PhilinterPageStudent implements PhPageStudent {
   }
 }
 
-/** Pickup and the tiered room deposit, outside the local-fee total. */
+/** Pickup, the Weekend Special Program and the tiered room deposit, outside the local-fee total. */
 function philinterOptionalFeeItems(
   pricing: PhilinterQuotePricing, students: readonly PhilinterPageStudent[], quote: PhSchoolQuote<PhilinterPageStudent>,
 ): PhOptionalFeeItem[] {
@@ -360,6 +373,9 @@ function philinterOptionalFeeItems(
         return { label: rule.name, amount: quote.formatPhp(total), cnyAmount: cny(total), note: `${rule.note}${count > 1 ? `（${count}人合计）` : ''}` };
       }
       const perPerson = count > 1 ? '／人' : '';
+      if (rule.id === 'weekend-program') {
+        return { label: rule.name, amount: `${quote.formatPhp(rule.amount)}／人／周`, cnyAmount: `${cny(rule.amount)}／人／周`, note: rule.note };
+      }
       if (rule.secondaryAmount) {
         return {
           label: rule.name,
@@ -373,6 +389,8 @@ function philinterOptionalFeeItems(
 }
 
 export class PhilinterQuote extends PhSchoolQuote<PhilinterPageStudent> {
+  private readonly philinterPricing: PhilinterQuotePricing;
+
   constructor(pricing: PhilinterQuotePricing) {
     super(pricing, {
       createStudent: () => new PhilinterPageStudent(pricing),
@@ -382,15 +400,24 @@ export class PhilinterQuote extends PhSchoolQuote<PhilinterPageStudent> {
       optionalFeeItems: (students, quote) => philinterOptionalFeeItems(pricing, students, quote),
       layoutVersion: 2,
     });
+    this.philinterPricing = pricing;
   }
 
-  /** A group may mix 2026 (120 dollars) and 2027 (150 dollars) registration fees, so the note lists the amounts. */
+  /**
+   * While the 2026 list still applies, the note says it needs a registration by 2026-12-31. In a group, students
+   * who pay registration are counted.
+   */
   override get registrationNote(): string {
-    if (this.quoteMode === 'single') return super.registrationNote;
-    const paid = this.activeStudents.filter(student => student.registration > 0);
-    const amounts = [...new Set(paid.map(student => student.registration))]
-      .map(amount => `${paid.filter(student => student.registration === amount).length}人 × ${this.formatUsd(amount)}美元`);
-    return `${PH_REGISTRATION_NOTE}；本次计收${amounts.join('、') || '0人'}${paid.length < this.activeStudents.length ? '，其余已免' : ''}`;
+    let note = super.registrationNote;
+    if (this.quoteMode === 'group') {
+      const paid = this.activeStudents.filter(student => student.registration > 0);
+      const amounts = [...new Set(paid.map(student => student.registration))]
+        .map(amount => `${paid.filter(student => student.registration === amount).length}人 × ${this.formatUsd(amount)}美元`);
+      note = `${PH_REGISTRATION_NOTE}；本次计收${amounts.join('、') || '0人'}${paid.length < this.activeStudents.length ? '，其余已免' : ''}`;
+    }
+    return this.philinterPricing.priceRegistrationStart && this.activeStudents.some(student => !student.uses2027Prices)
+      ? `${note}；按2026年价格，须2026年12月31日前完成注册，2027年起注册按2027年价格`
+      : note;
   }
 }
 
@@ -402,6 +429,7 @@ export class PhilinterPlanComparison extends PhPlanComparison<PhilinterPageStude
         to.visaType = from.visaType;
         to.selectedAgeGroup = from.selectedAgeGroup;
         to.returningStudent = from.returningStudent;
+        to.selectedRegistrationDate = from.selectedRegistrationDate;
       },
       heading: 'Philinter 方案对比报价',
       courseGroups: PHILINTER_COMPARE_COURSE_GROUPS,

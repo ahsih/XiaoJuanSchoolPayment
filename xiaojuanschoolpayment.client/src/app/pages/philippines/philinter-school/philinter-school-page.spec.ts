@@ -31,8 +31,19 @@ describe('Philinter page on the shared template', () => {
       { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
     ] });
     page = TestBed.runInInjectionContext(() => new PhilinterSchoolPageComponent());
+    registerOn('2026-12-04');
     page.selectedStartDate = '2026-09-06';
   });
+
+  /** Fixes the registration date the quote assumes (today in China) and re-applies the content document. */
+  let registrationDate = '';
+  const registerOn = (date: string) => {
+    if (!registrationDate) spyOn(page, 'registrationDate').and.callFake(() => registrationDate);
+    registrationDate = date;
+    for (const each of page.students) each.selectedRegistrationDate = date;
+    page['applyContentConfig'](createDefaultPhilinterContentConfig());
+  };
+  afterEach(() => { registrationDate = ''; });
 
   const student = () => page.students[0];
   const payment = (label: string) => page.schoolPaymentItems.find(row => row.label === label);
@@ -57,23 +68,53 @@ describe('Philinter page on the shared template', () => {
     expect(payment('2026下半年淡季优惠')).toBeUndefined();
   });
 
-  it('keeps the 2026 prices for 2027 arrivals until the school sets a start date for the 2027 list', () => {
+  it('charges the 2026 list for registrations until 2026-12-31, whatever the arrival date', () => {
+    registerOn('2026-12-31');
     page.selectedStartDate = '2027-01-03';
     // 120 + 900 + 810 − 171
     expect(page.quote.quoteUsd).toBe(1659);
+    expect(student().registration).toBe(120);
     expect(page.roomFeeFor('in-campus-single')).toBe(1400);
     expect(page.roomFeeFor('azon-single')).toBe(1690);
-    expect(page.roomTableNote).toBe('2026年和2027年入学目前都按以上价格。');
+    expect(page.roomTableNote).toBe('2026年12月31日前完成注册按以上价格；2027年1月1日起注册，注册费150美元，校内单人间、双人间、三人间每4周1,600、1,030、830美元，Azon公寓不变。');
+    expect(page.quote.registrationNote).toContain('须2026年12月31日前完成注册');
+  });
 
-    const content = createDefaultPhilinterContentConfig();
-    (content.quoteSettings as { priceSwitchArrival?: string }).priceSwitchArrival = '2027-01-03';
-    page['applyContentConfig'](content);
+  it('charges the 2027 registration and room prices for registrations from 2027-01-01', () => {
+    registerOn('2027-01-01');
     page.selectedStartDate = '2027-01-03';
     // 150 + 900 + 830 − 173
     expect(page.quote.quoteUsd).toBe(1707);
+    // 12 weeks: 150 + 2,700 + 2,490 − 519
+    page.selectedWeeks = 12;
+    expect(page.quote.quoteUsd).toBe(4821);
     expect(page.roomFeeFor('in-campus-single')).toBe(1600);
-    page.selectedStartDate = '2026-12-27';
-    expect(student().registration).toBe(120);
+    expect(page.roomFeeFor('in-campus-twin')).toBe(1030);
+    expect(page.roomFeeFor('azon-single')).toBe(1690);
+    expect(page.roomTableNote).toBe('以上为2027年价格；2026年12月31日前已完成注册的学生仍按2026年价格。');
+    expect(page.quote.registrationNote).not.toContain('2026年12月31日');
+
+    // Two students, 4 weeks each: 150 + 900 + 830 − 173
+    page.selectedWeeks = 4;
+    page.quote.setQuoteMode('group');
+    page.quote.studentCount = 2;
+    for (const each of page.quote.activeStudents) each.quotePlan.setStayStart('2027-01-03');
+    expect(page.quote.activeStudents.map(each => each.quoteUsd)).toEqual([1707, 1707]);
+    expect(page.quote.activeStudents.map(each => each.registration)).toEqual([150, 150]);
+  });
+
+  it('lets PTE run 4 to 8 weeks and lists the optional Weekend Special Program', () => {
+    page.selectedStartDate = '2027-01-03';
+    page.selectedCourseId = 'pte';
+    page.selectedWeeks = 2;
+    expect(student().quoteError).toContain('4–8周');
+    page.selectedWeeks = 8;
+    expect(student().quoteError).toBe('');
+    page.selectedWeeks = 9;
+    expect(student().quoteError).toContain('4–8周');
+    const weekend = page.optionalFeeItems.find(item => item.label === '周末特别课程（自愿）');
+    expect(weekend?.amount).toBe('1,000 比索／人／周');
+    expect(localFee('周末特别课程')).toBeUndefined();
   });
 
   it('adds the 60-dollar 2027 summer surcharge outside the discount', () => {
@@ -180,5 +221,29 @@ describe('Philinter page on the shared template', () => {
     expect(upgraded.courses.some(course => course.id === 'pte')).toBeTrue();
     expect(upgraded.quoteImageSettings.footerNotes).toEqual(['自定义说明']);
     expect(upgraded.quoteSettings.peakSeasonRanges.at(-1)).toEqual(jasmine.objectContaining({ start: '2027-07-04', enabled: true }));
+    expect(upgraded.quoteSettings.futurePriceRegistrationStart).toBe('2027-01-01');
+  });
+
+  it('brings a version-1 document onto the 2027 notice once and keeps edited text', () => {
+    const v1 = createDefaultPhilinterContentConfig();
+    Object.assign(v1.quoteSettings, {
+      philinterPolicyVersion: 1, futurePriceRegistrationStart: '', priceSwitchArrival: '',
+      roomTableNote: '2026年和2027年入学目前都按以上价格。', courseTableNote: '自定义课程说明',
+    });
+    const light = v1.courses.find(item => item.id === 'light-esl')!;
+    light.schedule = '2节一对一 + 1节小组课 + 2节大班课';
+    v1.courses.find(item => item.id === 'pte')!.note = '自定义PTE说明';
+    v1.localFees = v1.localFees.filter(rule => rule.id !== 'weekend-program');
+    v1.quoteImageSettings.promotionNotes = { custom: '保留' } as typeof v1.quoteImageSettings.promotionNotes;
+    const upgraded = clonePhilinterContentConfig(v1);
+    const settings = upgraded.quoteSettings as typeof upgraded.quoteSettings & { philinterPolicyVersion?: number };
+    expect(settings.futurePriceRegistrationStart).toBe('2027-01-01');
+    expect(settings.philinterPolicyVersion).toBe(2);
+    expect(settings.roomTableNote).toBe('以上为2027年价格；2026年12月31日前已完成注册的学生仍按2026年价格。');
+    expect(settings.courseTableNote).toBe('自定义课程说明');
+    expect(upgraded.courses.find(item => item.id === 'light-esl')!.schedule).toBe('2节一对一 + 2节小组课 + 1节大班课');
+    expect(upgraded.courses.find(item => item.id === 'pte')!.note).toBe('自定义PTE说明');
+    expect(upgraded.localFees.some(rule => rule.id === 'weekend-program')).toBeTrue();
+    expect(upgraded.quoteImageSettings.promotionNotes).toEqual(jasmine.objectContaining({ custom: '保留' }));
   });
 });

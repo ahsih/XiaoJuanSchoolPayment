@@ -67,3 +67,19 @@ The user reported that the page still shows 2026 prices. The Drive folder 2027�
 User decision 2026-12-03: the 2027 prices are not yet officially in force; keep the 2026 prices and wait for the school's notice. Nothing on the page changed.
 
 When the notice comes: set `priceSwitchArrival` to the first Sunday arrival it names (2027-01-03 for a 1 January start) in the defaults and, through a policy-version upgrade, in saved documents; change the room note (2027 prices from that arrival, 2026 campus prices before it) and the FAQ “2027年入学按什么价格？”; update the spec's 2027 cases (4 weeks General ESL campus triple from 2027-01-03 = 150 + 900 + 830 − 173 = 1,707; 12 weeks = 4,821; 2027-07-04 with the peak = 1,947). Ask the school at the same time how the 2027 weeks of a stay starting in 2026 are charged, and whether the 120-dollar cancellation fee becomes 150.
+
+## Update 2026-12-04: the school's 2027 price notice
+
+Sources (received through WeChat; copies in `~/Documents/学校资料/菲律宾/宿务/Philinter/`):
+
+| Source | Used for |
+| --- | --- |
+| The school's notice to partners (text pasted by the user, 2026-12-04) | Registrations up to 2026-12-31 pay the 2026 prices and from 2027-01-01 the 2027 prices. A 2026 registration that changes room type after the switch pays the 2027 price. Light ESL from 2027: 2 one-to-one + 2 small-group + 1 large-group classes, tuition unchanged. Weekend Special Program: Sat–Sun, 6 small-group classes a day, 1,000 pesos per student per week, optional, paid separately. PTE Academic is a new course. |
+| `2027 PHILINTER TUITION -CN.xlsx` (title “2027 PRICELIST FOR JP/TW/CN/SA (updated on November 4, 2026)”; the IELTS tab says “FOR CN”) | Checked line by line against the content document: registration 150; rooms 1,600 / 1,030 / 830 and Azon 1,690 / 1,100 / 890; every course tuition equals the saved price (Premium and Booster Speaking 1,400, Intensive ESL 1,030, General ESL 900, IPS 1,170, Light ESL 790, IELTS Intensive 1,200, IELTS Guarantee 12 weeks 1,420, 8 weeks 1,580, PTE 1,170, TOEIC Regular 1,100, Focus Industry 1,280, Basic Business 1,150, Advanced Business 1,200, Junior ESL 1,340, Junior IELTS 1,490, IELTS 16 weeks 4,430 and 4,260 per 16 weeks); 1–3 weeks 45 / 65 / 85%. Every cell checked equals tuition plus room. No TOEIC Guarantee row. |
+| `CN Brochure 2027 .pdf` (43 pages) | Booster Speaking: 4 one-to-one + 4 small-group + 2 evening speaking-task classes, only 4 weeks, open to all levels, a Saturday English activity. PTE Academic Intensive: 4 one-to-one + 3 small-group + 1 large-group class, 2 mission classes Mon–Thu, mock test Friday 9–11; 4–8 weeks; own laptop and headphones. Light ESL: 18 or older, the new 2 + 2 + 1 classes. Weekend Special Program: Sat–Sun 8:50–15:25, at least 5 students. TOEIC Guarantee is still a course (550 / 670 / 800 to 700 / 800 / 900). |
+
+Hand checks (General ESL, campus triple, 思达启航 10%): a registration on 2026-12-31 for arrival 2027-01-03, 4 weeks = 120 + 900 + 810 − 171 = 1,659. A registration from 2027-01-01, 4 weeks = 150 + 900 + 830 − 173 = 1,707; 12 weeks = 150 + 2,700 + 2,490 − 519 = 4,821; two students = 2 × 1,707. The tests cover each of these.
+
+Left out: PTE's “预计可提升10–25分” (a promised result), the Booster teachers' IELTS scores, the Teacher Training Program and the Premium Junior IELTS Camp (no price on the sheet).
+
+Open: TOEIC Guarantee has no 2027 price (kept at 1,260 because the school says tuition is unchanged), and the 120-dollar cancellation fee may become 150. Both are for the school to confirm.

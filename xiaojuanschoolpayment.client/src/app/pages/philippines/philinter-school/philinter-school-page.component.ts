@@ -1,12 +1,13 @@
 // The Philinter page: the shared Philippine school page filled with Philinter's profile and quote.
 import { Component } from '@angular/core';
 import { SchoolDTO } from '../../../../interfaces/school.dto';
+import { chinaToday } from '../../../../services/exchange-rate-rules';
 import type { CiaContentConfig } from '../cia-school/cia-content-config';
 import type { CourseFee } from '../cia-school/cia-page-content';
 import { PH_SCHOOL_PAGE_IMPORTS, PhSchoolPageComponent } from '../school-page/ph-school-page.component';
 import type { PhSchoolProfile } from '../school-page/ph-school-profile';
-import { createDefaultPhilinterContentConfig, type PhilinterQuoteSettings } from './philinter-content-config';
-import { PhilinterPageStudent, PhilinterPlanComparison, PhilinterQuote } from './philinter-page-quote';
+import { createDefaultPhilinterContentConfig, philinterRoomNote2026, type PhilinterQuoteSettings } from './philinter-content-config';
+import { philinterRegistersAt2027Prices, PhilinterPageStudent, PhilinterPlanComparison, PhilinterQuote } from './philinter-page-quote';
 import { PHILINTER_PAGE_PROFILE } from './philinter-page-profile';
 
 const DEFAULT_CONTENT = createDefaultPhilinterContentConfig();
@@ -48,18 +49,26 @@ export class PhilinterSchoolPageComponent extends PhSchoolPageComponent<Philinte
   private get content(): CiaContentConfig { return this.appliedContent ?? DEFAULT_CONTENT; }
   private get settings(): PhilinterQuoteSettings { return this.content.quoteSettings as PhilinterQuoteSettings; }
 
-  /** Four-week room prices for first arrivals from priceSwitchArrival, once the school sets one. */
+  /** Four-week room prices on the 2027 price list. */
   get roomFees2027(): Record<string, number> {
     return Object.fromEntries(this.content.rooms
       .filter(room => room.enabled && typeof room.fee2027 === 'number' && room.fee2027 > 0)
       .map(room => [room.id, room.fee2027 as number]));
   }
   get registrationFee2027(): number { return this.settings.registrationFee2027 ?? this.registrationFee; }
-  /** Empty while the school has not said when its 2027 list takes effect: every quote uses the 2026 prices. */
+  /** Unused since the school's notice (kept empty): a first arrival from which the 2027 list would apply. */
   get priceSwitchArrival(): string { return this.settings.priceSwitchArrival ?? ''; }
+  /** Registrations from this date pay the 2027 list (2027-01-01, the school's notice). */
+  get priceRegistrationStart(): string { return this.settings.futurePriceRegistrationStart ?? ''; }
+  /** A quote assumes the student registers today, in China time. */
+  registrationDate(): string { return chinaToday(); }
+  /** The price lists show the 2027 prices once registrations pay them. */
+  get lists2027Prices(): boolean { return philinterRegistersAt2027Prices(this) || !!this.priceSwitchArrival; }
 
   protected override afterContentApplied(content: CiaContentConfig): void {
     this.appliedContent = content;
+    // Until 2026-12-31 the room list shows the 2026 prices and its note gives the 2027 ones.
+    if (this.priceRegistrationStart && !this.lists2027Prices) this.roomTableNote = philinterRoomNote2026(content);
   }
 
   /** Philinter prices come only from its content document; the database's older 4-week rows are not used. */
@@ -70,9 +79,9 @@ export class PhilinterSchoolPageComponent extends PhSchoolPageComponent<Philinte
       ?? schools.find(item => item.name.toLowerCase().includes('philinter'));
   }
 
-  /** The room price list shows the 2026 price until a 2027 start date is set, then the 2027 price. */
+  /** The room price list shows the 2026 price until registrations pay the 2027 list, then the 2027 price. */
   override roomFeeFor(id: string): number {
-    return this.priceSwitchArrival ? this.roomFees2027[id] ?? super.roomFeeFor(id) : super.roomFeeFor(id);
+    return this.lists2027Prices ? this.roomFees2027[id] ?? super.roomFeeFor(id) : super.roomFeeFor(id);
   }
 
   /** Fixed-length courses (IELTS Guarantee, the 16-week IELTS courses, Premium Speaking): the list shows the whole tuition. */

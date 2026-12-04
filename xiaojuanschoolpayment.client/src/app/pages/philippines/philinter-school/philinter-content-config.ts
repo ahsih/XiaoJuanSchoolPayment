@@ -23,18 +23,23 @@ const copyJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
  * 1 = the 2026-11-24 school pack: Chinese course names and class lines from the 2026 brochure, the 2027 room
  *     prices and registration fee, the new courses (TOEIC Guarantee, IELTS 16 weeks, Booster Speaking, PTE),
  *     the 2026-10-19 local-fee sheet and the 2027 summer peak dates.
+ * 2 = the school's 2027 price notice (received 2026-12-04): students registered from 2027-01-01 pay the 2027
+ *     registration fee and room prices, earlier registrations the 2026 ones; Light ESL's new class mix, the
+ *     Booster Speaking and PTE class lines, PTE for 4–8 weeks and the optional Weekend Special Program.
  */
-export const PHILINTER_POLICY_VERSION = 1;
+export const PHILINTER_POLICY_VERSION = 2;
+
+/** Registrations from this date pay the 2027 price list (rooms `fee2027`, registrationFee2027); earlier ones 2026. */
+export const PHILINTER_2027_PRICE_REGISTRATION_START = '2027-01-01';
 
 /** Philinter-only settings carried in quoteSettings. */
 export type PhilinterQuoteSettings = CiaQuoteSettings & {
   philinterPolicyVersion?: number;
-  /** Registration fee for stays whose first arrival is on or after priceSwitchArrival (150 dollars in 2027). */
+  /** Registration fee on the 2027 price list (150 dollars). */
   registrationFee2027?: number;
   /**
-   * First Sunday arrival that pays the 2027 price list (rooms `fee2027`, registrationFee2027); earlier arrivals keep
-   * the 2026 prices for the whole stay. Empty while Philinter has not said when the 2027 list takes effect, so
-   * every student pays the 2026 prices whatever the arrival date (user decision 2026-11-24).
+   * Unused since policy version 2 and kept empty: an arrival from which the 2027 list would apply. The school's
+   * notice switches by registration date instead (`futurePriceRegistrationStart`, PHILINTER_2027_PRICE_REGISTRATION_START).
    */
   priceSwitchArrival?: string;
 };
@@ -58,6 +63,7 @@ export const PHILINTER_FIXED_WEEKS: Readonly<Record<string, readonly number[]>> 
   speaking: [8],
   'junior-speaking': [4, 5, 6],
   'booster-speaking': [4],
+  pte: [4, 5, 6, 7, 8],
 };
 
 const course = (
@@ -93,6 +99,13 @@ const EVENING = '周一至周四19:00–21:00必修晚自习';
 const IELTS_LINE = `4节一对一 + 4节小组课 + ${EVENING} + 每周六上午雅思模考`;
 const TOEIC_LINE = '4节一对一 + 2节小组课 + 2节大班课 + 每周五上午托业模考';
 const BUSINESS_LINE = '3节一对一 + 4节小组课 + 1节大班课';
+// From the school's 2027 notice and 2027 brochure.
+const LIGHT_ESL_LINE = '2节一对一 + 2节小组课 + 1节大班课';
+const LIGHT_ESL_NOTE = '半斯巴达课程；2027年起由1节小组课 + 2节大班课改为2节小组课 + 1节大班课，学费不变；青少年学生的陪读家长只能报这门课。';
+const BOOSTER_LINE = '4节一对一 + 4节小组课 + 2节晚间口语任务课';
+const BOOSTER_NOTE = '2027年新课程，固定4周，可单独报名；入学当天分级，每周六有课外英语实践，以学校实际安排为准。';
+const PTE_LINE = '4节一对一 + 3节小组课 + 1节大班课 + 周一至周四2节任务课 + 每周五上午模考';
+const PTE_NOTE = '2027年新课程，报名4–8周；学生须自备笔记本电脑和耳机。';
 
 const createCourses = (): CiaCourseContent[] => [
   course('intensive-esl', '强化ESL Intensive ESL', 1030, `4节一对一 + 3节小组课 + 1节大班课 + ${EVENING}`,
@@ -101,10 +114,10 @@ const createCourses = (): CiaCourseContent[] => [
     '想集中练口语流利度和发音的学生', '入学程度约Elementary 201（雅思3分左右）；报名时选斯巴达或半斯巴达。', 1),
   course('general-esl', '综合ESL General ESL', 900, '3节一对一 + 3节小组课 + 2节大班课',
     '想打好英语基础、课后时间自己安排的学生', '半斯巴达课程，没有必修晚自习。', 2),
-  course('light-esl', '轻松ESL Light ESL', 790, '2节一对一 + 1节小组课 + 2节大班课',
-    '想边学英语边体验宿务生活的学生，或陪孩子来的家长', '半斯巴达课程；青少年学生的陪读家长只能报这门课。', 3),
-  course('booster-speaking', '口语冲刺 Booster Speaking', 1400, '课程安排报名时向学校确认',
-    '想用4周集中突破口语的学生', '2027年新课程，固定4周，可单独报名；课程细节以学校公布为准。', 4),
+  course('light-esl', '轻松ESL Light ESL', 790, LIGHT_ESL_LINE,
+    '想边学英语边体验宿务生活的学生，或陪孩子来的家长', LIGHT_ESL_NOTE, 3),
+  course('booster-speaking', '口语冲刺 Booster Speaking', 1400, BOOSTER_LINE,
+    '任何英语水平、想用4周集中练口语的学生', BOOSTER_NOTE, 4),
   course('speaking', '精品口语小班 Premium Speaking', 1400, '2节一对一 + 6节精品小组课（1:4–6）+ 周一至周四晚自习',
     '中级以上、想在小班里大量开口的成人', '团报课程，固定8周；入学程度Intermediate 301+；由雅思7.5–8.0分的老师授课。', 5),
   course('ielts-guarantee-8-weeks', '雅思8周保分班 IELTS Guarantee', 1580, IELTS_LINE,
@@ -119,8 +132,8 @@ const createCourses = (): CiaCourseContent[] => [
   course('ielts-16-weeks-5-5', '雅思16周冲5.5 IELTS 16 Weeks for 5.5', 1065, IELTS_LINE,
     '雅思2.0分左右、基础较弱、想用16周冲5.5分的学生', '固定16周：先上8周强化ESL打基础，再上8周雅思课程；不是保分班；16周学费合计4,260美元。', 10,
     { feeByWeeks: { '16': 4260 } }),
-  course('pte', 'PTE 备考 Pearson Test of English', 1170, '课程安排报名时向学校确认',
-    '准备参加PTE考试的学生', '2027年新课程；课程细节以学校公布为准。', 11),
+  course('pte', 'PTE 备考 Pearson Test of English', 1170, PTE_LINE,
+    '准备参加PTE学术类考试的学生', PTE_NOTE, 11),
   course('toeic-guarantee-12-weeks', '托业12周保分班 TOEIC Guarantee', 1260, TOEIC_LINE,
     '托业550／670／800分起、想12周达到700／800／900分的学生', '至少12周，入学日期按官方托业考试日期倒推安排；条件见课程说明。', 12, { minimumWeeks: 12 }),
   course('toeic-regular', '托业常规 TOEIC Regular', 1100, TOEIC_LINE,
@@ -164,8 +177,11 @@ const createLocalFees = (): CiaLocalFeeRule[] => [
   fee({ id: 'books', name: '教材费', amount: 2000, billingRule: 'per-course-period', periodWeeks: 4, rounding: 'ceil', includeInTotal: true, note: '每种课程按每开始4周约2,000比索预估；周三起到办公室按实际购买。', sortOrder: 8 }),
   fee({ id: 'student-id', name: '学生证', amount: 400, billingRule: 'once', includeInTotal: true, note: '一次性费用。', sortOrder: 9 }),
   fee({ id: 'pickup', name: '宿务机场接机', amount: 1200, secondaryAmount: 1500, secondaryLabel: '平日或红眼航班', billingRule: 'optional', includeInTotal: false, note: '周末06:00–24:00为1,200比索／人，平日或红眼航班1,500比索／人。', sortOrder: 10 }),
+  fee({ id: 'weekend-program', name: '周末特别课程（自愿）', amount: 1000, billingRule: 'optional', includeInTotal: false, note: WEEKEND_PROGRAM_NOTE, sortOrder: 12 }),
   fee({ id: 'deposit', name: '宿舍押金（可退）', amount: 2000, billingRule: 'optional', includeInTotal: false, multiplyByStudents: true, note: '1–2周2,000，3–7周3,000，8–11周4,000，12周以上5,000比索；退房检查后退还。', sortOrder: 11 }),
 ];
+
+const WEEKEND_PROGRAM_NOTE = '在校生自愿报名，周六、周日每天6节小组课，满5人开班；主题按需求安排，以学校实际安排为准。';
 
 /** The low-season offer's text; the 8-week block rule is in philinter-page-quote.ts. */
 export const PHILINTER_LOW_SEASON_TEXT = '2026/08/16–12/25期间，入住校内三人间或Azon单人间、双人间，每连续读满8周减300美元；保分班不参加，不能与学校其他优惠同用。';
@@ -180,6 +196,22 @@ const createPromotions = (): CiaPromotionRule[] => [
   promotion({ id: PHILINTER_RETURNING_RULE_ID, name: '老学员返校', description: '老学员返校免收一次性注册费。', sortOrder: 2, waiveRegistration: true }),
 ];
 
+const COURSE_TABLE_NOTE = '2026年和2027年课程费相同；1–3周按4周价的45%、65%、85%计算。';
+/** Room note once the 2027 prices are listed; before that the page builds its own note (philinterRoomNote2026). */
+const ROOM_TABLE_NOTE_2027 = '以上为2027年价格；2026年12月31日前已完成注册的学生仍按2026年价格。';
+
+/** Room note while the 2026 prices are listed, from the saved 2027 room prices and registration fee. */
+export function philinterRoomNote2026(content: CiaContentConfig): string {
+  const fee = (id: string) => content.rooms.find(room => room.id === id);
+  const changed = ['in-campus-single', 'in-campus-twin', 'in-campus-triple']
+    .map(fee).filter((room): room is CiaRoomContent => !!room && room.enabled);
+  const prices = changed.map(room => (room.fee2027 ?? room.fee).toLocaleString('en-US')).join('、');
+  const azonSame = PHILINTER_AZON_ROOM_IDS.every(id => { const room = fee(id); return !room || (room.fee2027 ?? room.fee) === room.fee; });
+  const registration = (content.quoteSettings as PhilinterQuoteSettings).registrationFee2027 ?? content.quoteSettings.registrationFee;
+  return `2026年12月31日前完成注册按以上价格；2027年1月1日起注册，注册费${registration}美元，`
+    + `校内${changed.map(room => room.name.replace('校内', '')).join('、')}每4周${prices}美元${azonSame ? '，Azon公寓不变' : ''}。`;
+}
+
 const LOCAL_FEE_INTRO = '以下费用到校后用比索交给学校，按每位学生选择的签证和住宿周数预估。维护费、水费和电费按住宿周数收取，Azon公寓的水电另有标准；押金和接机不计入合计。请准备4张2×2英寸照片。';
 const ALUMNI_BENEFIT_TEXT = '老学员结业后可享线上一对一英语课程专属优惠，留学爱尔兰及欧美英语学校专属奖学金和优惠。';
 
@@ -193,7 +225,7 @@ export const createDefaultPhilinterContentConfig = (): CiaContentConfig => ({
     registrationFee: 120,
     registrationFee2027: 150,
     priceSwitchArrival: '',
-    futurePriceRegistrationStart: '',
+    futurePriceRegistrationStart: PHILINTER_2027_PRICE_REGISTRATION_START,
     futurePriceArrivalStart: '',
     shortStayRatios: { '1': 0.45, '2': 0.65, '3': 0.85 },
     peakSeasonFeePerWeek: 40,
@@ -205,10 +237,10 @@ export const createDefaultPhilinterContentConfig = (): CiaContentConfig => ({
     promotions: createPromotions(),
     localFeeIntro: LOCAL_FEE_INTRO,
     courseTableTitle: 'Philinter 4周课程费',
-    courseTableNote: '1–3周按4周价的45%、65%、85%计算。',
+    courseTableNote: COURSE_TABLE_NOTE,
     groupClassNote: '小组课1:4–6，大班课1:10–15；每节课40–45分钟。',
     roomTableTitle: 'Philinter 4周住宿费',
-    roomTableNote: '2026年和2027年入学目前都按以上价格。',
+    roomTableNote: ROOM_TABLE_NOTE_2027,
     stayPolicyTitle: 'Philinter 入住与退房提醒',
     stayPolicies: [
       { label: '入住日期', value: '周日08:00起入住', note: '课程与住宿按周日至周六的完整周计算。' },
@@ -259,14 +291,57 @@ const OLD_IMAGE_COPY = {
   localFeeIntro: '学杂费由学校及相关部门到校收取；页面按当前选择预估，最终以学校现场实收为准。',
 };
 
+/** Version-1 text that version 2 replaces only where nobody edited it. */
+const V1_TEXT = {
+  courseTableNote: '1–3周按4周价的45%、65%、85%计算。',
+  roomTableNote: '2026年和2027年入学目前都按以上价格。',
+  courses: {
+    'light-esl': { schedule: '2节一对一 + 1节小组课 + 2节大班课', note: '半斯巴达课程；青少年学生的陪读家长只能报这门课。' },
+    'booster-speaking': { schedule: '课程安排报名时向学校确认', note: '2027年新课程，固定4周，可单独报名；课程细节以学校公布为准。', suitable: '想用4周集中突破口语的学生' },
+    pte: { schedule: '课程安排报名时向学校确认', note: '2027年新课程；课程细节以学校公布为准。', suitable: '准备参加PTE考试的学生' },
+  } as Record<string, Partial<Record<'schedule' | 'note' | 'suitable', string>>>,
+};
+
+/**
+ * Brings a saved document up to PHILINTER_POLICY_VERSION once and returns the version it was saved with.
+ * Version 2 (the school's 2027 price notice): prices switch for registrations from 2027-01-01; untouched course
+ * and table text follows the notice; the Weekend Special Program row is added. Saved prices stay.
+ */
+function upgradePhilinterPolicy(clone: CiaContentConfig, defaults: CiaContentConfig): number {
+  const settings = clone.quoteSettings as PhilinterQuoteSettings;
+  const savedVersion = settings.philinterPolicyVersion ?? 0;
+  if (savedVersion >= PHILINTER_POLICY_VERSION) return savedVersion;
+  if (savedVersion < 1) upgradeToSchoolPack(clone, defaults);
+  if (savedVersion < 2) {
+    settings.futurePriceRegistrationStart ||= PHILINTER_2027_PRICE_REGISTRATION_START;
+    settings.priceSwitchArrival = '';
+    if (settings.courseTableNote === V1_TEXT.courseTableNote) settings.courseTableNote = defaults.quoteSettings.courseTableNote;
+    if (settings.roomTableNote === V1_TEXT.roomTableNote) settings.roomTableNote = defaults.quoteSettings.roomTableNote;
+    const fresh = new Map(defaults.courses.map(item => [item.id, item]));
+    for (const item of clone.courses) {
+      const old = V1_TEXT.courses[item.id];
+      const next = fresh.get(item.id);
+      if (!old || !next) continue;
+      for (const key of ['schedule', 'note', 'suitable'] as const) {
+        if (old[key] !== undefined && item[key] === old[key]) item[key] = next[key];
+      }
+    }
+    if (!clone.localFees.some(rule => rule.id === 'weekend-program')) {
+      const weekend = defaults.localFees.find(rule => rule.id === 'weekend-program');
+      if (weekend) clone.localFees.push(copyJson(weekend));
+    }
+  }
+  settings.philinterPolicyVersion = PHILINTER_POLICY_VERSION;
+  return savedVersion;
+}
+
 /**
  * Version 1: brings a document saved before the 2026-11-24 pack onto it. Untouched course and room text is
  * replaced; every saved price stays; the 2027 room prices, new courses, the 2026-10-19 local-fee rules (saved
  * amounts of rules whose basis did not change are kept) and the confirmed 2027 summer dates are added.
  */
-function upgradePhilinterPolicy(clone: CiaContentConfig, defaults: CiaContentConfig): boolean {
+function upgradeToSchoolPack(clone: CiaContentConfig, defaults: CiaContentConfig): void {
   const settings = clone.quoteSettings as PhilinterQuoteSettings;
-  if ((settings.philinterPolicyVersion ?? 0) >= PHILINTER_POLICY_VERSION) return false;
   const defaultCourses = new Map(defaults.courses.map(item => [item.id, item]));
   for (const item of clone.courses ?? []) {
     const fresh = defaultCourses.get(item.id);
@@ -321,8 +396,6 @@ function upgradePhilinterPolicy(clone: CiaContentConfig, defaults: CiaContentCon
   }
   settings.stayPolicies = copyJson(defaults.quoteSettings.stayPolicies);
   settings.extraNightRates = copyJson(defaults.quoteSettings.extraNightRates);
-  settings.philinterPolicyVersion = PHILINTER_POLICY_VERSION;
-  return true;
 }
 
 /** Replaces only image lines nobody has edited since they were the defaults. */
@@ -361,7 +434,7 @@ export const clonePhilinterContentConfig = (value: CiaContentConfig): CiaContent
   clone.quoteSettings.promotions ??= copyJson(defaults.quoteSettings.promotions);
   clone.quoteSettings.stayPolicies ??= copyJson(defaults.quoteSettings.stayPolicies);
   clone.quoteSettings.extraNightRates ??= copyJson(defaults.quoteSettings.extraNightRates);
-  const upgraded = upgradePhilinterPolicy(clone, defaults);
+  const savedVersion = upgradePhilinterPolicy(clone, defaults);
   if ((clone.quoteSettings.peakSeasonPolicyVersion ?? 0) < ASSOCIATION_PEAK_POLICY_VERSION) {
     clone.quoteSettings.peakSeasonRanges = copyJson(defaults.quoteSettings.peakSeasonRanges);
     clone.quoteSettings.peakSeasonPolicyVersion = ASSOCIATION_PEAK_POLICY_VERSION;
@@ -372,7 +445,7 @@ export const clonePhilinterContentConfig = (value: CiaContentConfig): CiaContent
   clone.quoteImageSettings.benefits ??= copyJson(defaults.quoteImageSettings.benefits);
   clone.quoteImageSettings.footerNotes ??= copyJson(defaults.quoteImageSettings.footerNotes);
   clone.quoteImageSettings.footerNotes = clone.quoteImageSettings.footerNotes.map(note => note.replace(/思达游学/g, '思达启航'));
-  if (upgraded) upgradePhilinterImageCopy(clone.quoteImageSettings);
+  if (savedVersion < 1) upgradePhilinterImageCopy(clone.quoteImageSettings);
   clone.media ??= [];
   return clone;
 };
