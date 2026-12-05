@@ -301,7 +301,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       view.StudentPassportNumber = TrimToNull(application.StudentProfile?.PassportNumber);
       view.Payments = ConfirmedPayments(application);
       view.Submissions = StudentSubmissions(application);
-      view.FeeSummaries = ComputeFeeSummaries(view.FeeItems, view.Payments, FeeQuote.Of(application));
+      view.FeeSummaries = ComputeFeeSummaries(view.FeeItems, PaidPayments(application), FeeQuote.Of(application));
       ApplyUploadStatuses(view.RequestedDocuments, application.Submissions);
       return view;
     }
@@ -3316,7 +3316,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       {
         Id = application.Id,
         FeeItems = feeItems,
-        FeeSummaries = ComputeFeeSummaries(feeItems, ConfirmedPayments(application), FeeQuote.Of(application)),
+        FeeSummaries = ComputeFeeSummaries(feeItems, PaidPayments(application), FeeQuote.Of(application)),
         RequestedDocuments = requestedDocuments,
         ConsultantName = application.ConsultantName,
         ConsultantUserId = includeInternalNotes ? application.ConsultantUserId : null,
@@ -3495,6 +3495,19 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       Arrived = application.ArrivedAt != null,
     };
 
+    /// <summary>
+    /// Every confirmed payment, refunds taken off later, whether or not the student sees its line: 学生能看到 only decides what the
+    /// student is shown, never whether money counts as paid (owner report 2026-12-05: imported 定金 without a receipt are hidden from the
+    /// student, so 何佳燕 LX-0211 showed 还欠 296 美元 after paying in full, and 121 orders showed money owed that was paid). 已付, 待付
+    /// and the payment reminders all use it.
+    /// </summary>
+    internal static IList<StudentPaymentDTO> PaidPayments(StudentApplication application) =>
+      application.Payments
+        .Where(payment => payment.ReviewStatus == ConfirmedPaymentStatus)
+        .Select(payment => ToPaymentDto(payment, employeeView: false))
+        .ToList();
+
+    /// <summary>The confirmed payments the student sees in their own payment list.</summary>
     private static IList<StudentPaymentDTO> ConfirmedPayments(StudentApplication application) =>
       application.Payments
         .Where(payment => payment.ReviewStatus == ConfirmedPaymentStatus && payment.IsVisibleToStudent)
