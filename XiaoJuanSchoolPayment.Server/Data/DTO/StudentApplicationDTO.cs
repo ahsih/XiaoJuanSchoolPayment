@@ -141,6 +141,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     /// Remaining is 0 then.
     /// </summary>
     public decimal NotCollected { get; set; }
+    /// <summary>Paid beyond what is due on a history order (started before the payroll start): not refunded, Overpaid is 0 then.</summary>
+    public decimal ClosedOverpaid { get; set; }
   }
 
   public class StudentRequestedDocumentDTO

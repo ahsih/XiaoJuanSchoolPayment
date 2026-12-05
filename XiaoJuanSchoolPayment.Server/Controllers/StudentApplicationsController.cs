@@ -3551,12 +3551,23 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     {
       var summaries = ComputeFeeSummaries(feeItems, PaidPayments(application), FeeQuote.Of(application));
       if (!BalanceClosed(application)) return summaries;
-      foreach (var summary in summaries.Where(x => x.Remaining > 0))
+      var history = application.StartDate is DateTime start && start.Date < BalanceHistoryBefore;
+      foreach (var summary in summaries)
       {
-        summary.NotCollected = summary.Remaining;
-        summary.Remaining = 0;
-        summary.NextDueDate = null;
-        summary.NextDueAmount = null;
+        if (summary.Remaining > 0)
+        {
+          summary.NotCollected = summary.Remaining;
+          summary.Remaining = 0;
+          summary.NextDueDate = null;
+          summary.NextDueAmount = null;
+        }
+        // A history order that shows more paid than due holds money of a group or renewal order (LX-0106 kept its 续费 money):
+        // nothing to refund. A cancelled order from the payroll start on keeps its 多收, which may be a refund still owed.
+        if (history && summary.Overpaid > 0)
+        {
+          summary.ClosedOverpaid = summary.Overpaid;
+          summary.Overpaid = 0;
+        }
       }
       return summaries;
     }
