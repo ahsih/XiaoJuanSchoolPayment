@@ -114,8 +114,8 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
     public static string OfflineHistoryReason(StudentApplication order, DateTime cutoff)
     {
       var from = $"{cutoff.Month} 月起";
-      if (order.StartDate is not DateTime start) return $"{order.Status}，{from}没有收付款：不影响{from}的工资和做账，留作记录";
-      return $"{start:yyyy-MM-dd} 入学（{order.Status}）：提成已按当时的工资表发过，这单的账算在 {MonthText(start, cutoff)}；{from}没有收付款，不影响{from}的工资和做账，留作记录";
+      if (order.StartDate is not DateTime start) return $"{order.Status}，{from}没有收付款：不影响 {from}的工资和做账，留作记录";
+      return $"{start:yyyy-MM-dd} 入学（{order.Status}）：提成已按当时的工资表发过，这单的账算在 {MonthText(start, cutoff)}；{from}没有收付款，不影响 {from}的工资和做账，留作记录";
     }
 
     /// <summary>Why a 待入学 / 保留 student's file must be complete.</summary>
@@ -139,8 +139,8 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
     {
       var from = $"{cutoff.Month} 月起";
       return fullyPaid is DateTime paid
-        ? $"{paid:yyyy-MM-dd} 已收齐：提成和利润算在 {MonthText(paid, cutoff)}，已按工资表结算，{from}没有收付款，不影响{from}的工资和做账，留作记录"
-        : $"{from}没有收付款，不影响{from}的工资和做账，留作记录";
+        ? $"{paid:yyyy-MM-dd} 已收齐：提成和利润算在 {MonthText(paid, cutoff)}，已按工资表结算，{from}没有收付款，不影响 {from}的工资和做账，留作记录"
+        : $"{from}没有收付款，不影响 {from}的工资和做账，留作记录";
     }
 
     /// <summary>
@@ -159,7 +159,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
       foreach (Match number in BalanceNumber().Matches(text))
       {
         var left = balanceLeft(number.Value);
-        if (left is > 0) return $"{number.Value} 还剩 {left:#,0.##}：抵扣或扣回会进{cutoff.Month} 月起的账";
+        if (left is > 0) return $"{number.Value} 还剩 {left:#,0.##}：抵扣或扣回会进 {cutoff.Month} 月起的账";
       }
       var dates = Dates(text).ToList();
       if (dates.Count == 0 || dates.Any(d => d >= cutoff)) return "涉及的钱还没结清";
@@ -167,8 +167,8 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
     }
 
     public static string NoOrderHistoryReason(ImportedIssue issue, DateTime cutoff) => issue.IssueType.Contains("工资")
-      ? $"{cutoff.Month} 月以前的工资已按各人工资表发放并录入工资页，不影响{cutoff.Month} 月起的工资和做账，留作记录"
-      : $"只涉及 {cutoff.Month} 月以前的钱，不影响{cutoff.Month} 月起的工资和做账，留作记录";
+      ? $"{cutoff.Month} 月以前的工资已按各人工资表发放并录入工资页，不影响 {cutoff.Month} 月起的工资和做账，留作记录"
+      : $"只涉及 {cutoff.Month} 月以前的钱，不影响 {cutoff.Month} 月起的工资和做账，留作记录";
 
     /// <summary>The sheet itself says money is still to be paid (status 待付 / 待支付 / 未支付): it moves from now on.</summary>
     public static bool SheetSaysUnpaid(ImportedIssue issue)
