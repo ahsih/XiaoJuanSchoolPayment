@@ -20,7 +20,7 @@ import {
   GITC_CAMP_GUIDE,
   GITC_ILOILO_GUARANTEE_GUIDE,
   GITC_FINAL_CTA_BADGES,
-  GITC_PROGRAM_GUIDES,
+  gitcProgramGuides,
   GITC_REFERENCE_NOTE,
   GITC_RULES_GUIDE,
   GITC_SHARED_FAQS,
@@ -198,8 +198,8 @@ export function gitcPageProfile(campus: GitcCampus): PhSchoolProfile {
     courseGroups: page.courseGroups,
     studyModes: [],
     courseDetailGuides: campus === 'iloilo'
-      ? [...GITC_PROGRAM_GUIDES, GITC_ILOILO_GUARANTEE_GUIDE, GITC_CAMP_GUIDE]
-      : [...GITC_PROGRAM_GUIDES, GITC_CAMP_GUIDE],
+      ? [...gitcProgramGuides(campus), GITC_ILOILO_GUARANTEE_GUIDE, GITC_CAMP_GUIDE]
+      : [...gitcProgramGuides(campus), GITC_CAMP_GUIDE],
     scheduleColumns: [
       { code: 'MORNING', title: '上午', rows: page.schedule.slice(0, afternoon) },
       { code: 'AFTERNOON', title: '下午和晚上', rows: page.schedule.slice(afternoon) },

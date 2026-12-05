@@ -10,17 +10,30 @@ import type { GitcCampus } from './gitc-content-config';
 /** Closes every content section once; the same line as on every Philippine school page. */
 export const GITC_REFERENCE_NOTE = SCHOOL_REFERENCE_NOTE;
 
+/** TOEIC guarantee targets of the 2027 brochure (pages 10–11); the Cebu page shows these. */
+const BROCHURE_TOEIC_TARGETS: CourseDetailGuide['facts'] = [
+  { label: '零基础入学', value: '24周：LC+RC 550分以上，或托业口语 IL 以上' },
+  { label: '400分起入学', value: '12周：650分以上（口语 IM1）；16周：750分以上（口语 IM3）' },
+  { label: '500分起入学', value: '12周：750分以上（口语 IM3）；20周：850分以上（口语 AL）；24周：950分以上（口语 AM）' },
+];
+
+/**
+ * Iloilo's TOEIC guarantee targets from its IELTS/TOEIC Score Guarantee Program sheet of 2026-11-26 (LC+RC and TOEIC
+ * Speaking), which differ from the brochure's speaking levels; user decision 2026-12-05: the Iloilo page uses this sheet.
+ */
+const ILOILO_TOEIC_TARGETS: CourseDetailGuide['facts'] = [
+  { label: '零基础入学', value: '24周：LC+RC 550分以上（口语 IM1 以上）' },
+  { label: '400分起入学', value: '12周：650分以上（口语 IM2 以上）；16周：750分以上（口语 IM3·IH 以上）' },
+  { label: '500分起入学', value: '12周：750分以上（口语 IM3·IH 以上）；20周：850分以上（口语 AL 以上）；24周：950分以上（口语 AM·AH 以上）' },
+];
+
 /** Score guarantee tables and the other programs both campuses run (2027 brochure, pages 10–19). */
 export const GITC_PROGRAM_GUIDES: CourseDetailGuide[] = [
   {
     icon: 'workspace_premium',
     title: '托业保分（TOEIC Guarantee）',
     subtitle: '最低报名12周，按入学分数和周数保分',
-    facts: [
-      { label: '零基础入学', value: '24周：LC+RC 550分以上，或托业口语 IL 以上' },
-      { label: '400分起入学', value: '12周：650分以上（口语 IM1）；16周：750分以上（口语 IM3）' },
-      { label: '500分起入学', value: '12周：750分以上（口语 IM3）；20周：850分以上（口语 AL）；24周：950分以上（口语 AM）' },
-    ],
+    facts: BROCHURE_TOEIC_TARGETS,
     points: [
       '保分条件（学校规定）：出勤100%（病假等正当理由除外）、完成全部作业、遵守校规、每天课后夜间自习、每月最后一个周五参加月考。',
       '满足全部条件仍未达到保证分数时，学校免学费继续上课直到达到目标分数；考试费由学生自付，到外地考试的交通和住宿自理；回国考试30天内未返校的，保分条件失效。',
@@ -73,6 +86,11 @@ export const GITC_PROGRAM_GUIDES: CourseDetailGuide[] = [
     points: ['具体课表按大学的学期安排。'],
   },
 ];
+
+/** One campus page's program guides: Iloilo's TOEIC guarantee shows the targets of its own program sheet. */
+export const gitcProgramGuides = (campus: GitcCampus): CourseDetailGuide[] => campus === 'iloilo'
+  ? GITC_PROGRAM_GUIDES.map(guide => guide.facts === BROCHURE_TOEIC_TARGETS ? { ...guide, facts: ILOILO_TOEIC_TARGETS } : guide)
+  : GITC_PROGRAM_GUIDES;
 
 /**
  * Iloilo's score-guarantee program from the 2027-02-15 intake (the school's IELTS/TOEIC Score Guarantee Program sheet

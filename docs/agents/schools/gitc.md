@@ -22,5 +22,5 @@ A second GITC version was written the same day in another session (record `docs/
 - `GITC_ILOILO_GUARANTEE_GUIDE` (Iloilo page only): intake, 18:30–22:30 compulsory evening study, 10 IELTS + 10 TOEIC places, and the cash reward only as the school's two examples with its claim conditions (user decision 2026-11-30).
 - Quote choice 加购一对一课 (both campuses): 150 dollars (`GITC_EXTRA_ONE_TO_ONE_FEE`) per extra class a day per 4 course weeks, pro rata by course weeks, as a school-payment line; left out of 方案对比.
 - No sauna on the Cebu page (photo, facility card and text): the school's photos show it out of order.
-- Open: the 2026-11-26 program sheet gives TOEIC speaking targets that differ from the brochure table on the page (for example 400→650 with IM 2 instead of IM 1); not changed, ask the user.
+- TOEIC targets (user decision 2026-12-05, "改用新资料"): the Iloilo page shows the 2026-11-26 program sheet's table (LC+RC and speaking: beginner→550/IM1, 400→650/IM2 and 750/IM3·IH, 500→750/IM3·IH, 850/AL and 950/AM·AH), through `gitcProgramGuides('iloilo')`; the Cebu page keeps the 2027 brochure table.
 

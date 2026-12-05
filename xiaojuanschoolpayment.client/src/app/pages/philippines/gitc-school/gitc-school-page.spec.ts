@@ -7,6 +7,7 @@ import {
   type GitcRoomContent,
 } from './gitc-content-config';
 import { gitcDepositItems, gitcGuaranteeArrivals, GitcPageStudent, gitcPeriodFee, type GitcQuotePricing } from './gitc-page-quote';
+import { gitcProgramGuides } from './gitc-shared-content';
 
 // GITC's two campus pages on the shared Philippine template. The amounts below were worked out by hand from the
 // school's 2026 and 2027 brochures and its 2026 local-fee sheet (docs/gitc-source-2026-11-26.md). The sheet's own
@@ -158,5 +159,14 @@ describe('GITC quote rules', () => {
     plan(student, { course: 'il-regular', room: 'il-one-spatial-single', start: '2027-03-07', weeks: 8 });
     student.extraOneToOne = 2;
     expect(student.extraOneToOneFee).toBe(600);
+  });
+
+  it('Iloilo shows the TOEIC targets of its 2026-11-26 program sheet; Cebu keeps the brochure table', () => {
+    const toeic = (campus: GitcCampus) => gitcProgramGuides(campus).find(guide => guide.title.startsWith('托业保分'))!;
+    const iloilo = toeic('iloilo').facts.map(fact => fact.value).join('；');
+    expect(iloilo).toContain('650分以上（口语 IM2 以上）');
+    expect(iloilo).toContain('950分以上（口语 AM·AH 以上）');
+    expect(toeic('cebu').facts.map(fact => fact.value).join('；')).toContain('650分以上（口语 IM1）');
+    expect(gitcProgramGuides('iloilo').length).toBe(gitcProgramGuides('cebu').length);
   });
 });
