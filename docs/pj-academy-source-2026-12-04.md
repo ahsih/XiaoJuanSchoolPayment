@@ -51,5 +51,30 @@ children. The five introductory videos are used (see `docs/agents/schools/pj.md`
 5. **Adult courses in the agency file** (Light ESL 1,490, Regular ESL 1,690, IELTS Guarantee …) do not match the 2027
    adult packages; the page uses the 2027 adult sheet and brochure.
 6. **Eid days** are marked (C) on the calendar; shown as 待官方确认.
-7. **Alabang campus page**: not built (only Cebu).
+7. **Alabang campus page**: built on 2026-12-05, see "Alabang (Manila) campus" below.
 8. **Videos**: the five introductory videos are on the page since 2026-12-04 (see `docs/agents/schools/pj.md`).
+
+## Alabang (Manila) campus (2026-12-05)
+
+Page `/philippines-study/manila/pj-academy-alabang`. Same Drive folder as above (checked again on 2026-12-05: no new
+files).
+
+| File | Date inside | Used for |
+| --- | --- | --- |
+| `Brochures /PJ Academy  2027 Alabang English Camp & Study Abroad (English Review).pdf` | 2027 | Location (about 30 min by car from the airport), camps since 2014, campus (20 one-to-one rooms, group rooms, lecture hall, 1 min walk to hotel and residence, 5 min to the mall), Azumi hotel (3-star, rooftop infinity pool, 1 min by car from the village gate), homestay and village facilities, meals, weekly outings, 2027 winter camp sessions, sample timetable, KET/PET/IELTS weekly plan (4 + 3 periods), optional classes, parents' course (2 h + 1 h), entry and exit tests, parent communication, junior and family inclusions and exclusions, ages (junior Grade 1+, family preschool allowed), cover photo of the reception |
+| `Brochures /PJ Academy  Study Abroad Brochure 2027 (English).pdf` | 2027 | Alabang study-abroad fees per person (6,692 / 12,308 / 24,538 dollars per 3 / 6 / 12 months), inclusions and exclusions; homestay has seven rooms with their own bathrooms and a pool |
+| `Policies & Agency Materials/2027 Academy Holiday Calendar.pdf` | 2027 | Holiday table (no campus named) |
+| `Facilities & Camp Photos/Alabang(Manila) Facilities/…` | 2024–2025 | 17 photos (homestay, village, Azumi rooftop, meals) |
+
+Not used for Alabang: the brochure's KRW junior camp fees (4/6/8/12 weeks 4.3/6.0/7.7/10.7 million won), the SY2026
+agency file's USD Alabang prices (off-season family 3/4/6/8/12 weeks, peak family 4/8/12 weeks, junior 2,800/4,150/
+5,100/7,300; agency file, older than the 2027 brochure), the named local and international schools with their tuition,
+graduate counts, the director's page, contacts.
+
+Open questions for the school:
+
+1. 2027 dollar prices for the Alabang junior camp and family programme (off-season and peak), and whether a Chinese
+   child can join the winter sessions without the Korean group flight.
+2. Which room type and how many beds families get at the Azumi hotel; whether the holiday calendar applies to Alabang.
+3. The junior camp's daily class count: the programme page says 4 h 1:1 + 2 h group, the timetable shows 4 one-to-one
+   and 3 group periods.

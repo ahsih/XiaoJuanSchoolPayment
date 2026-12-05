@@ -165,6 +165,7 @@ export const WHY_PH_SCHOOL_PHOTO_SOURCES: Record<string, string> = {
   'clark/bela-e4u-academy': '/assets/bela/campus/pool-view.jpg',
   'clark/wales-new-clark-academy': '/assets/wales-new-clark/building.jpg',
   'manila/manila-business-college': '/assets/philippines/mbc-about.webp',
+  'manila/pj-academy-alabang': '/assets/pj-academy-alabang/homestay/exterior.jpg',
   'iloilo/gitc-college-international-language-center': '/assets/gitc-iloilo/campus-main.webp',
   'iloilo/mk-language-training-center': '/assets/mk/campus/main-building.webp',
   'bohol/english-mint-international-academy': '/assets/english-mint/campus-building.webp',

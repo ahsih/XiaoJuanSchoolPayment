@@ -210,6 +210,19 @@ export class ManilaStudyComponent {
       consultantNote:
         '适合作为“英语能力 + 商科/学院/城市体验”的候选，不应与菲律宾语言学校寄宿套餐直接类比；需先确认当期费用、国际学生材料、签证协助和住宿条件。',
     },
+    {
+      name: '菲律宾马尼拉PJ Academy Alabang校区',
+      image: '/assets/pj-academy-alabang/homestay/exterior.jpg',
+      location: 'Alabang（马尼拉南部）',
+      style: '孩子的英语营和长期留学',
+      route: '/philippines-study/manila/pj-academy-alabang',
+      startingPrice: '2027年营费待学校确认',
+      courses: ['青少年英语营', '亲子营（家长陪同）', 'KET / PET 和雅思备考', '家长英语课', '长期留学'],
+      accommodation: '青少年营和长期留学住PJ在Alabang Hills Village里的寄宿；亲子营住附近的Azumi精品酒店，住宿含在营费里。',
+      facilities: '校区有一对一教室、小组教室和讲堂；寄宿带泳池，村内有篮球场、网球场和健身房（使用按村内规定）。',
+      bestFor: '寒假想参加4–8周英语营的孩子，一位家长带1–3个孩子的家庭，以及想在菲律宾长期上学的孩子。',
+      consultantNote: '以营队为主，每天4小时一对一加2小时小组课；营期、空位和营费由顾问向学校确认。',
+    },
   ];
 
   readonly decisionPoints: DecisionPoint[] = [

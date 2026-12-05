@@ -673,6 +673,12 @@ export const mainNavigation: NavigationItem[] = [
             label: '菲律宾马尼拉Business College学校',
             route: '/philippines-study/manila/manila-business-college',
           },
+          {
+            id: 'pj-academy-alabang',
+            label: '菲律宾马尼拉PJ Academy Alabang校区',
+            route: '/philippines-study/manila/pj-academy-alabang',
+            keywords: ['PJ Academy', 'Alabang', '亲子营', '青少年营'],
+          },
         ],
       },
       {

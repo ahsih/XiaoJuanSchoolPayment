@@ -7,7 +7,7 @@ Record new decisions about this page here; AGENTS.md holds only rules that apply
 `/philippines-study/cebu/pj-academy` renders `PjSchoolPageComponent`
 (`pages/philippines/pj-academy-school/pj-school-page.component.ts`) on the shared CIA template: compact layout,
 three quote modes, 方案对比 and `layoutVersion: 2` quote images. Only the Cebu (Mactan Newtown) campus has a page; the
-Manila Alabang campus is mentioned in the basic info. Sources and open questions: `docs/pj-academy-source-2026-12-04.md`.
+Manila Alabang campus has its own page since 2026-12-05 (see "Alabang page" below). Sources and open questions: `docs/pj-academy-source-2026-12-04.md`.
 The school's files are kept outside the repo in `~/Documents/学校资料/菲律宾/宿务/PJ Academy/` (see its `索引.md`).
 Database name `菲律宾宿务PJ Academy语言学校` (insert-only `RegionalStartingPriceSeed`), workspace key `pj`
 (not in the employee editors, `editable: false`).
@@ -69,3 +69,40 @@ sound, in `public/assets/pj-academy/videos/` (H.264 about 1.2 Mbps, 720p, poster
 Every frame was OCR-scanned every 0.2 s for phone numbers, e-mail, web addresses and QR codes; the hits outside the
 Newtown walk were menu prices, poster dates and machine buttons. The 12 KakaoTalk clips in `Facilities & Camp
 Photos/Cebu Campus/Academy Facilities/Mactan Newtown Videos` are not used.
+
+## Alabang page (2026-12-05)
+
+`/philippines-study/manila/pj-academy-alabang` renders `PjAlabangSchoolPageComponent`
+(`pages/philippines/pj-alabang-school/`) on the shared template, compact layout. It is listed in the Manila menu, the
+Manila city page's school cards, the 菲律宾游学 hub thumbnails, SEO (`quote: false`), the sitemap and the prerender
+list. Code `PJA`, preview prefix `pj-alabang`, name `菲律宾马尼拉PJ Academy Alabang校区` (no database record, nothing
+seeded; the lookup finds nothing and the page uses its compiled content).
+
+- Alabang sells camps and study abroad, no adult courses. The school's 2027 files give the junior camp only in Korean
+  won and the family programme only as "contact us"; dollar prices exist only in the SY2026 agency file. User decision
+  2026-12-05: no camp prices on the page (先不写营价，待学校确认). The profile's `pricesPending` notice replaces the
+  quote and local fees; course lines show 价格待学校确认 and room cards 含在营费里. Every amount in
+  `pj-alabang-content-config.ts` is 0. The template still needs a quote object: the Cebu `PjQuote`/`PjPageStudent`
+  fill the slot and are never shown. When the school sends 2027 dollar prices, add them to the camp cards (or build a
+  calculator) and drop `pricesPending`.
+- User decision 2026-12-05 (放上去): the long-term study abroad (homestay, local or international school) is a card
+  with the 2027 Study Abroad brochure's per-person fees (6,692 / 12,308 / 24,538 dollars per 3 / 6 / 12 months).
+- Camp cards: 2027 winter junior camp (the brochure's four sessions, as the Korean group's departure and return days;
+  hides on 2027-01-31), family programme (2/3/4/6/8/12 weeks, Azumi hotel, lunch and dinner, no hotel breakfast),
+  study abroad.
+- Courses: junior camp 4 h 1:1 + 2 h small group; family children follow the junior curriculum; KET/PET and IELTS
+  4 one-to-one + 3 group periods with a Monday mock test; parents' course 2 h 1:1 + 1 h group, not in the family fee.
+- Photos (18, `public/assets/pj-academy-alabang/`): the 2025 photos of the current homestay from the Drive folder
+  `Alabang Accommodation` (the brochure's homestay photos are 2019 archive pictures of another house), village
+  facilities, two meal photos, the reception from the brochure cover (1083 px, not upscaled) and the Azumi rooftop
+  (same deck as the brochure's "Rooftop infinity pool"). Left out: every camp photo with children, hotel room and
+  bathroom photos and a bunk room from the same 2024 set (room type uncertain), a street photo. No classroom album:
+  the classroom photos all show children, and the brochure's empty-classroom pictures are only 455 px wide.
+- No videos: the five introductory videos are of the Cebu campus.
+- Holiday table: PJ's 2027 Academy Holiday Calendar (shared with Cebu, `PJ_HOLIDAY_CALENDARS`); the file names no
+  campus.
+- Not on the page: KRW prices, pupil and graduate counts, the director's CV, NAVER BAND/KakaoTalk names, Korean
+  curriculum math (only as the timetable's period 8 example), named local schools and their tuition.
+
+Tests: `node node_modules/@angular/cli/bin/ng.js test --watch=false --browsers=ChromeHeadless --ts-config=tsconfig.pj-alabang.spec.json --include=src/app/pages/philippines/pj-alabang-school/pj-alabang-school-page.spec.ts --progress=false`
+in the client directory: no camp price or calculator, the study-abroad fees and winter dates, photo paths, banned words.

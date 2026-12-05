@@ -654,6 +654,13 @@ const routes: Routes = [
           ),
       },
       {
+        path: 'philippines-study/manila/pj-academy-alabang',
+        loadComponent: () =>
+          import('./pages/philippines/pj-alabang-school/pj-alabang-school-page.component').then(
+            (m) => m.PjAlabangSchoolPageComponent,
+          ),
+      },
+      {
         path: 'philippines-study/manila/legacy-esl-candidates',
         redirectTo: '/philippines-study/manila',
         pathMatch: 'full',
