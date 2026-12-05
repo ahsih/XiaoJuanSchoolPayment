@@ -1127,7 +1127,7 @@
         <p class="visible-files">
           <span><b>文件</b>{{ studentFiles(selectedApplication).length ? studentFiles(selectedApplication).length + ' 个给学生看：' : '还没有给学生看的文件（入学通知书等要在文件上点“给学生看”）' }}<ng-container *ngFor="let file of studentFiles(selectedApplication); let last = last">{{ file.displayName }}{{ last ? '' : '、' }}</ng-container>
             <button type="button" (click)="jumpTo('files')">设置文件</button></span>
-          <span><b>学校资料</b>{{ selectedApplication.order?.contractSignedAt ? '合同已签：学生能看到这所学校审核过的学生可见资料' : '点“合同已签”后才开放给学生' }}
+          <span><b>学校资料</b>勾选给这个学生看的学校资料，订单报名后学生能看到
             <button type="button" (click)="jumpTo('school')">查看</button></span>
         </p>
       </section>

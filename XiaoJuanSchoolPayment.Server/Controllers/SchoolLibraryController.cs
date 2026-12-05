@@ -15,7 +15,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 {
   /// <summary>
   /// School file library (user decisions 2026-12-01, docs/agents/school-library.md). Every employee uploads; each upload is
-  /// reviewed once by a 主顾问 or 管理; approved 学生可见 files reach a student through 合同已签 on the order or by hand.
+  /// reviewed once by a 主顾问 or 管理; approved 可给学生 (Student) files reach a student when the order ticks them (the defaults are ticked by themselves, user decision 2026-12-05).
   /// </summary>
   [ApiController]
   [Authorize]
@@ -199,7 +199,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       // Making a file student-visible is a review decision; hiding one (仅内部, or 仅管理 for those who see it) anyone may do.
       if (document.Visibility != visibility && visibility == SchoolLibraryService.StudentVisible && !me.CanReview)
       {
-        return BadRequest("改成“学生可见”需要主顾问或管理操作。");
+        return BadRequest("改成“可给学生”需要主顾问或管理操作。");
       }
 
       var log = new ChangeLog(_context, User);
@@ -213,12 +213,19 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       log.Field("SchoolLibrary", entity, null, "校区", document.Campus, campus);
       log.Field("SchoolLibrary", entity, null, "可见范围", VisibilityText(document.Visibility), VisibilityText(visibility));
       document.Title = title;
-      document.Category = request.Category!.Trim();
       document.AppliesTo = appliesTo;
       var becameVisible = document.Visibility != SchoolLibraryService.StudentVisible && visibility == SchoolLibraryService.StudentVisible;
+      var oldCategory = document.Category;
+      var oldCampus = document.Campus;
+      document.Category = request.Category!.Trim();
       document.Campus = campus;
       document.Visibility = visibility;
       await _context.SaveChangesAsync(cancellationToken);
+      // A file new to students, or one an edit moves into more orders' defaults, does not reach orders that are already open by itself.
+      await KeepFromOpenOrdersAsync(document, document.FirstGivableAt == null
+        ? (_, _) => false
+        : (schoolId, orderCampus) => SchoolLibraryService.DefaultCategories.Contains(oldCategory) && SchoolLibraryService.MatchesCampus(oldCampus, orderCampus),
+        cancellationToken);
       if (becameVisible) await QueueDocumentAsync(document, "新增", cancellationToken);
       else if (visibility != SchoolLibraryService.StudentVisible) await DropDocumentAsync(document.Id, cancellationToken);
       return Ok(await DocumentDtoAsync(document, me, cancellationToken));
@@ -249,6 +256,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       _notifier.Send(Recipients.Users(version.UploadedByUserId), new Notice(NoticeCategory.Review, "library-approved",
         $"资料已审核通过：{LibraryLabel(document)}", $"第 {version.VersionNumber} 版 · {version.OriginalFileName}",
         AdminLinks.Library("all", document.SchoolId)), User);
+      // A file new to students reaches no order that is already open (user decision 2026-12-05): consultants tick it where needed.
+      if (document.FirstGivableAt == null) await KeepFromOpenOrdersAsync(document, (_, _) => false, cancellationToken);
       // The students who see it are not told yet (user decision 2026-12-04): each order waits in 提醒学生, and the library page's
       // 通知学生 tells them in one go.
       await QueueDocumentAsync(document, hadApprovedVersion ? "有更新" : "新增", cancellationToken);
@@ -597,6 +606,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
       var me = await CurrentAsync();
       var campus = SchoolLibraryService.Limit(request.Campus, 100);
+      var before = (await _library.FilesForApplicationsAsync([application], false, null, cancellationToken))[application.Id];
       var log = new ChangeLog(_context, User);
       var entity = application.Id.ToString();
       log.Field("StudentApplication", entity, application.Id, "合同已签", null, $"已确认（{me.Name}）");
@@ -615,7 +625,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       }
       await _context.SaveChangesAsync(cancellationToken);
       var view = await ApplicationViewAsync(application, cancellationToken);
-      await QueueFilesAsync(application.Id, "已开放", view.Files.Where(f => f.Source == "auto"), cancellationToken);
+      await QueueFilesAsync(application.Id, "已开放", view.Files.Where(f => before.All(b => b.DocumentId != f.DocumentId)), cancellationToken);
       return Ok(view);
     }
 
@@ -667,58 +677,59 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return Ok(view);
     }
 
-    /// <summary>Adds an approved 学生可见 file to this order's student by hand. No review: the file was reviewed when it entered the library.</summary>
+    /// <summary>
+    /// Ticks or unticks one file for this order (user decision 2026-12-05). Ticking needs an approved 可给学生 file and no review: the
+    /// file was reviewed when it entered the library. Unticking a default keeps it from this student.
+    /// </summary>
     [Authorize(Roles = Employees)]
-    [HttpPost("applications/{applicationId:guid}/grants")]
-    public async Task<ActionResult<ApplicationLibraryDTO>> Grant(Guid applicationId, LibraryGrantDTO request, CancellationToken cancellationToken)
+    [HttpPut("applications/{applicationId:guid}/files/{documentId:guid}")]
+    public async Task<ActionResult<ApplicationLibraryDTO>> SetChoice(
+      Guid applicationId, Guid documentId, LibraryChoiceRequestDTO request, CancellationToken cancellationToken)
     {
       var application = await LoadApplicationAsync(applicationId, cancellationToken);
       if (application == null) return NotFound();
       if (!await CanAccessAsync(application, cancellationToken)) return Forbid();
       var document = await _context.SchoolLibraryDocuments.AsNoTracking().Include(d => d.Versions)
-        .FirstOrDefaultAsync(d => d.Id == request.DocumentId, cancellationToken);
-      if (document == null || document.ArchivedAt != null) return NotFound("没有找到这份资料。");
-      if (document.Visibility != SchoolLibraryService.StudentVisible) return BadRequest("只有“学生可见”的资料可以给学生。");
-      if (SchoolLibraryService.CurrentVersion(document) == null) return BadRequest("这份资料还没有审核通过，暂时不能给学生。");
-      if (await _context.StudentLibraryGrants.AnyAsync(g => g.StudentApplicationId == applicationId && g.DocumentId == document.Id, cancellationToken))
+        .FirstOrDefaultAsync(d => d.Id == documentId && d.ArchivedAt == null, cancellationToken);
+      if (document == null) return NotFound("没有找到这份资料。");
+      if (request.Show)
       {
-        return BadRequest("这份资料已经添加给这位学生了。");
+        if (document.Visibility != SchoolLibraryService.StudentVisible) return BadRequest("只有“可给学生”的资料可以给学生。");
+        if (SchoolLibraryService.CurrentVersion(document) == null) return BadRequest("这份资料还没有审核通过，暂时不能给学生。");
       }
 
       var me = await CurrentAsync();
-      _context.StudentLibraryGrants.Add(new StudentLibraryGrant
+      var choice = await _context.StudentLibraryGrants
+        .FirstOrDefaultAsync(g => g.StudentApplicationId == applicationId && g.DocumentId == document.Id, cancellationToken);
+      if (choice == null)
       {
-        Id = Guid.NewGuid(),
-        StudentApplicationId = applicationId,
-        DocumentId = document.Id,
-        GrantedByUserId = me.UserId,
-        GrantedByName = me.Name,
-        GrantedAt = DateTime.UtcNow,
-      });
-      new ChangeLog(_context, User).Field("StudentApplication", applicationId.ToString(), applicationId, "学校资料", null, $"添加：{document.Title}");
+        choice = new StudentLibraryGrant { Id = Guid.NewGuid(), StudentApplicationId = applicationId, DocumentId = document.Id };
+        _context.StudentLibraryGrants.Add(choice);
+      }
+      choice.Hidden = !request.Show;
+      choice.GrantedByUserId = me.UserId;
+      choice.GrantedByName = me.Name;
+      choice.GrantedAt = DateTime.UtcNow;
+      new ChangeLog(_context, User).Field("StudentApplication", applicationId.ToString(), applicationId, "学校资料", null,
+        $"{(request.Show ? "给学生" : "不给学生")}：{document.Title}");
       await _context.SaveChangesAsync(cancellationToken);
       var view = await ApplicationViewAsync(application, cancellationToken);
-      await QueueFilesAsync(application.Id, "新增", view.Files.Where(f => f.DocumentId == document.Id), cancellationToken);
+      if (request.Show) await QueueFilesAsync(application.Id, "新增", view.Files.Where(f => f.DocumentId == document.Id), cancellationToken);
+      else await PruneFilesAsync(application.Id, view, cancellationToken);
       return Ok(view);
     }
 
+    /// <summary>The earlier add-by-hand route, kept for open pages until they reload: the same as ticking.</summary>
+    [Authorize(Roles = Employees)]
+    [HttpPost("applications/{applicationId:guid}/grants")]
+    public Task<ActionResult<ApplicationLibraryDTO>> Grant(Guid applicationId, LibraryGrantDTO request, CancellationToken cancellationToken) =>
+      SetChoice(applicationId, request.DocumentId, new LibraryChoiceRequestDTO { Show = true }, cancellationToken);
+
+    /// <summary>The earlier remove route, kept for open pages until they reload: the same as unticking.</summary>
     [Authorize(Roles = Employees)]
     [HttpDelete("applications/{applicationId:guid}/grants/{documentId:guid}")]
-    public async Task<ActionResult<ApplicationLibraryDTO>> RemoveGrant(Guid applicationId, Guid documentId, CancellationToken cancellationToken)
-    {
-      var application = await LoadApplicationAsync(applicationId, cancellationToken);
-      if (application == null) return NotFound();
-      if (!await CanAccessAsync(application, cancellationToken)) return Forbid();
-      var grant = await _context.StudentLibraryGrants.Include(g => g.Document)
-        .FirstOrDefaultAsync(g => g.StudentApplicationId == applicationId && g.DocumentId == documentId, cancellationToken);
-      if (grant == null) return NotFound();
-      _context.StudentLibraryGrants.Remove(grant);
-      new ChangeLog(_context, User).Field("StudentApplication", applicationId.ToString(), applicationId, "学校资料", $"添加：{grant.Document?.Title}", "已移除");
-      await _context.SaveChangesAsync(cancellationToken);
-      var view = await ApplicationViewAsync(application, cancellationToken);
-      await PruneFilesAsync(application.Id, view, cancellationToken);
-      return Ok(view);
-    }
+    public Task<ActionResult<ApplicationLibraryDTO>> RemoveGrant(Guid applicationId, Guid documentId, CancellationToken cancellationToken) =>
+      SetChoice(applicationId, documentId, new LibraryChoiceRequestDTO { Show = false }, cancellationToken);
 
     // ================= helpers =================
 
@@ -746,7 +757,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     }
 
     /// <summary>
-    /// A 学生可见 document was approved (first version or a new one) or made 学生可见 again: every order whose student sees it gets the
+    /// A 可给学生 document was approved (first version or a new one) or made 可给学生 again: every order whose student sees it gets the
     /// file in its waiting 提醒学生. Nobody is messaged here.
     /// </summary>
     private async Task QueueDocumentAsync(SchoolLibraryDocument document, string headline, CancellationToken cancellationToken)
@@ -761,16 +772,67 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       await _context.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>The orders whose student sees the document (tracked): its school's signed or published orders, by campus, and grants.</summary>
+    /// <summary>
+    /// The open orders whose student sees the document (tracked): those that ticked it, and the orders of its school and campus that
+    /// have it as a default and did not untick it. Same rule as SchoolLibraryService.FilesForApplicationsAsync.
+    /// </summary>
     private async Task<List<StudentApplication>> RecipientOrdersAsync(SchoolLibraryDocument document, CancellationToken cancellationToken)
     {
-      var granted = await _context.StudentLibraryGrants.AsNoTracking()
-        .Where(g => g.DocumentId == document.Id).Select(g => g.StudentApplicationId).ToListAsync(cancellationToken);
-      var applications = await _context.StudentApplications
-        .Where(a => a.StudentUserId != null && (granted.Contains(a.Id) ||
-          ((a.ContractSignedAt != null || a.PublishedAt != null) && !a.SchoolPending && a.Status != SchoolLibraryService.CancelledStatus && a.SchoolId == document.SchoolId)))
+      var choices = await _context.StudentLibraryGrants.AsNoTracking()
+        .Where(g => g.DocumentId == document.Id).Select(g => new { g.StudentApplicationId, g.Hidden }).ToListAsync(cancellationToken);
+      var ticked = choices.Where(c => !c.Hidden).Select(c => c.StudentApplicationId).ToList();
+      var unticked = choices.Where(c => c.Hidden).Select(c => c.StudentApplicationId).ToHashSet();
+      var isDefault = SchoolLibraryService.DefaultCategories.Contains(document.Category);
+      var applications = await OpenOrders()
+        .Where(a => a.StudentUserId != null && (ticked.Contains(a.Id) || (isDefault && a.SchoolId == document.SchoolId)))
         .ToListAsync(cancellationToken);
-      return applications.Where(a => granted.Contains(a.Id) || SchoolLibraryService.MatchesOrder(document, a.SchoolId, a.Campus)).ToList();
+      return applications.Where(a => ticked.Contains(a.Id) ||
+        (!unticked.Contains(a.Id) && SchoolLibraryService.IsDefaultFor(document, a.SchoolId, a.Campus))).ToList();
+    }
+
+    /// <summary>Orders whose student sees school files (SchoolLibraryService.OpensSchoolFiles, as a query).</summary>
+    private IQueryable<StudentApplication> OpenOrders() => _context.StudentApplications.Where(a =>
+      (a.ContractSignedAt != null || a.PublishedAt != null) && !a.SchoolPending && a.Status != SchoolLibraryService.CancelledStatus);
+
+    /// <summary>
+    /// User decision 2026-12-05: a file that becomes available to students for the first time (approved and 可给学生), or that an edit
+    /// moves into more orders' defaults, does not reach the orders already open by itself. Each such order that would get it as a default
+    /// gets an unticked choice instead, so its consultant decides; orders opened later get it as a default. <paramref name="wasDefault"/>
+    /// says, by order school and campus, which orders had it as a default before (they keep it).
+    /// </summary>
+    private async Task KeepFromOpenOrdersAsync(SchoolLibraryDocument document, Func<Guid, string?, bool> wasDefault, CancellationToken cancellationToken)
+    {
+      if (!SchoolLibraryService.IsGivable(document)) return;
+      var firstTime = document.FirstGivableAt == null;
+      if (firstTime) document.FirstGivableAt = DateTime.UtcNow;
+      if (SchoolLibraryService.DefaultCategories.Contains(document.Category))
+      {
+        var chosen = await _context.StudentLibraryGrants.AsNoTracking()
+          .Where(g => g.DocumentId == document.Id).Select(g => g.StudentApplicationId).ToListAsync(cancellationToken);
+        var open = await OpenOrders().AsNoTracking()
+          .Where(a => a.SchoolId == document.SchoolId && !chosen.Contains(a.Id))
+          .Select(a => new { a.Id, a.SchoolId, a.Campus })
+          .ToListAsync(cancellationToken);
+        var keep = open.Where(a => SchoolLibraryService.IsDefaultFor(document, a.SchoolId, a.Campus) && !wasDefault(a.SchoolId, a.Campus)).ToList();
+        if (keep.Count > 0)
+        {
+          var now = DateTime.UtcNow;
+          foreach (var order in keep)
+          {
+            _context.StudentLibraryGrants.Add(new StudentLibraryGrant
+            {
+              Id = Guid.NewGuid(),
+              StudentApplicationId = order.Id,
+              DocumentId = document.Id,
+              Hidden = true,
+              GrantedByUserId = null,
+              GrantedByName = "系统：报名后新增的资料，需要时勾选",
+              GrantedAt = now,
+            });
+          }
+        }
+      }
+      await _context.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>A document hidden or deleted: no order waits to tell its students about it any more.</summary>
@@ -870,7 +932,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var v = visibility?.Trim();
       if (v != SchoolLibraryService.StudentVisible && v != SchoolLibraryService.Internal && v != SchoolLibraryService.LeadsOnly)
       {
-        return "请选择“学生可见”、“仅内部”或“仅管理”。";
+        return "请选择“可给学生”、“仅内部”或“仅管理”。";
       }
       return null;
     }
@@ -878,7 +940,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     private static string VisibilityText(string visibility) =>
       visibility switch
       {
-        SchoolLibraryService.StudentVisible => "学生可见",
+        SchoolLibraryService.StudentVisible => "可给学生",
         SchoolLibraryService.LeadsOnly => "仅管理",
         _ => "仅内部",
       };
@@ -911,25 +973,26 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return (document, document == null ? null : version);
     }
 
-    /// <summary>How many orders show each givable document to their student now.</summary>
+    /// <summary>How many orders show each givable document to their student now (the rule of FilesForApplicationsAsync).</summary>
     private async Task<Dictionary<Guid, int>> StudentCountsAsync(IReadOnlyCollection<SchoolLibraryDocument> documents, CancellationToken cancellationToken)
     {
       var givable = documents.Where(SchoolLibraryService.IsGivable).ToList();
       if (givable.Count == 0) return new Dictionary<Guid, int>();
       var schoolIds = givable.Select(d => d.SchoolId).Distinct().ToList();
       var documentIds = givable.Select(d => d.Id).ToList();
-      var signed = await _context.StudentApplications.AsNoTracking()
-        .Where(a => (a.ContractSignedAt != null || a.PublishedAt != null) && !a.SchoolPending && a.Status != SchoolLibraryService.CancelledStatus && schoolIds.Contains(a.SchoolId))
+      var choices = await _context.StudentLibraryGrants.AsNoTracking()
+        .Where(g => documentIds.Contains(g.DocumentId))
+        .Select(g => new { g.DocumentId, g.StudentApplicationId, g.Hidden })
+        .ToListAsync(cancellationToken);
+      var choiceOrders = choices.Select(c => c.StudentApplicationId).Distinct().ToList();
+      var open = await OpenOrders().AsNoTracking()
+        .Where(a => schoolIds.Contains(a.SchoolId) || choiceOrders.Contains(a.Id))
         .Select(a => new { a.Id, a.SchoolId, a.Campus })
         .ToListAsync(cancellationToken);
-      var grants = await _context.StudentLibraryGrants.AsNoTracking()
-        .Where(g => documentIds.Contains(g.DocumentId))
-        .Select(g => new { g.DocumentId, g.StudentApplicationId })
-        .ToListAsync(cancellationToken);
-      return givable.ToDictionary(d => d.Id, d => signed
-        .Where(a => SchoolLibraryService.MatchesOrder(d, a.SchoolId, a.Campus)).Select(a => a.Id)
-        .Union(grants.Where(g => g.DocumentId == d.Id).Select(g => g.StudentApplicationId))
-        .Count());
+      var chosen = choices.ToDictionary(c => (c.DocumentId, c.StudentApplicationId), c => !c.Hidden);
+      return givable.ToDictionary(d => d.Id, d => open.Count(a => chosen.TryGetValue((d.Id, a.Id), out var shown)
+        ? shown
+        : SchoolLibraryService.IsDefaultFor(d, a.SchoolId, a.Campus)));
     }
 
     private SchoolLibraryDocumentDTO ToDocumentDto(SchoolLibraryDocument document, Me me, int studentCount)
@@ -1003,14 +1066,56 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     {
       Func<SchoolLibraryDocument, SchoolLibraryFileVersion, string> view =
         (_, version) => _library.CreateLink(version.Id, 'v', SchoolLibraryService.ViewLinkLifetime, false);
-      var now = await _library.FilesForApplicationsAsync([application], false, view, cancellationToken);
-      var files = now[application.Id];
-      var after = new List<StudentLibraryFileDTO>();
-      if (!SchoolLibraryService.OpensSchoolFiles(application) && application.Status != SchoolLibraryService.CancelledStatus)
+      var files = (await _library.FilesForApplicationsAsync([application], false, view, cancellationToken))[application.Id];
+
+      // The checklist: every approved 可给学生 file of the school (this campus or school-wide), plus files elsewhere this order ticked.
+      var choices = await _context.StudentLibraryGrants.AsNoTracking()
+        .Where(g => g.StudentApplicationId == application.Id).ToListAsync(cancellationToken);
+      var choiceIds = choices.Select(c => c.DocumentId).ToList();
+      var documents = await _context.SchoolLibraryDocuments.AsNoTracking()
+        .Include(d => d.School)
+        .Include(d => d.Versions)
+        .Where(d => d.ArchivedAt == null && d.Visibility == SchoolLibraryService.StudentVisible &&
+          (d.SchoolId == application.SchoolId || choiceIds.Contains(d.Id)))
+        .AsSplitQuery()
+        .ToListAsync(cancellationToken);
+      var list = new List<LibraryChoiceDTO>();
+      foreach (var document in documents)
       {
-        var preview = await _library.FilesForApplicationsAsync([application], true, view, cancellationToken);
-        after = preview[application.Id].Where(f => files.All(x => x.DocumentId != f.DocumentId)).ToList();
+        var version = SchoolLibraryService.CurrentVersion(document);
+        if (version == null) continue;
+        var choice = choices.FirstOrDefault(c => c.DocumentId == document.Id);
+        var isDefault = SchoolLibraryService.IsDefaultFor(document, application.SchoolId, application.Campus);
+        var fits = SchoolLibraryService.MatchesOrder(document, application.SchoolId, application.Campus);
+        if (!fits && choice?.Hidden != false) continue;
+        var file = SchoolLibraryService.ToStudentFile(document, version, choice?.Hidden == false ? "manual" : "auto", view);
+        list.Add(new LibraryChoiceDTO
+        {
+          DocumentId = file.DocumentId,
+          VersionId = file.VersionId,
+          SchoolName = file.SchoolName,
+          Campus = file.Campus,
+          Category = file.Category,
+          Title = file.Title,
+          AppliesTo = file.AppliesTo,
+          FileName = file.FileName,
+          SizeBytes = file.SizeBytes,
+          UpdatedAt = file.UpdatedAt,
+          Source = file.Source,
+          DownloadPath = file.DownloadPath,
+          ViewUrl = file.ViewUrl,
+          Shown = choice == null ? isDefault : !choice.Hidden,
+          IsDefault = isDefault,
+          ChosenByName = choice?.GrantedByName,
+          ChosenAt = choice?.GrantedAt,
+        });
       }
+      var schoolName = application.School?.Name ?? "";
+      list = list.OrderBy(c => c.SchoolName == schoolName ? 0 : 1)
+        .ThenBy(c => SchoolLibraryService.CategoryOrder(c.Category))
+        .ThenBy(c => c.Title, StringComparer.Ordinal)
+        .ToList();
+
       var campuses = await _context.SchoolLibraryDocuments.AsNoTracking()
         .Where(d => d.SchoolId == application.SchoolId && d.ArchivedAt == null && d.Campus != null)
         .Select(d => d.Campus!).Distinct().ToListAsync(cancellationToken);
@@ -1027,8 +1132,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         Cancelled = application.Status == SchoolLibraryService.CancelledStatus,
         HasConfirmedPayment = application.Payments.Any(p => p.ReviewStatus == "Confirmed"),
         CanUndoContract = User.IsInRole("Admin") || User.IsInRole("Manager"),
+        Opens = SchoolLibraryService.OpensSchoolFiles(application),
         Files = files,
-        AfterContract = after,
+        Choices = list,
       };
     }
 

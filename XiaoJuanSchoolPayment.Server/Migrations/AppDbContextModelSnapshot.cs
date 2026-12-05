@@ -2237,6 +2237,9 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
 
+                    b.Property<DateTime?>("FirstGivableAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<Guid>("SchoolId")
                         .HasColumnType("char(36)");
 
@@ -3442,6 +3445,9 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.Property<string>("GrantedByUserId")
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
+
+                    b.Property<bool>("Hidden")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<Guid>("StudentApplicationId")
                         .HasColumnType("char(36)");

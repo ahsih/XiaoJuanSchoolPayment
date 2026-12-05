@@ -9,11 +9,11 @@ export const LIBRARY_MAX_BYTES = 30 * 1024 * 1024;
 export type LibraryVisibility = 'Student' | 'Internal' | 'Leads';
 
 /**
- * The three visibility levels (user decision 2026-12-04): 学生可见, 仅内部 (everyone in the company, and agencies once they get
+ * The three visibility levels (user decision 2026-12-04; 学生可见 renamed 可给学生 on 2026-12-05, since each order ticks its files): 可给学生, 仅内部 (everyone in the company, and agencies once they get
  * library access) and 仅管理 (老板, 管理 and 主顾问 only: commission and agency-only material).
  */
 export const LIBRARY_VISIBILITIES: ReadonlyArray<{ value: LibraryVisibility; label: string; who: string }> = [
-  { value: 'Student', label: '学生可见', who: '学生和公司所有人' },
+  { value: 'Student', label: '可给学生', who: '订单里勾选了它的学生，以及公司所有人' },
   { value: 'Internal', label: '仅内部', who: '公司所有人（以后也给代理看），学生看不到' },
   { value: 'Leads', label: '仅管理', who: '只有老板、管理和主顾问' },
 ];
@@ -170,8 +170,20 @@ export interface ApplicationLibraryDTO {
   cancelled: boolean;
   hasConfirmedPayment: boolean;
   canUndoContract: boolean;
+  /** The order is open (报名后 or 合同已签): only then does the student see the ticked files. */
+  opens: boolean;
   files: StudentLibraryFileDTO[];
-  afterContract: StudentLibraryFileDTO[];
+  /** The checklist (user decision 2026-12-05): the school's 可给学生 files and any others this order ticked. */
+  choices: LibraryChoiceDTO[];
+}
+
+export interface LibraryChoiceDTO extends StudentLibraryFileDTO {
+  /** Ticked: the student sees it once the order is open. */
+  shown: boolean;
+  /** 规章制度, 新生手册 or 假期表 of the order's school and campus: ticked unless someone unticks it. */
+  isDefault: boolean;
+  chosenByName?: string;
+  chosenAt?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -270,12 +282,9 @@ export class SchoolLibraryService {
     return this.http.put<ApplicationLibraryDTO>(`${this.apiUrl}/applications/${applicationId}/campus`, { campus }, { headers: this.headers() });
   }
 
-  grant(applicationId: string, documentId: string): Observable<ApplicationLibraryDTO> {
-    return this.http.post<ApplicationLibraryDTO>(`${this.apiUrl}/applications/${applicationId}/grants`, { documentId }, { headers: this.headers() });
-  }
-
-  removeGrant(applicationId: string, documentId: string): Observable<ApplicationLibraryDTO> {
-    return this.http.delete<ApplicationLibraryDTO>(`${this.apiUrl}/applications/${applicationId}/grants/${documentId}`, { headers: this.headers() });
+  /** Ticks (show) or unticks one file for one order's student. */
+  setChoice(applicationId: string, documentId: string, show: boolean): Observable<ApplicationLibraryDTO> {
+    return this.http.put<ApplicationLibraryDTO>(`${this.apiUrl}/applications/${applicationId}/files/${documentId}`, { show }, { headers: this.headers() });
   }
 
   // ----- students -----

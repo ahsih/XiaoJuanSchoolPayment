@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, Input, OnInit, inject } from '@angular/core';
+import { Component, ElementRef, HostListener, Input, NgZone, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
@@ -9,6 +9,7 @@ import { SchoolDTO } from '../../../interfaces/school.dto';
 import { SchoolService } from '../../../services/school.service';
 import { FileDropDirective } from '../../components/file-drop.directive';
 import { markVideoShareHint } from '../../components/video-share-hint';
+import { PdfPagesViewer } from '../library-file-share/pdf-pages-viewer';
 import {
   FORWARD_LASTS,
   LibraryNoticeDTO,
@@ -25,6 +26,7 @@ import {
   libraryFileSize,
   libraryPreviewable,
   libraryVisibilityLabel,
+  sharedFileKind,
 } from '../../../services/school-library.service';
 
 type StatusFilter = 'all' | 'pending' | 'returned' | 'internal' | 'leads' | 'notice';
@@ -48,14 +50,21 @@ interface CompareItem {
   frameUrl?: SafeResourceUrl;
 }
 
+/** One version opened in the 预览 dialog (user request 2026-12-05: read a file before approving it, without downloading). */
+interface PreviewItem {
+  doc: SchoolLibraryDocumentDTO;
+  version: SchoolLibraryVersionDTO;
+  kind: 'pdf' | 'image' | 'other';
+}
+
 interface EditDraft extends SchoolLibraryFields {
   documentId: string;
 }
 
 /**
  * 学校资料库 (user decisions 2026-12-01, docs/agents/school-library.md): every employee uploads a school's rules, handbook, holiday
- * calendar and offers; a 主顾问 or 管理 reviews each upload once; approved 学生可见 files reach students through 合同已签 or by hand.
- * Staff open files online, compare two side by side and 转发 an approved 学生可见 file to a student's WeChat.
+ * calendar and offers; a 主顾问 or 管理 reviews each upload once; approved 可给学生 files reach the students whose orders tick them.
+ * Staff preview files online, compare two side by side and 转发 an approved 可给学生 file to a student's WeChat.
  */
 @Component({
   selector: 'app-admin-school-library',
@@ -64,13 +73,14 @@ interface EditDraft extends SchoolLibraryFields {
   templateUrl: './admin-school-library.component.html',
   styleUrl: './admin-school-library.component.css',
 })
-export class AdminSchoolLibraryComponent implements OnInit {
+export class AdminSchoolLibraryComponent implements OnInit, OnDestroy {
   /** Shown inside the school workspace (`/admin/school?schoolId=…`): one school only, no own page title. */
   @Input() embedded = false;
   private readonly library = inject(SchoolLibraryService);
   private readonly schoolsApi = inject(SchoolService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly route = inject(ActivatedRoute);
+  private readonly zone = inject(NgZone);
 
   readonly categories = LIBRARY_CATEGORIES;
   readonly accept = LIBRARY_ACCEPT;
@@ -107,6 +117,31 @@ export class AdminSchoolLibraryComponent implements OnInit {
 
   compare: CompareItem[] = [];
   comparing = false;
+
+  preview: PreviewItem | null = null;
+  previewState: 'loading' | 'ready' | 'failed' = 'loading';
+  previewPages = 0;
+  private previewViewer: PdfPagesViewer | null = null;
+
+  /** The PDF container appears with the dialog; pdf.js draws the pages then, as on the student's /file/ page. */
+  @ViewChild('previewPdf')
+  set previewPdfHost(host: ElementRef<HTMLElement> | undefined) {
+    if (!host || this.previewViewer || this.preview?.kind !== 'pdf') return;
+    const viewer = new PdfPagesViewer(host.nativeElement, this.preview.version.viewUrl, {
+      ready: count => this.zone.run(() => {
+        this.previewPages = count;
+        this.previewState = 'ready';
+      }),
+      failed: () => this.zone.run(() => (this.previewState = 'failed')),
+    });
+    this.previewViewer = viewer;
+    // Drawing runs outside Angular: scrolling a long PDF should not run change detection.
+    this.zone.runOutsideAngular(() => void viewer.open());
+  }
+
+  ngOnDestroy(): void {
+    this.previewViewer?.destroy();
+  }
 
   ngOnInit(): void {
     const status = this.route.snapshot.queryParamMap.get('status');
@@ -228,16 +263,19 @@ export class AdminSchoolLibraryComponent implements OnInit {
   // ---------- review ----------
 
   approve(doc: SchoolLibraryDocumentDTO, version: SchoolLibraryVersionDTO): void {
-    const audience = doc.visibility === 'Student'
-      ? '审核通过后合同已签的订单的学生就能看到，但不会自动通知学生：通过后点“通知学生”再发。'
-      : doc.visibility === 'Leads'
-        ? '这份是仅管理资料，只有老板、管理和主顾问能看到。'
-        : '这份是仅内部资料，公司员工都能看到，学生看不到。';
+    // Who gets it (user decision 2026-12-05): each order ticks its files; 规章制度, 新生手册 and 假期表 are ticked for orders opened later.
+    const basic = ['规章制度', '新生手册', '假期表'].includes(doc.category);
+    const audience = doc.visibility === 'Leads' ? '这份是仅管理资料，只有老板、管理和主顾问能看到。'
+      : doc.visibility === 'Internal' ? '这份是仅内部资料，公司员工都能看到，学生看不到。'
+      : doc.current ? '已经拿到这份资料的学生会看到新版本，但不会自动通知：通过后点“通知学生”再发。'
+      : basic ? `这是${doc.category}：以后报名的学生默认能看到；已经报名的学生不会自动看到，要给的话在订单的“学校资料”里勾选。`
+      : '通过后在订单的“学校资料”里勾选给哪些学生。';
     if (!window.confirm(`审核通过“${doc.title}”第 ${version.versionNumber} 版？${audience}`)) return;
     this.run(this.library.approve(version.id), updated => {
       this.replace(updated);
       this.pendingCount = Math.max(0, this.pendingCount - 1);
       delete this.historyOpen[doc.id];
+      if (this.preview?.version.id === version.id) this.closePreview();
       this.show('success', `已通过“${doc.title}”第 ${version.versionNumber} 版。` + (updated.noticeWaiting
         ? `${updated.noticeWaiting} 个学生已经能看到，还没通知：点这份资料的“通知学生”。` : ''));
       if (updated.noticeWaiting) this.openNotice(updated);
@@ -251,6 +289,7 @@ export class AdminSchoolLibraryComponent implements OnInit {
       this.replace(updated);
       this.pendingCount = Math.max(0, this.pendingCount - 1);
       delete this.historyOpen[doc.id];
+      if (this.preview?.version.id === version.id) this.closePreview();
       this.show('success', `已退回“${doc.title}”第 ${version.versionNumber} 版。`);
     }, '退回失败，请稍后再试。');
   }
@@ -309,8 +348,8 @@ export class AdminSchoolLibraryComponent implements OnInit {
   // ---------- 可见范围 switch ----------
 
   /**
-   * The switch on each file (user request 2026-12-04): 学生可见, 仅内部 or 仅管理, saved at once after a confirmation that
-   * says who will see it. 仅管理 is offered only to 老板, 管理 and 主顾问; making a file 学生可见 needs a reviewer (server rule too).
+   * The switch on each file (user request 2026-12-04): 可给学生, 仅内部 or 仅管理, saved at once after a confirmation that
+   * says who will see it. 仅管理 is offered only to 老板, 管理 and 主顾问; making a file 可给学生 needs a reviewer (server rule too).
    */
   changeVisibility(doc: SchoolLibraryDocumentDTO, event: Event): void {
     const select = event.target as HTMLSelectElement;
@@ -320,7 +359,7 @@ export class AdminSchoolLibraryComponent implements OnInit {
       return;
     }
     const question = next === 'Student'
-      ? `把“${doc.title}”改成学生可见？报名了这所学校的学生就能看到它。确认这不是佣金、代理规则或 NET 价等中介资料？`
+      ? `把“${doc.title}”改成可给学生？之后可以在订单里勾选给哪些学生；已经报名的学生不会自动看到。确认这不是佣金、代理规则或 NET 价等中介资料？`
       : next === 'Internal'
         ? `把“${doc.title}”改成仅内部？学生看不到；公司所有人都能看到，包括助理顾问，以后也包括代理。`
         : `把“${doc.title}”改成仅管理？只有老板、管理和主顾问能看到，助理顾问、代理和学生都看不到。`;
@@ -427,6 +466,30 @@ export class AdminSchoolLibraryComponent implements OnInit {
     this.forwarded = { documentId: doc.id, text, url };
   }
 
+  // ---------- preview ----------
+
+  openPreview(doc: SchoolLibraryDocumentDTO, version: SchoolLibraryVersionDTO): void {
+    this.closePreview();
+    const byName = /\.pdf$/i.test(version.originalFileName) ? 'pdf' : this.isImage(version.originalFileName) ? 'image' : 'other';
+    const kind = sharedFileKind(version.contentType);
+    this.preview = { doc, version, kind: kind === 'other' ? byName : kind };
+    this.previewState = 'loading';
+    this.previewPages = 0;
+  }
+
+  /** Esc closes the preview first, then the comparison (Angular keeps one host listener per event, so both share this one). */
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.preview) this.closePreview();
+    else this.closeCompare();
+  }
+
+  closePreview(): void {
+    this.previewViewer?.destroy();
+    this.previewViewer = null;
+    this.preview = null;
+  }
+
   // ---------- compare ----------
 
   isCompared(version: SchoolLibraryVersionDTO): boolean {
@@ -460,7 +523,6 @@ export class AdminSchoolLibraryComponent implements OnInit {
     return /\.(png|jpe?g|webp)$/i.test(fileName);
   }
 
-  @HostListener('document:keydown.escape')
   closeCompare(): void {
     this.comparing = false;
   }

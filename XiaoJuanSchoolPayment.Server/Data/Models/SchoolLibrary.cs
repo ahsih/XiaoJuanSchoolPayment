@@ -38,6 +38,12 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public string? CreatedByName { get; set; }
     public DateTime CreatedAt { get; set; }
 
+    /// <summary>
+    /// When the file was first available to students (approved and 可给学生). Set once: orders already open at that moment get a hidden
+    /// choice instead of the file (user decision 2026-12-05, each order chooses its files); orders opened later get the defaults.
+    /// </summary>
+    public DateTime? FirstGivableAt { get; set; }
+
     /// <summary>Deleted by 管理 or the owner: hidden everywhere, files and history kept.</summary>
     public DateTime? ArchivedAt { get; set; }
     [MaxLength(256)]
@@ -94,7 +100,11 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public string? ReturnReason { get; set; }
   }
 
-  /// <summary>A library document added by hand to one order's student account (no review needed once the file is approved).</summary>
+  /// <summary>
+  /// One order's choice about one library document (user decision 2026-12-05): shown to its student (ticked, no review needed once the
+  /// file is approved) or, with <see cref="Hidden"/>, kept from them. Without a row the order follows the default
+  /// (SchoolLibraryService.DefaultCategories of its school and campus).
+  /// </summary>
   public class StudentLibraryGrant
   {
     public Guid Id { get; set; }
@@ -110,5 +120,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [MaxLength(256)]
     public string? GrantedByName { get; set; }
     public DateTime GrantedAt { get; set; }
+
+    /// <summary>Unticked: the order's student does not see this document even if it is one of the defaults.</summary>
+    public bool Hidden { get; set; }
   }
 }

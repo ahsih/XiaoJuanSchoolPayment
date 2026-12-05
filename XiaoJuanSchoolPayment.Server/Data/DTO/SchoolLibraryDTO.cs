@@ -225,10 +225,26 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public bool Cancelled { get; set; }
     public bool HasConfirmedPayment { get; set; }
     public bool CanUndoContract { get; set; }
+    /// <summary>Whether the order is open (报名后 or 合同已签, school chosen, not cancelled): only then does the student see the ticked files.</summary>
+    public bool Opens { get; set; }
     /// <summary>Files the student sees now.</summary>
     public IList<StudentLibraryFileDTO> Files { get; set; } = new List<StudentLibraryFileDTO>();
-    /// <summary>Files the student will see once 合同已签 is confirmed (empty after that).</summary>
-    public IList<StudentLibraryFileDTO> AfterContract { get; set; } = new List<StudentLibraryFileDTO>();
+    /// <summary>
+    /// The checklist (user decision 2026-12-05): every approved 可给学生 file of the order's school and campus, plus files of other
+    /// campuses or schools this order has ticked, each with whether the student gets it.
+    /// </summary>
+    public IList<LibraryChoiceDTO> Choices { get; set; } = new List<LibraryChoiceDTO>();
+  }
+
+  public class LibraryChoiceDTO : StudentLibraryFileDTO
+  {
+    /// <summary>Ticked: the student sees it once the order is open.</summary>
+    public bool Shown { get; set; }
+    /// <summary>One of the defaults for this order (规章制度, 新生手册, 假期表 of its school and campus).</summary>
+    public bool IsDefault { get; set; }
+    /// <summary>Who ticked or unticked it; empty while the order follows the default.</summary>
+    public string? ChosenByName { get; set; }
+    public DateTime? ChosenAt { get; set; }
   }
 
   public class ContractSignedDTO
@@ -240,5 +256,11 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
   public class LibraryGrantDTO
   {
     public Guid DocumentId { get; set; }
+  }
+
+  /// <summary>Ticks or unticks one file for one order.</summary>
+  public class LibraryChoiceRequestDTO
+  {
+    public bool Show { get; set; }
   }
 }

@@ -298,20 +298,32 @@ namespace XiaoJuanSchoolPayment.Server.Services
     public static SchoolLibraryFileVersion? CurrentVersion(SchoolLibraryDocument document) =>
       document.Versions.Where(v => v.ReviewStatus == Approved).OrderByDescending(v => v.VersionNumber).FirstOrDefault();
 
-    /// <summary>Whether a 合同已签 order of this school and campus picks the document up automatically.</summary>
+    /// <summary>Whether the document is for the order's school and campus (school-wide files fit every campus).</summary>
     public static bool MatchesOrder(SchoolLibraryDocument document, Guid schoolId, string? campus) =>
-      document.SchoolId == schoolId &&
-      (string.IsNullOrWhiteSpace(document.Campus) ||
-        string.Equals(document.Campus.Trim(), campus?.Trim(), StringComparison.OrdinalIgnoreCase));
+      document.SchoolId == schoolId && MatchesCampus(document.Campus, campus);
+
+    public static bool MatchesCampus(string? documentCampus, string? orderCampus) =>
+      string.IsNullOrWhiteSpace(documentCampus) ||
+      string.Equals(documentCampus.Trim(), orderCampus?.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// User decision 2026-12-05: each order chooses which 可给学生 files its student sees. These categories, the basics every student of
+    /// the school needs, are ticked by default for the order's school and campus; every other file is ticked by hand.
+    /// </summary>
+    public static readonly string[] DefaultCategories = ["规章制度", "新生手册", "假期表"];
+
+    public static bool IsDefaultFor(SchoolLibraryDocument document, Guid schoolId, string? campus) =>
+      DefaultCategories.Contains(document.Category) && MatchesOrder(document, schoolId, campus);
 
     public static bool IsGivable(SchoolLibraryDocument document) =>
       document.ArchivedAt == null && document.Visibility == StudentVisible && CurrentVersion(document) != null;
 
     /// <summary>
-    /// The files each order shows its student: with 合同已签 (and not cancelled) every approved 学生可见 file of the order's school
-    /// that is school-wide or for the order's campus, plus every approved 学生可见 file added to the order by hand. 仅内部, 仅管理,
-    /// unapproved and deleted files never appear. When <paramref name="assumeContractSigned"/> is set, the automatic files are
-    /// listed as if 合同已签 were confirmed (the order panel's preview).
+    /// The files each order shows its student (user decision 2026-12-05): once the order is open (<see cref="OpensSchoolFiles"/>), every
+    /// approved 可给学生 file the order has ticked, plus the defaults (<see cref="DefaultCategories"/> of its school and campus) it has
+    /// not unticked. 仅内部, 仅管理, unapproved and deleted files never appear, and an order that is not open shows nothing. When
+    /// <paramref name="assumeContractSigned"/> is set, an order that is not open yet is listed as if it were (the order panel's preview).
+    /// Source is "auto" for a default and "manual" for a ticked file.
     /// </summary>
     public async Task<Dictionary<Guid, List<StudentLibraryFileDTO>>> FilesForApplicationsAsync(
       IReadOnlyCollection<StudentApplication> applications,
@@ -320,43 +332,36 @@ namespace XiaoJuanSchoolPayment.Server.Services
       CancellationToken cancellationToken)
     {
       var result = applications.ToDictionary(a => a.Id, _ => new List<StudentLibraryFileDTO>());
-      if (applications.Count == 0) return result;
+      bool Opens(StudentApplication application) =>
+        OpensSchoolFiles(application) || (assumeContractSigned && !application.SchoolPending && application.Status != CancelledStatus);
+      var open = applications.Where(Opens).ToList();
+      if (open.Count == 0) return result;
 
-      bool AutoApplies(StudentApplication application) =>
-        (OpensSchoolFiles(application) || (assumeContractSigned && !application.SchoolPending)) && application.Status != CancelledStatus;
-
-      var applicationIds = applications.Select(a => a.Id).ToList();
-      var schoolIds = applications.Where(AutoApplies).Select(a => a.SchoolId).Distinct().ToList();
-      var grants = await _context.StudentLibraryGrants.AsNoTracking()
-        .Where(g => applicationIds.Contains(g.StudentApplicationId))
+      var openIds = open.Select(a => a.Id).ToList();
+      var schoolIds = open.Select(a => a.SchoolId).Distinct().ToList();
+      var choices = await _context.StudentLibraryGrants.AsNoTracking()
+        .Where(g => openIds.Contains(g.StudentApplicationId))
         .ToListAsync(cancellationToken);
-      var grantedIds = grants.Select(g => g.DocumentId).Distinct().ToList();
+      var tickedIds = choices.Where(g => !g.Hidden).Select(g => g.DocumentId).Distinct().ToList();
 
       var documents = await _context.SchoolLibraryDocuments.AsNoTracking()
         .Include(d => d.School)
         .Include(d => d.Versions)
         .Where(d => d.ArchivedAt == null && d.Visibility == StudentVisible &&
-          (schoolIds.Contains(d.SchoolId) || grantedIds.Contains(d.Id)))
+          ((schoolIds.Contains(d.SchoolId) && DefaultCategories.Contains(d.Category)) || tickedIds.Contains(d.Id)))
         .AsSplitQuery()
         .ToListAsync(cancellationToken);
 
-      foreach (var application in applications)
+      foreach (var application in open)
       {
         var files = result[application.Id];
-        var seen = new HashSet<Guid>();
-        if (AutoApplies(application))
+        var mine = choices.Where(g => g.StudentApplicationId == application.Id).ToDictionary(g => g.DocumentId, g => !g.Hidden);
+        foreach (var document in documents)
         {
-          foreach (var document in documents.Where(d => MatchesOrder(d, application.SchoolId, application.Campus)))
-          {
-            var version = CurrentVersion(document);
-            if (version != null && seen.Add(document.Id)) files.Add(ToStudentFile(document, version, "auto", viewUrl));
-          }
-        }
-        foreach (var grant in grants.Where(g => g.StudentApplicationId == application.Id).OrderBy(g => g.GrantedAt))
-        {
-          var document = documents.FirstOrDefault(d => d.Id == grant.DocumentId);
-          var version = document == null ? null : CurrentVersion(document);
-          if (document != null && version != null && seen.Add(document.Id)) files.Add(ToStudentFile(document, version, "manual", viewUrl));
+          bool? ticked = mine.TryGetValue(document.Id, out var shown) ? shown : null;
+          if (!(ticked ?? IsDefaultFor(document, application.SchoolId, application.Campus))) continue;
+          var version = CurrentVersion(document);
+          if (version != null) files.Add(ToStudentFile(document, version, ticked == true ? "manual" : "auto", viewUrl));
         }
         files.Sort((a, b) => CategoryOrder(a.Category).CompareTo(CategoryOrder(b.Category)) != 0
           ? CategoryOrder(a.Category).CompareTo(CategoryOrder(b.Category))
@@ -371,7 +376,7 @@ namespace XiaoJuanSchoolPayment.Server.Services
       return index < 0 ? Categories.Length : index;
     }
 
-    private static StudentLibraryFileDTO ToStudentFile(
+    public static StudentLibraryFileDTO ToStudentFile(
       SchoolLibraryDocument document,
       SchoolLibraryFileVersion version,
       string source,

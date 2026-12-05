@@ -3,9 +3,9 @@
     <div *ngIf="!embedded">
       <span class="eyebrow">学校管理</span>
       <h1>学校资料库</h1>
-      <p>每所学校的规章制度、新生手册、假期表和优惠信息只上传一次。新文件和新版本由主顾问或管理审核一次；审核通过的“学生可见”资料，在订单确认“合同已签”后自动出现在学生账号（官网和小程序），也可以在订单里手动添加。</p>
+      <p>每所学校的规章制度、新生手册、假期表和优惠信息只上传一次。新文件和新版本由主顾问或管理审核一次；审核通过的“可给学生”资料，在订单的“学校资料”里勾选给哪些学生，订单报名后出现在学生账号（官网和小程序）；规章制度、新生手册、假期表默认勾上。</p>
     </div>
-    <p class="embedded-intro" *ngIf="embedded">这所学校的规章制度、新生手册、假期表和优惠信息。每个新文件审核一次；审核通过的“学生可见”资料，在订单点“合同已签”后自动给学生。</p>
+    <p class="embedded-intro" *ngIf="embedded">这所学校的规章制度、新生手册、假期表和优惠信息。每个新文件审核一次；审核通过的“可给学生”资料，在订单里勾选给哪些学生（规章制度、新生手册、假期表默认勾上）。</p>
     <div class="heading-actions">
       <button type="button" (click)="load()" [disabled]="loading"><mat-icon>refresh</mat-icon>刷新</button>
       <button type="button" class="primary" (click)="toggleUpload()"><mat-icon>upload_file</mat-icon>上传资料</button>
@@ -125,10 +125,10 @@
           </div>
         </div>
         <div class="actions">
-          <a [href]="v.viewUrl" target="_blank" rel="noopener"><mat-icon>open_in_new</mat-icon>打开</a>
+          <button type="button" (click)="openPreview(doc, v)"><mat-icon>visibility</mat-icon>预览</button>
           <a [href]="v.downloadUrl"><mat-icon>download</mat-icon>下载</a>
           <button type="button" (click)="toggleCompare(doc, v)" [class.on]="isCompared(v)"><mat-icon>compare</mat-icon>{{ isCompared(v) ? '取消对比' : '对比' }}</button>
-          <!-- 转发 only for approved 学生可见 files: the server gives 仅内部 files no forward link. -->
+          <!-- 转发 only for approved 可给学生 files: the server gives 仅内部 and 仅管理 files no forward link. -->
           <button type="button" class="forward" *ngIf="doc.forwardPath" (click)="forward(doc)" title="发到学生微信：电脑上复制链接，手机上打开分享"><mat-icon>share</mat-icon>转发</button>
         </div>
       </div>
@@ -189,7 +189,8 @@
           </div>
         </div>
         <div class="actions">
-          <a [href]="v.viewUrl" target="_blank" rel="noopener"><mat-icon>open_in_new</mat-icon>打开</a>
+          <button type="button" (click)="openPreview(doc, v)"><mat-icon>visibility</mat-icon>预览</button>
+          <a [href]="v.downloadUrl"><mat-icon>download</mat-icon>下载</a>
           <button type="button" (click)="toggleCompare(doc, v)" [class.on]="isCompared(v)"><mat-icon>compare</mat-icon>{{ isCompared(v) ? '取消对比' : '对比' }}</button>
           <button type="button" class="primary" *ngIf="v.canReview" (click)="approve(doc, v)" [disabled]="busy"><mat-icon>check</mat-icon>审核通过</button>
           <button type="button" class="danger" *ngIf="v.canReview" (click)="returnVersion(doc, v)" [disabled]="busy"><mat-icon>undo</mat-icon>退回</button>
@@ -207,7 +208,8 @@
           </div>
         </div>
         <div class="actions">
-          <a [href]="v.viewUrl" target="_blank" rel="noopener"><mat-icon>open_in_new</mat-icon>打开</a>
+          <button type="button" (click)="openPreview(doc, v)"><mat-icon>visibility</mat-icon>预览</button>
+          <a [href]="v.downloadUrl"><mat-icon>download</mat-icon>下载</a>
           <button type="button" *ngIf="v.canWithdraw" (click)="withdraw(doc, v)" [disabled]="busy">撤回</button>
         </div>
       </div>
@@ -229,7 +231,8 @@
           <span class="state" [attr.data-status]="v.reviewStatus">{{ v.reviewStatus === 'Approved' ? '已通过' : v.reviewStatus === 'PendingReview' ? '待审核' : '已退回' }}</span>
           <span class="who">{{ v.originalFileName }} · {{ v.uploadedByName }} 上传 {{ v.uploadedAt | date: 'yyyy-MM-dd' }}<ng-container *ngIf="v.reviewedByName"> · {{ v.reviewedByName }} 审核 {{ v.reviewedAt | date: 'yyyy-MM-dd' }}</ng-container><ng-container *ngIf="v.note"> · {{ v.note }}</ng-container><ng-container *ngIf="v.returnReason"> · 退回原因：{{ v.returnReason }}</ng-container></span>
           <span class="history-actions">
-            <a [href]="v.viewUrl" target="_blank" rel="noopener">打开</a>
+            <button type="button" (click)="openPreview(doc, v)">预览</button>
+            <a [href]="v.downloadUrl">下载</a>
             <button type="button" (click)="toggleCompare(doc, v)">{{ isCompared(v) ? '取消对比' : '对比' }}</button>
           </span>
         </li>
@@ -263,6 +266,34 @@
         <iframe *ngIf="item.frameUrl && !isImage(item.fileName)" [src]="item.frameUrl" [title]="item.label"></iframe>
         <p class="no-preview" *ngIf="!item.frameUrl">{{ item.fileName }} 是 Word 或 Excel 文件，浏览器不能直接显示，请点“下载”打开。</p>
       </section>
+    </div>
+  </div>
+
+  <!-- one version, read before approving: PDFs drawn page by page (phones and WeChat too), images inline -->
+  <div class="compare-view preview-view" *ngIf="preview as p" role="dialog" aria-modal="true" [attr.aria-label]="'预览“' + p.doc.title + '”'">
+    <header>
+      <div class="preview-title">
+        <strong>{{ p.doc.title }}</strong>
+        <small>{{ p.version.reviewStatus === 'PendingReview' ? '待审核 · ' : p.version.reviewStatus === 'Returned' ? '已退回 · ' : '' }}第 {{ p.version.versionNumber }} 版 · {{ p.version.originalFileName }} · {{ fileSize(p.version.sizeBytes) }}<ng-container *ngIf="previewPages"> · 共 {{ previewPages }} 页</ng-container></small>
+      </div>
+      <div class="preview-actions">
+        <a [href]="p.version.downloadUrl"><mat-icon>download</mat-icon>下载</a>
+        <a [href]="p.version.viewUrl" target="_blank" rel="noopener"><mat-icon>open_in_new</mat-icon>新窗口</a>
+        <ng-container *ngIf="p.version.reviewStatus === 'PendingReview' && p.version.canReview">
+          <button type="button" class="primary" (click)="approve(p.doc, p.version)" [disabled]="busy"><mat-icon>check</mat-icon>审核通过</button>
+          <button type="button" class="danger" (click)="returnVersion(p.doc, p.version)" [disabled]="busy"><mat-icon>undo</mat-icon>退回</button>
+        </ng-container>
+        <button type="button" class="close" (click)="closePreview()" aria-label="关闭预览"><mat-icon>close</mat-icon>关闭</button>
+      </div>
+    </header>
+    <div class="preview-body" [ngSwitch]="p.kind">
+      <ng-container *ngSwitchCase="'pdf'">
+        <p class="preview-state" *ngIf="previewState === 'loading'">正在打开 PDF…</p>
+        <p class="no-preview" *ngIf="previewState === 'failed'">这份 PDF 在这里显示不出来，请点“新窗口”或“下载”。</p>
+        <div #previewPdf class="pdf-pages" [hidden]="previewState === 'failed'"></div>
+      </ng-container>
+      <img *ngSwitchCase="'image'" class="preview-image" [src]="p.version.viewUrl" [alt]="p.doc.title" />
+      <p *ngSwitchDefault class="no-preview">{{ p.version.originalFileName }} 是 Word 或 Excel 文件，浏览器不能直接显示，请点“下载”打开。</p>
     </div>
   </div>
 </div>
