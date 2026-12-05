@@ -213,7 +213,7 @@ export const GEC_PROFILE: WestSchoolProfile = {
   },
   videos: {
     title: '先看视频，了解学校',
-    intro: '学校制作的2026年夏令营回顾（英文原声，中文字幕），学校拍摄的校园和上课视频（无解说），以及实拍的住宿和周边视频（有讲解和中文字幕）。',
+    intro: '学校制作的2026年夏令营回顾（英文原声，中文字幕），学校拍摄的校园、上课和公寓视频（无解说，配轻音乐），以及实拍的住宿和周边视频（有讲解和中文字幕）。',
     items: [
       // Landscape and shown across the whole row (gec-school.component.ts styles the first video), so keep it first.
       {
