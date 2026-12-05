@@ -662,8 +662,9 @@
           </div>
           <div class="walk-in-box" *ngIf="walkIn">
             <mat-form-field appearance="outline" class="block-field" subscriptSizing="dynamic">
-              <mat-label>住在哪里（接机送到哪里、有事找人用）</mat-label>
+              <mat-label>走读住在哪里</mat-label>
               <input matInput [formControl]="orderGroup.controls.stayAddress" maxlength="200" placeholder="例如：学校附近的公寓，或和家人同住" />
+              <mat-hint>接机送到哪里、有事找人用</mat-hint>
             </mat-form-field>
             <p>学校报价器有走读价的，系统按走读价算；没有的，请按学校的走读价手填学生报价。宿舍相关的到校杂费（电费、水费、宿舍管理费等）一般不收，以学校费用表为准。一家人只有部分人住校的，不要勾走读，只给住校的人添加住宿。</p>
           </div>
@@ -1362,6 +1363,7 @@
       <span class="ps-cell"><small>已收</small><b class="ps-paid">{{ money(line.paid, line.currency) }}</b></span>
       <span class="ps-cell ps-left" [class.done]="line.left <= 0.005"><small>{{ line.left > 0.005 ? '还差' : '付款' }}</small><b>{{ line.left > 0.005 ? money(line.left, line.currency) : line.notCollected ? '不再追收' : '已付清' }}</b></span>
       <i class="pay-bar" aria-hidden="true"><b [style.width.%]="line.percent"></b></i>
+      <span class="ps-note" *ngIf="line.closedOverpaid">多 {{ money(line.closedOverpaid, line.currency) }}：11 月前入学的历史订单，不用退</span>
       <span class="ps-note" *ngIf="line.notCollected">差 {{ money(line.notCollected, line.currency) }}：订单已取消或 11 月前入学的历史订单，不再追收</span>
       <span class="ps-note ps-over" *ngIf="line.overpaid > 0.005">多收 {{ money(line.overpaid, line.currency) }}，请申请退款或改应付</span>
     </span>
@@ -1385,6 +1387,7 @@
           <div><dt>应付</dt><dd>{{ money(summary.totalDue, summary.currencyCode) }}</dd></div>
           <div><dt>已付</dt><dd>{{ money(summary.paid, summary.currencyCode) }}</dd></div>
           <div class="fee-remaining"><dt>还需支付</dt><dd>{{ summary.remaining > 0 ? money(summary.remaining, summary.currencyCode) : '已付清' }}</dd></div>
+          <div *ngIf="summary.closedOverpaid"><dt>不用退</dt><dd>多 {{ money(summary.closedOverpaid, summary.currencyCode) }} · 11 月前入学的历史订单，已按当时的账结清（钱多半记在同组或续费订单上）</dd></div>
           <div *ngIf="summary.notCollected"><dt>不再追收</dt><dd>{{ money(summary.notCollected, summary.currencyCode) }} · {{ app.status === '已取消' ? '订单已取消' : '11 月前入学的历史订单，已按当时的账结清' }}</dd></div>
           <div class="fee-overpaid" *ngIf="summary.overpaid"><dt>多收</dt><dd>{{ money(summary.overpaid, summary.currencyCode) }} · 请申请退款或改应付</dd></div>
           <div *ngIf="summary.nextDueDate && summary.remaining > 0"><dt>下一笔截止</dt><dd>{{ summary.nextDueDate | date:'yyyy-MM-dd' }}<ng-container *ngIf="summary.nextDueAmount"> · {{ money(summary.nextDueAmount, summary.currencyCode) }}</ng-container></dd></div>
