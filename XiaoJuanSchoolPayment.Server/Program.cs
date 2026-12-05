@@ -258,6 +258,18 @@ catch (Exception ex)
 {
   startupLogger.LogError(ex, "Confirming imported receipts of finished orders failed; they stay pending.");
 }
+// 学生退款 the spreadsheet import put only in the ledger are attached to the order's payments (2026-12-05), so the order stops
+// showing refunded money as paid; the ledger is not touched.
+try
+{
+  using var scope = app.Services.CreateScope();
+  var linked = await ImportedRefunds.LinkAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), CancellationToken.None);
+  if (linked > 0) startupLogger.LogInformation("Attached {Count} imported student refunds to their payments.", linked);
+}
+catch (Exception ex)
+{
+  startupLogger.LogError(ex, "Attaching imported student refunds failed; the orders keep showing them as paid.");
+}
 
 if (jwtSigningKey.Warning != null)
 {
