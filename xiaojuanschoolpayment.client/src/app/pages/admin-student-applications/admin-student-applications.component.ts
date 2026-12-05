@@ -67,7 +67,7 @@ import { AdminAskService } from '../../components/admin-ask.service';
 import type { QuickStatusChange } from './quick-status';
 
 /** One currency of an order's money: 应收, 已收, 还差, 多收 and how far it is paid (0–100). */
-export interface OrderMoneyLine { currency: string; due: number; paid: number; left: number; overpaid: number; percent: number }
+export interface OrderMoneyLine { currency: string; due: number; paid: number; left: number; overpaid: number; percent: number; notCollected?: number }
 export interface OrderMoneyStatus { lines: OrderMoneyLine[]; settled: boolean; waiting: number }
 
 /** Parts of the 资料、付款与提醒 window that links can open directly (?open=…). */
@@ -1952,7 +1952,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       lines = summaries
         .filter((summary) => summary.totalDue > 0.005 || summary.paid > 0.005)
         .sort((a, b) => (a.currencyCode === quoteCurrency ? -1 : b.currencyCode === quoteCurrency ? 1 : 0))
-        .map((summary) => line(summary.currencyCode, summary.totalDue, summary.paid, summary.remaining, summary.overpaid ?? 0));
+        .map((summary) => ({ ...line(summary.currencyCode, summary.totalDue, summary.paid, summary.remaining, summary.overpaid ?? 0), notCollected: round(summary.notCollected ?? 0) }));
     } else if (application.order?.quoteAmount != null) {
       const due = application.order.quoteAmount;
       const paid = this.paidInQuoteCurrency(application, quoteCurrency);

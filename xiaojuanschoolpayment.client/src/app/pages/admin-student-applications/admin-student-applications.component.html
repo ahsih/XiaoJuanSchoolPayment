@@ -187,7 +187,7 @@
                       <i class="pay-bar" aria-hidden="true"><b [style.width.%]="line.percent"></b></i>
                     </ng-container>
                     <ng-template #lineSettled>
-                      <span class="settled"><mat-icon>check_circle</mat-icon>{{ pay.lines.length > 1 ? currencyName(line.currency) : '' }}已付清</span>
+                      <span class="settled" [title]="line.notCollected ? '订单已取消或 11 月前入学的历史订单，差额不再追收' : ''"><mat-icon>check_circle</mat-icon>{{ pay.lines.length > 1 ? currencyName(line.currency) : '' }}{{ line.notCollected ? '不再追收' : '已付清' }}</span>
                       <small class="paid-of">已收 {{ currencyPrefix(line.currency) }}{{ line.paid | number: '1.0-2' }}</small>
                     </ng-template>
                     <small class="overpaid" *ngIf="line.overpaid > 0.005">多收 {{ currencyPrefix(line.currency) }}{{ line.overpaid | number: '1.0-2' }}</small>
@@ -1193,6 +1193,8 @@
             <mat-icon>{{ item.icon }}</mat-icon>
             <strong>{{ item.label }}<span class="follow-up-state">{{ followUpStateLabel(item) }}</span></strong>
             <small>{{ item.hint }}</small>
+            <!-- 提醒收款 is only a note that the student was reminded, never a payment (owner request 2026-12-05, LX-0204). -->
+            <small class="follow-up-tip" *ngIf="item.kind === 'payment' && (item.actionable || item.reminded)">「标记已提醒」只记下已经提醒学生，不算收款；学生付了以后，请在下面「费用付款」点「提交一笔付款」，上传转账截图。</small>
             <div class="follow-up-actions" *ngIf="item.actionable || item.reminded">
               <button type="button" *ngIf="item.actionable" [disabled]="!!followUpBusy" (click)="markFollowUp(selectedApplication, item, true)"><mat-icon>done</mat-icon>标记{{ item.done }}</button>
               <button type="button" *ngIf="item.reminded" [disabled]="!!followUpBusy" (click)="markFollowUp(selectedApplication, item, false)"><mat-icon>undo</mat-icon>撤销</button>
@@ -1358,8 +1360,9 @@
     <span class="ps-line" *ngFor="let line of pay.lines">
       <span class="ps-cell"><small>应收</small><b>{{ money(line.due, line.currency) }}</b></span>
       <span class="ps-cell"><small>已收</small><b class="ps-paid">{{ money(line.paid, line.currency) }}</b></span>
-      <span class="ps-cell ps-left" [class.done]="line.left <= 0.005"><small>{{ line.left > 0.005 ? '还差' : '付款' }}</small><b>{{ line.left > 0.005 ? money(line.left, line.currency) : '已付清' }}</b></span>
+      <span class="ps-cell ps-left" [class.done]="line.left <= 0.005"><small>{{ line.left > 0.005 ? '还差' : '付款' }}</small><b>{{ line.left > 0.005 ? money(line.left, line.currency) : line.notCollected ? '不再追收' : '已付清' }}</b></span>
       <i class="pay-bar" aria-hidden="true"><b [style.width.%]="line.percent"></b></i>
+      <span class="ps-note" *ngIf="line.notCollected">差 {{ money(line.notCollected, line.currency) }}：订单已取消或 11 月前入学的历史订单，不再追收</span>
       <span class="ps-note ps-over" *ngIf="line.overpaid > 0.005">多收 {{ money(line.overpaid, line.currency) }}，请申请退款或改应付</span>
     </span>
     <span class="ps-note ps-wait" *ngIf="pay.waiting"><mat-icon>hourglass_top</mat-icon>{{ pay.waiting }} 笔付款待确认，确认后才算已收</span>
@@ -1382,6 +1385,7 @@
           <div><dt>应付</dt><dd>{{ money(summary.totalDue, summary.currencyCode) }}</dd></div>
           <div><dt>已付</dt><dd>{{ money(summary.paid, summary.currencyCode) }}</dd></div>
           <div class="fee-remaining"><dt>还需支付</dt><dd>{{ summary.remaining > 0 ? money(summary.remaining, summary.currencyCode) : '已付清' }}</dd></div>
+          <div *ngIf="summary.notCollected"><dt>不再追收</dt><dd>{{ money(summary.notCollected, summary.currencyCode) }} · {{ app.status === '已取消' ? '订单已取消' : '11 月前入学的历史订单，已按当时的账结清' }}</dd></div>
           <div class="fee-overpaid" *ngIf="summary.overpaid"><dt>多收</dt><dd>{{ money(summary.overpaid, summary.currencyCode) }} · 请申请退款或改应付</dd></div>
           <div *ngIf="summary.nextDueDate && summary.remaining > 0"><dt>下一笔截止</dt><dd>{{ summary.nextDueDate | date:'yyyy-MM-dd' }}<ng-container *ngIf="summary.nextDueAmount"> · {{ money(summary.nextDueAmount, summary.currencyCode) }}</ng-container></dd></div>
         </dl>

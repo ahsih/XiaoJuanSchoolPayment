@@ -95,6 +95,8 @@ export interface StudentFeeSummaryDTO {
   overpaid?: number;
   nextDueDate?: string;
   nextDueAmount?: number;
+  /** Short on a cancelled or history order (started before 2026-11-01): not chased, remaining is 0 (2026-12-05). */
+  notCollected?: number;
 }
 
 export interface StudentRequestedDocumentDTO {

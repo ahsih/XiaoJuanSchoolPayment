@@ -136,6 +136,11 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public DateTime? NextDueDate { get; set; }
     /// <summary>What is still owed up to and including that fee.</summary>
     public decimal? NextDueAmount { get; set; }
+    /// <summary>
+    /// Still short on a cancelled order or a history order (started before the payroll start), not chased (owner decision 2026-12-05);
+    /// Remaining is 0 then.
+    /// </summary>
+    public decimal NotCollected { get; set; }
   }
 
   public class StudentRequestedDocumentDTO

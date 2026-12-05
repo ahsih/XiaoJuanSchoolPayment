@@ -243,7 +243,7 @@ export const QQ_PEAK_MINIMUM = { start: '2027-07-25', end: '2027-08-07', weeks: 
  */
 export const QQ_PEAK_SURCHARGE_2027 = { start: '2027-07-05', end: '2027-08-20', perDay: 12 } as const;
 
-/** Class days (weekdays the school is open) of a course that fall inside the 2027 surcharge window. */
+/** Class days (weekdays the school is open) of a course that fall inside the 2027 surcharge period. */
 export function qqPeakSurchargeDays(campus: QqCampus, startSunday: string, weeks: number): number {
   const start = Date.parse(`${startSunday}T00:00:00Z`);
   if (Number.isNaN(start) || weeks <= 0) return 0;

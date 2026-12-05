@@ -302,7 +302,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       view.StudentPassportNumber = TrimToNull(application.StudentProfile?.PassportNumber);
       view.Payments = ConfirmedPayments(application);
       view.Submissions = StudentSubmissions(application);
-      view.FeeSummaries = ComputeFeeSummaries(view.FeeItems, view.Payments, FeeQuote.Of(application));
+      view.FeeSummaries = FeeSummariesOf(application, view.FeeItems);
       ApplyUploadStatuses(view.RequestedDocuments, application.Submissions);
       return view;
     }
@@ -3352,7 +3352,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       {
         Id = application.Id,
         FeeItems = feeItems,
-        FeeSummaries = ComputeFeeSummaries(feeItems, ConfirmedPayments(application), FeeQuote.Of(application)),
+        FeeSummaries = FeeSummariesOf(application, feeItems),
         RequestedDocuments = requestedDocuments,
         ConsultantName = application.ConsultantName,
         ConsultantUserId = includeInternalNotes ? application.ConsultantUserId : null,
@@ -3531,6 +3531,53 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       Arrived = application.ArrivedAt != null,
     };
 
+    /// <summary>
+    /// Every confirmed payment, refunds taken off later, whether or not the student sees its line: 学生能看到 only decides what the
+    /// student is shown, never whether money counts as paid (owner report 2026-12-05: imported 定金 without a receipt are hidden from the
+    /// student, so 何佳燕 LX-0211 showed 还欠 296 美元 after paying in full, and 121 orders showed money owed that was paid). 已付, 待付
+    /// and the payment reminders all use it.
+    /// </summary>
+    internal static IList<StudentPaymentDTO> PaidPayments(StudentApplication application) =>
+      application.Payments
+        .Where(payment => payment.ReviewStatus == ConfirmedPaymentStatus)
+        .Select(payment => ToPaymentDto(payment, employeeView: false))
+        .ToList();
+
+    /// <summary>
+    /// The order's fee summary with every confirmed payment counted (<see cref="PaidPayments"/>); a balance that is no longer chased
+    /// (<see cref="BalanceClosed"/>) is moved to NotCollected.
+    /// </summary>
+    internal static IList<StudentFeeSummaryDTO> FeeSummariesOf(StudentApplication application, IList<StudentFeeItemDTO> feeItems)
+    {
+      var summaries = ComputeFeeSummaries(feeItems, PaidPayments(application), FeeQuote.Of(application));
+      if (!BalanceClosed(application)) return summaries;
+      foreach (var summary in summaries.Where(x => x.Remaining > 0))
+      {
+        summary.NotCollected = summary.Remaining;
+        summary.Remaining = 0;
+        summary.NextDueDate = null;
+        summary.NextDueAmount = null;
+      }
+      return summaries;
+    }
+
+    /// <summary>The payroll start: the books and pay before it were settled in the spreadsheet (finance.md).</summary>
+    internal static readonly DateTime BalanceHistoryBefore = new(2026, 11, 1);
+
+    /// <summary>
+    /// Orders whose balance is no longer chased (owner decision 2026-12-05: "不要增加工作人员工作量，反复确认和处理"): a cancelled order,
+    /// and a student who started before the payroll start and is at school or finished, whose money was settled in that month's pay
+    /// sheet and books. What their fee lines still show as owed is a rate or discount difference, money kept on a group or renewal
+    /// order, or a 定金 the spreadsheet never had; no list, filter or reminder should send anyone after it. The records stay as they are.
+    /// </summary>
+    internal static bool BalanceClosed(StudentApplication application)
+    {
+      var status = EffectiveStatus(application.Status, application.StartDate, application.EndDate);
+      if (status == "已取消") return true;
+      return status is "已入学" or "已完成" && application.StartDate is DateTime start && start.Date < BalanceHistoryBefore;
+    }
+
+    /// <summary>The confirmed payments the student sees in their own payment list.</summary>
     private static IList<StudentPaymentDTO> ConfirmedPayments(StudentApplication application) =>
       application.Payments
         .Where(payment => payment.ReviewStatus == ConfirmedPaymentStatus && payment.IsVisibleToStudent)
@@ -3574,6 +3621,23 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     /// </summary>
     internal static Dictionary<string, decimal> PaidByFeeCurrency(IList<StudentFeeItemDTO> feeItems, IList<StudentPaymentDTO> confirmedPayments, FeeQuote? quote)
     {
+      var paid = PaidByFeeCurrency(feeItems, confirmedPayments, quote, out var converted);
+      // Yuan paid against a dollar quote lands a little above or below it once the rate is redone (何佳燕 LX-0211, 2026-12-05: 29 人民币
+      // on 11,623): within RateTolerance of what is due it counts as exactly paid, so nobody is sent to refund or collect a rate difference.
+      foreach (var currency in converted)
+      {
+        var due = feeItems.Where(item => item.CurrencyCode.Equals(currency, StringComparison.OrdinalIgnoreCase)).Sum(item => item.Amount);
+        if (due > 0 && Math.Abs(paid.GetValueOrDefault(currency) - due) <= due * RateTolerance) paid[currency] = due;
+      }
+      return paid;
+    }
+
+    /// <summary>How far yuan converted at the quote's rate may be from a dollar (or other) fee total and still count as paid in full.</summary>
+    internal const decimal RateTolerance = 0.005m;
+
+    private static Dictionary<string, decimal> PaidByFeeCurrency(IList<StudentFeeItemDTO> feeItems, IList<StudentPaymentDTO> confirmedPayments, FeeQuote? quote, out HashSet<string> converted)
+    {
+      converted = [];
       var feeCurrencies = feeItems.Select(item => item.CurrencyCode.ToUpperInvariant()).ToHashSet();
       var quoteCurrency = quote?.CurrencyCode?.Trim().ToUpperInvariant();
       decimal? yuanPerUnit = quote is { Amount: > 0, CnyAmount: > 0 } ? quote.CnyAmount!.Value / quote.Amount!.Value : null;
@@ -3587,6 +3651,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         {
           currency = target;
           net = Math.Round(net / yuanPerUnit.Value, 2);
+          converted.Add(currency);
         }
         paid[currency] = paid.GetValueOrDefault(currency) + net;
       }

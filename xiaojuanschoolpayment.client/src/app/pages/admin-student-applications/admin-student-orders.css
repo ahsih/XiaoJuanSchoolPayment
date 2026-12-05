@@ -125,6 +125,7 @@ app-order-alert-board { display: block; margin-bottom: 14px; }
 .follow-up-item > mat-icon { grid-row: span 3; width: 22px; height: 22px; font-size: 22px; color: #9aa7b0; }
 .follow-up-item strong { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
 .follow-up-item small { color: #6b7a83; font-size: 12px; line-height: 1.5; }
+.follow-up-item small.follow-up-tip { color: #9a4a12; }
 .follow-up-state { padding: 0 7px; border-radius: 999px; background: #eef1f3; color: #5b6a74; font-size: 11px; font-weight: 700; line-height: 19px; }
 .follow-up-item[data-status='due'] { border-color: #f3c9a8; }
 .follow-up-item[data-status='due'] > mat-icon,
