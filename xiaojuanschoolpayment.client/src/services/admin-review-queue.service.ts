@@ -3,7 +3,8 @@ import { BehaviorSubject, Observable, Subscription, catchError, forkJoin, map, o
 import { MoneyQueueDTO } from '../interfaces/money.dto';
 import { SchoolContentReviewDTO } from '../interfaces/school-content.dto';
 import { StudentApplicationDTO, StudentPaymentDTO } from '../interfaces/student-application.dto';
-import { OnlineOrderPaymentDTO } from '../interfaces/student-order.dto';
+import { OnlineOrderPaymentDTO, OrderDeletionRequestDTO } from '../interfaces/student-order.dto';
+import { AuthService } from './auth.service';
 import { FinanceService } from './finance.service';
 import { MoneyService } from './money.service';
 import { SchoolContentService } from './school-content.service';
@@ -19,13 +20,15 @@ export interface AdminReviewQueue {
   moneyQueue: MoneyQueueDTO;
   /** 学校资料 uploads this employee may approve (2026-12-04: they were only on 我的待办, so the owner never saw them here). */
   libraryReviews: number;
+  /** Requests to delete an order made by mistake; only the owner decides them (2026-12-05). */
+  deleteRequests: OrderDeletionRequestDTO[];
   /** The parts that did not load, so the page can say which list may be missing (the others still show). */
   failed: string[];
 }
 
 export function reviewQueueCount(queue: AdminReviewQueue): number {
   return queue.schoolReviews.length + queue.studentReviews.length + queue.paymentReviews.length + queue.onlinePaymentReviews.length
-    + queue.moneyQueue.schoolPaymentRequests.length + queue.moneyQueue.refunds.length + queue.libraryReviews;
+    + queue.moneyQueue.schoolPaymentRequests.length + queue.moneyQueue.refunds.length + queue.libraryReviews + queue.deleteRequests.length;
 }
 
 /**
@@ -40,6 +43,7 @@ export class AdminReviewQueueService {
   private readonly moneyApi = inject(MoneyService);
   private readonly finance = inject(FinanceService);
   private readonly library = inject(SchoolLibraryService);
+  private readonly auth = inject(AuthService);
   private readonly countSubject = new BehaviorSubject<number>(0);
   /** The badge number; 0 hides it. */
   readonly count$ = this.countSubject.asObservable();
@@ -62,6 +66,8 @@ export class AdminReviewQueueService {
         onlinePaymentReviews: rights.receipts ? part('线上收款', this.finance.pendingOnlinePayments(), [] as OnlineOrderPaymentDTO[]) : of([] as OnlineOrderPaymentDTO[]),
         moneyQueue: rights.schoolPayments || rights.refunds ? part('付学校和退款', this.moneyApi.queue(), noMoney) : of(noMoney),
         libraryReviews: part('学校资料', this.library.todo().pipe(map((todo) => todo.toReview)), 0),
+        deleteRequests: this.auth.getRoles().some((role) => role.toLowerCase() === 'admin')
+          ? part('删除申请', this.students.getDeleteRequests(), [] as OrderDeletionRequestDTO[]) : of([] as OrderDeletionRequestDTO[]),
       })),
       map((lists) => ({ ...lists, failed })),
       tap((queue) => { this.lastLoad = Date.now(); this.countSubject.next(reviewQueueCount(queue)); }),

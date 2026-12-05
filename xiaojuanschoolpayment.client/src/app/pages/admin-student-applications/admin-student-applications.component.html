@@ -1045,6 +1045,7 @@
         <p class="section-label">资料、付款与提醒</p>
         <h2>{{ selectedApplication.studentName }}<small class="order-no" *ngIf="selectedApplication.order?.orderNumber">{{ selectedApplication.order?.orderNumber }}</small>
           <span class="pill" [attr.data-status]="selectedApplication.status">{{ selectedApplication.status }}</span>
+          <small class="contract-tag delete-tag" *ngIf="selectedApplication.order?.deleteRequested">删除待老板审核</small>
           <ng-container *ngTemplateOutlet="orderPeople; context: { $implicit: selectedApplication }"></ng-container></h2>
         <ng-container *ngTemplateOutlet="orderFacts; context: { $implicit: selectedApplication }"></ng-container>
         <button type="button" class="pay-strip" *ngIf="moneyStatus(selectedApplication) as pay" [class.settled]="pay.settled" (click)="jumpTo('money')" title="看费用明细和付款记录">
@@ -1062,6 +1063,8 @@
       <div class="dh-actions">
         <button mat-stroked-button type="button" class="edit-order" (click)="edit(selectedApplication)" title="编辑订单"><mat-icon>edit</mat-icon><span>编辑订单</span></button>
         <button mat-stroked-button type="button" class="edit-order" *ngIf="canRenew(selectedApplication)" (click)="openRenewChooser(selectedApplication)" title="学生续读或再次报名：新建一张续费订单，逐项核对"><mat-icon>autorenew</mat-icon><span>续费</span></button>
+        <button mat-stroked-button type="button" class="edit-order delete-order" [disabled]="!isOwner && !!selectedApplication.order?.deleteRequested" (click)="deleteOrRequest(selectedApplication)"
+                [title]="isOwner ? '删除建错或重复的订单（不能恢复）' : selectedApplication.order?.deleteRequested ? '已申请删除，等老板审核' : '建错或重复的订单：申请删除，老板审核后删除'"><mat-icon>delete_outline</mat-icon><span>{{ isOwner ? '删除订单' : selectedApplication.order?.deleteRequested ? '已申请删除' : '申请删除' }}</span></button>
         <button type="button" class="back-home" *ngIf="returnHome" (click)="closeWindow()"><mat-icon>arrow_back</mat-icon>回我的待办</button>
         <button class="icon-button" type="button" [attr.aria-label]="returnHome ? '关闭并回到我的待办' : '关闭'" [title]="returnHome ? '关闭并回到我的待办（Esc）' : '关闭（Esc）'" (click)="closeWindow()"><mat-icon>close</mat-icon></button>
       </div>

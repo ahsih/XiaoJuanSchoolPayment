@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using XiaoJuanSchoolPayment.Server.Data.Models;
 
@@ -67,6 +67,7 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<SchoolCommissionAdjustment> SchoolCommissionAdjustments { get; set; }
     public DbSet<SchoolCommissionCheck> SchoolCommissionChecks { get; set; }
     public DbSet<ServerSecret> ServerSecrets { get; set; }
+    public DbSet<OrderDeletionRequest> OrderDeletionRequests { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -220,6 +221,8 @@ namespace XiaoJuanSchoolPayment.Server.Data
       builder.Entity<ReceivingAccount>().HasIndex(x => x.Name).IsUnique();
       builder.Entity<ChangeLogEntry>().HasIndex(x => new { x.EntityType, x.EntityId, x.ChangedAt });
       builder.Entity<ChangeLogEntry>().HasIndex(x => new { x.StudentApplicationId, x.ChangedAt });
+      builder.Entity<OrderDeletionRequest>().HasIndex(x => new { x.Status, x.RequestedAt });
+      builder.Entity<OrderDeletionRequest>().HasIndex(x => x.StudentApplicationId);
 
       builder.Entity<StudentApplication>().HasIndex(x => x.ConsultantUserId);
       builder.Entity<StudentApplication>().HasIndex(x => x.AssistantUserId);

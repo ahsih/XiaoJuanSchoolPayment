@@ -35,6 +35,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     /// <summary>Read-only: the order has 代理 settlement lines, so its agency cannot change here (undo the settlement first). Set by the
     /// order list and the order save; null elsewhere.</summary>
     public bool? AgentSettled { get; set; }
+    /// <summary>Somebody asked the owner to delete this order and it is still waiting (2026-12-05).</summary>
+    public bool? DeleteRequested { get; set; }
     [MaxLength(500)]
     public string? CancelReason { get; set; }
     /// <summary>Read-only.</summary>
@@ -335,6 +337,28 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public string? UserId { get; set; }
     public Guid? CheckId { get; set; }
     public string? Skipped { get; set; }
+  }
+
+  public class OrderDeleteReasonDTO
+  {
+    /// <summary>Why the order should go (request) or why the request is returned (return).</summary>
+    public string Reason { get; set; } = "";
+  }
+
+  public class OrderDeletionRequestDTO
+  {
+    public Guid Id { get; set; }
+    public Guid StudentApplicationId { get; set; }
+    public string? OrderNumber { get; set; }
+    public string? StudentName { get; set; }
+    public string? SchoolName { get; set; }
+    public DateTime? StartDate { get; set; }
+    public string? Status { get; set; }
+    public required string Reason { get; set; }
+    public string? RequestedByName { get; set; }
+    public DateTime RequestedAt { get; set; }
+    /// <summary>Why the order cannot be deleted now (money, files, a student account), or null.</summary>
+    public string? Blocked { get; set; }
   }
 
   public class ConsultantCheckConfirmDTO

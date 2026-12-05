@@ -23,6 +23,8 @@ export interface StudentOrderFieldsDTO {
   referralFeePaid?: boolean;
   /** Read-only: the order has 代理 settlement lines, so its agency is locked (set by the list and the order save; null elsewhere). */
   agentSettled?: boolean | null;
+  /** Somebody asked the owner to delete this order and it is still waiting (2026-12-05). Only the list sets it. */
+  deleteRequested?: boolean | null;
   cancelReason?: string;
   /** Read-only. */
   cancelledAt?: string;
@@ -579,4 +581,20 @@ export interface OrderMonthSummaryDTO {
   categories: OrderMonthCategoryDTO[];
   /** Every visible order whose start date was ever moved (改期过). */
   rescheduledOrderIds: string[];
+}
+
+/** A request to delete an order made by mistake, waiting for the owner (2026-12-05). */
+export interface OrderDeletionRequestDTO {
+  id: string;
+  studentApplicationId: string;
+  orderNumber?: string;
+  studentName?: string;
+  schoolName?: string;
+  startDate?: string;
+  status?: string;
+  reason: string;
+  requestedByName?: string;
+  requestedAt: string;
+  /** Why the order cannot be deleted now, or empty. */
+  blocked?: string | null;
 }

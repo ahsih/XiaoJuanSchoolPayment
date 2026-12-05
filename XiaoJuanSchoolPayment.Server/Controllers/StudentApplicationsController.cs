@@ -205,7 +205,13 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var result = applications.Select(x => ToDto(x, includeInternalNotes: true)).ToList();
       await FillPaymentGroupsAsync(result.SelectMany(x => x.Payments), cancellationToken);
       var settled = (await _context.AgentSettlementLines.AsNoTracking().Select(x => x.StudentApplicationId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
-      foreach (var dto in result.Where(x => x.Order != null)) dto.Order!.AgentSettled = settled.Contains(dto.Id);
+      var deleteAsked = (await _context.OrderDeletionRequests.AsNoTracking().Where(x => x.Status == OrderDeletionRequest.Pending)
+        .Select(x => x.StudentApplicationId).ToListAsync(cancellationToken)).ToHashSet();
+      foreach (var dto in result.Where(x => x.Order != null))
+      {
+        dto.Order!.AgentSettled = settled.Contains(dto.Id);
+        dto.Order.DeleteRequested = deleteAsked.Contains(dto.Id);
+      }
       return Ok(result);
     }
 
@@ -2179,7 +2185,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     }
 
     /// <summary>
-    /// Deletes an order made by mistake, such as a duplicate (owner decision 2026-12-04). Owner only, with a reason. An order that holds
+    /// Deletes an order made by mistake, such as a duplicate (owner decision 2026-12-04). Only the owner deletes, with a reason; everybody
+    /// else asks with <see cref="RequestDelete"/> and the owner approves in 审核与发布 (owner decision 2026-12-05). An order that holds
     /// money, files, student submissions or a student account is refused: cancel it instead, so money and files keep their order. The
     /// change log keeps a 删除订单 line. A student profile made together with the order that nothing else uses is deleted with it.
     /// </summary>
@@ -2191,6 +2198,110 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (reason == null) return BadRequest("请写删除原因。");
       var application = await _context.StudentApplications.FirstOrDefaultAsync(x => x.Id == applicationId, cancellationToken);
       if (application == null) return NotFound();
+      var blocked = await DeleteBlockerAsync(application, cancellationToken);
+      if (blocked != null) return Conflict(blocked);
+      var answered = await DeleteOrderCoreAsync(application, reason, cancellationToken);
+      await _context.SaveChangesAsync(cancellationToken);
+      NotifyDeleteAnswered(answered, deleted: true);
+      return NoContent();
+    }
+
+    /// <summary>
+    /// Asks the owner to delete an order (owner decision 2026-12-05): 管理, 顾问 and 助理顾问 who can open the order give a reason, the
+    /// owner gets a reminder and decides in 审核与发布. Refused at once when the order could not be deleted anyway, or is already asked.
+    /// </summary>
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    [HttpPost("{applicationId:guid}/delete-request")]
+    public async Task<ActionResult<OrderDeletionRequestDTO>> RequestDelete(Guid applicationId, [FromBody] OrderDeleteReasonDTO request, CancellationToken cancellationToken)
+    {
+      var reason = Limit(TrimToNull(request?.Reason), 500);
+      if (reason == null) return BadRequest("请写删除原因，例如：和 LX-0110 是同一个学生，重复建单。");
+      var application = await _context.StudentApplications.Include(x => x.School).FirstOrDefaultAsync(x => x.Id == applicationId, cancellationToken);
+      if (application == null) return NotFound();
+      if (!await CanAccessApplication(application, cancellationToken)) return Forbid();
+      var blocked = await DeleteBlockerAsync(application, cancellationToken);
+      if (blocked != null) return Conflict(blocked);
+      if (await _context.OrderDeletionRequests.AnyAsync(x => x.StudentApplicationId == application.Id && x.Status == OrderDeletionRequest.Pending, cancellationToken))
+        return Conflict("这张订单已经申请删除，正在等老板审核。");
+
+      var row = new OrderDeletionRequest
+      {
+        Id = Guid.NewGuid(), StudentApplicationId = application.Id, OrderNumber = application.OrderNumber,
+        StudentName = Limit($"{application.StudentFirstName} {application.StudentLastName}".Trim(), 200), Reason = reason,
+        RequestedByUserId = await GetCurrentUserIdAsync(), RequestedByName = Limit(CurrentUserName(), 256), RequestedAt = DateTime.UtcNow,
+      };
+      _context.OrderDeletionRequests.Add(row);
+      new ChangeLog(_context, User) { Reason = reason }.Field(LogApplication, application.Id.ToString(), application.Id, "申请删除订单", null, "等老板审核");
+      await _context.SaveChangesAsync(cancellationToken);
+      _notifier.Send(Recipients.Owners, new Notice(NoticeCategory.Review, "order-delete-request", $"{NoticeText.Order(application)} 申请删除，等你审核",
+        $"{reason}（{row.RequestedByName}）", AdminLinks.Reviews, Topics.OrderDelete(row.Id)), User);
+      return Ok(ToDeleteDto(row, application, null));
+    }
+
+    /// <summary>Delete requests waiting for the owner, with what would stop the deletion now.</summary>
+    [Authorize(Roles = "Admin")]
+    [HttpGet("delete-requests")]
+    public async Task<ActionResult<IList<OrderDeletionRequestDTO>>> GetDeleteRequests(CancellationToken cancellationToken)
+    {
+      var rows = await _context.OrderDeletionRequests.AsNoTracking().Where(x => x.Status == OrderDeletionRequest.Pending)
+        .OrderBy(x => x.RequestedAt).ToListAsync(cancellationToken);
+      var ids = rows.Select(x => x.StudentApplicationId).Distinct().ToList();
+      var orders = await _context.StudentApplications.Include(x => x.School).Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, cancellationToken);
+      var result = new List<OrderDeletionRequestDTO>();
+      foreach (var row in rows)
+      {
+        var order = orders.GetValueOrDefault(row.StudentApplicationId);
+        result.Add(ToDeleteDto(row, order, order == null ? "订单已经不在了" : await DeleteBlockerAsync(order, cancellationToken)));
+      }
+      return Ok(result);
+    }
+
+    /// <summary>The owner approves a delete request: the order is deleted with the requester's reason and the requester is told.</summary>
+    [Authorize(Roles = "Admin")]
+    [HttpPost("delete-requests/{requestId:guid}/approve")]
+    public async Task<IActionResult> ApproveDelete(Guid requestId, CancellationToken cancellationToken)
+    {
+      var row = await _context.OrderDeletionRequests.FirstOrDefaultAsync(x => x.Id == requestId, cancellationToken);
+      if (row == null) return NotFound();
+      if (row.Status != OrderDeletionRequest.Pending) return NoContent();
+      var application = await _context.StudentApplications.FirstOrDefaultAsync(x => x.Id == row.StudentApplicationId, cancellationToken);
+      List<OrderDeletionRequest> answered;
+      if (application == null)
+      {
+        Decide(row, OrderDeletionRequest.Deleted, "订单已经不在了");
+        answered = new List<OrderDeletionRequest> { row };
+      }
+      else
+      {
+        var blocked = await DeleteBlockerAsync(application, cancellationToken);
+        if (blocked != null) return Conflict(blocked);
+        answered = await DeleteOrderCoreAsync(application, Limit($"{row.Reason}（{row.RequestedByName ?? "员工"}申请）", 200)!, cancellationToken);
+      }
+      await _context.SaveChangesAsync(cancellationToken);
+      NotifyDeleteAnswered(answered, deleted: true);
+      return NoContent();
+    }
+
+    /// <summary>The owner returns a delete request with a reason; the order stays and the requester is told why.</summary>
+    [Authorize(Roles = "Admin")]
+    [HttpPost("delete-requests/{requestId:guid}/return")]
+    public async Task<IActionResult> ReturnDelete(Guid requestId, [FromBody] OrderDeleteReasonDTO request, CancellationToken cancellationToken)
+    {
+      var note = Limit(TrimToNull(request?.Reason), 500);
+      if (note == null) return BadRequest("请写退回原因。");
+      var row = await _context.OrderDeletionRequests.FirstOrDefaultAsync(x => x.Id == requestId, cancellationToken);
+      if (row == null) return NotFound();
+      if (row.Status != OrderDeletionRequest.Pending) return NoContent();
+      Decide(row, OrderDeletionRequest.Returned, note);
+      new ChangeLog(_context, User) { Reason = note }.Field(LogApplication, row.StudentApplicationId.ToString(), row.StudentApplicationId, "删除申请被退回", row.Reason, null);
+      await _context.SaveChangesAsync(cancellationToken);
+      NotifyDeleteAnswered(new List<OrderDeletionRequest> { row }, deleted: false);
+      return NoContent();
+    }
+
+    /// <summary>Why an order cannot be deleted (it holds money, files, submissions or a student account), or null.</summary>
+    private async Task<string?> DeleteBlockerAsync(StudentApplication application, CancellationToken cancellationToken)
+    {
       var id = application.Id;
       string? blocked =
         application.StudentUserId != null ? "学生账号"
@@ -2207,8 +2318,13 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         : await _context.StudentApplicationDocuments.AnyAsync(x => x.StudentApplicationId == id, cancellationToken) ? "附件"
         : await _context.StudentSubmissions.AnyAsync(x => x.StudentApplicationId == id, cancellationToken) ? "学生提交的资料"
         : null;
-      if (blocked != null) return Conflict($"这张订单有{blocked}记录，不能删除；请改为取消订单。");
+      return blocked == null ? null : $"这张订单有{blocked}记录，不能删除；请改为取消订单。";
+    }
 
+    /// <summary>Removes the order (caller saves) and closes its waiting delete requests; returns those requests.</summary>
+    private async Task<List<OrderDeletionRequest>> DeleteOrderCoreAsync(StudentApplication application, string reason, CancellationToken cancellationToken)
+    {
+      var id = application.Id;
       var log = new ChangeLog(_context, User) { Reason = reason };
       log.Field(LogApplication, id.ToString(), id, "删除订单", $"{application.OrderNumber} · {application.StudentFirstName}", null);
       foreach (var issue in await _context.ImportedIssues.Where(x => x.StudentApplicationId == id).ToListAsync(cancellationToken)) issue.StudentApplicationId = null;
@@ -2228,9 +2344,37 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         }
       }
 
-      await _context.SaveChangesAsync(cancellationToken);
-      return NoContent();
+      var waiting = await _context.OrderDeletionRequests.Where(x => x.StudentApplicationId == id && x.Status == OrderDeletionRequest.Pending).ToListAsync(cancellationToken);
+      foreach (var row in waiting) Decide(row, OrderDeletionRequest.Deleted, null);
+      return waiting;
     }
+
+    private void Decide(OrderDeletionRequest row, string status, string? note)
+    {
+      row.Status = status;
+      row.DecisionNote = note;
+      row.DecidedAt = DateTime.UtcNow;
+      row.DecidedByName = Limit(CurrentUserName(), 256);
+    }
+
+    private void NotifyDeleteAnswered(IEnumerable<OrderDeletionRequest> rows, bool deleted)
+    {
+      foreach (var row in rows)
+      {
+        _notifier.Resolve(Topics.OrderDelete(row.Id), User);
+        var order = $"{row.StudentName} {row.OrderNumber}".Trim();
+        _notifier.Send(Recipients.Users(row.RequestedByUserId), deleted
+          ? new Notice(NoticeCategory.Review, "order-delete-decided", $"{order} 已按你的申请删除", row.Reason, "/admin/student-applications")
+          : new Notice(NoticeCategory.Review, "order-delete-decided", $"{order} 的删除申请被退回", $"原因：{row.DecisionNote}", AdminLinks.Order(row.StudentApplicationId)), User);
+      }
+    }
+
+    private static OrderDeletionRequestDTO ToDeleteDto(OrderDeletionRequest row, StudentApplication? order, string? blocked) => new()
+    {
+      Id = row.Id, StudentApplicationId = row.StudentApplicationId, OrderNumber = row.OrderNumber, StudentName = row.StudentName,
+      SchoolName = order?.School?.Name, StartDate = order?.StartDate, Status = order?.Status, Reason = row.Reason,
+      RequestedByName = row.RequestedByName, RequestedAt = row.RequestedAt, Blocked = blocked,
+    };
 
     /// <summary>
     /// Creates orders that never had an order number (owner request 2026-12-04): finance rows of 学生利润总表 without a number and

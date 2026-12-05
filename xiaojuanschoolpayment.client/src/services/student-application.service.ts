@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { FilePreviewService } from '../app/components/file-preview.component';
 import { Observable, from, switchMap } from 'rxjs';
 import { watermarkIdentityFile } from './id-watermark';
-import { OrderMonthSummaryDTO, OrderReminderKind } from '../interfaces/student-order.dto';
+import { OrderDeletionRequestDTO, OrderMonthSummaryDTO, OrderReminderKind } from '../interfaces/student-order.dto';
 import {
   ChangeLogEntryDTO,
   CreateStudentApplicationChangeDTO,
@@ -144,6 +144,28 @@ export class StudentApplicationService {
 
   setDocumentVisibility(applicationId: string, documentId: string, isVisibleToStudent: boolean): Observable<StudentApplicationDTO> {
     return this.http.post<StudentApplicationDTO>(`/student-applications/${applicationId}/documents/${documentId}/visibility`, { isVisibleToStudent }, { headers: this.authHeaders() });
+  }
+
+  /** 老板 deletes an order made by mistake (refused when it holds money, files or a student account). */
+  deleteOrder(applicationId: string, reason: string): Observable<void> {
+    return this.http.delete<void>(`/student-applications/${applicationId}`, { headers: this.authHeaders(), params: { reason } });
+  }
+
+  /** Everybody but the owner asks the owner to delete an order (owner decision 2026-12-05). */
+  requestDelete(applicationId: string, reason: string): Observable<unknown> {
+    return this.http.post(`/student-applications/${applicationId}/delete-request`, { reason }, { headers: this.authHeaders() });
+  }
+
+  getDeleteRequests(): Observable<OrderDeletionRequestDTO[]> {
+    return this.http.get<OrderDeletionRequestDTO[]>('/student-applications/delete-requests', { headers: this.authHeaders() });
+  }
+
+  approveDelete(requestId: string): Observable<void> {
+    return this.http.post<void>(`/student-applications/delete-requests/${requestId}/approve`, {}, { headers: this.authHeaders() });
+  }
+
+  returnDelete(requestId: string, reason: string): Observable<void> {
+    return this.http.post<void>(`/student-applications/delete-requests/${requestId}/return`, { reason }, { headers: this.authHeaders() });
   }
 
   deleteDocument(applicationId: string, documentId: string): Observable<void> {

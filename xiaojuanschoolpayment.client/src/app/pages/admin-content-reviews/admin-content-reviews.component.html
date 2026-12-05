@@ -81,6 +81,42 @@
     </article>
   </section>
 
+  <section *ngIf="!isLoading && (deleteRequests.length || deleteNotice)" class="review-list review-section">
+    <div class="list-heading">
+      <div><h2>订单删除申请</h2><span>{{ deleteRequests.length }} 项</span></div>
+      <small>建错或重复的订单。同意后订单删除、不能恢复；退回后订单保留，申请人会收到原因</small>
+    </div>
+    <p class="delete-notice" *ngIf="deleteNotice" role="status">{{ deleteNotice }}</p>
+
+    <article *ngFor="let request of deleteRequests" class="review-card student-card">
+      <div class="school-block">
+        <span class="version delete-version">删除订单</span>
+        <h3>{{ request.studentName }}</h3>
+        <p><mat-icon>school</mat-icon>{{ request.schoolName || '学校未填' }}{{ request.orderNumber ? ' · ' + request.orderNumber : '' }}</p>
+        <p><mat-icon>schedule</mat-icon>{{ request.requestedAt | date:'yyyy-MM-dd HH:mm' }}</p>
+      </div>
+
+      <div class="change-block">
+        <span class="label">{{ request.requestedByName || '员工' }} 申请删除</span>
+        <strong>{{ request.reason }}</strong>
+        <div class="section-tags">
+          <span *ngIf="request.status">{{ request.status }}</span>
+          <span *ngIf="request.startDate">入学 {{ request.startDate | date:'yyyy-MM-dd' }}</span>
+          <span class="account-warning" *ngIf="request.blocked">{{ request.blocked }}</span>
+        </div>
+        <div class="delete-actions">
+          <button type="button" class="delete-approve" [disabled]="!!deciding || !!request.blocked" (click)="approveDelete(request)">同意删除</button>
+          <button type="button" class="delete-return" [disabled]="!!deciding" (click)="returnDelete(request)">退回</button>
+        </div>
+      </div>
+
+      <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: request.studentApplicationId }">
+        先看订单
+        <mat-icon>arrow_forward</mat-icon>
+      </a>
+    </article>
+  </section>
+
   <section *ngIf="!isLoading && studentReviews.length" class="review-list review-section">
     <div class="list-heading">
       <div><h2>学生申请与档案待审核</h2><span>{{ studentReviews.length }} 项</span></div>

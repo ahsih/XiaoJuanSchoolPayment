@@ -1649,6 +1649,8 @@ dd {
 .renew-focus { outline: 2px solid #3d63c9; outline-offset: 3px; border-radius: 10px; }
 .renew-tag { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #e8efff; color: #2e4fa8; font-family: inherit; font-size: 11px; font-weight: 600; }
 .contract-tag.renew-card-tag { background: #e8efff; color: #2e4fa8; }
+.contract-tag.delete-tag { background: #fdecea; color: #b42318; }
+.dh-actions .delete-order:not([disabled]) { color: #b42318; }
 .renew-dialog { width: min(480px, 100%); }
 .renew-warn { display: flex; gap: 6px; padding: 8px 10px; border-radius: 8px; background: #fff6e5; color: #8a5300 !important; }
 .renew-warn mat-icon { flex: none; font-size: 18px; width: 18px; height: 18px; }

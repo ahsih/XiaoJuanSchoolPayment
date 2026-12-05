@@ -52,6 +52,7 @@ namespace XiaoJuanSchoolPayment.Server.Services.Notifications
     public static string Submission(Guid submissionId) => $"submission:{submissionId}";
     public static string Feedback(Guid feedbackId) => $"feedback:{feedbackId}";
     public static string OrderCheck(Guid checkId) => $"order-check:{checkId}";
+    public static string OrderDelete(Guid requestId) => $"order-delete:{requestId}";
     public static string PayrollMonth(string month) => $"payroll-month:{month}";
   }
 

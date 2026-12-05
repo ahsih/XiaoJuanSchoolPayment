@@ -216,6 +216,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
   saving = false;
   search = '';
   canPublish = false;
+  /** 老板 deletes orders made by mistake at once; everybody else asks the owner (owner decision 2026-12-05). */
+  isOwner = false;
   // 改期／保留／取消 window (RecordChange); students never see it.
   readonly changeTypes: StudentApplicationChangeType[] = ['Reschedule', 'Hold', 'Cancel'];
   readonly changeLabels = STUDENT_CHANGE_LABELS;
@@ -1413,6 +1415,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.studentServiceApi.agents().subscribe({ next: (agents) => (this.referralAgents = agents.filter((agent) => !agent.archived)), error: () => (this.referralAgents = []) });
     const roles = this.authService.getRoles().map((role) => role.toLowerCase());
     this.canPublish = roles.includes('admin') || roles.includes('manager');
+    this.isOwner = roles.includes('admin');
     this.moneyApi.rights().subscribe({
       next: (rights) => {
         this.moneyRights = rights;
@@ -2263,6 +2266,46 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.changeForm = this.emptyChangeForm();
   }
 
+  /**
+   * Deletes an order made by mistake, such as a duplicate: the owner at once, everybody else as a request the owner approves in
+   * 审核与发布 (owner decision 2026-12-05). The server refuses an order that holds money, files or a student account.
+   */
+  async deleteOrRequest(application: StudentApplicationDTO): Promise<void> {
+    const name = application.order?.orderNumber ? `${application.studentName}（${application.order.orderNumber}）` : application.studentName;
+    const reason = await this.ask.prompt({
+      title: this.isOwner ? `删除 ${name}？` : `申请删除 ${name}`,
+      message: this.isOwner
+        ? '只用于建错或重复的订单，删除后不能恢复。有付款、附件或学生账号的订单不能删，请改为取消。'
+        : '只用于建错或重复的订单。提交后由老板审核，同意后订单才删除。有付款、附件或学生账号的订单不能删，请改为取消。',
+      okText: this.isOwner ? '删除订单' : '提交给老板审核',
+      danger: true,
+      input: { label: '删除原因', placeholder: '例如：和 LX-0110 是同一个学生，重复建单', multiline: true },
+    });
+    const text = reason?.trim();
+    if (!text) return;
+    if (this.isOwner) {
+      this.applicationService.deleteOrder(application.id, text).subscribe({
+        next: () => {
+          if (this.selectedApplication?.id === application.id) this.closeWindow();
+          this.applications = this.applications.filter((item) => item.id !== application.id);
+          this.alertTilesCache = null;
+          this.notify(`已删除 ${name}`);
+        },
+        error: (error) => this.notify(this.errorMessage(error)),
+      });
+      return;
+    }
+    this.applicationService.requestDelete(application.id, text).subscribe({
+      next: () => {
+        const mark = (item: StudentApplicationDTO) => item.order ? { ...item, order: { ...item.order, deleteRequested: true } } : item;
+        this.applications = this.applications.map((item) => (item.id === application.id ? mark(item) : item));
+        if (this.selectedApplication?.id === application.id) this.selectedApplication = mark(this.selectedApplication);
+        this.notify('已提交给老板审核，同意后订单会删除');
+      },
+      error: (error) => this.notify(this.errorMessage(error)),
+    });
+  }
+
   closeChange(): void {
     if (!this.changeBusy) this.changeApplication = null;
   }
@@ -2346,8 +2389,10 @@ export class AdminStudentApplicationsComponent implements OnInit {
   /** Puts a record the server returned in place of the old one (the list, the open window and the reminder caches follow). */
   private replaceApplication(saved: StudentApplicationDTO): void {
     // Only the list and the order save say whether an order was settled with its agency; other replies keep the known state.
-    const known = this.applications.find((application) => application.id === saved.id)?.order?.agentSettled;
+    const before = this.applications.find((application) => application.id === saved.id)?.order;
+    const known = before?.agentSettled;
     if (saved.order && saved.order.agentSettled == null && known != null) saved = { ...saved, order: { ...saved.order, agentSettled: known } };
+    if (saved.order && saved.order.deleteRequested == null && before?.deleteRequested != null) saved = { ...saved, order: { ...saved.order, deleteRequested: before.deleteRequested } };
     this.applications = this.applications.map((application) => (application.id === saved.id ? saved : application));
     if (this.selectedApplication?.id === saved.id) this.selectedApplication = saved;
     this.alertTilesCache = null;
