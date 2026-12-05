@@ -30,8 +30,9 @@ namespace XiaoJuanSchoolPayment.Server.Services.Notifications
     public static string OrderSubmission(Guid applicationId, Guid submissionId) =>
       $"/admin/student-applications?applicationId={applicationId}&submissionId={submissionId}";
 
-    public static string OnlineOrder(Guid orderId, bool pendingPayments = false) =>
-      $"/admin/online-orders?orderId={orderId}" + (pendingPayments ? "&filter=pending" : "");
+    /// <summary><paramref name="part"/>: course, consultant, payments, refunds, partner or remind (the drawer's blocks, 2026-12-05).</summary>
+    public static string OnlineOrder(Guid orderId, bool pendingPayments = false, string? part = null) =>
+      $"/admin/online-orders?orderId={orderId}" + (pendingPayments ? "&filter=pending&part=payments" : "") + (part == null ? "" : $"&part={part}");
 
     public static string SchoolWorkspace(Guid schoolId, string tab = "courses") => $"/admin/school?schoolId={schoolId}&tab={tab}";
 
@@ -46,6 +47,12 @@ namespace XiaoJuanSchoolPayment.Server.Services.Notifications
     public static string OrderReview(Guid applicationId) => $"order-review:{applicationId}";
     public static string Payment(Guid paymentId) => $"payment:{paymentId}";
     public static string OnlinePayment(Guid paymentId) => $"online-payment:{paymentId}";
+    public static string OnlineRefund(Guid refundId) => $"online-refund:{refundId}";
+    public static string PartnerPayment(Guid paymentId) => $"partner-payment:{paymentId}";
+    /// <summary>One renewal reminder per online order and expiry date (a 续费 or a pause moves the date and allows a new one).</summary>
+    public static string OnlineRenew(Guid orderId, DateTime until) => $"online-renew:{orderId}:{until:yyyyMMdd}";
+    public static string OnlinePause(Guid orderId, DateTime until) => $"online-pause:{orderId}:{until:yyyyMMdd}";
+    public static string OnlineTeacherLeave(Guid lessonId) => $"online-teacher-leave:{lessonId}";
     public static string SchoolRequest(Guid requestId) => $"school-request:{requestId}";
     public static string Refund(Guid refundId) => $"refund:{refundId}";
     public static string LibraryVersion(Guid versionId) => $"library-version:{versionId}";

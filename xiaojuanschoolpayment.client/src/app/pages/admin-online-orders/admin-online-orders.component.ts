@@ -3,7 +3,7 @@ import { Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Subject, debounceTime } from 'rxjs';
+import { Observable, Subject, debounceTime } from 'rxjs';
 import { ChangeLogEntryDTO, studentMoney } from '../../../interfaces/student-application.dto';
 import {
   ONLINE_PARTNERS,
@@ -28,17 +28,30 @@ import { FileDropDirective } from '../../components/file-drop.directive';
 import { FilePreviewService } from '../../components/file-preview.component';
 import { MoneyService } from '../../../services/money.service';
 import { moneyTime, nowParts } from '../../../interfaces/money.dto';
+import { OnlineCourseService } from '../../../services/online-course.service';
+import { AdminAskService } from '../../components/admin-ask.service';
+import { FOLLOW_UP_GROUPS, FollowUp, FollowUpKey, dayString, followUps, isPaused, lessonWhen, progress, urgency } from './online-order-follow-ups';
+import { OnlineOrderLessonsComponent } from './online-order-lessons.component';
+import { OnlineOrderMoneyComponent } from './online-order-money.component';
+import { OnlineTimetableComponent } from './online-timetable.component';
+import { OnlineTeachersComponent } from './online-teachers.component';
 
-type OnlineFilter = 'all' | 'active' | 'pending' | 'unpaid' | 'closed-account' | 'cancelled';
+type OnlineFilter = 'study' | 'active' | 'paused' | 'ended' | 'cancelled' | 'all';
+type OnlineView = 'overview' | 'timetable' | 'teachers';
 
 /**
- * 线上订单 (finance phase 1): online course orders OL-0001 with their payments. 顾问 enter orders and submit payments with a
- * screenshot; 管理 confirms them into the ledger. The course account itself is never stored, only whether it is open.
+ * 线上课程 (finance phase 1, reworked 2026-12-05 for sales): 学生总览 shows every student's progress, next lesson, end date and what to
+ * do next (问续课, 待通知, 待补课, 未收齐 …); 每日课表 lists the lessons by day and teacher, with 老师请假 for many students at once;
+ * 老师列表 holds each teacher once. The order drawer holds 排课与上课, 续费与提醒, the order itself, receipts, refunds, 付合作方 and
+ * the change log. The course account itself is never stored, only whether it is open.
  */
 @Component({
   selector: 'app-admin-online-orders',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, StudentProfilePickerComponent, FileDropDirective, AnomalyFixBannerComponent],
+  imports: [
+    CommonModule, FormsModule, MatIconModule, RouterLink, StudentProfilePickerComponent, FileDropDirective, AnomalyFixBannerComponent,
+    OnlineOrderLessonsComponent, OnlineOrderMoneyComponent, OnlineTimetableComponent, OnlineTeachersComponent,
+  ],
   templateUrl: './admin-online-orders.component.html',
   styleUrls: ['../admin-finance.css', './admin-online-orders.component.css'],
 })
@@ -47,9 +60,16 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
   private readonly accountsService = inject(ReceivingAccountService);
   private readonly staff = inject(StaffPermissionService);
   private readonly route = inject(ActivatedRoute);
-  readonly canPublish = inject(AuthService).getRoles().some((role) => ['admin', 'manager'].includes(role.toLowerCase()));
+  private readonly courses = inject(OnlineCourseService);
+  private readonly ask = inject(AdminAskService);
+  private readonly roles = inject(AuthService).getRoles().map((role) => role.toLowerCase());
+  readonly canPublish = this.roles.some((role) => ['admin', 'manager'].includes(role));
+  readonly isOwner = this.roles.includes('admin');
   /** Who confirms receipts (user decision 2026-12-03): the owner, or an employee the owner opened it to. */
   canConfirmReceipts = false;
+  canRefund = false;
+  canPaySchools = false;
+  myUserId = '';
   readonly paidTime = moneyTime;
   private readonly moneyApi = inject(MoneyService);
   private readonly preview = inject(FilePreviewService);
@@ -59,19 +79,37 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
   readonly stages = ONLINE_PAYMENT_STAGES;
   readonly money = studentMoney;
   readonly filters: { key: OnlineFilter; label: string }[] = [
-    { key: 'all', label: '全部' },
-    { key: 'active', label: '进行中' },
-    { key: 'pending', label: '待确认收款' },
-    { key: 'unpaid', label: '未收齐' },
-    { key: 'closed-account', label: '账号未开通' },
+    { key: 'study', label: '在读' },
+    { key: 'active', label: '上课中' },
+    { key: 'paused', label: '暂停 · 保留' },
+    { key: 'ended', label: '已结束' },
     { key: 'cancelled', label: '已取消' },
+    { key: 'all', label: '全部' },
   ];
+  readonly followGroups = FOLLOW_UP_GROUPS;
+  readonly markLabels: { kind: string; label: string; hint: string }[] = [
+    { kind: 'start', label: '已开课回访', hint: '开课后问过学生上课感受' },
+    { kind: 'pay', label: '已提醒收款', hint: '提醒过学生付尾款' },
+    { kind: 'renew', label: '已问续费', hint: '问过学生要不要续课' },
+    { kind: 'no-renew', label: '学生不续费', hint: '学生说不续了，不再提醒' },
+  ];
+  readonly progress = progress;
+
+  view: OnlineView = 'overview';
+  timetableDate: string | null = null;
+  timetableTeacher: string | null = null;
+  today = dayString(new Date());
+  todayLessons: number | null = null;
 
   orders: OnlineOrderDTO[] = [];
   loading = true;
   error = '';
   search = '';
-  filter: OnlineFilter = 'all';
+  filter: OnlineFilter = 'study';
+  followFilter: FollowUpKey | null = null;
+  consultantFilter = '';
+  mineOnly = false;
+  private follow = new Map<string, FollowUp[]>();
   private readonly search$ = new Subject<void>();
 
   employees: EmployeeDirectoryEntryDTO[] = [];
@@ -114,25 +152,125 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
     return this.employees.filter((employee) => employee.active && employee.employeeType === 'Assistant');
   }
 
+  /** The orders of the chosen 顾问 (or the employee's own), before the status and follow-up filters. */
+  private get scoped(): OnlineOrderDTO[] {
+    const who = this.mineOnly ? this.myUserId : this.consultantFilter;
+    if (!who) return this.orders;
+    return this.orders.filter((order) => order.consultantUserId === who || order.assistantUserId === who
+      || order.commissionSplits.some((split) => split.userId === who));
+  }
+
+  private matchesStatus(order: OnlineOrderDTO, filter: OnlineFilter): boolean {
+    switch (filter) {
+      case 'study': return order.status === '进行中' || isPaused(order);
+      case 'active': return order.status === '进行中';
+      case 'paused': return isPaused(order);
+      case 'ended': return order.status === '已结束';
+      case 'cancelled': return order.status === '已取消';
+      default: return true;
+    }
+  }
+
   get filtered(): OnlineOrderDTO[] {
-    return this.orders.filter((order) => {
-      switch (this.filter) {
-        case 'active': return order.status === '进行中';
-        case 'pending': return order.payments.some((payment) => payment.reviewStatus === 'PendingReview');
-        case 'unpaid': return order.status !== '已取消' && order.remainingCny > 0;
-        case 'closed-account': return order.status !== '已取消' && !order.accountOpened;
-        case 'cancelled': return order.status === '已取消';
-        default: return true;
-      }
-    });
+    const list = this.scoped.filter((order) => this.followFilter
+      ? this.followsOf(order).some((item) => item.key === this.followFilter)
+      : this.matchesStatus(order, this.filter));
+    return list.sort((a, b) => urgency(this.followsOf(b)) - urgency(this.followsOf(a))
+      || (a.lessonSummary?.nextAt ?? '9999').localeCompare(b.lessonSummary?.nextAt ?? '9999')
+      || b.createdAt.localeCompare(a.createdAt));
   }
 
   count(filter: OnlineFilter): number {
-    const saved = this.filter;
+    return this.scoped.filter((order) => this.matchesStatus(order, filter)).length;
+  }
+
+  followsOf(order: OnlineOrderDTO): FollowUp[] {
+    let items = this.follow.get(order.id);
+    if (!items) this.follow.set(order.id, (items = followUps(order, this.today)));
+    return items;
+  }
+
+  followCount(key: FollowUpKey): number {
+    return this.scoped.filter((order) => this.followsOf(order).some((item) => item.key === key)).length;
+  }
+
+  get followTiles() {
+    return this.followGroups.map((group) => ({ ...group, count: this.followCount(group.key) })).filter((group) => group.count > 0);
+  }
+
+  setFilter(filter: OnlineFilter): void {
     this.filter = filter;
-    const total = this.filtered.length;
-    this.filter = saved;
-    return total;
+    this.followFilter = null;
+  }
+
+  followLabel(key: FollowUpKey): string {
+    return this.followGroups.find((group) => group.key === key)?.label ?? '';
+  }
+
+  setFollow(key: FollowUpKey): void {
+    this.followFilter = this.followFilter === key ? null : key;
+  }
+
+  when(at?: string | null): string {
+    return lessonWhen(at, this.today);
+  }
+
+  /** The card's end column: 课已上完, 已到期, 今天结课 or 还有 N 天, with the date under it. */
+  cardEnd(order: OnlineOrderDTO): { big: string; small: string; soon: boolean } | null {
+    const summary = order.lessonSummary;
+    if (!summary) return null;
+    if (summary.total > 0 && summary.left === 0) {
+      return { big: '课已上完', small: summary.lastAt ? `最后一节 ${summary.lastAt.slice(0, 10)}` : '', soon: true };
+    }
+    const days = this.daysLeft(order);
+    if (days == null) return null;
+    if (days < 0) return { big: '已到期', small: order.expiryDate ? `有效期到 ${order.expiryDate.slice(0, 10)}` : '', soon: true };
+    return { big: days === 0 ? '今天结课' : `还有 ${days} 天`, small: `预计 ${summary.finishOn!.slice(0, 10)} 结课`, soon: days <= 7 };
+  }
+
+  /** What the card says when no lesson is coming. */
+  noNextText(order: OnlineOrderDTO): string {
+    const summary = order.lessonSummary;
+    if (order.status !== '进行中') return order.status;
+    if (summary && summary.total > 0 && summary.left === 0) return '课已上完';
+    if ((this.daysLeft(order) ?? 0) < 0) return '已过有效期';
+    return !order.schedules.length && (order.courseType === '自由预约' || summary?.lastAt) ? '还没有约下节课' : '还没排课';
+  }
+
+  daysLeft(order: OnlineOrderDTO): number | null {
+    const finish = order.lessonSummary?.finishOn;
+    if (!finish) return null;
+    return Math.round((Date.parse(finish.slice(0, 10)) - Date.parse(this.today)) / 86400000);
+  }
+
+  setView(view: OnlineView): void {
+    this.view = view;
+    if (view === 'overview') this.loadTodayCount();
+  }
+
+  showTeacherTimetable(teacherId: string): void {
+    this.timetableTeacher = teacherId;
+    this.view = 'timetable';
+  }
+
+  openFromTimetable(event: { orderId: string; part?: string }): void {
+    const order = this.orders.find((item) => item.id === event.orderId);
+    if (!order) return;
+    this.open(order);
+    if (event.part) this.focusPart(event.part);
+  }
+
+  openAt(order: OnlineOrderDTO, part: string, event?: Event): void {
+    event?.stopPropagation();
+    this.open(order);
+    this.focusPart(part);
+  }
+
+  private loadTodayCount(): void {
+    this.courses.timetable({ from: this.today, mine: !this.canPublish }).subscribe({
+      next: (rows) => (this.todayLessons = rows.filter((row) => !['请假', '老师请假', '已调走'].includes(row.status)).length),
+      error: () => (this.todayLessons = null),
+    });
   }
 
   get splitTotal(): number {
@@ -140,17 +278,37 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
   }
 
   ngOnInit(): void {
-    this.moneyApi.rights().subscribe({ next: (rights) => (this.canConfirmReceipts = rights.receipts) });
+    this.moneyApi.rights().subscribe({
+      next: (rights) => {
+        this.canConfirmReceipts = rights.receipts;
+        this.canRefund = rights.refunds;
+        this.canPaySchools = rights.schoolPayments;
+      },
+    });
     this.search$.pipe(debounceTime(250)).subscribe(() => this.load());
     this.staff.getDirectory().subscribe({ next: (employees) => (this.employees = employees), error: () => (this.employees = []) });
-    this.staff.loadMine().subscribe({ next: (me) => (this.isAssistant = me.employeeType === 'Assistant'), error: () => (this.isAssistant = false) });
+    this.staff.loadMine().subscribe({
+      next: (me) => {
+        this.isAssistant = me.employeeType === 'Assistant';
+        this.myUserId = me.userId;
+      },
+      error: () => (this.isAssistant = false),
+    });
     this.accountsService.list().subscribe({
       next: (accounts) => (this.accountNames = accounts.filter((account) => account.active).map((account) => account.name)),
       error: () => (this.accountNames = []),
     });
     this.finance.cnyRates().subscribe({ next: (rates) => (this.rates = rates), error: () => (this.rates = null) });
-    if (this.route.snapshot.queryParamMap.get('filter') === 'pending') this.filter = 'pending';
-    this.load(this.route.snapshot.queryParamMap.get('orderId'));
+    const query = this.route.snapshot.queryParamMap;
+    if (query.get('filter') === 'pending') this.followFilter = 'pending';
+    // 提醒 links (2026-12-05): ?view=timetable&date=…&teacherId=… opens the 每日课表 of a teacher's leave.
+    if (query.get('view') === 'timetable') {
+      this.view = 'timetable';
+      this.timetableDate = query.get('date');
+      this.timetableTeacher = query.get('teacherId');
+    } else if (query.get('view') === 'teachers') this.view = 'teachers';
+    this.load(query.get('orderId'));
+    this.loadTodayCount();
   }
 
   onSearch(value: string): void {
@@ -164,8 +322,15 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
     this.finance.onlineOrders(this.search.trim()).subscribe({
       next: (orders) => {
         this.orders = orders;
+        this.follow.clear();
+        this.today = dayString(new Date());
         this.loading = false;
-        if (this.current) this.current = orders.find((order) => order.id === this.current!.id) ?? this.current;
+        if (this.current && this.drawerOpen) {
+          const fresh = orders.find((order) => order.id === this.current!.id);
+          // Keep what the employee is typing; otherwise show the fresh order (status, expiry and counts after a lesson change).
+          if (fresh && !this.dirty) this.reopen(fresh);
+          else if (fresh) this.current = fresh;
+        }
         const target = openId ? orders.find((order) => order.id === openId) : undefined;
         if (target) {
           this.open(target);
@@ -181,7 +346,7 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
     });
   }
 
-  private focusPart(part: string): void {
+  focusPart(part: string): void {
     let tries = 0;
     const go = (): void => {
       const drawer = document.querySelector('aside.drawer') as HTMLElement | null;
@@ -221,6 +386,7 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
     this.lessonsEdited = false;
     this.expiryEdited = false;
     this.changeLog = null;
+    this.renewFrom = null;
     this.resetDrawerState();
   }
 
@@ -251,7 +417,9 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
       commissionSplits: order.commissionSplits.map((split) => ({ userId: split.userId, percent: split.percent })),
       note: order.note,
       changeReason: '',
+      previousOrderId: order.previousOrderId,
     };
+    this.renewFrom = null;
     this.lessonsEdited = true;
     this.expiryEdited = true;
     this.changeLog = null;
@@ -268,9 +436,110 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
     this.drawerOpen = true;
   }
 
-  close(): void {
-    if (this.hasUnsavedChanges && !window.confirm('这张订单有修改还没有保存，关闭后会丢失。确定关闭吗？')) return;
+  async close(): Promise<void> {
+    if (this.hasUnsavedChanges && !(await this.ask.confirm({ title: '关闭这张订单？', message: '修改还没有保存，关闭后会丢失。', okText: '不保存，关闭', danger: true }))) return;
     this.drawerOpen = false;
+  }
+
+  /** The drawer shows a fresh copy of the open order without losing the payment form. */
+  private reopen(order: OnlineOrderDTO): void {
+    const payment = this.paymentDraft;
+    const file = this.paymentFile;
+    this.open(order);
+    this.paymentDraft = payment;
+    this.paymentFile = file;
+  }
+
+  /** A lesson, pause or money change: the order's counts, status and expiry come back from the server. */
+  onOrderChanged(order: OnlineOrderDTO | null): void {
+    if (order) {
+      this.orders = this.orders.map((item) => (item.id === order.id ? order : item));
+      this.follow.delete(order.id);
+      if (this.current?.id === order.id && !this.dirty) this.reopen(order);
+    }
+    this.load();
+    this.loadTodayCount();
+  }
+
+  // ----- 续费, 提醒, 删除 -----
+
+  /** 续费: a new order for the same student, starting after this one, linked to it. */
+  renew(): void {
+    const order = this.current;
+    if (!order) return;
+    const next = order.lessonSummary?.finishOn ?? order.expiryDate;
+    let start: string | undefined;
+    if (next) {
+      const day = new Date(`${next.slice(0, 10)}T00:00:00`);
+      start = dayString(new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1));
+    }
+    this.openCreate();
+    this.profileLabel = order.studentName ?? '';
+    this.draft = {
+      ...this.draft,
+      studentProfileId: order.studentProfileId,
+      partner: order.partner,
+      packageName: order.packageName,
+      courseType: order.courseType ?? '',
+      lessonMinutes: order.lessonMinutes,
+      months: order.months,
+      lessonsPerMonth: order.lessonsPerMonth,
+      lessonsPurchased: order.lessonsPurchased,
+      consultantUserId: order.consultantUserId ?? '',
+      assistantUserId: order.assistantUserId ?? '',
+      isAgency: order.isAgency,
+      commissionSplits: order.commissionSplits.map((split) => ({ userId: split.userId, percent: split.percent })),
+      startDate: start,
+      previousOrderId: order.id,
+    };
+    this.renewFrom = order;
+    this.lessonsEdited = false;
+    this.expiryEdited = false;
+    this.recalculate();
+  }
+
+  renewFrom: OnlineOrderDTO | null = null;
+
+  mark(kind: string): void {
+    const order = this.current;
+    if (!order || this.markBusy) return;
+    this.markBusy = true;
+    this.courses.mark(order.id, kind, !!order.reminderMarks?.[kind]).subscribe({
+      next: (fresh) => { this.markBusy = false; this.onOrderChanged(fresh); },
+      error: (error) => { this.markBusy = false; this.saveError = typeof error?.error === 'string' ? error.error : '操作失败，请稍后重试。'; },
+    });
+  }
+
+  markBusy = false;
+
+  /** 已问续费 straight from a list row. */
+  quickMark(order: OnlineOrderDTO, kind: string, event: Event): void {
+    event.stopPropagation();
+    this.courses.mark(order.id, kind).subscribe({ next: (fresh) => this.onOrderChanged(fresh) });
+  }
+
+  async deleteOrder(): Promise<void> {
+    const order = this.current;
+    if (!order) return;
+    const reason = await this.ask.prompt({
+      title: this.isOwner ? `删除订单 ${order.orderNumber}？` : `申请删除订单 ${order.orderNumber}`,
+      message: this.isOwner ? '只删除建错的订单；有收款、退款或续费的订单不能删，请改为取消。' : '老板在「审核与发布」里同意后才会删除。',
+      input: { label: '删除原因', placeholder: '例如：和 OL-0120 是同一个学生，重复建单', required: true },
+      okText: this.isOwner ? '删除' : '提交申请',
+      danger: true,
+    });
+    if (!reason) return;
+    const request: Observable<unknown> = this.isOwner ? this.courses.deleteOrder(order.id, reason) : this.courses.requestDelete(order.id, reason);
+    request.subscribe({
+      next: () => {
+        if (this.isOwner) {
+          this.drawerOpen = false;
+          this.orders = this.orders.filter((item) => item.id !== order.id);
+        }
+        this.load();
+      },
+      error: (error: { error?: unknown }) => (this.saveError = typeof error?.error === 'string' ? error.error : '操作失败，请稍后重试。'),
+    });
   }
 
   changed(): void {
@@ -334,6 +603,7 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
       commissionSplits: splits.map((split) => ({ userId: split.userId, percent: Number(split.percent) })),
       cancelReason: this.draft.status === '已取消' ? this.draft.cancelReason?.trim() : undefined,
       changeReason: this.draft.changeReason?.trim() || undefined,
+      previousOrderId: this.draft.previousOrderId || undefined,
     };
     this.finance.saveOnlineOrder(this.editingId, request).subscribe({
       next: (order) => {
@@ -341,7 +611,11 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
         this.dirty = false;
         const exists = this.orders.some((item) => item.id === order.id);
         this.orders = exists ? this.orders.map((item) => (item.id === order.id ? order : item)) : [order, ...this.orders];
+        this.follow.delete(order.id);
         this.open(order);
+        // A new order goes straight to 排课 (most courses have a fixed time and teacher).
+        if (!exists) this.focusPart('schedule');
+        if (this.draft.previousOrderId) this.load();
       },
       error: (error) => {
         this.saving = false;
@@ -402,7 +676,8 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
         // 409 warnings (2026-12-03): 疑似重复收款 or 多收; the submitter reads them and may still submit.
         if (error?.status === 409 && error?.error?.code === 'warnings') {
           const warnings: string[] = error.error.warnings ?? [];
-          if (window.confirm(`请先核对：\n\n${warnings.map((w) => '• ' + w).join('\n')}\n\n确认没有问题，仍要提交吗？（提示会一起给老板看）`)) this.submitPayment(true);
+          this.ask.confirm({ title: '请先核对', lines: warnings, message: '确认没有问题，仍要提交吗？提示会一起给老板看。', okText: '仍要提交' })
+            .then((ok) => { if (ok) this.submitPayment(true); });
           return;
         }
         this.paymentError = typeof error?.error === 'string' ? error.error : '提交失败，请稍后重试。';
@@ -410,15 +685,19 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
     });
   }
 
-  confirm(payment: OnlineOrderPaymentDTO): void {
+  async confirm(payment: OnlineOrderPaymentDTO): Promise<void> {
     if (!this.current || this.paymentBusy || !this.canConfirmReceipts) return;
     let cny: { cnyAmount: number; rateDate?: string; rateSource?: string } | undefined;
     if (payment.currencyCode === 'CNY') {
-      if (!window.confirm(`确认已收到 ${this.money(payment.amount, 'CNY')}？确认后会生成一条收款流水。`)) return;
+      if (!(await this.ask.confirm({ title: `确认已收到 ${this.money(payment.amount, 'CNY')}？`, message: '确认后会生成一条收款流水。', okText: '确认到账' }))) return;
     } else {
       const rate = this.rates?.cnyPer[payment.currencyCode];
       const suggested = rate ? Math.round(payment.amount * rate * 100) / 100 : '';
-      const typed = window.prompt(`确认已收到 ${this.money(payment.amount, payment.currencyCode)}。请填写实际到账的人民币金额：`, `${suggested}`);
+      const typed = await this.ask.prompt({
+        title: `确认已收到 ${this.money(payment.amount, payment.currencyCode)}`,
+        input: { label: '实际到账的人民币金额', value: `${suggested}`, type: 'number', required: true },
+        okText: '确认到账',
+      });
       if (typed == null) return;
       const cnyAmount = Number(typed.replace(/[,，\s元]/g, ''));
       if (!(cnyAmount > 0)) return;
@@ -429,15 +708,15 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
     this.runPayment(this.finance.confirmOnlinePayment(this.current.id, payment.id, cny));
   }
 
-  returnPayment(payment: OnlineOrderPaymentDTO): void {
+  async returnPayment(payment: OnlineOrderPaymentDTO): Promise<void> {
     if (!this.current || !this.canConfirmReceipts) return;
-    const reason = window.prompt('请填写退回原因，例如：金额与截图不一致：')?.trim();
+    const reason = await this.ask.prompt({ title: '退回这笔收款', input: { label: '退回原因', placeholder: '例如：金额与截图不一致', required: true }, okText: '退回' });
     if (!reason) return;
     this.runPayment(this.finance.returnOnlinePayment(this.current.id, payment.id, reason));
   }
 
-  deletePayment(payment: OnlineOrderPaymentDTO): void {
-    if (!this.current || !window.confirm('删除这条收款登记？')) return;
+  async deletePayment(payment: OnlineOrderPaymentDTO): Promise<void> {
+    if (!this.current || !(await this.ask.confirm({ title: '删除这条收款登记？', okText: '删除', danger: true }))) return;
     this.runPayment(this.finance.deleteOnlinePayment(this.current.id, payment.id));
   }
 

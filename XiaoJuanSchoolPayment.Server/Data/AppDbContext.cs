@@ -39,6 +39,11 @@ namespace XiaoJuanSchoolPayment.Server.Data
     public DbSet<LedgerEntry> LedgerEntries { get; set; }
     public DbSet<OnlineOrder> OnlineOrders { get; set; }
     public DbSet<OnlineOrderPayment> OnlineOrderPayments { get; set; }
+    public DbSet<OnlineOrderRefund> OnlineOrderRefunds { get; set; }
+    public DbSet<OnlinePartnerPayment> OnlinePartnerPayments { get; set; }
+    public DbSet<OnlineSchedule> OnlineSchedules { get; set; }
+    public DbSet<OnlineLesson> OnlineLessons { get; set; }
+    public DbSet<OnlineTeacher> OnlineTeachers { get; set; }
     public DbSet<FinanceRule> FinanceRules { get; set; }
     public DbSet<SchoolPayment> SchoolPayments { get; set; }
     public DbSet<PayrollAdjustment> PayrollAdjustments { get; set; }
@@ -160,6 +165,48 @@ namespace XiaoJuanSchoolPayment.Server.Data
         .HasForeignKey(x => x.OnlineOrderId)
         .OnDelete(DeleteBehavior.Cascade);
       builder.Entity<OnlineOrderPayment>().HasIndex(x => new { x.ReviewStatus, x.SubmittedAt });
+      builder.Entity<OnlineOrder>().HasIndex(x => x.PreviousOrderId);
+      builder.Entity<OnlineOrderRefund>()
+        .HasOne(x => x.OnlineOrder)
+        .WithMany(x => x.Refunds)
+        .HasForeignKey(x => x.OnlineOrderId)
+        .OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<OnlineOrderRefund>()
+        .HasOne(x => x.OnlineOrderPayment)
+        .WithMany()
+        .HasForeignKey(x => x.OnlineOrderPaymentId)
+        .OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<OnlineOrderRefund>().HasIndex(x => new { x.Status, x.SubmittedAt });
+      builder.Entity<OnlinePartnerPayment>()
+        .HasOne(x => x.OnlineOrder)
+        .WithMany(x => x.PartnerPayments)
+        .HasForeignKey(x => x.OnlineOrderId)
+        .OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<OnlinePartnerPayment>().HasIndex(x => new { x.Status, x.SubmittedAt });
+      builder.Entity<OnlinePartnerPayment>().HasIndex(x => x.TransferGroupId);
+      builder.Entity<OnlineSchedule>()
+        .HasOne(x => x.OnlineOrder)
+        .WithMany(x => x.Schedules)
+        .HasForeignKey(x => x.OnlineOrderId)
+        .OnDelete(DeleteBehavior.Cascade);
+      builder.Entity<OnlineSchedule>()
+        .HasOne(x => x.Teacher)
+        .WithMany()
+        .HasForeignKey(x => x.TeacherId)
+        .OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<OnlineLesson>()
+        .HasOne(x => x.OnlineOrder)
+        .WithMany(x => x.Lessons)
+        .HasForeignKey(x => x.OnlineOrderId)
+        .OnDelete(DeleteBehavior.Cascade);
+      builder.Entity<OnlineLesson>().HasIndex(x => new { x.OnlineOrderId, x.OriginalAt });
+      builder.Entity<OnlineLesson>().HasIndex(x => x.At);
+      builder.Entity<OnlineLesson>()
+        .HasOne(x => x.Teacher)
+        .WithMany()
+        .HasForeignKey(x => x.TeacherId)
+        .OnDelete(DeleteBehavior.Restrict);
+      builder.Entity<OnlineTeacher>().HasIndex(x => new { x.Partner, x.Name }).IsUnique();
       builder.Entity<FinanceRule>().HasIndex(x => new { x.Kind, x.EmployeeUserId, x.Key, x.EffectiveFrom });
       builder.Entity<SchoolPayment>()
         .HasOne(x => x.StudentApplication)
@@ -223,6 +270,7 @@ namespace XiaoJuanSchoolPayment.Server.Data
       builder.Entity<ChangeLogEntry>().HasIndex(x => new { x.StudentApplicationId, x.ChangedAt });
       builder.Entity<OrderDeletionRequest>().HasIndex(x => new { x.Status, x.RequestedAt });
       builder.Entity<OrderDeletionRequest>().HasIndex(x => x.StudentApplicationId);
+      builder.Entity<OrderDeletionRequest>().HasIndex(x => x.OnlineOrderId);
 
       builder.Entity<StudentApplication>().HasIndex(x => x.ConsultantUserId);
       builder.Entity<StudentApplication>().HasIndex(x => x.AssistantUserId);

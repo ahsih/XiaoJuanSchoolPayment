@@ -30,9 +30,9 @@ export class AdminLedgerComponent implements OnInit {
     return this.rows.reduce((sum, row) => sum + (this.isOut(row) ? -row.cnyAmount : row.cnyAmount), 0);
   }
 
-  /** Money leaving the company (school payments, refunds, salaries, expenses, 代理推荐费; 推荐费退回 comes in). */
+  /** Money leaving the company (school and online-partner payments, refunds, salaries, expenses, 代理推荐费; 推荐费退回 comes in). */
   isOut(row: LedgerEntryDTO): boolean {
-    return ['学校付款', '学生退款', '顾问工资付款', '公司支出', '推荐费付款'].includes(row.entryType);
+    return ['学校付款', '合作方付款', '学生退款', '顾问工资付款', '公司支出', '推荐费付款'].includes(row.entryType);
   }
 
   ngOnInit(): void {

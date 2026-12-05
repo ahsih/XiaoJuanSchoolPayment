@@ -86,6 +86,8 @@ namespace XiaoJuanSchoolPayment.Server.Services.Finance
         "提成算不出" => (type, OwnerHandles, "按说明补上缺的资料（顾问、学校付款或提成规则），补齐后自动算。", online ? Online("去订单核对", "consultant") : Edit("去订单核对", "consultant")),
         "线上账号未开通" => (type, ConsultantHandles, "开通课程账号后，在线上订单勾「账号已开通」。", Online("去订单登记开通", "course")),
         "线上缺有效期" => (type, ConsultantHandles, "在线上订单「课程套餐」填开课日期和有效期。", Online("去订单补有效期", "course")),
+        "线上多收待退" => (type, ConsultantHandles, "在线上订单「退款」申请把多收的退给学生，或者把成交金额改成实际价（写原因）。", Online("去订单处理多收", "refunds")),
+        "线上未付合作方" => (type, ConsultantHandles, "在线上订单「付合作方」提交付款申请（金额按合作方成本比例已经算好），老板付完会自动消失。", Online("去申请付合作方", "partner")),
         "待顾问确认" => (type, ConsultantHandles, "按说明在订单里改好，再回这里点「确认」写一句结果。", online ? Online("去订单修改", "consultant") : Edit("去订单修改", "")),
         _ => (type, OwnerHandles, "打开订单按说明处理。", online ? Online("去订单", "") : Window("去订单", "", "")),
       };

@@ -82,7 +82,7 @@ Read reminders are deleted after 180 days, all after a year.
 
 ### 提醒设置 (user request 2026-12-04)
 
-"有些提醒可以设置开关提醒，有些提醒对应的工作人员可以设置关闭": the gear in the panel opens 提醒设置. `Services/Notifications/NoticeCatalog.cs` lists every switch (26 lines, some covering several kinds, e.g. 收款已确认到账 = offline and online). A new reminder kind must be added there, or it is always sent and cannot be switched off.
+"有些提醒可以设置开关提醒，有些提醒对应的工作人员可以设置关闭": the gear in the panel opens 提醒设置. `Services/Notifications/NoticeCatalog.cs` lists every switch (41 lines on 2026-12-05, some covering several kinds, e.g. 收款已确认到账 = offline and online). A new reminder kind must be added there, or it is always sent and cannot be switched off.
 
 - 全员设置 (owner only): per line, 发送 (off = nobody gets it) and 员工可关 (each employee may turn it off). Stored in `EmployeeNoticeSettings`; no row = the catalog default.
 - Defaults: reminders that ask for work (`NeedsAction`: 等你审核, 被退回, 待确认收款/付学校款/退款, 付学校款快到期, 学生上传/反馈, 学生付款或开课快到, 订单分给你, 新老板账号, 账号权限被改) are 必收; result-only reminders (已通过, 已确认到账, 学校款已付, 退款已确认, 学生确认到校, 订单状态被改, 邀请码被用, 工资已发, 官网新咨询) may be turned off by each employee.

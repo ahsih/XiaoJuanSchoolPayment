@@ -87,7 +87,35 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         var userId = CurrentUserId();
         result.Refunds = refunds.Where(x => SeesOrder(x.StudentApplication!, userId)).Select(ToDto).ToList();
       }
+      // 线上订单 (2026-12-05): refunds and 付合作方 requests on the online orders this employee can see.
+      IQueryable<OnlineOrder> online = _context.OnlineOrders;
+      if (!SeesAll()) online = online.Where(StudentOwnership.OnlineVisibleTo(CurrentUserId() ?? ""));
+      var onlineIds = online.Select(x => x.Id);
+      if (rights.Refunds)
+      {
+        var rows = await _context.OnlineOrderRefunds.AsNoTracking().Include(x => x.OnlineOrder).ThenInclude(x => x!.StudentProfile).Include(x => x.OnlineOrderPayment)
+          .Where(x => x.Status == Pending && onlineIds.Contains(x.OnlineOrderId)).OrderBy(x => x.SubmittedAt).ToListAsync(cancellationToken);
+        result.OnlineRefunds = rows.Select(x => OnlineOrdersController.ToRefundDto(x, x.OnlineOrder)).ToList();
+      }
+      if (rights.SchoolPayments)
+      {
+        var rows = await _context.OnlinePartnerPayments.AsNoTracking().Include(x => x.OnlineOrder).ThenInclude(x => x!.StudentProfile)
+          .Where(x => x.Status == OnlinePartnerPayment.Pending && onlineIds.Contains(x.OnlineOrderId)).OrderBy(x => x.DueDate ?? x.SubmittedAt).ToListAsync(cancellationToken);
+        var orderIds = rows.Select(x => x.OnlineOrderId).Distinct().ToList();
+        var received = await OnlineReceivedAsync(orderIds, cancellationToken);
+        result.PartnerPayments = rows.Select(x => OnlineOrdersController.ToPartnerDto(x, x.OnlineOrder, received.GetValueOrDefault(x.OnlineOrderId))).ToList();
+      }
       return Ok(result);
+    }
+
+    /// <summary>Confirmed yuan received minus confirmed refunds per online order, for the payer to check a 付合作方 amount.</summary>
+    private async Task<Dictionary<Guid, decimal>> OnlineReceivedAsync(List<Guid> orderIds, CancellationToken cancellationToken)
+    {
+      if (orderIds.Count == 0) return new();
+      var rows = await _context.LedgerEntries.AsNoTracking()
+        .Where(x => x.OnlineOrderId != null && orderIds.Contains(x.OnlineOrderId.Value) && (x.EntryType == "学生收款" || x.EntryType == "学生退款"))
+        .Select(x => new { Id = x.OnlineOrderId!.Value, x.EntryType, x.CnyAmount }).ToListAsync(cancellationToken);
+      return rows.GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.Sum(x => x.EntryType == "学生退款" ? -x.CnyAmount : x.CnyAmount));
     }
 
     // ----- 付学校申请 -----

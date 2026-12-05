@@ -1,3 +1,11 @@
+import {
+  OnlineLessonSummaryDTO,
+  OnlineOrderRefundDTO,
+  OnlinePartnerPaymentDTO,
+  OnlinePauseDTO,
+  OnlineReminderMarkDTO,
+  OnlineScheduleDTO,
+} from './online-course.dto';
 /** Finance phase 1: order fields on a student record, student records (one per person), ledger rows and the performance board. */
 
 /** The room name of a 走读 order (user request 2026-12-05); the server's StudentApplicationsController.WalkInName. */
@@ -218,7 +226,8 @@ export interface PerformanceBoardDTO {
 }
 
 export const ONLINE_PARTNERS = ['思达启航', '11 Talk', 'CPILS'] as const;
-export const ONLINE_STATUSES = ['进行中', '已结束', '已取消'] as const;
+/** 暂停 and 保留 are set by the pause button and left by 恢复上课 (2026-12-05). */
+export const ONLINE_STATUSES = ['进行中', '暂停', '保留', '已结束', '已取消'] as const;
 export const TALK11_COURSE_TYPES = ['固定课程', '自由预约'] as const;
 export const ONLINE_PAYMENT_STAGES = ['定金', '尾款', '全款', '其他'] as const;
 
@@ -289,6 +298,29 @@ export interface OnlineOrderDTO {
   createdAt: string;
   lastUpdated: string;
   payments: OnlineOrderPaymentDTO[];
+  // ----- 2026-12-05: as on offline orders, plus lessons -----
+  pendingCny: number;
+  refundedCny: number;
+  refunds: OnlineOrderRefundDTO[];
+  canSeePartner: boolean;
+  partnerDueCny?: number | null;
+  partnerCostRate?: number | null;
+  partnerPaidCny: number;
+  partnerPendingCny: number;
+  partnerPayments: OnlinePartnerPaymentDTO[];
+  previousOrderId?: string;
+  previousOrderNumber?: string;
+  nextOrderId?: string;
+  nextOrderNumber?: string;
+  reminderMarks: Record<string, OnlineReminderMarkDTO>;
+  deleteRequested: boolean;
+  lessonSummary?: OnlineLessonSummaryDTO | null;
+  schedules: OnlineScheduleDTO[];
+  pausedFrom?: string;
+  pausedUntil?: string;
+  pauseReason?: string;
+  pauseCount: number;
+  pauses: OnlinePauseDTO[];
 }
 
 export interface SaveOnlineOrderDTO {
@@ -314,6 +346,8 @@ export interface SaveOnlineOrderDTO {
   commissionSplits: CommissionSplitDTO[];
   note?: string;
   changeReason?: string;
+  /** 续费: the order this one continues. */
+  previousOrderId?: string;
 }
 
 /** Finance phase 2: rules table, school payments and payroll. */
@@ -618,6 +652,8 @@ export interface OrderMonthSummaryDTO {
 export interface OrderDeletionRequestDTO {
   id: string;
   studentApplicationId: string;
+  /** An online order's request (2026-12-05); studentApplicationId is then empty. */
+  onlineOrderId?: string | null;
   orderNumber?: string;
   studentName?: string;
   schoolName?: string;

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using XiaoJuanSchoolPayment.Server.Data;
+using XiaoJuanSchoolPayment.Server.Services.Online;
 
 namespace XiaoJuanSchoolPayment.Server.Services.Notifications
 {
@@ -65,7 +66,63 @@ namespace XiaoJuanSchoolPayment.Server.Services.Notifications
       if (chinaNow.Hour < 9 || chinaNow.Hour >= 21) return;
       await RemindSchoolPaymentDeadlinesAsync(context, chinaNow.Date, cancellationToken);
       if (chinaNow.Day <= 3) await AskPayrollCheckAsync(scope.ServiceProvider, context, chinaNow.Date, cancellationToken);
+      await RemindOnlineCoursesAsync(context, chinaNow, cancellationToken);
     }
+
+    public const int OnlineRenewDays = 7;
+
+    /// <summary>
+    /// Online courses (user request 2026-12-05): a week before a course is expected to finish (预计结课: its last lesson once every
+    /// lesson is scheduled, else its expiry date) the 主顾问 and 助理 are asked to offer 续课, once per finish date, unless the order was
+    /// already renewed or marked 已问续费 / 学生不续费; and a pause that reached its planned end without 恢复上课 is reported once.
+    /// </summary>
+    private async Task RemindOnlineCoursesAsync(AppDbContext context, DateTime chinaNow, CancellationToken cancellationToken)
+    {
+      var today = chinaNow.Date;
+      var orders = await context.OnlineOrders.AsNoTracking().AsSplitQuery()
+        .Include(x => x.StudentProfile).Include(x => x.Schedules).Include(x => x.Lessons)
+        .Where(x => (x.Status == "进行中" && x.ExpiryDate != null && x.ExpiryDate >= today.AddDays(-1))
+          || ((x.Status == "暂停" || x.Status == "保留") && x.PausedUntil != null && x.PausedUntil <= today))
+        .ToListAsync(cancellationToken);
+      if (orders.Count == 0) return;
+      var ids = orders.Select(x => x.Id).ToList();
+      var renewed = (await context.OnlineOrders.AsNoTracking().Where(x => x.PreviousOrderId != null && ids.Contains(x.PreviousOrderId.Value))
+        .Select(x => x.PreviousOrderId!.Value).ToListAsync(cancellationToken)).ToHashSet();
+      var due = new List<(Data.Models.OnlineOrder Order, string Key, string Kind, string Title, string Body, string Part)>();
+      foreach (var order in orders)
+      {
+        var name = order.StudentProfile == null ? order.OrderNumber : Controllers.StudentProfilesController.DisplayName(order.StudentProfile);
+        if (order.Status is "暂停" or "保留")
+        {
+          due.Add((order, Topics.OnlinePause(order.Id, order.PausedUntil!.Value), "online-pause-due",
+            $"{name} 的线上课程{order.Status}到期了，联系学生恢复上课",
+            $"{order.PackageName} · 预计 {order.PausedUntil:yyyy-MM-dd} 恢复，还没点「恢复上课」", "pause"));
+          continue;
+        }
+        if (renewed.Contains(order.Id) || HasMark(order.ReminderMarksJson, "renew") || HasMark(order.ReminderMarksJson, "no-renew")) continue;
+        var plan = OnlineLessonPlan.Build(OnlineLessonPlan.InputOf(order), chinaNow);
+        if (plan.FinishOn == null || plan.Total == 0) continue;
+        var finish = plan.FinishOn.Value;
+        if (finish < today || finish > today.AddDays(OnlineRenewDays)) continue;
+        var days = (finish - today).Days;
+        due.Add((order, Topics.OnlineRenew(order.Id, finish), "online-renew-due",
+          $"{name} 的线上课程{(days == 0 ? "今天" : $"还有 {days} 天")}结束，问问要不要续课",
+          $"{order.Partner} · {order.PackageName} · 剩 {plan.Left} 节 · 预计 {finish:yyyy-MM-dd} 结课", "renew"));
+      }
+      if (due.Count == 0) return;
+      var keys = due.Select(x => x.Key).ToList();
+      var sent = (await context.EmployeeNotifications.AsNoTracking().Where(x => x.TopicKey != null && keys.Contains(x.TopicKey))
+        .Select(x => x.TopicKey!).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+      foreach (var item in due.Where(x => !sent.Contains(x.Key)))
+      {
+        var people = Recipients.Users(item.Order.ConsultantUserId, item.Order.AssistantUserId);
+        _notifier.Send(item.Order.ConsultantUserId == null && item.Order.AssistantUserId == null ? Recipients.Owners : people,
+          new Notice(NoticeCategory.Order, item.Kind, item.Title, item.Body, AdminLinks.OnlineOrder(item.Order.Id, part: item.Part), item.Key));
+      }
+    }
+
+    private static bool HasMark(string? json, string kind) =>
+      !string.IsNullOrWhiteSpace(json) && json.Contains($"\"{kind}\"", StringComparison.Ordinal);
 
     /// <summary>The month whose 核对 reminder already went out from this process.</summary>
     private string? _payrollAskedMonth;

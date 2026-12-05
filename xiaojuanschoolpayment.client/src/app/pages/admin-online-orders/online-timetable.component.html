@@ -1,0 +1,111 @@
+<section class="tt-bar">
+  <div class="date-nav">
+    <button type="button" class="icon" (click)="shift(-1)" [attr.aria-label]="range === 'day' ? '前一天' : '上一周'"><mat-icon>chevron_left</mat-icon></button>
+    <input type="date" [(ngModel)]="day" (ngModelChange)="load()" aria-label="日期" />
+    <button type="button" class="icon" (click)="shift(1)" [attr.aria-label]="range === 'day' ? '后一天' : '下一周'"><mat-icon>chevron_right</mat-icon></button>
+    <button type="button" class="secondary small" (click)="today()">今天</button>
+    <div class="seg">
+      <button type="button" [class.on]="range === 'day'" (click)="range = 'day'; load()">按天</button>
+      <button type="button" [class.on]="range === 'week'" (click)="range = 'week'; load()">按周</button>
+    </div>
+  </div>
+  <div class="filters-row">
+    <app-teacher-picker class="teacher" [value]="teacherId" (valueChange)="pickTeacher($event)" placeholder="搜老师：输入名字关键词"></app-teacher-picker>
+    <input type="search" [(ngModel)]="q" (ngModelChange)="onSearch()" placeholder="搜学生、手机号或订单号" aria-label="搜学生" />
+    <label class="check"><input type="checkbox" [(ngModel)]="mine" (ngModelChange)="load()" />只看我的学生</label>
+  </div>
+</section>
+
+<div class="tt-stats">
+  <span><b>{{ activeRows.length }}</b>节课</span>
+  <span><b>{{ studentCount }}</b>位学生</span>
+  <span><b>{{ teacherCount }}</b>位老师</span>
+  <span *ngIf="unnotified.length" class="alert"><b>{{ unnotified.length }}</b>节待通知学生</span>
+  <span class="range">{{ from === to ? dayLabel(from) : (from | date: 'M月d日') + ' – ' + (to | date: 'M月d日') }}</span>
+</div>
+
+<!-- 老师请假 -->
+<div class="leave-bar" *ngIf="teacherId && !leave">
+  <div>
+    <strong>{{ teacherName }}</strong> {{ range === 'day' ? '这一天' : '这一周' }}有 {{ leaveCandidates.length }} 节没上的课
+    <small>老师请假时：一键登记，系统列出要通知的学生和顾问。</small>
+  </div>
+  <button type="button" class="primary" [disabled]="!leaveCandidates.length" (click)="startLeave()"><mat-icon>event_busy</mat-icon>登记老师请假</button>
+</div>
+<div class="leave-panel" *ngIf="leave as l">
+  <h3>{{ teacherName }} 请假 · 已勾选 {{ l.picked.size }} / {{ leaveCandidates.length }} 节</h3>
+  <div class="remedies">
+    <label class="radio"><input type="radio" name="tt-remedy" value="顺延" [(ngModel)]="l.remedy" />顺延（不扣课，固定课最后多排一节）</label>
+    <label class="radio"><input type="radio" name="tt-remedy" value="补课" [(ngModel)]="l.remedy" />补课（不扣课，另约时间）</label>
+    <label class="radio"><input type="radio" name="tt-remedy" value="代课" [(ngModel)]="l.remedy" />找老师代课（时间不变）</label>
+  </div>
+  <div class="leave-fields">
+    <app-teacher-picker *ngIf="l.remedy === '代课'" class="teacher" [value]="l.coverTeacherId" (valueChange)="l.coverTeacherId = $event" placeholder="代课老师" [activeOnly]="true"></app-teacher-picker>
+    <input [(ngModel)]="l.note" maxlength="300" placeholder="备注，例如：老师生病，11 Talk 12-05 通知" />
+  </div>
+  <div class="panel-actions">
+    <button type="button" class="secondary" (click)="leave = null">取消</button>
+    <button type="button" class="primary" [disabled]="busy || !l.picked.size" (click)="saveLeave()">{{ busy ? '正在登记…' : '登记并列出要通知的学生' }}</button>
+  </div>
+</div>
+
+<!-- 要通知的学生 -->
+<section class="notify" *ngIf="notifyList.length">
+  <header>
+    <h3><mat-icon>campaign</mat-icon>要通知的学生（{{ notifyList.length }} 节）</h3>
+    <button type="button" class="icon" aria-label="收起" (click)="notifyList = []"><mat-icon>close</mat-icon></button>
+  </header>
+  <ul>
+    <li *ngFor="let row of notifyList" [class.done]="row.notifiedAt">
+      <div>
+        <strong>{{ row.studentName || row.orderNumber }}</strong>
+        <small>{{ row.at | date: 'MM-dd HH:mm' }} · {{ row.status }}{{ row.remedy ? ' · ' + row.remedy : '' }}{{ row.status === '代课' ? ' · ' + row.teacherName : '' }}</small>
+      </div>
+      <div class="contact">
+        <button type="button" class="link" *ngIf="row.studentPhone" (click)="copy(row.studentPhone)" title="复制手机号">{{ row.studentPhone }}</button>
+        <button type="button" class="link" *ngIf="row.studentWeChat" (click)="copy(row.studentWeChat)" title="复制微信号">微信 {{ row.studentWeChat }}</button>
+        <small>顾问 {{ row.consultantName || '未指定' }}{{ row.assistantName ? ' · 助理 ' + row.assistantName : '' }}</small>
+      </div>
+      <button type="button" class="mark" [class.on]="row.notifiedAt" (click)="notified(row)">
+        <mat-icon>{{ row.notifiedAt ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>{{ row.notifiedAt ? '已通知' : '标为已通知' }}
+      </button>
+    </li>
+  </ul>
+</section>
+
+<p class="state error" *ngIf="error" role="alert">{{ error }}</p>
+<p class="state" *ngIf="loading && !rows.length">正在读取课表…</p>
+<p class="empty" *ngIf="!loading && !rows.length">{{ teacherId || q ? '没有找到符合条件的课。' : '这段时间没有排课。在订单里添加「固定上课时间」或登记预约后，课会出现在这里。' }}</p>
+
+<section class="day" *ngFor="let group of groups">
+  <h3 *ngIf="range === 'week' || groups.length > 1">{{ group.label }} <small>{{ group.rows.length }} 节</small></h3>
+  <ul class="rows" [class.picking]="leave">
+    <li *ngFor="let row of group.rows" [class.cancel]="!active(row)" [class.picked]="leave?.picked?.has(key(row))">
+      <label class="pick" *ngIf="leave">
+        <input type="checkbox" *ngIf="active(row) && row.teacherId === teacherId" [checked]="leave.picked.has(key(row))" (change)="toggle(row)" [attr.aria-label]="'选择 ' + row.studentName" />
+      </label>
+      <div class="time">
+        <strong>{{ row.at | date: 'HH:mm' }}</strong>
+        <small>{{ row.minutes }} 分钟</small>
+      </div>
+      <div class="student">
+        <button type="button" class="name" (click)="openOrder.emit({ orderId: row.orderId!, part: 'schedule' })">{{ row.studentName || row.orderNumber }}</button>
+        <small>{{ row.partner }} · {{ row.packageName }}</small>
+      </div>
+      <div class="teacher-cell">
+        <span><mat-icon>person</mat-icon>{{ row.teacherName || '未指定' }}</span>
+        <small *ngIf="row.originalTeacherName">原 {{ row.originalTeacherName }}</small>
+      </div>
+      <div class="meta">
+        <small>{{ row.number ? '第 ' + row.number + ' 节 · ' : '' }}剩 {{ row.lessonsLeft }} 节</small>
+        <small>顾问 {{ row.consultantName || '未指定' }}</small>
+      </div>
+      <div class="state-cell">
+        <span class="chip" [ngClass]="tone(row.status)">{{ row.status }}{{ row.remedy ? ' · ' + row.remedy : '' }}</span>
+        <button type="button" class="mark small" *ngIf="row.eventId && (row.status === '老师请假' || row.status === '代课')" [class.on]="row.notifiedAt" (click)="notified(row)">
+          <mat-icon>{{ row.notifiedAt ? 'check_circle' : 'campaign' }}</mat-icon>{{ row.notifiedAt ? '已通知' : '待通知' }}
+        </button>
+      </div>
+    </li>
+  </ul>
+</section>

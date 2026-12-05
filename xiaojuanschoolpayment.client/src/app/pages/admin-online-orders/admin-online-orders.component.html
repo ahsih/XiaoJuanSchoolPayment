@@ -3,58 +3,139 @@
   <header class="page-heading">
     <div>
       <span class="eyebrow">学生与订单</span>
-      <h1>线上订单</h1>
-      <p>线上英语课程订单，编号 OL-0001 起自动生成。顾问登记收款并上传截图，老板确认到账后进入收付款流水。后台只记录课程账号是否已开通，不保存账号和密码。</p>
+      <h1>线上课程</h1>
     </div>
     <div class="toolbar">
-      <input type="search" [ngModel]="search" (ngModelChange)="onSearch($event)" placeholder="订单号、学生、手机号或套餐" aria-label="搜索线上订单" />
+      <input type="search" *ngIf="view === 'overview'" [ngModel]="search" (ngModelChange)="onSearch($event)" placeholder="学生、手机号、订单号或套餐" aria-label="搜索线上订单" />
       <button type="button" class="primary" (click)="openCreate()"><mat-icon>add</mat-icon>新建线上订单</button>
     </div>
   </header>
 
-  <nav class="filters" aria-label="订单筛选">
-    <button type="button" *ngFor="let item of filters" [class.active]="filter === item.key" (click)="filter = item.key">
-      {{ item.label }}<b>{{ count(item.key) }}</b>
-    </button>
+  <nav class="views" role="tablist" aria-label="线上课程视图">
+    <button type="button" role="tab" [class.on]="view === 'overview'" (click)="setView('overview')"><mat-icon>groups</mat-icon>学生总览</button>
+    <button type="button" role="tab" [class.on]="view === 'timetable'" (click)="setView('timetable')"><mat-icon>calendar_month</mat-icon>每日课表<b *ngIf="todayLessons">今天 {{ todayLessons }} 节</b></button>
+    <button type="button" role="tab" [class.on]="view === 'teachers'" (click)="setView('teachers')"><mat-icon>badge</mat-icon>老师列表</button>
   </nav>
 
-  <p class="state" *ngIf="loading">正在读取…</p>
-  <p class="state error" *ngIf="error" role="alert">{{ error }}</p>
+  <!-- ================= 学生总览 ================= -->
+  <ng-container *ngIf="view === 'overview'">
+    <section class="todo" *ngIf="!loading && !error" aria-label="今天要做">
+      <button type="button" class="tile lessons" (click)="setView('timetable')">
+        <span class="num">{{ todayLessons ?? '–' }}</span><span class="label">今天的课</span><small>点开看每日课表</small>
+      </button>
+      <button type="button" class="tile" *ngFor="let tile of followTiles" [class.on]="followFilter === tile.key" [ngClass]="'t-' + tile.key" (click)="setFollow(tile.key)" [title]="tile.hint">
+        <span class="num">{{ tile.count }}</span><span class="label">{{ tile.label }}</span><small>{{ tile.hint }}</small>
+      </button>
+      <div class="tile calm" *ngIf="!followTiles.length"><span class="label">今天没有要跟进的事</span><small>续课、通知、补课、收款都处理好了</small></div>
+    </section>
 
-  <section class="card" *ngIf="!loading && !error">
-    <p class="empty" *ngIf="!filtered.length">{{ orders.length ? '这个筛选条件下没有订单。' : '还没有线上订单。' }}</p>
-    <table class="stack" *ngIf="filtered.length">
-      <thead>
-        <tr><th>学生 · 订单</th><th>顾问</th><th>合作方 · 套餐</th><th>课时</th><th>开课 · 有效期</th><th class="num">成交金额</th><th class="num">未收</th><th>账号</th></tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let order of filtered" class="clickable" [class.cancelled]="order.status === '已取消'" (click)="open(order)">
-          <td data-label="学生"><strong class="who">{{ order.studentName || '未填姓名' }}</strong><small><span class="order-no">{{ order.orderNumber }}</span> · {{ order.status }}</small></td>
-          <td data-label="顾问">{{ order.isAgency ? '代理订单' : (order.consultantName || '未指定顾问') }}<small *ngIf="!order.isAgency && order.assistantName">助理 {{ order.assistantName }}</small></td>
-          <td data-label="套餐">{{ order.partner }} · {{ order.packageName }}<small *ngIf="order.courseType">{{ order.courseType }}</small></td>
-          <td data-label="课时" class="nowrap">{{ order.lessonMinutes }} 分钟<small>{{ order.lessonsPurchased }} 节 + 赠 {{ order.bonusLessons }}</small></td>
-          <td data-label="日期" class="nowrap">{{ order.startDate ? (order.startDate | date: 'yyyy-MM-dd') : '未定' }}<small>至 {{ order.expiryDate ? (order.expiryDate | date: 'yyyy-MM-dd') : '未定' }}</small></td>
-          <td data-label="成交金额" class="num">{{ money(order.dealAmount, 'CNY') }}</td>
-          <td data-label="未收" class="num" [class.owing]="order.remainingCny > 0 && order.status !== '已取消'">
-            {{ order.remainingCny > 0 ? money(order.remainingCny, 'CNY') : '已收齐' }}
-            <small *ngIf="hasPending(order)">有待确认收款</small>
-          </td>
-          <td data-label="账号"><span class="tag" [class.on]="order.accountOpened">{{ order.accountOpened ? '已开通' : '未开通' }}</span></td>
-        </tr>
-      </tbody>
-    </table>
-  </section>
+    <div class="list-bar">
+      <nav class="filters" aria-label="订单筛选">
+        <button type="button" *ngFor="let item of filters" [class.active]="!followFilter && filter === item.key" (click)="setFilter(item.key)">
+          {{ item.label }}<b>{{ count(item.key) }}</b>
+        </button>
+        <button type="button" class="active follow" *ngIf="followFilter" (click)="followFilter = null">
+          只看：{{ followLabel(followFilter) }}<mat-icon>close</mat-icon>
+        </button>
+      </nav>
+      <div class="who-filter">
+        <select *ngIf="canPublish" [(ngModel)]="consultantFilter" (ngModelChange)="mineOnly = false" aria-label="按顾问看">
+          <option value="">全部顾问</option>
+          <option *ngFor="let employee of activeEmployees" [value]="employee.userId">{{ employee.name || '未填姓名' }}</option>
+        </select>
+        <label class="check" *ngIf="!canPublish"><input type="checkbox" [(ngModel)]="mineOnly" />只看我负责的</label>
+      </div>
+    </div>
+
+    <p class="state" *ngIf="loading">正在读取…</p>
+    <p class="state error" *ngIf="error" role="alert">{{ error }}</p>
+    <p class="empty" *ngIf="!loading && !error && !filtered.length">{{ orders.length ? '这个筛选条件下没有学生。' : '还没有线上订单，点右上角「新建线上订单」开始。' }}</p>
+
+    <ul class="students" *ngIf="!loading && !error && filtered.length">
+      <li *ngFor="let order of filtered" class="student-card" [class.dim]="order.status === '已取消' || order.status === '已结束'" (click)="open(order)">
+        <div class="col who">
+          <strong>{{ order.studentName || '未填姓名' }}</strong>
+          <small>{{ order.studentPhone || '' }}<span class="order-no"> {{ order.orderNumber }}</span></small>
+          <span class="pkg">{{ order.partner }} · {{ order.packageName }}<ng-container *ngIf="order.courseType"> · {{ order.courseType }}</ng-container></span>
+        </div>
+        <div class="col course">
+          <ng-container *ngIf="order.lessonSummary as s">
+            <div class="prog-line">
+              <span>已上 <b>{{ s.taken }}</b> / {{ s.total }} 节</span>
+              <span [class.low]="s.left <= 4 && order.status === '进行中'">剩 <b>{{ s.left }}</b> 节</span>
+            </div>
+            <div class="bar"><i [style.width.%]="progress(order)"></i></div>
+            <small class="next" *ngIf="s.nextAt; else noNext"><mat-icon>event</mat-icon>下节 {{ when(s.nextAt) }}{{ s.nextTeacherName ? ' · ' + s.nextTeacherName : '' }}</small>
+            <ng-template #noNext><small class="next muted">{{ noNextText(order) }}</small></ng-template>
+            <small class="plan" *ngIf="s.planLines.length">{{ s.planLines.join('；') }}</small>
+          </ng-container>
+        </div>
+        <div class="col end">
+          <ng-container *ngIf="order.status === '暂停' || order.status === '保留'; else endInfo">
+            <span class="state-chip paused">{{ order.status }}中</span>
+            <small>预计 {{ order.pausedUntil | date: 'MM-dd' }} 恢复</small>
+          </ng-container>
+          <ng-template #endInfo>
+            <ng-container *ngIf="order.status === '进行中' && cardEnd(order) as end">
+              <span class="days" [class.soon]="end.soon">{{ end.big }}</span>
+              <small>{{ end.small }}</small>
+            </ng-container>
+            <span class="state-chip" *ngIf="order.status !== '进行中'" [class.cancel]="order.status === '已取消'">{{ order.status }}</span>
+          </ng-template>
+          <small class="consultant">{{ order.isAgency ? '代理订单' : (order.consultantName || '未指定顾问') }}{{ order.assistantName ? ' · 助理 ' + order.assistantName : '' }}</small>
+        </div>
+        <div class="col flags">
+          <button type="button" *ngFor="let item of followsOf(order)" class="flag" [ngClass]="item.tone" (click)="openAt(order, item.part, $event)">{{ item.label }}</button>
+          <span class="ok" *ngIf="!followsOf(order).length && order.status === '进行中'"><mat-icon>check_circle</mat-icon>一切正常</span>
+          <button type="button" class="quick" *ngIf="followsOf(order)[0]?.key === 'renew' || followsOf(order)[0]?.key === 'ended'" (click)="quickMark(order, 'renew', $event)">已问续费</button>
+        </div>
+      </li>
+    </ul>
+  </ng-container>
+
+  <!-- ================= 每日课表 ================= -->
+  <app-online-timetable *ngIf="view === 'timetable'" [date]="timetableDate" [teacher]="timetableTeacher" (openOrder)="openFromTimetable($event)"></app-online-timetable>
+
+  <!-- ================= 老师列表 ================= -->
+  <app-online-teachers *ngIf="view === 'teachers'" (viewTimetable)="showTeacherTimetable($event)"></app-online-teachers>
 </div>
 
 <div class="drawer-backdrop" *ngIf="drawerOpen" (click)="close()">
   <aside class="drawer" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="ol-title">
     <header>
       <div>
-        <p class="eyebrow">{{ current ? current.status : '新订单' }}</p>
-        <h2 id="ol-title">{{ current ? (current.studentName || '未填姓名') : '新建线上订单' }}<small class="order-no" *ngIf="current"> {{ current.orderNumber }}</small></h2>
+        <p class="eyebrow">{{ current ? current.status : renewFrom ? '续费 ' + renewFrom.orderNumber : '新订单' }}</p>
+        <h2 id="ol-title">{{ current ? (current.studentName || '未填姓名') : renewFrom ? (renewFrom.studentName || '') + ' 续费' : '新建线上订单' }}<small class="order-no" *ngIf="current"> {{ current.orderNumber }}</small></h2>
+        <p class="sub" *ngIf="current">
+          {{ current.partner }} · {{ current.packageName }}
+          <ng-container *ngIf="current.previousOrderNumber"> · 续费自 <button type="button" class="link" (click)="openFromTimetable({ orderId: current.previousOrderId! })">{{ current.previousOrderNumber }}</button></ng-container>
+          <ng-container *ngIf="current.nextOrderNumber"> · 已续费 <button type="button" class="link" (click)="openFromTimetable({ orderId: current.nextOrderId! })">{{ current.nextOrderNumber }}</button></ng-container>
+        </p>
       </div>
-      <button type="button" class="icon" aria-label="关闭" (click)="close()"><mat-icon>close</mat-icon></button>
+      <div class="head-actions">
+        <button type="button" class="secondary small" *ngIf="current && current.status !== '已取消'" (click)="renew()"><mat-icon>autorenew</mat-icon>续费</button>
+        <button type="button" class="icon" aria-label="关闭" (click)="close()"><mat-icon>close</mat-icon></button>
+      </div>
     </header>
+
+    <div class="flags drawer-flags" *ngIf="current && followsOf(current).length">
+      <button type="button" *ngFor="let item of followsOf(current)" class="flag" [ngClass]="item.tone" (click)="focusPart(item.part)">{{ item.label }}</button>
+    </div>
+
+    <ng-container *ngIf="current">
+      <app-online-order-lessons [order]="current" [seesAll]="canPublish" (changed)="onOrderChanged($event)"></app-online-order-lessons>
+
+      <section class="block" data-part="renew">
+        <h3>续费与回访</h3>
+        <div class="marks">
+          <button type="button" *ngFor="let item of markLabels" class="mark" [class.on]="current.reminderMarks?.[item.kind]" [disabled]="markBusy" (click)="mark(item.kind)" [title]="item.hint">
+            <mat-icon>{{ current.reminderMarks?.[item.kind] ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+            <span>{{ item.label }}<small *ngIf="current.reminderMarks?.[item.kind] as m">{{ m.by }} {{ m.at | date: 'MM-dd HH:mm' }}</small></span>
+          </button>
+        </div>
+        <p class="hint" *ngIf="!current.nextOrderId">课程结束前一周，系统会提醒主顾问和助理问学生要不要续课；续了就点上面的「续费」，会建一张接着这张的新订单。</p>
+      </section>
+    </ng-container>
 
     <section class="block">
       <h3>学生档案</h3>
@@ -86,8 +167,11 @@
       <label>成交金额（人民币）<input type="number" min="0" [(ngModel)]="draft.dealAmount" (ngModelChange)="changed()" /></label>
       <label class="check"><input type="checkbox" [(ngModel)]="draft.accountOpened" (ngModelChange)="changed()" />课程账号已开通</label>
       <label>订单状态
-        <select [(ngModel)]="draft.status" (ngModelChange)="changed()"><option *ngFor="let status of statuses" [value]="status">{{ status }}</option></select>
+        <select [(ngModel)]="draft.status" (ngModelChange)="changed()">
+          <option *ngFor="let status of statuses" [value]="status" [disabled]="(status === '暂停' || status === '保留') && draft.status !== status">{{ status }}</option>
+        </select>
       </label>
+      <p class="hint wide" *ngIf="current && (current.status === '暂停' || current.status === '保留')">暂停中的课程请在上面「排课与上课」里点「恢复上课」，有效期会自动顺延。</p>
       <label class="wide" *ngIf="draft.status === '已取消'">取消原因和退款处理（必填）
         <textarea rows="2" [(ngModel)]="draft.cancelReason" (ngModelChange)="changed()" maxlength="500" placeholder="例如：学生个人原因，退款 1,200 元；或：已上课，不退"></textarea>
       </label>
@@ -95,8 +179,9 @@
 
     <section class="block grid" data-part="consultant" (keydown.enter)="$event.preventDefault()">
       <h3 class="wide">顾问与提成归属</h3>
+      <p class="hint wide" *ngIf="isAssistant && editingId">助理顾问不能修改主顾问、代理订单和提成归属，有变动请找主顾问或管理。</p>
       <label>主顾问（负责顾问）
-        <select [(ngModel)]="draft.consultantUserId" (ngModelChange)="changed()">
+        <select [(ngModel)]="draft.consultantUserId" (ngModelChange)="changed()" [disabled]="isAssistant && !!editingId">
           <option value="">{{ canPublish ? '暂不指定' : editingId ? '保持不变' : isAssistant ? '请选择主顾问' : '我自己' }}</option>
           <option *ngFor="let employee of leadEmployees" [value]="employee.userId">{{ employee.name || '未填姓名' }}</option>
         </select>
@@ -107,8 +192,8 @@
           <option *ngFor="let employee of assistantEmployees" [value]="employee.userId">{{ employee.name || '未填姓名' }}</option>
         </select>
       </label>
-      <label class="check"><input type="checkbox" [(ngModel)]="draft.isAgency" (ngModelChange)="changed()" />代理订单（如优启思达，无内部提成）</label>
-      <div class="wide splits">
+      <label class="check"><input type="checkbox" [(ngModel)]="draft.isAgency" (ngModelChange)="changed()" [disabled]="isAssistant" />代理订单（如优启思达，无内部提成）</label>
+      <div class="wide splits" *ngIf="!isAssistant; else assistantSplits">
         <p class="hint">提成可以多人分，比例加起来要等于 100%。没填提成比例的订单不进工资单，负责顾问自己拿也请填一行 100%。Jenny 不参与分配。</p>
         <div class="split" *ngFor="let split of draft.commissionSplits; let i = index">
           <select [(ngModel)]="split.userId" (ngModelChange)="changed()" [attr.aria-label]="'提成归属人 ' + (i + 1)">
@@ -123,19 +208,22 @@
           <span *ngIf="draft.commissionSplits.length" [class.bad]="splitTotal !== 100">合计 {{ splitTotal }}%</span>
         </div>
       </div>
+      <ng-template #assistantSplits>
+        <p class="hint wide" *ngIf="current?.commissionSplits?.length">提成归属：<ng-container *ngFor="let split of current?.commissionSplits; let last = last">{{ split.name }} {{ split.percent }}%{{ last ? '' : '、' }}</ng-container></p>
+      </ng-template>
       <label class="wide">备注<textarea rows="2" [(ngModel)]="draft.note" (ngModelChange)="changed()" maxlength="1000"></textarea></label>
-      <label class="wide" *ngIf="current">修改原因（改了成交金额时必填）<input [(ngModel)]="draft.changeReason" maxlength="500" /></label>
+      <label class="wide" *ngIf="current && draft.dealAmount !== current.dealAmount">修改原因（改了成交金额，必填）<input [(ngModel)]="draft.changeReason" maxlength="500" /></label>
     </section>
 
     <p class="save-error" *ngIf="saveError" role="alert">{{ saveError }}</p>
     <div class="drawer-actions">
       <button type="button" class="secondary" (click)="close()">关闭</button>
-      <button type="button" class="primary" (click)="save()" [disabled]="saving || (!dirty && !!current)">{{ saving ? '正在保存…' : current ? '保存修改' : '建立订单' }}</button>
+      <button type="button" class="primary" (click)="save()" [disabled]="saving || (!dirty && !!current && !renewFrom)">{{ saving ? '正在保存…' : current ? '保存修改' : renewFrom ? '建立续费订单' : '建立订单' }}</button>
     </div>
 
     <ng-container *ngIf="current">
       <section class="block" data-part="payments">
-        <h3>收款 <small>已确认 {{ money(current.paidCny, 'CNY') }}，未收 {{ money(current.remainingCny, 'CNY') }}<ng-container *ngIf="current.fullyPaidDate">，{{ current.fullyPaidDate | date: 'yyyy-MM-dd' }} 收齐</ng-container></small></h3>
+        <h3>收款 <small>已确认 {{ money(current.paidCny, 'CNY') }}<ng-container *ngIf="current.refundedCny">，已退 {{ money(current.refundedCny, 'CNY') }}</ng-container>，未收 {{ money(current.remainingCny, 'CNY') }}<ng-container *ngIf="current.fullyPaidDate">，{{ current.fullyPaidDate | date: 'yyyy-MM-dd' }} 收齐</ng-container></small></h3>
         <p class="empty" *ngIf="!current.payments.length">还没有登记收款。</p>
         <ul class="payments">
           <li *ngFor="let payment of current.payments" [class.pending]="payment.reviewStatus === 'PendingReview'" [class.returned]="payment.reviewStatus === 'Returned'">
@@ -163,7 +251,7 @@
           <label>款项
             <select [(ngModel)]="paymentDraft.stage"><option *ngFor="let stage of stages" [value]="stage">{{ stage }}</option></select>
           </label>
-          <label>金额<input type="number" min="0" [(ngModel)]="paymentDraft.amount" /></label>
+          <label>金额<input type="number" min="0" [(ngModel)]="paymentDraft.amount" [placeholder]="current.remainingCny > 0 ? '未收 ' + current.remainingCny : ''" /></label>
           <label>币种
             <select [(ngModel)]="paymentDraft.currencyCode"><option value="CNY">人民币</option><option value="USD">美元</option><option value="PHP">比索</option></select>
           </label>
@@ -190,6 +278,8 @@
         </div>
       </section>
 
+      <app-online-order-money *ngIf="!isAssistant || current.refunds.length" [order]="current" [canRefund]="canRefund" [canPaySchools]="canPaySchools" [isOwner]="isOwner" (changed)="onOrderChanged(null)"></app-online-order-money>
+
       <details class="block" (toggle)="toggleLog($event)">
         <summary>修改记录</summary>
         <p class="hint" *ngIf="changeLog === null">正在读取…</p>
@@ -202,7 +292,11 @@
           </li>
         </ul>
       </details>
-      <p class="meta">{{ current.createdByName || '员工' }} 建立于 {{ current.createdAt | date: 'yyyy-MM-dd HH:mm' }}<ng-container *ngIf="current.studentProfileId"> · <a routerLink="/admin/students">学生档案</a></ng-container></p>
+      <div class="meta-row">
+        <p class="meta">{{ current.createdByName || '员工' }} 建立于 {{ current.createdAt | date: 'yyyy-MM-dd HH:mm' }}<ng-container *ngIf="current.studentProfileId"> · <a routerLink="/admin/students">学生档案</a></ng-container></p>
+        <span class="meta" *ngIf="current.deleteRequested">已申请删除，等老板审核</span>
+        <button type="button" class="link danger" *ngIf="!current.deleteRequested" (click)="deleteOrder()">{{ isOwner ? '删除订单' : '申请删除订单' }}</button>
+      </div>
     </ng-container>
   </aside>
 </div>

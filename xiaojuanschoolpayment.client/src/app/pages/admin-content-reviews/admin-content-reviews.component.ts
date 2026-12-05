@@ -12,12 +12,16 @@ import { StudentApplicationService } from '../../../services/student-application
 import { AdminAskService } from '../../components/admin-ask.service';
 import { SchoolPaymentRequestDTO, StudentRefundDTO, moneyTime, schoolDueLabel } from '../../../interfaces/money.dto';
 import { copyText, payeeCopyText } from '../../components/copy-text';
+import { OnlineOrderRefundDTO, OnlinePartnerPaymentDTO } from '../../../interfaces/online-course.dto';
+import { OnlineCourseService } from '../../../services/online-course.service';
+import { FileDropDirective } from '../../components/file-drop.directive';
+import { FormsModule } from '@angular/forms';
 import { studentMoney } from '../../../interfaces/student-application.dto';
 
 @Component({
   selector: 'app-admin-content-reviews',
   standalone: true,
-  imports: [CommonModule, MatIconModule, RouterLink],
+  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, FileDropDirective],
   templateUrl: './admin-content-reviews.component.html',
   styleUrl: './admin-content-reviews.component.css',
 })
@@ -34,6 +38,15 @@ export class AdminContentReviewsComponent implements OnInit {
   libraryReviews = 0;
   /** Requests to delete an order made by mistake, decided here by the owner (2026-12-05). */
   deleteRequests: OrderDeletionRequestDTO[] = [];
+  /** 线上订单 refunds and 付合作方 requests (2026-12-05). */
+  onlineRefunds: OnlineOrderRefundDTO[] = [];
+  partnerPayments: OnlinePartnerPaymentDTO[] = [];
+  /** One bank transfer for several yuan requests of one partner (11 Talk often bills several students together). */
+  batch: { partner: string; picked: Set<string>; date: string; time: string; account: string; note: string; file: File | null } | null = null;
+  batchError = '';
+  batchBusy = false;
+  readonly maxProofBytes = 15 * 1024 * 1024;
+  private readonly online = inject(OnlineCourseService);
   deciding = '';
   private readonly students = inject(StudentApplicationService);
   private readonly ask = inject(AdminAskService);
@@ -93,6 +106,9 @@ export class AdminContentReviewsComponent implements OnInit {
         this.schoolPaymentRequests = [...queue.moneyQueue.schoolPaymentRequests].sort((a, b) =>
           (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || a.submittedAt.localeCompare(b.submittedAt));
         this.refunds = queue.moneyQueue.refunds;
+        this.onlineRefunds = queue.moneyQueue.onlineRefunds ?? [];
+        this.partnerPayments = [...(queue.moneyQueue.partnerPayments ?? [])].sort((a, b) =>
+          a.partner.localeCompare(b.partner) || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || a.submittedAt.localeCompare(b.submittedAt));
         this.libraryReviews = queue.libraryReviews;
         this.deleteRequests = queue.deleteRequests;
         this.failedParts = queue.failed;
@@ -104,7 +120,70 @@ export class AdminContentReviewsComponent implements OnInit {
 
   get isEmpty(): boolean {
     return !this.reviews.length && !this.studentReviews.length && !this.paymentReviews.length && !this.onlinePaymentReviews.length
-      && !this.schoolPaymentRequests.length && !this.refunds.length && !this.libraryReviews && !this.deleteRequests.length;
+      && !this.schoolPaymentRequests.length && !this.refunds.length && !this.libraryReviews && !this.deleteRequests.length
+      && !this.onlineRefunds.length && !this.partnerPayments.length;
+  }
+
+  /** 付合作方 requests per partner, so one partner's bills can be paid with one transfer. */
+  get partnerGroups(): { partner: string; rows: OnlinePartnerPaymentDTO[]; yuan: number }[] {
+    const groups: { partner: string; rows: OnlinePartnerPaymentDTO[]; yuan: number }[] = [];
+    for (const row of this.partnerPayments) {
+      let group = groups.find((item) => item.partner === row.partner);
+      if (!group) groups.push((group = { partner: row.partner, rows: [], yuan: 0 }));
+      group.rows.push(row);
+      if (row.currencyCode === 'CNY') group.yuan += 1;
+    }
+    return groups;
+  }
+
+  get batchTotal(): number {
+    const batch = this.batch;
+    if (!batch) return 0;
+    return this.partnerPayments.filter((row) => batch.picked.has(row.id)).reduce((sum, row) => sum + row.amount, 0);
+  }
+
+  startBatch(partner: string): void {
+    const now = new Date(Date.now() + (480 + new Date().getTimezoneOffset()) * 60000);
+    const pad = (value: number) => String(value).padStart(2, '0');
+    this.batchError = '';
+    this.batch = {
+      partner, picked: new Set(this.partnerPayments.filter((row) => row.partner === partner && row.currencyCode === 'CNY').map((row) => row.id)),
+      date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`, time: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
+      account: '', note: '', file: null,
+    };
+  }
+
+  toggleBatch(row: OnlinePartnerPaymentDTO): void {
+    if (!this.batch || row.currencyCode !== 'CNY') return;
+    if (this.batch.picked.has(row.id)) this.batch.picked.delete(row.id);
+    else this.batch.picked.add(row.id);
+  }
+
+  async payBatch(): Promise<void> {
+    const batch = this.batch;
+    if (!batch || this.batchBusy) return;
+    const ids = [...batch.picked];
+    if (!ids.length) { this.batchError = '请勾选要一起付的申请。'; return; }
+    if (!batch.account.trim()) { this.batchError = '请填写从哪个账户付的。'; return; }
+    if (!batch.file) { this.batchError = '请上传转账回单。'; return; }
+    const ok = await this.ask.confirm({
+      title: `一次付 ${batch.partner} ${ids.length} 笔？`,
+      message: `共 ${this.money(this.batchTotal, 'CNY')}，每笔各记一条合作方付款流水，共用这张回单。`,
+      okText: '确认已付款',
+    });
+    if (!ok) return;
+    this.batchBusy = true;
+    this.batchError = '';
+    this.online.payPartner({ ids: ids.join(','), paidAt: `${batch.date}T${batch.time || '00:00'}`, account: batch.account.trim(), note: batch.note.trim() || undefined }, batch.file)
+      .pipe(finalize(() => (this.batchBusy = false)))
+      .subscribe({
+        next: () => {
+          this.partnerPayments = this.partnerPayments.filter((row) => !batch.picked.has(row.id));
+          this.batch = null;
+          this.queue.refresh(true);
+        },
+        error: (error) => (this.batchError = typeof error?.error === 'string' ? error.error : '付款登记失败，请稍后重试。'),
+      });
   }
 
   async approveDelete(request: OrderDeletionRequestDTO): Promise<void> {

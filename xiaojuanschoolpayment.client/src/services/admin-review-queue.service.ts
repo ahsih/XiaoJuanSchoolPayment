@@ -28,7 +28,8 @@ export interface AdminReviewQueue {
 
 export function reviewQueueCount(queue: AdminReviewQueue): number {
   return queue.schoolReviews.length + queue.studentReviews.length + queue.paymentReviews.length + queue.onlinePaymentReviews.length
-    + queue.moneyQueue.schoolPaymentRequests.length + queue.moneyQueue.refunds.length + queue.libraryReviews + queue.deleteRequests.length;
+    + queue.moneyQueue.schoolPaymentRequests.length + queue.moneyQueue.refunds.length + (queue.moneyQueue.onlineRefunds?.length ?? 0)
+    + (queue.moneyQueue.partnerPayments?.length ?? 0) + queue.libraryReviews + queue.deleteRequests.length;
 }
 
 /**
@@ -54,7 +55,7 @@ export class AdminReviewQueueService {
     const failed: string[] = [];
     const part = <T>(label: string, request: Observable<T>, fallback: T): Observable<T> =>
       request.pipe(catchError(() => { failed.push(label); return of(fallback); }));
-    const noMoney: MoneyQueueDTO = { schoolPaymentRequests: [], refunds: [] };
+    const noMoney: MoneyQueueDTO = { schoolPaymentRequests: [], refunds: [], onlineRefunds: [], partnerPayments: [] };
     return this.moneyApi.rights().pipe(
       catchError(() => { failed.push('付款权限'); return of({ receipts: false, schoolPayments: false, refunds: false }); }),
       // Money waits for the owner, or for an employee the owner opened that kind to (user decision 2026-12-03). 助理顾问 get 403 on
@@ -64,7 +65,7 @@ export class AdminReviewQueueService {
         studentReviews: part('学生档案', this.students.getPendingReviews(), [] as StudentApplicationDTO[]),
         paymentReviews: rights.receipts ? part('学生付款', this.students.getPendingPaymentReviews(), [] as StudentPaymentDTO[]) : of([] as StudentPaymentDTO[]),
         onlinePaymentReviews: rights.receipts ? part('线上收款', this.finance.pendingOnlinePayments(), [] as OnlineOrderPaymentDTO[]) : of([] as OnlineOrderPaymentDTO[]),
-        moneyQueue: rights.schoolPayments || rights.refunds ? part('付学校和退款', this.moneyApi.queue(), noMoney) : of(noMoney),
+        moneyQueue: rights.schoolPayments || rights.refunds ? part('付款和退款', this.moneyApi.queue(), noMoney) : of(noMoney),
         libraryReviews: part('学校资料', this.library.todo().pipe(map((todo) => todo.toReview)), 0),
         deleteRequests: this.auth.getRoles().some((role) => role.toLowerCase() === 'admin')
           ? part('删除申请', this.students.getDeleteRequests(), [] as OrderDeletionRequestDTO[]) : of([] as OrderDeletionRequestDTO[]),

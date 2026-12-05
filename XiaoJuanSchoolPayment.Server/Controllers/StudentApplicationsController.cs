@@ -11,6 +11,7 @@ using XiaoJuanSchoolPayment.Server.Data.DTO;
 using XiaoJuanSchoolPayment.Server.Data.Models;
 using XiaoJuanSchoolPayment.Server.Interface;
 using XiaoJuanSchoolPayment.Server.Services;
+using XiaoJuanSchoolPayment.Server.Services.Finance;
 using XiaoJuanSchoolPayment.Server.Services.Notifications;
 using XiaoJuanSchoolPayment.Server.Services.Security;
 
@@ -205,7 +206,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var result = applications.Select(x => ToDto(x, includeInternalNotes: true)).ToList();
       await FillPaymentGroupsAsync(result.SelectMany(x => x.Payments), cancellationToken);
       var settled = (await _context.AgentSettlementLines.AsNoTracking().Select(x => x.StudentApplicationId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
-      var deleteAsked = (await _context.OrderDeletionRequests.AsNoTracking().Where(x => x.Status == OrderDeletionRequest.Pending)
+      var deleteAsked = (await _context.OrderDeletionRequests.AsNoTracking().Where(x => x.Status == OrderDeletionRequest.Pending && x.OnlineOrderId == null)
         .Select(x => x.StudentApplicationId).ToListAsync(cancellationToken)).ToHashSet();
       foreach (var dto in result.Where(x => x.Order != null))
       {
@@ -2262,11 +2263,21 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     {
       var rows = await _context.OrderDeletionRequests.AsNoTracking().Where(x => x.Status == OrderDeletionRequest.Pending)
         .OrderBy(x => x.RequestedAt).ToListAsync(cancellationToken);
-      var ids = rows.Select(x => x.StudentApplicationId).Distinct().ToList();
+      var ids = rows.Where(x => x.OnlineOrderId == null).Select(x => x.StudentApplicationId).Distinct().ToList();
       var orders = await _context.StudentApplications.Include(x => x.School).Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, cancellationToken);
+      var onlineIds = rows.Where(x => x.OnlineOrderId != null).Select(x => x.OnlineOrderId!.Value).Distinct().ToList();
+      var onlineOrders = await _context.OnlineOrders.Where(x => onlineIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, cancellationToken);
       var result = new List<OrderDeletionRequestDTO>();
       foreach (var row in rows)
       {
+        // Online orders (2026-12-05) wait in the same list.
+        if (row.OnlineOrderId is Guid onlineId)
+        {
+          var online = onlineOrders.GetValueOrDefault(onlineId);
+          result.Add(OnlineOrdersController.ToDeleteDto(row, online,
+            online == null ? "订单已经不在了" : await OnlineOrderDeletion.BlockerAsync(_context, online, cancellationToken)));
+          continue;
+        }
         var order = orders.GetValueOrDefault(row.StudentApplicationId);
         result.Add(ToDeleteDto(row, order, order == null ? "订单已经不在了" : await DeleteBlockerAsync(order, cancellationToken)));
       }
@@ -2281,6 +2292,26 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var row = await _context.OrderDeletionRequests.FirstOrDefaultAsync(x => x.Id == requestId, cancellationToken);
       if (row == null) return NotFound();
       if (row.Status != OrderDeletionRequest.Pending) return NoContent();
+      if (row.OnlineOrderId is Guid onlineId)
+      {
+        var online = await _context.OnlineOrders.FirstOrDefaultAsync(x => x.Id == onlineId, cancellationToken);
+        List<OrderDeletionRequest> done;
+        if (online == null)
+        {
+          Decide(row, OrderDeletionRequest.Deleted, "订单已经不在了");
+          done = new List<OrderDeletionRequest> { row };
+        }
+        else
+        {
+          var stop = await OnlineOrderDeletion.BlockerAsync(_context, online, cancellationToken);
+          if (stop != null) return Conflict(stop);
+          done = await OnlineOrderDeletion.DeleteAsync(_context, new ChangeLog(_context, User) { Reason = Limit($"{row.Reason}（{row.RequestedByName ?? "员工"}申请）", 200) },
+            online, row.StudentName, waiting => Decide(waiting, OrderDeletionRequest.Deleted, null), cancellationToken);
+        }
+        await _context.SaveChangesAsync(cancellationToken);
+        NotifyDeleteAnswered(done, deleted: true);
+        return NoContent();
+      }
       var application = await _context.StudentApplications.FirstOrDefaultAsync(x => x.Id == row.StudentApplicationId, cancellationToken);
       List<OrderDeletionRequest> answered;
       if (application == null)
@@ -2310,7 +2341,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (row == null) return NotFound();
       if (row.Status != OrderDeletionRequest.Pending) return NoContent();
       Decide(row, OrderDeletionRequest.Returned, note);
-      new ChangeLog(_context, User) { Reason = note }.Field(LogApplication, row.StudentApplicationId.ToString(), row.StudentApplicationId, "删除申请被退回", row.Reason, null);
+      if (row.OnlineOrderId is Guid onlineId)
+        new ChangeLog(_context, User) { Reason = note }.Field(OnlineOrderDeletion.LogOrder, onlineId.ToString(), null, "删除申请被退回", row.Reason, null);
+      else
+        new ChangeLog(_context, User) { Reason = note }.Field(LogApplication, row.StudentApplicationId.ToString(), row.StudentApplicationId, "删除申请被退回", row.Reason, null);
       await _context.SaveChangesAsync(cancellationToken);
       NotifyDeleteAnswered(new List<OrderDeletionRequest> { row }, deleted: false);
       return NoContent();
@@ -2380,9 +2414,11 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       {
         _notifier.Resolve(Topics.OrderDelete(row.Id), User);
         var order = $"{row.StudentName} {row.OrderNumber}".Trim();
+        var online = row.OnlineOrderId is Guid onlineId ? onlineId : (Guid?)null;
         _notifier.Send(Recipients.Users(row.RequestedByUserId), deleted
-          ? new Notice(NoticeCategory.Review, "order-delete-decided", $"{order} 已按你的申请删除", row.Reason, "/admin/student-applications")
-          : new Notice(NoticeCategory.Review, "order-delete-decided", $"{order} 的删除申请被退回", $"原因：{row.DecisionNote}", AdminLinks.Order(row.StudentApplicationId)), User);
+          ? new Notice(NoticeCategory.Review, "order-delete-decided", $"{order} 已按你的申请删除", row.Reason, online == null ? "/admin/student-applications" : "/admin/online-orders")
+          : new Notice(NoticeCategory.Review, "order-delete-decided", $"{order} 的删除申请被退回", $"原因：{row.DecisionNote}",
+            online == null ? AdminLinks.Order(row.StudentApplicationId) : AdminLinks.OnlineOrder(online.Value)), User);
       }
     }
 

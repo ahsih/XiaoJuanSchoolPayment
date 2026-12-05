@@ -1,0 +1,143 @@
+<section class="block" data-part="refunds">
+  <div class="sub-head first">
+    <h3>退款 <small *ngIf="order.refundedCny">已退 {{ money(order.refundedCny, 'CNY') }}</small></h3>
+    <button type="button" class="secondary" *ngIf="confirmedPayments.length && !refundForm" (click)="startRefund()"><mat-icon>undo</mat-icon>申请退款</button>
+  </div>
+  <p class="hint" *ngIf="!order.refunds.length && !refundForm">没有退款。多付、改付对公或取消订单要退钱时，在这里申请，确认后进流水。</p>
+  <ul class="money-list">
+    <li *ngFor="let refund of order.refunds" [class.pending]="refund.status === 'PendingReview'" [class.returned]="refund.status === 'Returned'">
+      <div>
+        <strong>{{ refund.kind }} {{ money(refund.amount, refund.currencyCode) }}</strong>
+        <span class="tag warn" *ngIf="refund.policyException">课程已开通·例外</span>
+        <small>{{ refund.method }} · {{ refund.reason }}</small>
+        <small>{{ refund.submittedByName }} {{ time(refund.submittedAt) }} 申请<ng-container *ngIf="refund.refundedAt"> · {{ time(refund.refundedAt) }} 已退{{ refund.cnyAmount && refund.currencyCode !== 'CNY' ? '（' + money(refund.cnyAmount, 'CNY') + '）' : '' }}</ng-container></small>
+        <small *ngIf="refund.reviewNote" class="note">{{ refund.status === 'Returned' ? '退回原因：' : '备注：' }}{{ refund.reviewNote }}</small>
+      </div>
+      <span class="status" [class.on]="refund.status === 'Confirmed'">{{ statusLabel(refund.status) }}</span>
+      <div class="row-actions">
+        <button type="button" class="secondary" *ngIf="refund.hasProof" (click)="viewRefund(refund)">截图</button>
+        <ng-container *ngIf="refund.status === 'PendingReview' && canRefund && (!refund.policyException || isOwner)">
+          <button type="button" class="primary" [disabled]="busy" (click)="startConfirm(refund)">确认已退</button>
+          <button type="button" class="secondary" [disabled]="busy" (click)="returnRefund(refund)">退回</button>
+        </ng-container>
+        <button type="button" class="secondary" *ngIf="refund.status !== 'Confirmed'" [disabled]="busy" (click)="deleteRefund(refund)">撤回</button>
+      </div>
+    </li>
+  </ul>
+
+  <div class="panel" *ngIf="refundForm as form">
+    <h4>申请退款</h4>
+    <p class="hint warn" *ngIf="form.kind === '取消退款' && order.accountOpened">须知：课程开通后不支持退款。这笔会作为例外，只有老板能确认。</p>
+    <div class="form-grid">
+      <label class="span2">从哪笔收款退
+        <select [(ngModel)]="form.paymentId">
+          <option *ngFor="let payment of confirmedPayments" [value]="payment.id">{{ payment.stage }} {{ money(payment.amount, payment.currencyCode) }} · {{ time(payment.paidAt) }}</option>
+        </select>
+      </label>
+      <label>退款金额<input type="number" min="0" [(ngModel)]="form.amount" /></label>
+      <label>退款类型<select [(ngModel)]="form.kind"><option *ngFor="let kind of kinds" [value]="kind">{{ kind }}</option></select></label>
+      <label>退款方式<select [(ngModel)]="form.method"><option *ngFor="let method of methods" [value]="method">{{ method }}</option></select></label>
+      <label class="span3">原因<input [(ngModel)]="form.reason" maxlength="500" placeholder="例如：学生多付了 200 元" /></label>
+    </div>
+    <div class="panel-actions">
+      <button type="button" class="secondary" (click)="refundForm = null">取消</button>
+      <button type="button" class="primary" [disabled]="busy" (click)="saveRefund()">提交退款申请</button>
+    </div>
+  </div>
+
+  <div class="panel" *ngIf="confirmForm as form">
+    <h4>确认已退：{{ form.refund.kind }} {{ money(form.refund.amount, form.refund.currencyCode) }}</h4>
+    <div class="form-grid">
+      <label>实际退款金额<input type="number" min="0" [(ngModel)]="form.amount" /></label>
+      <label>退款日期<input type="date" [(ngModel)]="form.date" /></label>
+      <label>时间<input type="time" [(ngModel)]="form.time" /></label>
+      <label *ngIf="form.refund.currencyCode !== 'CNY'">实际退出人民币<input type="number" min="0" [(ngModel)]="form.cny" /></label>
+      <label class="span3">退款截图
+        <span class="drop-file" appFileDrop="page" fileDropAccept=".png,.jpg,.jpeg,.webp,.pdf" [fileDropMaxBytes]="maxBytes" (filesSelected)="form.file = $event[0] ?? null" (fileDropError)="error = $event">
+          <mat-icon>add_photo_alternate</mat-icon>
+          <span>{{ form.file ? form.file.name : '选择退款截图（图片或 PDF，最多 15MB）' }}<small class="file-drop-hint">也可以拖到这里，或复制截图后按 Ctrl/⌘+V 粘贴</small></span>
+          <input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" />
+        </span>
+      </label>
+      <label class="span3">备注<input [(ngModel)]="form.note" maxlength="500" /></label>
+    </div>
+    <div class="panel-actions">
+      <button type="button" class="secondary" (click)="confirmForm = null">取消</button>
+      <button type="button" class="primary" [disabled]="busy" (click)="saveConfirm()">确认已退并记流水</button>
+    </div>
+  </div>
+</section>
+
+<section class="block" data-part="partner" *ngIf="showPartner">
+  <div class="sub-head first">
+    <h3>付合作方 · {{ order.partner }}</h3>
+    <button type="button" class="secondary" *ngIf="!partnerForm && order.status !== '已取消'" (click)="startPartner()"><mat-icon>payments</mat-icon>申请付款</button>
+  </div>
+  <div class="partner-sum">
+    <span>应付<b>{{ order.partnerDueCny != null ? money(order.partnerDueCny, 'CNY') : '—' }}</b><small *ngIf="order.partnerCostRate != null">实收 × {{ (order.partnerCostRate * 100) | number: '1.0-1' }}%</small></span>
+    <span>已付<b>{{ money(order.partnerPaidCny, 'CNY') }}</b></span>
+    <span>待付<b>{{ money(order.partnerPendingCny, 'CNY') }}</b></span>
+    <span *ngIf="partnerToAsk > 0" class="owe">还没申请<b>{{ money(partnerToAsk, 'CNY') }}</b></span>
+  </div>
+  <p class="hint" *ngIf="order.partnerDueCny == null">没有设置这个合作方的成本比例（财务规则「合作方成本比例」），金额请按合作方账单填写。</p>
+  <ul class="money-list">
+    <li *ngFor="let row of order.partnerPayments" [class.pending]="row.status === 'Pending'" [class.returned]="row.status === 'Returned'">
+      <div>
+        <strong>{{ money(row.amount, row.currencyCode) }}</strong>
+        <small>{{ row.submittedByName }} {{ time(row.submittedAt) }} 申请<ng-container *ngIf="row.dueDate"> · 合作方截止 {{ row.dueDate | date: 'yyyy-MM-dd' }}</ng-container></small>
+        <small *ngIf="row.paidAt">{{ time(row.paidAt) }} {{ row.reviewedByName }} 已付{{ row.account ? ' · ' + row.account : '' }}{{ row.transferGroupId ? ' · 合并转账' : '' }}</small>
+        <small *ngIf="row.note">{{ row.note }}</small>
+        <small *ngIf="row.reviewNote" class="note">{{ row.status === 'Returned' ? '退回原因：' : '备注：' }}{{ row.reviewNote }}</small>
+      </div>
+      <span class="status" [class.on]="row.status === 'Paid'">{{ statusLabel(row.status) }}</span>
+      <div class="row-actions">
+        <button type="button" class="secondary" *ngIf="row.hasProof" (click)="viewPartner(row)">回单</button>
+        <ng-container *ngIf="row.status === 'Pending' && canPaySchools">
+          <button type="button" class="primary" [disabled]="busy" (click)="startPay(row)">付款</button>
+          <button type="button" class="secondary" [disabled]="busy" (click)="returnPartner(row)">退回</button>
+        </ng-container>
+        <button type="button" class="secondary" *ngIf="row.status !== 'Paid'" [disabled]="busy" (click)="deletePartner(row)">撤回</button>
+        <button type="button" class="secondary" *ngIf="row.status === 'Paid' && isOwner" [disabled]="busy" (click)="undoPartner(row)">撤销付款</button>
+      </div>
+    </li>
+  </ul>
+
+  <div class="panel" *ngIf="partnerForm as form">
+    <h4>申请付给 {{ order.partner }}</h4>
+    <div class="form-grid">
+      <label>金额（人民币）<input type="number" min="0" [(ngModel)]="form.amount" /></label>
+      <label>合作方截止日期<input type="date" [(ngModel)]="form.dueDate" /></label>
+      <label class="span3">备注<input [(ngModel)]="form.note" maxlength="500" placeholder="例如：11 Talk 12 月账单第 3 行" /></label>
+    </div>
+    <div class="panel-actions">
+      <button type="button" class="secondary" (click)="partnerForm = null">取消</button>
+      <button type="button" class="primary" [disabled]="busy" (click)="savePartner()">提交付款申请</button>
+    </div>
+  </div>
+
+  <div class="panel" *ngIf="payForm as form">
+    <h4>付款给 {{ order.partner }}：{{ money(form.row.amount, form.row.currencyCode) }}</h4>
+    <p class="hint">同一合作方的多笔申请可以在「审核与发布」里勾选后一次付款。</p>
+    <div class="form-grid">
+      <label>付款日期<input type="date" [(ngModel)]="form.date" /></label>
+      <label>时间<input type="time" [(ngModel)]="form.time" /></label>
+      <label>实付金额<input type="number" min="0" [(ngModel)]="form.amount" /></label>
+      <label *ngIf="form.row.currencyCode !== 'CNY'">实付人民币<input type="number" min="0" [(ngModel)]="form.cny" /></label>
+      <label class="span2">付款账户<input [(ngModel)]="form.account" maxlength="150" placeholder="例如：公司对公账户" /></label>
+      <label class="span3">付款回单
+        <span class="drop-file" appFileDrop="page" fileDropAccept=".png,.jpg,.jpeg,.webp,.pdf" [fileDropMaxBytes]="maxBytes" (filesSelected)="form.file = $event[0] ?? null" (fileDropError)="error = $event">
+          <mat-icon>add_photo_alternate</mat-icon>
+          <span>{{ form.file ? form.file.name : '选择付款回单（图片或 PDF，最多 15MB）' }}<small class="file-drop-hint">也可以拖到这里，或复制截图后按 Ctrl/⌘+V 粘贴</small></span>
+          <input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" />
+        </span>
+      </label>
+      <label class="span3">备注<input [(ngModel)]="form.note" maxlength="500" /></label>
+    </div>
+    <div class="panel-actions">
+      <button type="button" class="secondary" (click)="payForm = null">取消</button>
+      <button type="button" class="primary" [disabled]="busy" (click)="savePay()">确认已付并记流水</button>
+    </div>
+  </div>
+</section>
+
+<p class="save-error" *ngIf="error" role="alert">{{ error }}</p>

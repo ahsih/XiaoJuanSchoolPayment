@@ -14,7 +14,10 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     public const string Returned = "Returned";
 
     public Guid Id { get; set; }
+    /// <summary>The offline order; Guid.Empty for an online order (OnlineOrderId set, 2026-12-05).</summary>
     public Guid StudentApplicationId { get; set; }
+    /// <summary>An online order (OL) to delete; null for offline orders.</summary>
+    public Guid? OnlineOrderId { get; set; }
     [MaxLength(40)]
     public string? OrderNumber { get; set; }
     [MaxLength(200)]

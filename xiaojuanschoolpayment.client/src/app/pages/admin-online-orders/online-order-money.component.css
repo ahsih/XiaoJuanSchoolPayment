@@ -1,0 +1,23 @@
+h3 small { margin-left: 8px; color: #697782; font-size: 13px; font-weight: 600; }
+.sub-head.first { margin-top: 0; }
+.sub-head button { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; font-size: 13px; }
+.sub-head mat-icon { width: 16px; height: 16px; font-size: 16px; }
+.hint.warn { color: #9a4a12; font-weight: 600; }
+.money-list { display: grid; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+.money-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 10px 12px; border: 1px solid #e8ecee; border-radius: 10px; }
+.money-list li.pending { border-color: #f4d39b; background: #fffaf0; }
+.money-list li.returned { border-color: #f1c4bb; background: #fff8f6; }
+.money-list small { display: block; color: #697782; font-size: 12px; }
+.money-list small.note { color: #9a4a12; }
+.money-list .tag { margin-left: 6px; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 750; }
+.money-list .tag.warn { background: #fff4e5; color: #9a4a12; }
+.status { padding: 3px 9px; border-radius: 99px; background: #fff4e5; color: #9a4a12; font-size: 12px; font-weight: 750; white-space: nowrap; }
+.status.on { background: #edf7f3; color: #006b4f; }
+.row-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.row-actions button { padding: 5px 10px; font-size: 13px; }
+.partner-sum { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+.partner-sum span { display: grid; gap: 2px; min-width: 110px; padding: 8px 12px; border-radius: 10px; background: #f4f6f7; color: #697782; font-size: 12px; font-weight: 700; }
+.partner-sum b { color: #10233d; font-size: 16px; }
+.partner-sum small { font-size: 11px; font-weight: 600; }
+.partner-sum .owe { background: #fff4e5; }
+.partner-sum .owe b { color: #9a4a12; }

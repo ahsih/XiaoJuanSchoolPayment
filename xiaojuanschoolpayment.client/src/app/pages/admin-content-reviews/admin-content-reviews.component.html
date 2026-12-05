@@ -110,10 +110,16 @@
         </div>
       </div>
 
-      <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: request.studentApplicationId }">
+      <a *ngIf="request.onlineOrderId; else offlineOrder" [routerLink]="['/admin/online-orders']" [queryParams]="{ orderId: request.onlineOrderId }">
         先看订单
         <mat-icon>arrow_forward</mat-icon>
       </a>
+      <ng-template #offlineOrder>
+        <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: request.studentApplicationId }">
+          先看订单
+          <mat-icon>arrow_forward</mat-icon>
+        </a>
+      </ng-template>
     </article>
   </section>
 
@@ -281,6 +287,101 @@
       </div>
 
       <a [routerLink]="['/admin/student-applications']" [queryParams]="{ applicationId: refund.studentApplicationId, open: 'money', item: 'refund-' + refund.id }">
+        去登记退款
+        <mat-icon>arrow_forward</mat-icon>
+      </a>
+    </article>
+  </section>
+
+  <section *ngIf="!isLoading && partnerPayments.length" class="review-list review-section payment-review-list">
+    <div class="list-heading">
+      <div><h2>付合作方申请待付款（线上课）</h2><span>{{ partnerPayments.length }} 笔</span></div>
+      <small>付给 11 Talk、CPILS 等合作方的课程费。同一合作方的人民币申请可以一次转账、共用一张回单</small>
+    </div>
+
+    <ng-container *ngFor="let group of partnerGroups">
+      <div class="partner-head">
+        <strong>{{ group.partner }}</strong><span>{{ group.rows.length }} 笔</span>
+        <button type="button" class="copy-account" *ngIf="group.yuan > 1 && batch?.partner !== group.partner" (click)="startBatch(group.partner)">
+          <mat-icon>playlist_add_check</mat-icon>合并付款
+        </button>
+      </div>
+
+      <div class="batch-panel" *ngIf="batch && batch.partner === group.partner">
+        <strong>一次付 {{ group.partner }}：已选 {{ batch.picked.size }} 笔，共 {{ money(batchTotal, 'CNY') }}</strong>
+        <div class="batch-fields">
+          <label>付款日期<input type="date" [(ngModel)]="batch.date" /></label>
+          <label>时间<input type="time" [(ngModel)]="batch.time" /></label>
+          <label class="wide">从哪个账户付<input [(ngModel)]="batch.account" maxlength="150" placeholder="例如：公司招行 尾号 1234" /></label>
+          <label class="wide">备注<input [(ngModel)]="batch.note" maxlength="300" placeholder="可不填" /></label>
+        </div>
+        <span class="drop-file" appFileDrop="page" fileDropAccept=".png,.jpg,.jpeg,.webp,.pdf" [fileDropMaxBytes]="maxProofBytes" (filesSelected)="batch.file = $event[0] ?? null" (fileDropError)="batchError = $event">
+          <mat-icon>upload_file</mat-icon>{{ batch.file ? batch.file.name : '上传转账回单：选择文件、拖进来或粘贴截图' }}
+        </span>
+        <p class="batch-error" *ngIf="batchError" role="alert">{{ batchError }}</p>
+        <div class="delete-actions">
+          <button type="button" class="delete-return" (click)="batch = null">取消</button>
+          <button type="button" class="batch-pay" [disabled]="batchBusy || !batch.picked.size" (click)="payBatch()">{{ batchBusy ? '正在登记…' : '确认已付款' }}</button>
+        </div>
+      </div>
+
+      <article *ngFor="let row of group.rows" class="review-card payment-card" [class.batch-picked]="batch?.picked?.has(row.id)">
+        <div class="school-block">
+          <label class="batch-check" *ngIf="batch && batch.partner === group.partner && row.currencyCode === 'CNY'">
+            <input type="checkbox" [checked]="batch.picked.has(row.id)" (change)="toggleBatch(row)" />一起付
+          </label>
+          <span class="version payment-version">付合作方</span>
+          <h3>{{ row.studentName || row.orderNumber }}</h3>
+          <p><mat-icon>laptop_chromebook</mat-icon>{{ row.partner }}{{ row.packageName ? ' · ' + row.packageName : '' }}{{ row.orderNumber ? ' · ' + row.orderNumber : '' }}</p>
+          <p><mat-icon>schedule</mat-icon>{{ time(row.submittedAt) }}</p>
+        </div>
+
+        <div class="change-block">
+          <span class="label">{{ row.submittedByName || '顾问' }} 申请付合作方</span>
+          <strong class="payment-total">{{ money(row.amount, row.currencyCode) }}</strong>
+          <div class="section-tags">
+            <span *ngIf="row.dueDate" [class.account-warning]="due(row.dueDate)?.overdue" [class.due-soon]="due(row.dueDate) && !due(row.dueDate)?.overdue">截止：{{ row.dueDate.slice(0, 10) }}{{ due(row.dueDate) ? ' · ' + due(row.dueDate)!.text : '' }}</span>
+            <span *ngIf="row.orderReceivedCny != null">这单已收 {{ money(row.orderReceivedCny, 'CNY') }}</span>
+            <span class="account-warning" *ngIf="row.orderReceivedCny != null && row.currencyCode === 'CNY' && row.amount > row.orderReceivedCny">付出比已收多</span>
+            <span *ngIf="row.note">{{ row.note }}</span>
+          </div>
+        </div>
+
+        <a [routerLink]="['/admin/online-orders']" [queryParams]="{ orderId: row.onlineOrderId, part: 'partner' }">
+          核对并付款
+          <mat-icon>arrow_forward</mat-icon>
+        </a>
+      </article>
+    </ng-container>
+  </section>
+
+  <section *ngIf="!isLoading && onlineRefunds.length" class="review-list review-section payment-review-list">
+    <div class="list-heading">
+      <div><h2>线上课退款待处理</h2><span>{{ onlineRefunds.length }} 笔</span></div>
+      <small>按线上课程报名须知，开课后不退款；开通账号后的取消退款是例外，只有老板能确认</small>
+    </div>
+
+    <article *ngFor="let refund of onlineRefunds" class="review-card payment-card">
+      <div class="school-block">
+        <span class="version payment-version">退款</span>
+        <h3>{{ refund.studentName || refund.orderNumber }}</h3>
+        <p><mat-icon>laptop_chromebook</mat-icon>{{ refund.orderNumber }}</p>
+        <p><mat-icon>schedule</mat-icon>{{ time(refund.submittedAt) }}</p>
+      </div>
+
+      <div class="change-block">
+        <span class="label">{{ refund.submittedByName || '顾问' }} 申请退款</span>
+        <strong class="payment-total">{{ money(refund.amount, refund.currencyCode) }}</strong>
+        <div class="section-tags">
+          <span>{{ refund.kind }}</span>
+          <span class="account-warning" *ngIf="refund.policyException">已开通账号 · 例外，只有老板能确认</span>
+          <span>{{ refund.method }}</span>
+          <span>{{ refund.reason }}</span>
+          <span *ngIf="refund.paymentText">原收款：{{ refund.paymentText }}</span>
+        </div>
+      </div>
+
+      <a [routerLink]="['/admin/online-orders']" [queryParams]="{ orderId: refund.onlineOrderId, part: 'refunds' }">
         去登记退款
         <mat-icon>arrow_forward</mat-icon>
       </a>

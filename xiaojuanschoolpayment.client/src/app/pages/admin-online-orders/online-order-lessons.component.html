@@ -1,0 +1,205 @@
+<section class="block lessons" data-part="schedule">
+  <header class="lessons-head">
+    <h3>排课与上课</h3>
+    <div class="counts" *ngIf="summary as s">
+      <span><b>{{ s.taken }}</b>已上</span>
+      <span><b>{{ s.left }}</b>剩余</span>
+      <span *ngIf="s.upcoming"><b>{{ s.upcoming }}</b>已排</span>
+      <span *ngIf="s.unscheduled && s.left"><b>{{ s.unscheduled }}</b>{{ freeBooking ? '待约' : '未排' }}</span>
+      <span class="total">共 {{ s.total }} 节</span>
+    </div>
+  </header>
+  <div class="bar" *ngIf="summary"><i [style.width.%]="progressWidth"></i></div>
+  <p class="facts" *ngIf="summary as s">
+    <span *ngIf="s.nextAt"><mat-icon>event</mat-icon>下节 {{ when(s.nextAt) }}<ng-container *ngIf="s.nextTeacherName"> · {{ s.nextTeacherName }}</ng-container></span>
+    <span *ngIf="s.finishOn"><mat-icon>flag</mat-icon>预计 {{ s.finishOn | date: 'yyyy-MM-dd' }} 结课</span>
+    <span *ngIf="s.deferred"><mat-icon>update</mat-icon>顺延 {{ s.deferred }} 节</span>
+    <span *ngIf="s.expired" class="bad"><mat-icon>hourglass_disabled</mat-icon>到期作废 {{ s.expired }} 节</span>
+    <span *ngIf="s.studentChangesThisWeek" class="warn"><mat-icon>info</mat-icon>本周已请假/调课 {{ s.studentChangesThisWeek }} 次</span>
+  </p>
+
+  <!-- 暂停 / 保留 -->
+  <div class="pause-box" data-part="pause" *ngIf="paused">
+    <div>
+      <strong>{{ order.status }}中</strong>
+      <span>{{ order.pausedFrom | date: 'yyyy-MM-dd' }} 起，预计 {{ order.pausedUntil | date: 'yyyy-MM-dd' }} 恢复</span>
+      <small *ngIf="order.pauseReason">原因：{{ order.pauseReason }}</small>
+    </div>
+    <div class="pause-actions">
+      <label>恢复日期<input type="date" [(ngModel)]="resumeDate" /></label>
+      <button type="button" class="primary" [disabled]="busy" (click)="resume()"><mat-icon>play_arrow</mat-icon>恢复上课</button>
+      <button type="button" class="link" [disabled]="busy" (click)="resume(true)">撤销暂停</button>
+    </div>
+  </div>
+
+  <!-- 固定时间 -->
+  <div class="sub-head">
+    <h4>{{ freeBooking ? '自由预约' : '固定上课时间' }}</h4>
+    <div class="sub-actions" *ngIf="open">
+      <button type="button" class="secondary" *ngIf="!freeBooking || liveSchedules.length" (click)="addSchedule()"><mat-icon>add</mat-icon>添加固定时间</button>
+      <button type="button" class="secondary" *ngIf="freeBooking" (click)="startAction('预约', null)"><mat-icon>event_available</mat-icon>登记预约</button>
+      <button type="button" class="secondary" (click)="startAction('补课', null)"><mat-icon>healing</mat-icon>补课</button>
+      <button type="button" class="secondary" *ngIf="order.status === '进行中'" (click)="startPause()"><mat-icon>pause</mat-icon>暂停 / 保留</button>
+    </div>
+  </div>
+  <p class="hint" *ngIf="freeBooking && !liveSchedules.length">自由预约课程：学生每约一节，点「登记预约」记一下，课表和剩余课时就会更新。</p>
+  <p class="hint" *ngIf="!freeBooking && !liveSchedules.length && open">还没有排固定时间。排好后，每日课表、下节课、预计结课和续课提醒都会自动算出来。</p>
+
+  <ul class="segments" *ngIf="liveSchedules.length">
+    <li *ngFor="let item of liveSchedules" [class.future]="item.state === 'future'">
+      <div class="seg-main">
+        <strong>{{ item.text.split(' · ')[0] }}</strong>
+        <span class="teacher"><mat-icon>person</mat-icon>{{ item.teacherName || '老师' }}</span>
+        <small>{{ item.minutes }} 分钟 · {{ item.from | date: 'yyyy-MM-dd' }} 起{{ item.to ? ' 至 ' + (item.to | date: 'yyyy-MM-dd') : '' }}{{ item.state === 'future' ? ' · 还没开始' : '' }}</small>
+        <small *ngIf="item.note" class="note">{{ item.note }}</small>
+      </div>
+      <div class="seg-actions" *ngIf="open">
+        <button type="button" class="secondary" (click)="changeSchedule(item)"><mat-icon>swap_horiz</mat-icon>换时间/老师</button>
+        <button type="button" class="icon" title="改正录错的内容" aria-label="改正" (click)="editSchedule(item)"><mat-icon>edit</mat-icon></button>
+        <button type="button" class="icon" title="删除" aria-label="删除" (click)="deleteSchedule(item)"><mat-icon>delete</mat-icon></button>
+      </div>
+    </li>
+  </ul>
+  <button type="button" class="link small" *ngIf="pastSchedules.length" (click)="showPastSchedules = !showPastSchedules">
+    {{ showPastSchedules ? '收起' : '查看' }}以前的排课（{{ pastSchedules.length }} 段）
+  </button>
+  <ul class="segments past" *ngIf="showPastSchedules">
+    <li *ngFor="let item of pastSchedules"><div class="seg-main"><span>{{ item.text }}</span></div></li>
+  </ul>
+
+  <!-- 排课表单 -->
+  <div class="panel" *ngIf="scheduleForm as form">
+    <h4>{{ form.replacesId ? '换时间或老师' : form.editingId ? '改正固定时间' : '添加固定时间' }}</h4>
+    <p class="hint" *ngIf="form.replacesId">从开始日期起按新的时间和老师上课，之前的课照旧，旧的安排会留在记录里。温馨提示：一般在一周课程结束后，从下周一开始换。</p>
+    <div class="form-grid">
+      <label class="span2">老师
+        <app-teacher-picker [value]="form.teacherId" (valueChange)="form.teacherId = $event" [partner]="order.partner" [activeOnly]="true" [clearable]="false"></app-teacher-picker>
+      </label>
+      <label>上课时间（北京时间）<input type="time" [(ngModel)]="form.startTime" /></label>
+      <div class="span3 days">
+        <span>每周</span>
+        <button type="button" *ngFor="let name of weekdayNames; let i = index" [class.on]="form.weekdays.includes(i + 1)" (click)="toggleDay(i + 1)">周{{ name }}</button>
+      </div>
+      <label>每节分钟<input type="number" min="10" max="180" [(ngModel)]="form.minutes" /></label>
+      <label>{{ form.replacesId ? '从哪天换' : '开始日期' }}<input type="date" [(ngModel)]="form.from" /></label>
+      <label>结束日期（可不填）<input type="date" [(ngModel)]="form.to" /></label>
+      <label class="span3">备注<input [(ngModel)]="form.note" maxlength="300" placeholder="例如：学生要求换到晚上" /></label>
+    </div>
+    <div class="panel-actions">
+      <button type="button" class="secondary" (click)="scheduleForm = null">取消</button>
+      <button type="button" class="primary" [disabled]="busy" (click)="saveSchedule()">{{ busy ? '正在保存…' : '保存' }}</button>
+    </div>
+  </div>
+
+  <!-- 暂停表单 -->
+  <div class="panel" *ngIf="pauseForm as form">
+    <h4>暂停 / 保留课程</h4>
+    <p class="hint">须知：每张订单只能暂停 1 次，最长保留 6 个月；恢复上课时有效期按暂停天数自动顺延。还没开课的会记为「保留」。<ng-container *ngIf="order.pauseCount"> 这张订单已经暂停过 {{ order.pauseCount }} 次{{ seesAll ? '，再暂停需要你确认例外。' : '，再暂停请找管理或老板。' }}</ng-container></p>
+    <div class="form-grid">
+      <label>从哪天开始<input type="date" [(ngModel)]="form.from" /></label>
+      <label>预计恢复日期<input type="date" [(ngModel)]="form.until" /></label>
+      <label class="span3">原因<input [(ngModel)]="form.reason" maxlength="300" placeholder="例如：学生期末考试，1 月中旬回来上课" /></label>
+    </div>
+    <div class="panel-actions">
+      <button type="button" class="secondary" (click)="pauseForm = null">取消</button>
+      <button type="button" class="primary" [disabled]="busy" (click)="savePause()">确认暂停</button>
+    </div>
+  </div>
+
+  <!-- 单节操作 -->
+  <div class="panel action" *ngIf="action as a">
+    <h4>{{ a.kind }}<ng-container *ngIf="a.lesson"> · {{ when(a.lesson.at) }}{{ a.lesson.teacherName ? ' · ' + a.lesson.teacherName : '' }}</ng-container></h4>
+    <p class="hint">{{ actionHint(a.kind) }}</p>
+    <div class="form-grid">
+      <ng-container *ngIf="a.kind === '调课' || a.kind === '预约' || a.kind === '补课'">
+        <label>{{ a.kind === '调课' ? '换到哪天' : '日期' }}<input type="date" [(ngModel)]="a.date" /></label>
+        <label>时间<input type="time" [(ngModel)]="a.time" /></label>
+        <label>分钟<input type="number" min="10" max="180" [(ngModel)]="a.minutes" /></label>
+      </ng-container>
+      <label class="span2" *ngIf="a.kind !== '请假' && a.kind !== '缺席' && a.kind !== '老师请假'">{{ a.kind === '代课' ? '代课老师' : a.kind === '调课' ? '老师（不换就不用改）' : '老师' }}
+        <app-teacher-picker [value]="a.teacherId" (valueChange)="a.teacherId = $event" [partner]="order.partner" [activeOnly]="true"></app-teacher-picker>
+      </label>
+      <label class="span3" *ngIf="a.kind === '补课' && openMakeUps.length">补的是哪节
+        <select [(ngModel)]="a.makeUpForId">
+          <option value="">不关联</option>
+          <option *ngFor="let item of openMakeUps" [value]="item.id">{{ item.originalAt | date: 'MM-dd HH:mm' }} {{ item.teacherName }} 请假</option>
+        </select>
+      </label>
+      <div class="span3 remedy" *ngIf="a.kind === '老师请假'">
+        <span>这节怎么处理</span>
+        <label *ngFor="let item of remedies" class="radio"><input type="radio" name="remedy" [value]="item" [(ngModel)]="a.remedy" />{{ item === '顺延' ? '顺延（最后多排一节）' : '补课（另约时间）' }}</label>
+      </div>
+      <label class="span3">备注<input [(ngModel)]="a.note" maxlength="300" [placeholder]="a.kind === '请假' ? '例如：学生 12-05 10:00 微信请假' : ''" /></label>
+    </div>
+    <div class="panel-actions">
+      <button type="button" class="secondary" (click)="action = null">取消</button>
+      <button type="button" class="primary" [disabled]="busy" (click)="saveAction()">{{ busy ? '正在登记…' : '登记' + a.kind }}</button>
+    </div>
+  </div>
+
+  <p class="save-error" *ngIf="error" role="alert">{{ error }}</p>
+
+  <!-- 课节列表 -->
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" [class.on]="tab === 'next'" (click)="tab = 'next'">接下来的课</button>
+    <button type="button" role="tab" [class.on]="tab === 'past'" (click)="tab = 'past'">已上的课</button>
+    <button type="button" role="tab" [class.on]="tab === 'log'" (click)="tab = 'log'">请假调课记录<b *ngIf="data?.events?.length">{{ data?.events?.length }}</b></button>
+  </nav>
+  <p class="hint" *ngIf="loading && !data">正在读取…</p>
+
+  <ul class="lesson-list" *ngIf="tab !== 'log' && data">
+    <li *ngFor="let lesson of (tab === 'next' ? upcoming : past)" [class.cancel]="!active(lesson)">
+      <div class="when">
+        <strong>{{ when(lesson.at) }}</strong>
+        <small>{{ lesson.number ? '第 ' + lesson.number + ' 节' : '不扣课' }} · {{ lesson.minutes }} 分钟</small>
+      </div>
+      <div class="who">
+        <span>{{ lesson.teacherName || '未指定老师' }}</span>
+        <small *ngIf="lesson.originalTeacherName">原 {{ lesson.originalTeacherName }}</small>
+        <small *ngIf="lesson.movedFrom">从 {{ lesson.movedFrom | date: 'MM-dd HH:mm' }} 调来</small>
+        <small *ngIf="lesson.deferred">顺延课</small>
+        <small *ngIf="lesson.overTotal" class="bad">超出购买课时</small>
+      </div>
+      <span class="chip" [ngClass]="statusTone(lesson.status)">{{ lesson.status }}<ng-container *ngIf="lesson.remedy"> · {{ lesson.remedy }}</ng-container></span>
+      <div class="lesson-actions" *ngIf="open">
+        <ng-container *ngIf="active(lesson) && tab === 'next'">
+          <button type="button" (click)="startAction('请假', lesson)">请假</button>
+          <button type="button" (click)="startAction('调课', lesson)">调课</button>
+          <button type="button" (click)="startAction('代课', lesson)">代课</button>
+          <button type="button" (click)="startAction('老师请假', lesson)">老师请假</button>
+        </ng-container>
+        <button type="button" *ngIf="active(lesson) && lesson.status !== '缺席'" (click)="startAction('缺席', lesson)">缺席</button>
+        <ng-container *ngIf="event(lesson) as ev">
+          <button type="button" *ngIf="ev.kind === '老师请假' || ev.kind === '代课'" [class.done]="ev.notifiedAt" (click)="notified(ev)">
+            <mat-icon>{{ ev.notifiedAt ? 'check_circle' : 'campaign' }}</mat-icon>{{ ev.notifiedAt ? '已通知' : '标为已通知' }}
+          </button>
+        </ng-container>
+      </div>
+    </li>
+    <li class="empty" *ngIf="!(tab === 'next' ? upcoming : past).length">
+      {{ tab === 'next' ? (paused ? '暂停中，恢复上课后接着排。' : freeBooking ? '还没有约课。' : '没有排好的课。') : '还没有上过课。' }}
+    </li>
+  </ul>
+
+  <ul class="log-list" *ngIf="tab === 'log' && data">
+    <li *ngFor="let ev of data.events">
+      <span class="chip" [ngClass]="statusTone(ev.kind)">{{ ev.kind }}</span>
+      <div>
+        <strong>
+          <ng-container *ngIf="ev.originalAt">{{ ev.originalAt | date: 'MM-dd HH:mm' }}</ng-container>
+          <ng-container *ngIf="ev.originalAt && ev.at"> → </ng-container>
+          <ng-container *ngIf="ev.at">{{ ev.at | date: 'MM-dd HH:mm' }}</ng-container>
+          <ng-container *ngIf="ev.teacherName"> · {{ ev.teacherName }}</ng-container>
+          <ng-container *ngIf="ev.remedy"> · {{ ev.remedy }}{{ ev.madeUp ? '（已补）' : '' }}</ng-container>
+        </strong>
+        <small>{{ ev.createdByName }} {{ ev.createdAt | date: 'MM-dd HH:mm' }} 登记<ng-container *ngIf="ev.notifiedAt"> · {{ ev.notifiedByName }} 已通知学生</ng-container></small>
+        <small *ngIf="ev.note">{{ ev.note }}</small>
+        <small *ngIf="ev.warning" class="warn">⚠ {{ ev.warning }}</small>
+      </div>
+      <button type="button" class="link" (click)="undo(ev)">撤销</button>
+    </li>
+    <li class="empty" *ngIf="!data.events.length">还没有请假、调课或补课记录。</li>
+  </ul>
+
+  <p class="rules">须知：请假或调课至少提前 4 小时 · 每周限 1 次 · 迟到 15 分钟算缺席扣课 · 暂停仅 1 次、最长 6 个月 · 到期未上完的课作废</p>
+</section>

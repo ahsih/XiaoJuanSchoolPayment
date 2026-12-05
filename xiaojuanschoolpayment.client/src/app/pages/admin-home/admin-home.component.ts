@@ -122,7 +122,8 @@ export class AdminHomeComponent implements OnInit {
 
   get reviewCount(): number {
     return this.schoolReviews.length + this.studentReviews.length + this.paymentReviews.length + this.onlinePaymentReviews.length
-      + this.moneyQueue.schoolPaymentRequests.length + this.moneyQueue.refunds.length + this.libraryTodo.toReview;
+      + this.moneyQueue.schoolPaymentRequests.length + this.moneyQueue.refunds.length + (this.moneyQueue.onlineRefunds?.length ?? 0)
+      + (this.moneyQueue.partnerPayments?.length ?? 0) + this.libraryTodo.toReview;
   }
 
   /** 付学校申请 whose school deadline has passed or is within 3 days (2026-12-03). */

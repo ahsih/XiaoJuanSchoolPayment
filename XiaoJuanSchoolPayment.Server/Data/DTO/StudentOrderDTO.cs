@@ -355,6 +355,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
   {
     public Guid Id { get; set; }
     public Guid StudentApplicationId { get; set; }
+    /// <summary>Set for an online order (OL); SchoolName then reads 线上 · partner · package.</summary>
+    public Guid? OnlineOrderId { get; set; }
     public string? OrderNumber { get; set; }
     public string? StudentName { get; set; }
     public string? SchoolName { get; set; }

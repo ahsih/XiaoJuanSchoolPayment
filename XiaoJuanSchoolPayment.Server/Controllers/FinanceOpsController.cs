@@ -25,7 +25,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
   {
     private static readonly string[] BalanceKinds = { "学校可抵扣余额", "在校佣金", "待结算佣金", "个人代付余额", "员工借款" };
     private static readonly string[] ExpenseCategories = { "房租", "工资社保", "软件订阅", "广告推广", "办公", "差旅", "教师工资", "退款损失", "其他" };
-    private static readonly string[] OutTypes = { "学校付款", "学生退款", "顾问工资付款", "公司支出", AgentMoney.PaymentEntryType };
+    private static readonly string[] OutTypes = { "学校付款", "学生退款", "顾问工资付款", "公司支出", AgentMoney.PaymentEntryType, OnlineOrdersController.PartnerEntryType };
     /// <summary>About one US dollar in each currency, for the school bill check (finance requirement: difference over USD 1).</summary>
     private static readonly Dictionary<string, decimal> OneDollar = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -427,7 +427,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
       IQueryable<OnlineOrder> online = _context.OnlineOrders.AsNoTracking();
       if (!seesAll) online = online.Where(StudentOwnership.OnlineVisibleTo(userId));
-      var onlineOrders = await online.Include(x => x.Payments).Include(x => x.StudentProfile).AsSplitQuery().Where(x => x.Status != "已取消").ToListAsync(cancellationToken);
+      var onlineOrders = await online.Include(x => x.Payments).Include(x => x.Refunds).Include(x => x.PartnerPayments).Include(x => x.StudentProfile).AsSplitQuery()
+        .Where(x => x.Status != "已取消").ToListAsync(cancellationToken);
+      var viewerIsAssistant = await MoneyRights.IsAssistantAsync(_context, User, cancellationToken);
       string? OnlineImpactOf(OnlineOrder order) => AnomalyTriage.OnlineImpact(order, AnomalyTriage.FullyPaid(order), cutoff,
         MoneyOf(order.Id, order.Payments.Where(x => x.ReviewStatus == "PendingReview").Select(x => x.PaidAt)));
       foreach (var order in onlineOrders)
@@ -439,6 +441,16 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         var received = order.Payments.Where(x => x.ReviewStatus == "Confirmed" && x.CurrencyCode == "CNY").Sum(x => x.Amount);
         if (received >= order.DealAmount && !order.AccountOpened) Add("线上账号未开通", null, order, order.Id, order.OrderNumber, name, "已收齐，课程账号还没开通", impact: "学生已付清，等着上课");
         if (order.ExpiryDate == null) Add("线上缺有效期", null, order, order.Id, order.OrderNumber, name, "没有填开课日期或有效期", impact: impact);
+        // 2026-12-05: money out of online orders, as for offline ones.
+        var refunded = order.Refunds.Where(x => x.Status == "Confirmed" && x.CurrencyCode == "CNY").Sum(x => x.Amount);
+        var pendingRefund = order.Refunds.Any(x => x.Status == "Pending");
+        var over = received - refunded - order.DealAmount;
+        if (over > 0.005m && !pendingRefund)
+          Add("线上多收待退", null, order, order.Id, order.OrderNumber, name, $"已收 {ChangeLog.Money(received - refunded, "CNY")}，成交价 {ChangeLog.Money(order.DealAmount, "CNY")}，多收 {ChangeLog.Money(over, "CNY")}", impact: impact);
+        var fullyPaidOn = AnomalyTriage.FullyPaid(order);
+        if (!viewerIsAssistant && order.Partner != "思达启航" && fullyPaidOn != null && fullyPaidOn >= cutoff
+          && !order.PartnerPayments.Any(x => x.Status is OnlinePartnerPayment.Paid or OnlinePartnerPayment.Pending))
+          Add("线上未付合作方", null, order, order.Id, order.OrderNumber, name, $"{fullyPaidOn:yyyy-MM-dd} 已收齐，还没付 {order.Partner}", impact: "合作方的课费还没付");
       }
 
       // 待顾问确认 (owner request 2026-12-04): what 老板 or 管理 asked an order's 顾问 to confirm, on every order the employee can see,

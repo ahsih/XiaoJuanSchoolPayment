@@ -1,3 +1,5 @@
+import { OnlineOrderRefundDTO, OnlinePartnerPaymentDTO } from './online-course.dto';
+
 /** Money rights of the signed-in employee (user decision 2026-12-03): the owner has all three; others only what the owner opened. */
 export interface MoneyRightsDTO {
   receipts: boolean;
@@ -133,6 +135,9 @@ export interface ConfirmStudentRefundDTO {
 export interface MoneyQueueDTO {
   schoolPaymentRequests: SchoolPaymentRequestDTO[];
   refunds: StudentRefundDTO[];
+  /** 线上订单 refunds and 付合作方 requests (2026-12-05); older servers leave them out. */
+  onlineRefunds?: OnlineOrderRefundDTO[];
+  partnerPayments?: OnlinePartnerPaymentDTO[];
 }
 
 export interface SchoolCommissionReceiptDTO {

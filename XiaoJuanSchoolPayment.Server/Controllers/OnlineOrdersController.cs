@@ -8,7 +8,9 @@ using XiaoJuanSchoolPayment.Server.Data;
 using XiaoJuanSchoolPayment.Server.Data.DTO;
 using XiaoJuanSchoolPayment.Server.Data.Models;
 using XiaoJuanSchoolPayment.Server.Services;
+using XiaoJuanSchoolPayment.Server.Services.Finance;
 using XiaoJuanSchoolPayment.Server.Services.Notifications;
+using XiaoJuanSchoolPayment.Server.Services.Online;
 
 namespace XiaoJuanSchoolPayment.Server.Controllers
 {
@@ -16,11 +18,13 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
   /// Online course orders (线上订单 OL-0001, finance phase 1). Every order belongs to a student record. A 顾问 sees the orders they
   /// are in charge of or share commission in; 管理 sees all. Payments work as for offline orders: the 顾问 submits one with its
   /// screenshot, 管理 confirms it into the ledger (业务类型 线上课程) or returns it with a reason. Changes are written to the change log.
+  /// 2026-12-05 (same chain as offline orders): refunds, 付合作方款, 续费, 提醒 marks, quick status and deletion live in the partial
+  /// files OnlineOrdersController.Money.cs and OnlineOrdersController.Work.cs.
   /// </summary>
   [ApiController]
   [Authorize(Roles = "Admin,Manager,Staff")]
   [Route("online-orders")]
-  public class OnlineOrdersController : ControllerBase
+  public partial class OnlineOrdersController : ControllerBase
   {
     private const string LogOrder = "OnlineOrder";
     private const string Pending = "PendingReview";
@@ -28,7 +32,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     private const string Returned = "Returned";
     private const long MaxFileBytes = 15 * 1024 * 1024;
     public static readonly string[] Partners = { "思达启航", "11 Talk", "CPILS" };
-    private static readonly string[] Statuses = { "进行中", "已结束", "已取消" };
+    /// <summary>暂停 and 保留 (2026-12-05) are set only by the pause button and left only by 恢复上课, 已结束 or 已取消.</summary>
+    private static readonly string[] Statuses = { "进行中", "暂停", "保留", "已结束", "已取消" };
     private static readonly string[] Stages = { "定金", "尾款", "全款", "其他" };
     private static readonly HashSet<string> Currencies = new(StringComparer.OrdinalIgnoreCase) { "CNY", "USD", "PHP" };
     private static readonly Dictionary<string, string> FileTypes = new(StringComparer.OrdinalIgnoreCase)
@@ -67,10 +72,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           || (key.Length > 0 && x.StudentProfile.NameKey.Contains(key))
           || (x.StudentProfile.Phone != null && x.StudentProfile.Phone.Contains(term)));
       }
-      var orders = await query.Include(x => x.StudentProfile).Include(x => x.Payments).AsNoTracking().AsSplitQuery()
+      var orders = await WithDetails(query).AsNoTracking().AsSplitQuery()
         .OrderByDescending(x => x.EnrollmentDate).ThenByDescending(x => x.OrderNumber).Take(500).ToListAsync(cancellationToken);
-      var names = await EmployeeNamesAsync(orders);
-      return Ok(orders.Select(order => ToDto(order, names)).ToList());
+      var extras = await ExtrasAsync(orders, cancellationToken);
+      return Ok(orders.Select(order => ToDto(order, extras)).ToList());
     }
 
     /// <summary>
@@ -132,6 +137,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         await _context.SaveChangesAsync(cancellationToken);
       }
       await NotifyAssignedAsync(order, null, null, cancellationToken);
+      if (order.PreviousOrderId is Guid previousId) await NotifyRenewedAsync(order, previousId, cancellationToken);
       return Ok(await LoadDtoAsync(order.Id, cancellationToken));
     }
 
@@ -182,7 +188,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
     [RequestSizeLimit(MaxFileBytes + 1024 * 1024)]
     public async Task<ActionResult<OnlineOrderPaymentDTO>> SubmitPayment(Guid id, [FromForm] OnlineOrderPaymentSubmissionDTO request, CancellationToken cancellationToken)
     {
-      var order = await (await VisibleAsync()).Include(x => x.StudentProfile).Include(x => x.Payments).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+      var order = await (await VisibleAsync()).Include(x => x.StudentProfile).Include(x => x.Payments).Include(x => x.Refunds)
+        .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
       if (order == null) return NotFound();
       if (order.Status == "已取消") return BadRequest("订单已取消，不能再登记收款。");
       if (string.IsNullOrWhiteSpace(request.PayerName)) return BadRequest("请填写付款人。");
@@ -387,6 +394,34 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       if (request.StartDate.HasValue && request.ExpiryDate.HasValue && request.ExpiryDate < request.StartDate) return "有效期不能早于开课日期。";
       var status = Clean(request.Status) ?? "进行中";
       if (!Statuses.Contains(status)) return "订单状态无效。";
+      var pauseError = PauseTransition(order, status);
+      if (pauseError != null) return pauseError;
+
+      // 助理顾问 (2026-12-05) never decide who is in charge or how the commission is shared: on an existing order the 主顾问,
+      // 提成归属 and 代理订单 stay as they are; a new order gets them from its 主顾问 later.
+      if (await MoneyRights.IsAssistantAsync(_context, User, cancellationToken))
+      {
+        if (order.OrderNumber.Length > 0)
+        {
+          request.ConsultantUserId = order.ConsultantUserId;
+          request.IsAgency = order.IsAgency;
+          request.CommissionSplits = Splits(order.CommissionSplitsJson);
+        }
+        else
+        {
+          request.IsAgency = false;
+          request.CommissionSplits = new List<CommissionSplitDTO>();
+        }
+      }
+      Guid? previousId = request.PreviousOrderId is Guid asked && asked != Guid.Empty ? asked : null;
+      if (previousId != null && previousId != order.PreviousOrderId)
+      {
+        if (previousId == order.Id) return "续费不能接自己这张订单。";
+        var previous = await (await VisibleAsync()).AsNoTracking().FirstOrDefaultAsync(x => x.Id == previousId, cancellationToken);
+        if (previous == null) return "找不到要续费的上一张订单。";
+        if (previous.StudentProfileId != request.StudentProfileId) return "续费订单必须是同一个学生档案。";
+        if (previous.PreviousOrderId == order.Id && order.OrderNumber.Length > 0) return "这两张订单不能互相续费。";
+      }
 
       var consultantId = Clean(request.ConsultantUserId);
       if (consultantId != null && consultantId != order.ConsultantUserId && !await IsActiveEmployeeAsync(consultantId, assistant: false)) return "负责顾问（主顾问）必须是在职的顾问、管理或老板账号。";
@@ -442,6 +477,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       order.CommissionSplitsJson = splits.Count == 0 ? null
         : JsonSerializer.Serialize(splits.Select(x => new CommissionSplitDTO { UserId = x.UserId, Percent = x.Percent }), Json);
       order.Note = Clean(request.Note);
+      order.PreviousOrderId = previousId;
       return null;
     }
 
@@ -464,26 +500,88 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         ["助理顾问"] = Name(order.AssistantUserId),
         ["代理订单"] = order.IsAgency ? "是（无内部提成）" : "否",
         ["提成归属"] = string.Join("、", Splits(order.CommissionSplitsJson).Select(x => $"{Name(x.UserId)} {x.Percent:0.##}%")),
+        ["续费自"] = order.PreviousOrderId == null ? null
+          : await _context.OnlineOrders.AsNoTracking().Where(x => x.Id == order.PreviousOrderId).Select(x => x.OrderNumber).FirstOrDefaultAsync(),
       };
     }
 
+    private static IQueryable<OnlineOrder> WithDetails(IQueryable<OnlineOrder> query) =>
+      query.Include(x => x.StudentProfile).Include(x => x.Payments).Include(x => x.Refunds).Include(x => x.PartnerPayments)
+        .Include(x => x.Schedules).Include(x => x.Lessons);
+
     private async Task<OnlineOrderDTO> LoadDtoAsync(Guid id, CancellationToken cancellationToken)
     {
-      var order = await _context.OnlineOrders.AsNoTracking().Include(x => x.StudentProfile).Include(x => x.Payments)
-        .FirstAsync(x => x.Id == id, cancellationToken);
-      return ToDto(order, await EmployeeNamesAsync(new[] { order }));
+      var order = await WithDetails(_context.OnlineOrders).AsNoTracking().AsSplitQuery().FirstAsync(x => x.Id == id, cancellationToken);
+      return ToDto(order, await ExtrasAsync(new[] { order }, cancellationToken));
     }
 
-    private static OnlineOrderDTO ToDto(OnlineOrder order, IReadOnlyDictionary<string, string> names)
+    /// <summary>What the order list needs beyond the orders themselves, loaded once per request.</summary>
+    private sealed record OnlineExtras(
+      IReadOnlyDictionary<string, string> Names,
+      IReadOnlyDictionary<Guid, decimal> LedgerCny,
+      IReadOnlyDictionary<Guid, (Guid Id, string Number)> Next,
+      IReadOnlyDictionary<Guid, string> PreviousNumbers,
+      IReadOnlySet<Guid> DeleteAsked,
+      RuleBook Rules,
+      bool SeesAll,
+      string? UserId,
+      bool IsAssistant,
+      bool CanPaySchools,
+      IReadOnlyDictionary<Guid, string> Teachers);
+
+    private async Task<OnlineExtras> ExtrasAsync(IList<OnlineOrder> orders, CancellationToken cancellationToken)
     {
+      var ids = orders.Select(x => x.Id).ToList();
+      var paymentIds = orders.SelectMany(x => x.Payments).Where(x => x.ReviewStatus == Confirmed && x.CurrencyCode != "CNY").Select(x => (Guid?)x.Id).ToList();
+      var ledger = paymentIds.Count == 0 ? new Dictionary<Guid, decimal>()
+        : await _context.LedgerEntries.AsNoTracking().Where(x => paymentIds.Contains(x.OnlineOrderPaymentId))
+          .ToDictionaryAsync(x => x.OnlineOrderPaymentId!.Value, x => x.CnyAmount, cancellationToken);
+      var next = (await _context.OnlineOrders.AsNoTracking().Where(x => x.PreviousOrderId != null && ids.Contains(x.PreviousOrderId.Value))
+          .Select(x => new { Previous = x.PreviousOrderId!.Value, x.Id, x.OrderNumber, x.CreatedAt }).ToListAsync(cancellationToken))
+        .GroupBy(x => x.Previous).ToDictionary(g => g.Key, g => g.OrderBy(x => x.CreatedAt).Select(x => (x.Id, x.OrderNumber)).Last());
+      var previousIds = orders.Where(x => x.PreviousOrderId != null).Select(x => x.PreviousOrderId!.Value).Distinct().ToList();
+      var previousNumbers = previousIds.Count == 0 ? new Dictionary<Guid, string>()
+        : await _context.OnlineOrders.AsNoTracking().Where(x => previousIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.OrderNumber, cancellationToken);
+      var deleteAsked = (await _context.OrderDeletionRequests.AsNoTracking()
+        .Where(x => x.Status == OrderDeletionRequest.Pending && x.OnlineOrderId != null && ids.Contains(x.OnlineOrderId.Value))
+        .Select(x => x.OnlineOrderId!.Value).ToListAsync(cancellationToken)).ToHashSet();
+      var rules = new RuleBook(await _context.FinanceRules.AsNoTracking().Where(x => x.Kind == FinanceRuleKinds.PartnerCostRate).ToListAsync(cancellationToken));
+      var userId = await CurrentUserIdAsync();
+      var isAssistant = await MoneyRights.IsAssistantAsync(_context, User, cancellationToken);
+      var canPay = await MoneyRights.CanAsync(_context, User, MoneyRights.SchoolPayments, cancellationToken);
+      var teachers = await _context.OnlineTeachers.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.Name, cancellationToken);
+      return new OnlineExtras(await EmployeeNamesAsync(orders), ledger, next, previousNumbers, deleteAsked, rules, SeesAll(), userId, isAssistant, canPay, teachers);
+    }
+
+    /// <summary>Who sees what we pay the partner (as 付学校款): the owner, 管理, the order's 主顾问, and a 顾问 given school payments.</summary>
+    private static bool SeesPartner(OnlineOrder order, OnlineExtras extras) =>
+      extras.SeesAll || (!extras.IsAssistant && extras.UserId != null && (order.ConsultantUserId == extras.UserId || extras.CanPaySchools));
+
+    /// <summary>Confirmed yuan of a receipt: its amount in yuan, else the ledger row's actual yuan.</summary>
+    private static decimal ReceiptCny(OnlineOrderPayment payment, IReadOnlyDictionary<Guid, decimal> ledger) =>
+      payment.CurrencyCode == "CNY" ? payment.Amount : ledger.GetValueOrDefault(payment.Id);
+
+    /// <summary>The partner cost rule key (as CommissionEngine): 11 Talk/固定课程, 11 Talk/自由预约 or CPILS; null for 思达启航.</summary>
+    public static string? PartnerCostKey(OnlineOrder order) =>
+      order.Partner == "思达启航" ? null : order.Partner == "11 Talk" ? $"11 Talk/{order.CourseType}" : order.Partner;
+
+    private static OnlineOrderDTO ToDto(OnlineOrder order, OnlineExtras extras)
+    {
+      var names = extras.Names;
       var confirmed = order.Payments.Where(x => x.ReviewStatus == Confirmed).OrderBy(x => x.PaidAt).ThenBy(x => x.SubmittedAt).ToList();
       decimal paid = 0;
       DateTime? fullyPaid = null;
-      foreach (var payment in confirmed.Where(x => x.CurrencyCode == "CNY"))
+      foreach (var payment in confirmed)
       {
-        paid += payment.Amount;
+        paid += ReceiptCny(payment, extras.LedgerCny);
         if (fullyPaid == null && paid >= order.DealAmount) fullyPaid = payment.PaidAt;
       }
+      var refunded = order.Refunds.Where(x => x.Status == Confirmed).Sum(x => x.CnyAmount ?? (x.CurrencyCode == "CNY" ? x.Amount : 0));
+      var seesPartner = SeesPartner(order, extras);
+      decimal? rate = null;
+      var key = PartnerCostKey(order);
+      if (seesPartner && key != null) rate = extras.Rules.Get(FinanceRuleKinds.PartnerCostRate, null, key, fullyPaid ?? DateTime.UtcNow.AddHours(8));
+      var next = extras.Next.TryGetValue(order.Id, out var found) ? found : ((Guid Id, string Number)?)null;
       return new OnlineOrderDTO
       {
         Id = order.Id,
@@ -505,9 +603,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         DealAmount = order.DealAmount,
         Status = order.Status,
         CancelReason = order.CancelReason,
-        CancelledAt = order.CancelledAt,
+        CancelledAt = order.CancelledAt == null ? null : DateTime.SpecifyKind(order.CancelledAt.Value, DateTimeKind.Utc),
         AccountOpened = order.AccountOpened,
-        AccountOpenedAt = order.AccountOpenedAt,
+        AccountOpenedAt = order.AccountOpenedAt == null ? null : DateTime.SpecifyKind(order.AccountOpenedAt.Value, DateTimeKind.Utc),
         ConsultantUserId = order.ConsultantUserId,
         ConsultantName = order.ConsultantUserId == null ? null : names.GetValueOrDefault(order.ConsultantUserId),
         AssistantUserId = order.AssistantUserId,
@@ -517,12 +615,35 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           .Select(x => new CommissionSplitDTO { UserId = x.UserId, Percent = x.Percent, Name = names.GetValueOrDefault(x.UserId) }).ToList(),
         Note = order.Note,
         PaidCny = paid,
-        RemainingCny = Math.Max(0, order.DealAmount - paid),
+        RemainingCny = Math.Max(0, order.DealAmount - (paid - refunded)),
         FullyPaidDate = fullyPaid,
         CreatedByName = order.CreatedByName,
         CreatedAt = DateTime.SpecifyKind(order.CreatedAt, DateTimeKind.Utc),
         LastUpdated = DateTime.SpecifyKind(order.LastUpdated, DateTimeKind.Utc),
         Payments = order.Payments.OrderByDescending(x => x.PaidAt).ThenByDescending(x => x.SubmittedAt).Select(ToPaymentDto).ToList(),
+        PendingCny = order.Payments.Where(x => x.ReviewStatus == Pending && x.CurrencyCode == "CNY").Sum(x => x.Amount),
+        RefundedCny = refunded,
+        Refunds = order.Refunds.OrderByDescending(x => x.SubmittedAt).Select(x => ToRefundDto(x, order)).ToList(),
+        CanSeePartner = seesPartner,
+        PartnerCostRate = rate,
+        PartnerDueCny = rate == null ? null : Math.Round((paid - refunded) * rate.Value, 2),
+        PartnerPaidCny = seesPartner ? order.PartnerPayments.Where(x => x.Status == OnlinePartnerPayment.Paid).Sum(x => x.CnyAmount ?? 0) : 0,
+        PartnerPendingCny = seesPartner ? order.PartnerPayments.Where(x => x.Status == OnlinePartnerPayment.Pending && x.CurrencyCode == "CNY").Sum(x => x.Amount) : 0,
+        PartnerPayments = seesPartner ? order.PartnerPayments.OrderByDescending(x => x.SubmittedAt).Select(x => ToPartnerDto(x, order, paid - refunded)).ToList() : new List<OnlinePartnerPaymentDTO>(),
+        PreviousOrderId = order.PreviousOrderId,
+        PreviousOrderNumber = order.PreviousOrderId == null ? null : extras.PreviousNumbers.GetValueOrDefault(order.PreviousOrderId.Value),
+        NextOrderId = next?.Id,
+        NextOrderNumber = next?.Number,
+        ReminderMarks = Marks(order.ReminderMarksJson),
+        DeleteRequested = extras.DeleteAsked.Contains(order.Id),
+        LessonSummary = Summary(order, OnlineLessonPlan.Build(OnlineLessonPlan.InputOf(order), StudentNotifications.ChinaNow()), extras.Teachers),
+        Schedules = order.Schedules.OrderBy(x => x.From).Select(x => ScheduleDto(x, extras.Teachers)).ToList(),
+        PausedFrom = order.PausedFrom,
+        PausedUntil = order.PausedUntil,
+        PauseReason = order.PauseReason,
+        PauseCount = order.PauseCount,
+        Pauses = OnlineLessonPlan.Pauses(order.PausesJson)
+          .Select(x => new OnlinePauseDTO { From = x.From, To = x.To, Days = x.Days, Reason = x.Reason, Kind = x.Kind }).ToList(),
       };
     }
 
@@ -547,7 +668,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       }
       if (currency == "CNY" && order.DealAmount > 0)
       {
-        var after = order.Payments.Where(x => x.ReviewStatus != Returned && x.CurrencyCode == "CNY").Sum(x => x.Amount) + decimal.Round(amount, 2);
+        var refunded = order.Refunds.Where(x => x.Status == Confirmed && x.CurrencyCode == "CNY").Sum(x => x.Amount);
+        var after = order.Payments.Where(x => x.ReviewStatus != Returned && x.CurrencyCode == "CNY").Sum(x => x.Amount) - refunded + decimal.Round(amount, 2);
         if (after > order.DealAmount + 0.005m)
           warnings.Add($"多收：交完这笔后已收 {ChangeLog.Money(after, "CNY")}（含待确认），成交价 {ChangeLog.Money(order.DealAmount, "CNY")}，多 {ChangeLog.Money(after - order.DealAmount, "CNY")}");
       }

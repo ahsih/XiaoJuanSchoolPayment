@@ -175,6 +175,9 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
   {
     public IList<SchoolPaymentRequestDTO> SchoolPaymentRequests { get; set; } = [];
     public IList<StudentRefundDTO> Refunds { get; set; } = [];
+    /// <summary>线上订单 refunds and 付合作方 requests (2026-12-05).</summary>
+    public IList<OnlineOrderRefundDTO> OnlineRefunds { get; set; } = [];
+    public IList<OnlinePartnerPaymentDTO> PartnerPayments { get; set; } = [];
   }
 
   /// <summary>Money one school holds for us in one currency: what it holds, what it sent us, what paid students' school fees.</summary>

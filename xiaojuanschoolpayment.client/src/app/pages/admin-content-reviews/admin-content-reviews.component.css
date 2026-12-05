@@ -40,3 +40,19 @@ h1 { margin: 5px 0 6px; font-size: 32px; }
 .delete-actions .delete-approve { border: 1px solid #b42318; background: #b42318; color: #fff; }
 .delete-actions .delete-return { border: 1px solid #c9d3d8; background: #fff; color: #344b43; }
 .delete-actions button[disabled] { opacity: .5; cursor: not-allowed; }
+/* 付合作方 (online courses, 2026-12-05): requests grouped per partner, several yuan requests paid with one transfer. */
+.partner-head { display: flex; align-items: center; gap: 10px; padding: 10px 20px; background: #f7f9f9; border-bottom: 1px solid #edf0f2; }
+.partner-head strong { font-size: 15px; color: #10233d; }
+.partner-head span { color: #718078; font-size: 12px; font-weight: 700; }
+.partner-head .copy-account { margin-left: auto; padding: 5px 10px; font-size: 13px; }
+.batch-panel { display: grid; gap: 8px; padding: 12px 20px; border-bottom: 1px solid #f4d39b; background: #fffaf0; }
+.batch-fields { display: flex; flex-wrap: wrap; gap: 8px; }
+.batch-fields label { display: grid; gap: 3px; color: #4b5b66; font-size: 12px; font-weight: 700; }
+.batch-fields label.wide { flex: 1 1 200px; }
+.batch-fields input { padding: 7px 9px; border: 1px solid #c9d4da; border-radius: 8px; font: inherit; }
+.batch-panel .drop-file { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border: 1px dashed #c9a35a; border-radius: 9px; background: #fff; color: #6b4e12; font-size: 13px; font-weight: 700; cursor: pointer; }
+.batch-error { margin: 0; color: #b42318; font-size: 13px; }
+.batch-panel .delete-actions { margin-top: 0; }
+.delete-actions .batch-pay { border: 1px solid #007a59; background: #007a59; color: #fff; }
+.batch-check { display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; color: #6b4e12; font-size: 12px; font-weight: 800; }
+.review-card.batch-picked { background: #fffdf6; }
