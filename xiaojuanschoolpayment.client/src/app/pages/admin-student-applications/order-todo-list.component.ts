@@ -41,6 +41,7 @@ export type OrderTodoSection = 'payment' | 'travel';
         <div class="todo-why">
           <span class="todo-state">{{ row.item.status === 'overdue' ? '已逾期' : kind === 'sim' ? '该寄了' : '该提醒了' }}</span>
           <strong>{{ row.item.hint }}</strong>
+          <small class="todo-tip" *ngIf="kind === 'payment'">「标记已提醒」只记下已经提醒学生，不算收款；学生付了请点「登记收款」上传转账截图。</small>
           <small *ngIf="row.item.lastMark as mark">上次提醒 {{ markText(mark.remindedAt) }}{{ mark.remindedByName ? ' · ' + mark.remindedByName : '' }}</small>
         </div>
         <div class="todo-fix">

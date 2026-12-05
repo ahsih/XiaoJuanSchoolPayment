@@ -43,3 +43,4 @@
   .todo-row { grid-template-columns: 1fr; gap: 6px; }
   .todo-fix { justify-content: flex-start; }
 }
+.todo-why small.todo-tip { color: #9a4a12; }
