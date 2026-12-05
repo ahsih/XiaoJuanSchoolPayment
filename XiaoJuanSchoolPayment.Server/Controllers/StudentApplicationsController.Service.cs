@@ -647,6 +647,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         People = 1 + DeserializeDetails<StudentApplicationMemberDTO>(x.MembersJson).Count,
         CourseName = x.CourseName,
         AccommodationName = x.AccommodationName,
+        StayAddress = x.NoAccommodation ? x.StayAddress : null,
         StartDate = x.StartDate,
         EndDate = x.EndDate,
         ArrivalFlight = x.ArrivalFlight,
@@ -1010,7 +1011,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         "Nationality: Chinese",
         $"Passport No.: {p?.PassportNumber}   Expiry: {p?.PassportExpiry:yyyy-MM-dd}",
         $"Course: {a.CourseName}" + (weeks != null ? $"   Weeks: {weeks}" : ""),
-        $"Accommodation: {a.AccommodationName}",
+        a.NoAccommodation
+          ? "Accommodation: none, walk-in student" + (a.StayAddress == null ? "" : $" (staying at {a.StayAddress})")
+          : $"Accommodation: {a.AccommodationName}",
         $"Arrival: {a.StartDate:yyyy-MM-dd}   Departure: {a.EndDate:yyyy-MM-dd}",
         $"Flight: {a.ArrivalFlight} {a.ArrivalAt:yyyy-MM-dd HH:mm}",
       };

@@ -306,11 +306,17 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       return view;
     }
 
-    /// <summary>Student-visibility sections (user decision 2026-12-03) and their names in the change log and the order editor.</summary>
+    /// <summary>
+    /// Student-visibility sections (user decision 2026-12-03) and their names in the change log and the order editor. 签证进度 is no
+    /// longer one of them: students never see it (user decision 2026-12-05, see ForStudent).
+    /// </summary>
     internal static readonly Dictionary<string, string> HiddenSectionNames = new()
     {
-      ["personal"] = "个人信息", ["plans"] = "课程住宿", ["fees"] = "费用与付款", ["visa"] = "签证进度", ["notes"] = "顾问留言", ["requested"] = "待上传资料",
+      ["personal"] = "个人信息", ["plans"] = "课程住宿", ["fees"] = "费用与付款", ["notes"] = "顾问留言", ["requested"] = "待上传资料",
     };
+
+    /// <summary>The room name of a 走读 order (user request 2026-12-05), shown wherever a room shows.</summary>
+    internal const string WalkInName = "走读（不住学校）";
 
     private static string? JoinHiddenSections(IEnumerable<string>? keys)
     {
@@ -356,7 +362,10 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         view.FeeSummaries = [];
         view.Payments = [];
       }
-      if (hidden.Contains("visa")) view.VisaStatus = "";
+      // 签证进度 is never shown to a student (user decision 2026-12-05: 学生自己更清楚); listing "visa" as hidden also hides the line in
+      // the student pages and mini program versions that still have it.
+      view.VisaStatus = "";
+      if (!hidden.Contains("visa")) view.StudentHiddenSections = [.. hidden, "visa"];
       if (hidden.Contains("notes")) view.StudentVisibleNotes = null;
       if (hidden.Contains("requested")) view.RequestedDocuments = [];
       return view;
@@ -655,8 +664,16 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       application.OrderNumber = await OrderNumbers.NextAsync(
         _context.StudentApplications.Select(x => x.OrderNumber), OrderNumbers.OfflineOrderPrefix, 4, cancellationToken);
 
+      // A student who registered through a 推荐链接 has a referrer: 无推荐人 is refused, except by 管理 or the owner, who may know better
+      // (user request 2026-12-05).
+      if (application.NoReferrer && student?.ReferredByProfileId is Guid linkReferrer && !SeesAllStudents())
+      {
+        var linkName = await _context.StudentProfiles.AsNoTracking().Where(x => x.Id == linkReferrer)
+          .Select(x => string.IsNullOrWhiteSpace(x.ChineseName) ? x.PassportName : x.ChineseName).FirstOrDefaultAsync(cancellationToken);
+        return BadRequest($"这个学生是通过“{linkName ?? "学员"}”的推荐链接注册的，推荐来源请选“学员或朋友推荐”并选这位推荐人。确实不是推荐来的，请管理或老板保存这张订单。");
+      }
       // The student registered through a 推荐链接 and the consultant named no referrer: use the link's referrer.
-      if (student?.ReferredByProfileId is Guid referredBy && application.ReferrerProfileId == null && application.ReferrerName == null)
+      if (student?.ReferredByProfileId is Guid referredBy && !application.NoReferrer && application.ReferrerProfileId == null && application.ReferrerName == null)
       {
         var referrer = await _context.StudentProfiles.AsNoTracking().FirstOrDefaultAsync(x => x.Id == referredBy, cancellationToken);
         // Also starts the order's fee from the referrer's fixed referral fee.
@@ -2950,7 +2967,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         ["学生报价"] = application.QuoteAmount == null ? null
           : ChangeLog.Money(application.QuoteAmount.Value, application.QuoteCurrencyCode ?? "CNY")
             + (application.QuoteCnyAmount == null || application.QuoteCurrencyCode == "CNY" ? "" : $"（约 {ChangeLog.Money(application.QuoteCnyAmount.Value, "CNY")}）"),
-        ["推荐人"] = application.ReferrerName,
+        ["推荐人"] = application.NoReferrer ? "无推荐人" : application.ReferrerName,
+        ["走读"] = application.NoAccommodation ? "走读" + (application.StayAddress == null ? "" : $"，住 {application.StayAddress}") : null,
         ["推荐费"] = application.ReferralFee == null ? null
           : $"{ChangeLog.Money(application.ReferralFee.Value, "CNY")} · {(application.ReferralFeePaid ? "已付" : "未付")}",
         ["取消原因"] = application.CancelReason,
@@ -2984,10 +3002,23 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       // filled in afterwards; the one exception is 定金已交，学校和日期待定, kept as 保留 with a tentative school.
       application.SchoolPending = order.SchoolPending;
       if (order.SchoolPending) application.Status = "保留";
+      // 走读 (user request 2026-12-05): no room plans; the room name says 走读 wherever a room shows (lists, student pages, arrivals).
+      if (order.NoAccommodation && DeserializeDetails<StudentApplicationPlanDTO>(application.AccommodationPlansJson).Any(x => !string.IsNullOrWhiteSpace(x.Name)))
+      {
+        return "走读不用选住宿：要住学校宿舍，请取消“走读”。";
+      }
+      application.NoAccommodation = order.NoAccommodation;
+      application.StayAddress = order.NoAccommodation ? Limit(TrimToNull(order.StayAddress), 200) : null;
+      if (order.NoAccommodation)
+      {
+        application.AccommodationPlansJson = null;
+        application.AccommodationName = WalkInName;
+      }
+      else if (application.AccommodationName == WalkInName) application.AccommodationName = null;
       if (creating && !order.SchoolPending &&
           (application.CourseName == null || application.AccommodationName == null || application.StartDate == null))
       {
-        return "报名时请选好课程、住宿、周数和开始日期；学校和日期还没定的，请勾选“已交定金，学校和日期待定”。";
+        return "报名时请选好课程、住宿（走读的勾“走读”）、周数和开始日期；学校和日期还没定的，请勾选“已交定金，学校和日期待定”。";
       }
       if (application.EnrollmentDate.HasValue && application.StartDate.HasValue && application.EnrollmentDate.Value.Date > application.StartDate.Value.Date)
       {
@@ -3088,6 +3119,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         application.ReferrerProfileId = null;
         application.ReferrerName = Limit(TrimToNull(order.ReferrerName), 100);
       }
+      // 无推荐人 (user request 2026-12-05) is a choice of its own, so an empty referrer is no longer a guess.
+      if (order.NoReferrer && application.ReferrerName != null) return "选了“无推荐人”，就不要再填推荐人或代理。";
+      application.NoReferrer = order.NoReferrer;
       if (order.ReferralFee.HasValue && application.ReferrerName == null) return "填写推荐费时请同时填写推荐人。";
       // An empty fee takes the referrer's own rule: a fixed amount or a percentage of the quoted school fees in yuan.
       application.ReferralFee = order.ReferralFee ?? defaultFee;
@@ -3261,7 +3295,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           Weeks = CalculateWeeks(application.StartDate, application.EndDate),
         });
       }
-      if (accommodationPlans.Count == 0 && !string.IsNullOrWhiteSpace(application.AccommodationName))
+      if (accommodationPlans.Count == 0 && !application.NoAccommodation && !string.IsNullOrWhiteSpace(application.AccommodationName))
       {
         accommodationPlans.Add(new StudentApplicationPlanDTO
         {
@@ -3434,6 +3468,9 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       ReferrerName = application.ReferrerName,
       ReferralFee = application.ReferralFee,
       ReferralFeePaid = application.ReferralFeePaid,
+      NoReferrer = application.NoReferrer,
+      NoAccommodation = application.NoAccommodation,
+      StayAddress = application.StayAddress,
       CancelReason = application.CancelReason,
       CancelledAt = application.CancelledAt,
       HoldUntil = application.HoldUntil,

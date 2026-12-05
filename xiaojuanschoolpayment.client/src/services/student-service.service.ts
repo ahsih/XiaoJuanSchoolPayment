@@ -70,6 +70,8 @@ export interface StudentArrivalDTO {
   startDate?: string; endDate?: string; arrivalFlight?: string; arrivalAt?: string; pickupNote?: string; consultantName?: string;
   /** 在校续费 to another school or campus: where the student moves from (转校). */
   transferFrom?: string | null;
+  /** 走读: where the student stays (pickup drop-off). */
+  stayAddress?: string | null;
 }
 export interface StudentServiceTodoDTO {
   applicationId: string; orderNumber?: string; studentName: string; kind: string; text: string; due?: string | null;

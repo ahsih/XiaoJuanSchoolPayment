@@ -26,7 +26,7 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public DateTime? EndDate { get; set; }
     public required string Status { get; set; }
     public string? StudentVisibleNotes { get; set; }
-    /// <summary>Sections hidden from the student: personal, plans, fees, visa, notes, requested.</summary>
+    /// <summary>Sections hidden from the student: personal, plans, fees, notes, requested; student views always add visa.</summary>
     public IList<string> StudentHiddenSections { get; set; } = [];
     /// <summary>
     /// Student views only, filled live from the student's profile (user request 2026-12-04: the student sees their own gender and

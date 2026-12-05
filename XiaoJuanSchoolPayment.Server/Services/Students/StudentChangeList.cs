@@ -18,7 +18,10 @@ namespace XiaoJuanSchoolPayment.Server.Services
       var lines = new List<string>();
       if (published == null)
       {
-        lines.Add("第一次同步：学生会看到学校、课程、住宿、日期、费用和文件");
+        // What the consultant ticked under 学生能看到 (user request 2026-12-05: each one ticked by hand), so the reviewer sees it too.
+        var hidden = working.StudentHiddenSections ?? [];
+        var shown = Controllers.StudentApplicationsController.HiddenSectionNames.Where(x => !hidden.Contains(x.Key)).Select(x => x.Value).ToList();
+        lines.Add("第一次同步：学生会看到学校、日期、申请进度" + (shown.Count > 0 ? "、" + string.Join("、", shown) : "（其他内容一项都没勾）") + "，以及开放给学生的文件");
         return lines;
       }
 
@@ -27,11 +30,10 @@ namespace XiaoJuanSchoolPayment.Server.Services
       Compare(lines, "邮箱", published.StudentEmail, working.StudentEmail);
       Compare(lines, "学校", published.SchoolName, working.SchoolName);
       Compare(lines, "进度", published.Status, working.Status);
-      Compare(lines, "签证", published.VisaStatus, working.VisaStatus);
       Compare(lines, "入学日期", Day(published.StartDate), Day(working.StartDate));
       Compare(lines, "结束日期", Day(published.EndDate), Day(working.EndDate));
       Compare(lines, "课程", Plans(published.CoursePlans, published.Members), Plans(working.CoursePlans, working.Members));
-      Compare(lines, "住宿", Plans(published.AccommodationPlans, published.Members), Plans(working.AccommodationPlans, working.Members));
+      Compare(lines, "住宿", Rooms(published), Rooms(working));
       AddedRemoved(lines, "同行人", published.Members.Select(member => member.Name), working.Members.Select(member => member.Name));
       Fees(lines, published.FeeItems, working.FeeItems);
       AddedRemoved(
@@ -133,6 +135,13 @@ namespace XiaoJuanSchoolPayment.Server.Services
     private static string Day(DateTime? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
 
     private static string Clean(string? value) => (value ?? "").Trim();
+
+    /// <summary>The room plans, or the room name when there are none (走读, user request 2026-12-05).</summary>
+    private static string? Rooms(StudentApplicationDTO view)
+    {
+      var text = Plans(view.AccommodationPlans, view.Members);
+      return string.IsNullOrEmpty(Clean(text)) ? view.AccommodationName : text;
+    }
 
     private static string Names(IEnumerable<string> names)
     {

@@ -331,12 +331,14 @@ export const STUDENT_VISA_STATUSES = [
   '被拒/重新办理',
 ] as const;
 
-/** What a student can be shown, each with its own switch in the order (user decision 2026-12-03); files have their own switch. */
+/**
+ * What a student can be shown, each with its own switch in the order (user decision 2026-12-03); files have their own switch. A new
+ * order starts with every switch off and the consultant ticks each one (user request 2026-12-05). 签证进度 is never shown to students.
+ */
 export const STUDENT_SECTIONS = [
   { key: 'personal', label: '个人信息', hint: '性别、证件号、邮箱、电话、同行人员' },
   { key: 'plans', label: '课程住宿', hint: '课程、房型、周数' },
   { key: 'fees', label: '费用与付款', hint: '要付多少、已付多少' },
-  { key: 'visa', label: '签证进度', hint: '' },
   { key: 'notes', label: '顾问留言', hint: '审核后给学生看的说明' },
   { key: 'requested', label: '待上传资料', hint: '要学生上传的证件和资料' },
 ] as const;

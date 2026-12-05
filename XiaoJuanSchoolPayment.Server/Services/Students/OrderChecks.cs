@@ -74,6 +74,18 @@ namespace XiaoJuanSchoolPayment.Server.Services
       if (!hasPassport && a.PreviousApplicationId != null) Add("passport-file", Info, "护照首页在上一张订单里；学生换了护照的，请上传新护照。");
       else if (!hasPassport) Add("passport-file", Red, "还没有护照首页（顾问上传，或学生用专属链接上传）。");
       if (returning) Add("returning", Info, "老生：学校规定老生免注册费的，报价里请选老生。");
+      // 走读 (user request 2026-12-05): the price is the school's walk-in price and dormitory fees do not apply.
+      if (a.NoAccommodation)
+      {
+        Add("walk-in", Info, "走读：学费按学校走读价，宿舍相关的到校杂费（电费、水费、宿舍管理费等）一般不收，以学校费用表为准。");
+        if (string.IsNullOrWhiteSpace(a.StayAddress)) Add("walk-in-address", Warn, "走读学生还没填住在哪里（接机送到哪里、有事找人用）。");
+      }
+      // 学生能看到 is ticked by hand (user request 2026-12-05); an order with nothing ticked shows the student only school and dates.
+      var hiddenSections = (a.StudentHiddenSections ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+      if (Controllers.StudentApplicationsController.HiddenSectionNames.Keys.All(hiddenSections.Contains))
+      {
+        Add("visible-none", Warn, "“学生能看到”一项都没勾：学生只看到学校、日期和申请进度。");
+      }
       return list;
     }
 

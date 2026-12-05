@@ -652,10 +652,21 @@
 
         <div class="plan-block" data-renew="room" [class.renew-focus]="renewFocus('room')">
           <div class="subsection-heading compact">
-            <div><strong>住宿安排</strong><small>换房型、校内外住宿或日期不同时，分开添加</small></div>
-            <button mat-stroked-button type="button" (click)="addPlan('accommodation')"><mat-icon>add</mat-icon>添加住宿</button>
+            <div><strong>住宿安排</strong><small>{{ walkIn ? '走读：学生自己安排住处，不住学校宿舍' : '换房型、校内外住宿或日期不同时，分开添加' }}</small></div>
+            <!-- 走读 (user request 2026-12-05): no room to choose. -->
+            <label class="walk-in-toggle" title="学生不住学校宿舍（自己租房、住亲友家等），不用选住宿">
+              <input type="checkbox" [checked]="walkIn" (change)="setWalkIn($any($event.target))" />走读（不住学校）
+            </label>
+            <button mat-stroked-button type="button" *ngIf="!walkIn" (click)="addPlan('accommodation')"><mat-icon>add</mat-icon>添加住宿</button>
           </div>
-          <div class="repeater-list" formArrayName="accommodationPlans">
+          <div class="walk-in-box" *ngIf="walkIn">
+            <mat-form-field appearance="outline" class="block-field" subscriptSizing="dynamic">
+              <mat-label>住在哪里（接机送到哪里、有事找人用）</mat-label>
+              <input matInput [formControl]="orderGroup.controls.stayAddress" maxlength="200" placeholder="例如：学校附近的公寓，或和家人同住" />
+            </mat-form-field>
+            <p>学校报价器有走读价的，系统按走读价算；没有的，请按学校的走读价手填学生报价。宿舍相关的到校杂费（电费、水费、宿舍管理费等）一般不收，以学校费用表为准。一家人只有部分人住校的，不要勾走读，只给住校的人添加住宿。</p>
+          </div>
+          <div class="repeater-list" formArrayName="accommodationPlans" *ngIf="!walkIn">
             <div class="repeater-card plan-card" *ngFor="let plan of accommodationPlansArray.controls; let i = index" [formGroupName]="i">
               <div class="repeater-index">{{ i + 1 }}</div>
               <mat-form-field appearance="outline" class="plan-person" *ngIf="membersArray.length">
@@ -877,6 +888,16 @@
 
       <section class="form-section order-money" formGroupName="order" data-renew="referral" [class.renew-focus]="renewFocus('referral')">
         <div class="form-section-title"><b>4</b><span><strong>推荐人与推荐费</strong><small>推荐费按学生入学月份计，下个月结算；在“推荐费”页面按月查看待付和已付</small></span></div>
+        <!-- 推荐来源 (user request 2026-12-05: 有时候是无推荐人): a choice of its own, required on a new order. -->
+        <div class="referral-source" role="radiogroup" aria-label="推荐来源" [class.missing]="!referralSource && !editingId">
+          <span class="field-caption">推荐来源{{ editingId ? '' : '（必选）' }}</span>
+          <label><input type="radio" name="referralSource" [checked]="referralSource === 'none'" [disabled]="referralSourceLocked" (change)="setReferralSource('none', $any($event.target))" />无推荐人</label>
+          <label><input type="radio" name="referralSource" [checked]="referralSource === 'person'" [disabled]="referralSourceLocked" (change)="setReferralSource('person', $any($event.target))" />学员或朋友推荐</label>
+          <label *ngIf="referralAgents.length || orderGroup.controls.referralAgentId.value"><input type="radio" name="referralSource" [checked]="referralSource === 'agent'" [disabled]="referralSourceLocked" (change)="setReferralSource('agent', $any($event.target))" />代理推荐</label>
+          <small *ngIf="referralSourceLocked && !savedAgentSettled">推荐费已付，推荐来源不能在这里改。</small>
+          <small *ngIf="!referralSource && editingId">这张订单还没选推荐来源，请补选。</small>
+        </div>
+        <ng-container *ngIf="referralSource === 'agent'">
         <div class="agency-locked" *ngIf="savedAgentSettled && orderGroup.controls.referralAgentId.value as agentId; else agencyPicker">
           <mat-form-field appearance="outline" class="block-field">
             <mat-label>代理（长期推荐客户）</mat-label>
@@ -888,21 +909,21 @@
         <ng-template #agencyPicker>
           <mat-form-field appearance="outline" class="block-field" *ngIf="referralAgents.length || orderGroup.controls.referralAgentId.value">
             <mat-label>代理（长期推荐客户）</mat-label>
-            <mat-select formControlName="referralAgentId">
-              <mat-option value="">不是代理推荐</mat-option>
+            <mat-select formControlName="referralAgentId" placeholder="选代理">
               <mat-option *ngFor="let agent of referralAgents" [value]="agent.id">{{ agent.name }} · {{ agent.feeMode === '百分比' ? agent.feePercent + '%' : '¥' + (agent.feeAmount ?? 0) }}</mat-option>
             </mat-select>
             <mat-hint>推荐费不填时，按代理设置的金额或百分比自动算</mat-hint>
           </mat-form-field>
         </ng-template>
-        <div class="order-profile" *ngIf="!orderGroup.controls.referralAgentId.value">
+        </ng-container>
+        <div class="order-profile" *ngIf="referralSource === 'person'">
           <span class="field-caption">学生推荐人（从学生档案里选；不是学员时直接填名字）</span>
           <app-student-profile-picker [allowCreate]="false" placeholder="搜索推荐人：姓名或手机号"
             [selectedId]="orderGroup.controls.referrerProfileId.value || undefined" [selectedLabel]="referrerLabel"
             (picked)="onReferrerPicked($event)"></app-student-profile-picker>
         </div>
-        <div class="form-grid quote-grid">
-          <mat-form-field appearance="outline" *ngIf="!orderGroup.controls.referrerProfileId.value && !orderGroup.controls.referralAgentId.value">
+        <div class="form-grid quote-grid" *ngIf="referralSource === 'person' || referralSource === 'agent'">
+          <mat-form-field appearance="outline" *ngIf="referralSource === 'person' && !orderGroup.controls.referrerProfileId.value">
             <mat-label>推荐人姓名（非学员）</mat-label>
             <input matInput formControlName="referrerName" maxlength="100" />
           </mat-form-field>
@@ -933,8 +954,8 @@
           <textarea matInput rows="4" formControlName="studentVisibleNotes" placeholder="例如：学校已收到申请，下一步等待入学通知书"></textarea>
           <mat-hint>同步到学生账号后学生能看到；不会自动发邮件或微信</mat-hint>
         </mat-form-field>
-        <fieldset class="student-sections">
-          <legend>学生能看到 <small>关掉的内容学生在网站、专属链接和小程序里都看不到，保存后马上生效；打开的要同步到学生账号后生效；文件在“资料”里一个个开放</small></legend>
+        <fieldset class="student-sections" data-renew="visible" [class.renew-focus]="renewFocus('visible')">
+          <legend>学生能看到 <small>新订单默认都不勾，每一项确认没问题再勾。不勾的内容学生在网站、专属链接和小程序里都看不到；勾上的要同步到学生账号后生效。签证进度学生看不到；文件在“资料”里一个个开放</small></legend>
           <label *ngFor="let section of studentSections">
             <input type="checkbox" [checked]="sectionShown(section.key)" (change)="toggleSection(section.key, $any($event.target).checked)" />
             <span>{{ section.label }}<small *ngIf="section.hint">{{ section.hint }}</small></span>

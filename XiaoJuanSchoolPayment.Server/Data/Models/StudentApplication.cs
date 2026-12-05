@@ -150,6 +150,17 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [WallClockTime]
     public DateTime? QuoteRateDate { get; set; }
 
+    /// <summary>
+    /// 走读 (user request 2026-12-05): the student lives outside the school, so the order has no room plans and its AccommodationName
+    /// reads StudentApplicationsController.WalkInName; StayAddress says where they stay (pickup drop-off, emergencies).
+    /// </summary>
+    public bool NoAccommodation { get; set; }
+    [MaxLength(200)]
+    public string? StayAddress { get; set; }
+
+    /// <summary>无推荐人, chosen by the consultant (user request 2026-12-05); a new order names its referral source.</summary>
+    public bool NoReferrer { get; set; }
+
     /// <summary>Who recommended the student (a student record when possible) and the referral fee in yuan.</summary>
     public Guid? ReferrerProfileId { get; set; }
     [MaxLength(100)]

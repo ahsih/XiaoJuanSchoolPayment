@@ -1,5 +1,8 @@
 /** Finance phase 1: order fields on a student record, student records (one per person), ledger rows and the performance board. */
 
+/** The room name of a 走读 order (user request 2026-12-05); the server's StudentApplicationsController.WalkInName. */
+export const WALK_IN_NAME = '走读（不住学校）';
+
 export interface StudentOrderFieldsDTO {
   /** Read-only: LX-0001. */
   orderNumber?: string;
@@ -21,6 +24,11 @@ export interface StudentOrderFieldsDTO {
   referrerName?: string;
   referralFee?: number;
   referralFeePaid?: boolean;
+  /** 无推荐人 (user request 2026-12-05). */
+  noReferrer?: boolean;
+  /** 走读 (user request 2026-12-05): no room plans; stayAddress is where the student stays. */
+  noAccommodation?: boolean;
+  stayAddress?: string | null;
   /** Read-only: the order has 代理 settlement lines, so its agency is locked (set by the list and the order save; null elsewhere). */
   agentSettled?: boolean | null;
   /** Somebody asked the owner to delete this order and it is still waiting (2026-12-05). Only the list sets it. */

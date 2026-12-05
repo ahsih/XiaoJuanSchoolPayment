@@ -32,6 +32,12 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     [Range(0, 10000000)]
     public decimal? ReferralFee { get; set; }
     public bool ReferralFeePaid { get; set; }
+    /// <summary>无推荐人 (user request 2026-12-05): no referrer, agency or referral fee.</summary>
+    public bool NoReferrer { get; set; }
+    /// <summary>走读 (user request 2026-12-05): no room plans; StayAddress is where the student stays.</summary>
+    public bool NoAccommodation { get; set; }
+    [MaxLength(200)]
+    public string? StayAddress { get; set; }
     /// <summary>Read-only: the order has 代理 settlement lines, so its agency cannot change here (undo the settlement first). Set by the
     /// order list and the order save; null elsewhere.</summary>
     public bool? AgentSettled { get; set; }

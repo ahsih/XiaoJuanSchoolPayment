@@ -3025,6 +3025,12 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                     b.Property<string>("MembersJson")
                         .HasColumnType("longtext");
 
+                    b.Property<bool>("NoAccommodation")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("NoReferrer")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("OrderKind")
                         .HasMaxLength(10)
                         .HasColumnType("varchar(10)");
@@ -3153,6 +3159,10 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("varchar(50)");
+
+                    b.Property<string>("StayAddress")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
 
                     b.Property<string>("StudentEmail")
                         .HasMaxLength(256)

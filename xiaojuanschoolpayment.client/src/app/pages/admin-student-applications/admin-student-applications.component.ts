@@ -43,7 +43,7 @@ import { SIDA_PHILIPPINES_CONSULTANTS } from '../../components/sida-consultants'
 import { StaffPermissionService } from '../../../services/staff-permission.service';
 import { ReceivingAccountService } from '../../../services/receiving-account.service';
 import { EMPLOYEE_TYPE_LABELS, EmployeeDirectoryEntryDTO } from '../../../interfaces/staff-permission.dto';
-import { ORDER_COUNTRIES, OrderMonthCategoryDTO, OrderMonthSummaryDTO, SaveStudentProfileDTO, OrderReminderKind, StudentOrderFieldsDTO, StudentProfileDTO, profileDisplayName } from '../../../interfaces/student-order.dto';
+import { ORDER_COUNTRIES, OrderMonthCategoryDTO, OrderMonthSummaryDTO, SaveStudentProfileDTO, OrderReminderKind, StudentOrderFieldsDTO, StudentProfileDTO, profileDisplayName, WALK_IN_NAME } from '../../../interfaces/student-order.dto';
 import { CnyRates, FinanceService } from '../../../services/finance.service';
 import { MoneyService } from '../../../services/money.service';
 import { MoneyRightsDTO, moneyTime, nowParts } from '../../../interfaces/money.dto';
@@ -58,7 +58,7 @@ import { StudentServicePanelComponent } from '../../components/student-service-p
 import { SearchSelectComponent, SearchSelectOption } from '../../components/search-select.component';
 import { ApplicationLibraryDTO } from '../../../services/school-library.service';
 import { catchError, forkJoin, map, of } from 'rxjs';
-import { campusCourseName, matchQuoteSources, OrderQuote, orderQuoteCampuses, OrderQuotePerson, OrderQuoteSource, quoteNameKey, WAIT_FOR_GROUP } from './order-quote';
+import { campusCourseName, matchQuoteSources, OrderQuote, orderQuoteCampuses, OrderQuotePerson, OrderQuotePlan, OrderQuoteSource, quoteNameKey, WAIT_FOR_GROUP } from './order-quote';
 import { DAY_STRING_DATE_PROVIDERS } from '../../components/day-string-date-adapter';
 import { FOLLOW_UP_KINDS, FollowUpItem, OrderAlertKey, OrderAlertTile, followUpsFor, localMonth, orderAlertTiles } from './order-follow-ups';
 import { OrderAlertBoardComponent } from './order-alert-board.component';
@@ -74,7 +74,9 @@ export type OrderWindowSection = 'sync' | 'notice' | 'follow-ups' | 'money' | 's
 
 /** 续费 (2026-12-04): 在校续费 continues at school (same or another school); 再次报名 is a returning student's new trip. */
 export type RenewalKind = '在校续费' | '再次报名';
-export type RenewStepKey = 'school' | 'people' | 'course' | 'room' | 'fees' | 'visa' | 'referral';
+export type RenewStepKey = 'school' | 'people' | 'course' | 'room' | 'fees' | 'visa' | 'referral' | 'visible';
+/** 推荐来源 (user request 2026-12-05): '' = not chosen yet (older orders). */
+export type ReferralSource = '' | 'none' | 'person' | 'agent';
 export interface RenewStep {
   key: RenewStepKey; label: string; summary: string; hint: string;
   /** What must be fixed before the step can be ticked. */
@@ -317,6 +319,11 @@ export class AdminStudentApplicationsComponent implements OnInit {
       systemQuoteAmount: [null as number | null],
       quoteDifferenceReason: [''],
       referralAgentId: [''],
+      /** 无推荐人 (user request 2026-12-05); set from referralSource. */
+      noReferrer: [false],
+      /** 走读 (user request 2026-12-05): no room plans; stayAddress is where the student stays. */
+      noAccommodation: [false],
+      stayAddress: [''],
     }),
   });
 
@@ -442,6 +449,106 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.referrerLabel = profile ? profileDisplayName(profile) : '';
     if (profile) this.orderGroup.controls.referrerName.setValue('');
     this.applicationForm.markAsDirty();
+  }
+
+  /**
+   * 推荐来源 (user request 2026-12-05: 推荐人有时候是无推荐人): 无推荐人, a student or friend, or an agency, chosen by the consultant;
+   * a new order cannot be saved without it. An order opened for editing shows what it was saved with.
+   */
+  referralSource: ReferralSource = '';
+  /** The consultant confirmed saving a new order with nothing ticked under 学生能看到. */
+  private hiddenAllConfirmed = false;
+
+  private savedReferralSource(order: StudentOrderFieldsDTO): ReferralSource {
+    if (order.referralAgentId) return 'agent';
+    if (order.referrerProfileId || order.referrerName?.trim()) return 'person';
+    return order.noReferrer ? 'none' : '';
+  }
+
+  /** A paid referral fee or an agency settlement keeps the source as it is (undo the payment or settlement first). */
+  get referralSourceLocked(): boolean {
+    return this.savedAgentSettled || (this.savedReferralFeePaid && this.referralSource !== 'none');
+  }
+
+  setReferralSource(source: Exclude<ReferralSource, ''>, input?: HTMLInputElement): void {
+    if (this.referralSourceLocked) {
+      if (input) input.checked = false;
+      return;
+    }
+    if (source === this.referralSource) return;
+    const order = this.orderGroup.controls;
+    this.referralSource = source;
+    order.noReferrer.setValue(source === 'none');
+    if (source !== 'agent') order.referralAgentId.setValue('');
+    if (source !== 'person') {
+      order.referrerProfileId.setValue('');
+      order.referrerName.setValue('');
+      this.referrerLabel = '';
+    }
+    // The fee belongs to the referrer it was typed for; an empty fee takes the new referrer's own rule.
+    order.referralFee.setValue(null);
+    order.referralFeePaid.setValue(false);
+    this.renewVersion++;
+    this.applicationForm.markAsDirty();
+  }
+
+  /** What is still missing in 推荐来源; a new order must choose one. */
+  referralProblem(): string {
+    const order = this.orderGroup.controls;
+    if (this.referralSource === 'person' && !order.referrerProfileId.value && !order.referrerName.value?.trim()) {
+      return '推荐来源选了“学员或朋友推荐”：请选推荐人，或填推荐人姓名。';
+    }
+    if (this.referralSource === 'agent' && !order.referralAgentId.value) return '推荐来源选了“代理推荐”：请选代理。';
+    if (!this.referralSource && !this.editingId) return '请选推荐来源：无推荐人、学员或朋友推荐，或代理推荐。';
+    return '';
+  }
+
+  // ---------- 走读 (user request 2026-12-05) ----------
+
+  /** The student lives outside the school: the order has no room. */
+  get walkIn(): boolean {
+    return !!this.orderGroup.controls.noAccommodation.value;
+  }
+
+  async setWalkIn(input: HTMLInputElement): Promise<void> {
+    const on = input.checked;
+    if (on === this.walkIn) return;
+    const order = this.orderGroup.controls;
+    if (on) {
+      const chosen = this.accommodationPlansArray.controls.map((plan) => plan.controls.name.value?.trim()).filter(Boolean);
+      if (chosen.length && !(await this.ask.confirm({
+        title: '改成走读？',
+        message: `已选的住宿会删掉：${chosen.join('、')}。`,
+        okText: '改成走读',
+      }))) {
+        input.checked = false;
+        return;
+      }
+      this.accommodationPlansArray.clear();
+      order.noAccommodation.setValue(true);
+    } else {
+      order.noAccommodation.setValue(false);
+      order.stayAddress.setValue('');
+      this.addPlan('accommodation');
+    }
+    this.renewVersion++;
+    this.applicationForm.markAsDirty();
+    this.recomputeQuote();
+  }
+
+  /**
+   * A 走读 order is priced with the school calculator's own walk-in option (IMS and IU/ICL list one), on each student's course dates;
+   * empty when the calculator has none.
+   */
+  private walkInRooms(sources: OrderQuoteSource[]): OrderQuotePlan[] {
+    const room = sources.flatMap((source) => source.school.rooms ?? []).find((item) => /走读|walk-?in/i.test(item.name));
+    if (!room) return [];
+    return this.coursePlansArray.controls.map((plan) => ({
+      participantKey: plan.controls.participantKey.value || 'primary',
+      name: room.name,
+      startDate: plan.controls.startDate.value ?? '',
+      weeks: Number(plan.controls.weeks.value) || 0,
+    }));
   }
 
   orderLabel(application: StudentApplicationDTO): string {
@@ -697,6 +804,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       (value.members ?? []).map((member) => [member.key, member.relationship, member.birthDate]),
       this.participantOptions.map((person) => person.key),
       plans(value.coursePlans as StudentPlanFormValue[]), plans(value.accommodationPlans as StudentPlanFormValue[]),
+      !!value.order?.noAccommodation,
     ]);
   }
 
@@ -720,13 +828,18 @@ export class AdminStudentApplicationsComponent implements OnInit {
     }));
     const people = this.quotePeople();
     this.quoteAgeGuess = this.ageGuessNote(people);
+    const rooms = this.walkIn ? this.walkInRooms(sources) : plans(this.accommodationPlansArray.controls);
     this.systemQuote = orderQuoteCampuses(
       sources.map((source) => ({ label: this.campusLabel(source), school: source.school })),
-      people, plans(this.coursePlansArray.controls), plans(this.accommodationPlansArray.controls), {
+      people, plans(this.coursePlansArray.controls), rooms, {
         registrationDate: this.applicationForm.controls.enrollmentDate.value || this.todayInput(),
         // 续费关联上一单: a returning student (no registration fee unless the school's own rule says otherwise).
         returning: !!this.orderGroup.controls.previousApplicationId.value,
       });
+    if (this.walkIn && !rooms.length) {
+      const noWalkIn = '走读：这所学校的报价器没有走读价，请按学校的走读价手填学生报价。';
+      this.systemQuote = { ...this.systemQuote, lines: this.systemQuote.lines.map((line) => line.error?.startsWith('还没选住宿') ? { ...line, error: noWalkIn } : line) };
+    }
     // 学生报价 follows the system price after every change the consultant makes to school, students, course, room, dates or
     // weeks, a price typed by hand included (user request 2026-12-03: no button to press again and again). Opening an order is
     // not a change, so a saved price stays until the plan changes; the card then says 已自动更新（原来 …）.
@@ -791,6 +904,9 @@ export class AdminStudentApplicationsComponent implements OnInit {
       systemQuoteAmount: order.systemQuoteAmount ?? undefined,
       quoteDifferenceReason: this.quoteDiffers ? order.quoteDifferenceReason?.trim() || undefined : undefined,
       referralAgentId: order.referralAgentId || undefined,
+      noReferrer: this.referralSource === 'none',
+      noAccommodation: !!order.noAccommodation,
+      stayAddress: order.noAccommodation ? order.stayAddress?.trim() || undefined : undefined,
     };
   }
 
@@ -2592,7 +2708,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
       schoolId: source.schoolId,
       status: '已注册',
       visaStatus: '未确认',
-      studentHiddenSections: source.studentHiddenSections ?? [],
+      // 学生能看到 is ticked again for each order (user request 2026-12-05), so a renewal starts with nothing shown.
+      studentHiddenSections: STUDENT_SECTIONS.map((section) => section.key),
       internalNotes: `${kind}，接 ${order.orderNumber ?? '上一张订单'}`,
       consultantName: source.consultantName ?? '',
       consultantUserId: source.consultantUserId ?? '',
@@ -2604,6 +2721,8 @@ export class AdminStudentApplicationsComponent implements OnInit {
       previousApplicationId: source.id,
       orderKind: kind,
       quoteCurrencyCode: order.quoteCurrencyCode || 'USD',
+      noAccommodation: !!order.noAccommodation,
+      stayAddress: order.noAccommodation ? order.stayAddress ?? '' : '',
     }, { emitEvent: false });
     this.profileLabel = order.studentProfileName ?? '';
     this.setRequired('lastName', !!source.studentLastName?.trim());
@@ -2749,11 +2868,19 @@ export class AdminStudentApplicationsComponent implements OnInit {
       return !!courseOfPerson && Number(plan.controls.weeks.value) > 0 && Number(courseOfPerson.controls.weeks.value) > 0 &&
         Number(plan.controls.weeks.value) !== Number(courseOfPerson.controls.weeks.value);
     });
-    steps.push({
+    const stay = order.stayAddress?.trim();
+    if (this.walkIn) steps.push({
+      key: 'room', label: '住宿',
+      summary: `${WALK_IN_NAME}${stay ? `，住 ${stay}` : '，住在哪里还没填'}`,
+      hint: '要住学校宿舍就取消勾选“走读”，再选房型。',
+      problem: '',
+      signature: JSON.stringify(['walk-in', stay ?? '']),
+    });
+    else steps.push({
       key: 'room', label: '住宿',
       summary: room.lines.join('；') || '这次不订学校住宿',
       hint: [room.unlisted.length ? `「${room.unlisted.join('、')}」不在这所学校的房型表里，请确认。` : '', weeksDiffer ? '住宿周数和课程周数不一样，请确认。' : '', sameRoom ? '和上一段同一房型；学校不一定能保留原来的房间。' : '',
-        '换房型就在这里改；不住学校就删掉住宿。'].filter(Boolean).join(' '),
+        '换房型就在这里改；不住学校宿舍就勾“走读”。'].filter(Boolean).join(' '),
       problem: room.missing.length ? `还没填：${room.missing.join('、')}` : '',
       signature: JSON.stringify(this.accommodationPlansArray.getRawValue().map((plan) => [plan.participantKey, plan.name, plan.startDate, plan.weeks])),
     });
@@ -2778,17 +2905,31 @@ export class AdminStudentApplicationsComponent implements OnInit {
       problem: '',
       signature: value.visaStatus ?? '',
     });
+    // 推荐来源 (user request 2026-12-05): every renewal names it, 无推荐人 included.
     const before = source.order ?? {};
-    if (before.referrerName || before.referrerProfileId || before.referralAgentId) {
-      const who = before.referralAgentId ? `代理 ${this.referralAgents.find((agent) => agent.id === before.referralAgentId)?.name ?? before.referrerName ?? ''}` : `推荐人 ${before.referrerName ?? ''}`;
-      steps.push({
-        key: 'referral', label: '推荐费',
-        summary: `上一单：${who}${before.referralFee != null ? `，推荐费 ¥${before.referralFee}` : ''}；这次：${order.referralAgentId || order.referrerProfileId || order.referrerName ? '已填推荐人' : '不填'}${order.referralFee != null && `${order.referralFee}` !== '' ? `，推荐费 ¥${order.referralFee}` : ''}`,
-        hint: '续费一般不再付推荐费；这次也要算给推荐人或代理的，在“推荐人与推荐费”里填。',
-        problem: '',
-        signature: JSON.stringify([order.referralAgentId, order.referrerProfileId, order.referrerName, order.referralFee]),
-      });
-    }
+    const agentName = (id?: string | null, fallback?: string | null) => this.referralAgents.find((agent) => agent.id === id)?.name ?? fallback ?? '';
+    const beforeWho = before.referralAgentId ? `代理 ${agentName(before.referralAgentId, before.referrerName)}`
+      : before.referrerName || before.referrerProfileId ? `推荐人 ${before.referrerName ?? ''}` : before.noReferrer ? '无推荐人' : '没写推荐来源';
+    const nowWho = this.referralSource === 'none' ? '无推荐人'
+      : this.referralSource === 'agent' ? `代理 ${agentName(order.referralAgentId) || '（还没选）'}`
+      : this.referralSource === 'person' ? `推荐人 ${this.referrerLabel || order.referrerName?.trim() || '（还没选）'}` : '还没选';
+    const fee = (value: unknown) => value != null && `${value}` !== '' ? `，推荐费 ¥${value}` : '';
+    steps.push({
+      key: 'referral', label: '推荐来源',
+      summary: `上一单：${beforeWho}${fee(before.referralFee)}；这次：${nowWho}${fee(order.referralFee)}`,
+      hint: '续费一般不再付推荐费，选“无推荐人”；这次也要算给推荐人或代理的，选对应的来源并填推荐费。',
+      problem: this.referralProblem(),
+      signature: JSON.stringify([this.referralSource, order.referralAgentId, order.referrerProfileId, order.referrerName, order.referralFee]),
+    });
+    // 学生能看到 (user request 2026-12-05): ticked by hand for each order; a renewal starts with nothing shown.
+    const shown = STUDENT_SECTIONS.filter((section) => this.sectionShown(section.key)).map((section) => section.label);
+    steps.push({
+      key: 'visible', label: '学生能看到',
+      summary: shown.length ? `学生能看到：${shown.join('、')}` : '一项都没勾：学生只看到学校、日期和申请进度',
+      hint: '每一项确认没问题再勾；不沿用上一单的设置。签证进度学生看不到。',
+      problem: '',
+      signature: JSON.stringify(value.studentHiddenSections ?? []),
+    });
     return steps.map((step) => ({ ...step, done: renewal.checked[step.key] === step.signature }));
   }
 
@@ -3004,6 +3145,30 @@ export class AdminStudentApplicationsComponent implements OnInit {
       this.goToRenewStep(unchecked[0].key);
       return;
     }
+    const referralProblem = this.referralProblem();
+    if (referralProblem) {
+      this.notify(referralProblem);
+      setTimeout(() => document.querySelector('.editor-drawer .order-money')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+      return;
+    }
+    // 学生能看到 is ticked by hand (user request 2026-12-05): a new order with nothing ticked is saved only after the consultant
+    // confirms it (a renewal has its own step for it).
+    if (!this.editingId && !this.renewal && !this.hiddenAllConfirmed && STUDENT_SECTIONS.every((section) => !this.sectionShown(section.key))) {
+      void this.ask.confirm({
+        title: '“学生能看到”一项都没勾',
+        message: '学生登录后只看到学校、日期和申请进度。每一项确认没问题再勾；现在先不给看也可以，以后在订单里随时打开。',
+        okText: '先不给看，保存',
+        cancelText: '去勾选',
+      }).then((ok) => {
+        if (ok) {
+          this.hiddenAllConfirmed = true;
+          this.submitApplication(then);
+        } else {
+          document.querySelector('.editor-drawer .student-sections')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+      });
+      return;
+    }
     const reasonFor = this.changeReasonNeeded;
     if (reasonFor && !this.applicationForm.controls.changeReason.value?.trim()) {
       this.changeReasonAsked = true;
@@ -3178,7 +3343,11 @@ export class AdminStudentApplicationsComponent implements OnInit {
       systemQuoteAmount: order.systemQuoteAmount ?? null,
       quoteDifferenceReason: order.quoteDifferenceReason ?? '',
       referralAgentId: order.referralAgentId ?? '',
+      noReferrer: !!order.noReferrer,
+      noAccommodation: !!order.noAccommodation,
+      stayAddress: order.stayAddress ?? '',
     }, { emitEvent: false });
+    this.referralSource = this.savedReferralSource(order);
     this.editingOrderNumber = order.orderNumber ?? '';
     this.savedReferralFeePaid = !!order.referralFeePaid;
     this.savedAgentSettled = !!order.referralAgentId && !!order.agentSettled;
@@ -3196,7 +3365,9 @@ export class AdminStudentApplicationsComponent implements OnInit {
     this.coursePlansArray.clear();
     (application.coursePlans.length ? application.coursePlans : [undefined]).forEach((plan) => this.addPlan('course', plan));
     this.accommodationPlansArray.clear();
-    (application.accommodationPlans.length ? application.accommodationPlans : [undefined]).forEach((plan) => this.addPlan('accommodation', plan));
+    if (!order.noAccommodation) {
+      (application.accommodationPlans.length ? application.accommodationPlans : [undefined]).forEach((plan) => this.addPlan('accommodation', plan));
+    }
     // Orders imported from the finance sheet may have no passport spelling or phone yet: they can still be saved (user request
     // 2026-12-03); a value that exists cannot be cleared.
     this.setRequired('lastName', !!application.studentLastName?.trim());
@@ -3251,8 +3422,12 @@ export class AdminStudentApplicationsComponent implements OnInit {
       consultantName: '',
       consultantUserId: '',
       assistantUserId: '',
-      order: { quoteCurrencyCode: 'USD', referralFeePaid: false },
+      order: { quoteCurrencyCode: 'USD', referralFeePaid: false, noReferrer: false, noAccommodation: false, stayAddress: '' },
+      // A new order shows the student nothing until the consultant ticks each part (user request 2026-12-05).
+      studentHiddenSections: STUDENT_SECTIONS.map((section) => section.key),
     });
+    this.referralSource = '';
+    this.hiddenAllConfirmed = false;
     this.editingOrderNumber = '';
     this.savedReferralFeePaid = false;
     this.savedAgentSettled = false;
@@ -3277,7 +3452,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
       application.studentEmail,
       application.schoolName,
       application.coursePlans.length,
-      application.accommodationPlans.length,
+      application.accommodationPlans.length || application.order?.noAccommodation,
       application.startDate,
       application.endDate,
       application.studentVisibleNotes,

@@ -136,6 +136,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public int People { get; set; }
     public string? CourseName { get; set; }
     public string? AccommodationName { get; set; }
+    /// <summary>走读: where the student stays (pickup drop-off).</summary>
+    public string? StayAddress { get; set; }
     public DateTime? StartDate { get; set; }
     public DateTime? EndDate { get; set; }
     public string? ArrivalFlight { get; set; }

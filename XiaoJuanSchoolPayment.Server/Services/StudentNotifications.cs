@@ -325,7 +325,6 @@ namespace XiaoJuanSchoolPayment.Server.Services
       if (before == null)
       {
         changes.Add($"申请进度：{after.Status}");
-        if (!string.IsNullOrWhiteSpace(after.VisaStatus) && after.VisaStatus != "未确认") changes.Add($"签证进度：{after.VisaStatus}");
         if (after.Documents.Count > 0) changes.Add($"文件：{Names(after.Documents.Select(document => document.DisplayName))}");
         if (after.FeeItems.Count > 0) changes.Add("费用明细已列出");
         if (after.RequestedDocuments.Count > 0) changes.Add($"请上传：{Names(after.RequestedDocuments.Select(item => item.DocumentType))}");
@@ -335,7 +334,7 @@ namespace XiaoJuanSchoolPayment.Server.Services
       }
 
       if (before.Status != after.Status) changes.Add($"申请进度：{before.Status} → {after.Status}");
-      if (before.VisaStatus != after.VisaStatus) changes.Add($"签证进度：{before.VisaStatus} → {after.VisaStatus}");
+      // 签证进度 is never told to the student (user decision 2026-12-05).
 
       var oldDocuments = before.Documents.Select(document => document.Id).ToHashSet();
       var newDocuments = after.Documents.Where(document => !oldDocuments.Contains(document.Id)).ToList();

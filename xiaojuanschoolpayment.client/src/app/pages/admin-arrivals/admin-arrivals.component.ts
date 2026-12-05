@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { StudentArrivalDTO, StudentServiceService, serviceErrorText } from '../../../services/student-service.service';
+import { WALK_IN_NAME } from '../../../interfaces/student-order.dto';
 
 /**
  * 到校名单 (user decision 2026-12-02): students arriving in a date range, one block per school, with a copy button that gives the
@@ -39,7 +40,7 @@ import { StudentArrivalDTO, StudentServiceService, serviceErrorText } from '../.
               <tr *ngFor="let item of group.items">
                 <td><strong class="who">{{ item.studentName || '未填姓名' }}</strong><small *ngIf="otherName(item) as other">{{ other }}</small><small *ngIf="item.transferFrom">转校：从 {{ item.transferFrom }} 过来</small></td>
                 <td class="nowrap">{{ item.startDate | date: 'MM-dd' }}</td>
-                <td>{{ item.courseName || '课程待补' }}<small>{{ item.accommodationName }}</small></td>
+                <td>{{ item.courseName || '课程待补' }}<small>{{ item.accommodationName }}</small><small *ngIf="item.stayAddress">住 {{ item.stayAddress }}</small></td>
                 <td class="nowrap" [class.ar-miss]="!item.arrivalFlight && !item.transferFrom">{{ item.arrivalFlight || (item.transferFrom ? '转校，看接送说明' : '航班未填') }}<small>{{ item.arrivalAt | date: 'MM-dd HH:mm' }}</small></td>
                 <td>{{ item.consultantName }}</td>
               </tr>
@@ -146,7 +147,7 @@ export class AdminArrivalsComponent implements OnInit {
         item.gender === '男' ? 'M' : item.gender === '女' ? 'F' : '',
         item.people > 1 ? `${item.people} persons` : '',
         item.courseName,
-        item.accommodationName,
+        item.accommodationName === WALK_IN_NAME ? `walk-in, no school room${item.stayAddress ? ` (staying at ${item.stayAddress})` : ''}` : item.accommodationName,
         item.arrivalFlight ? `${item.arrivalFlight} ${item.arrivalAt?.slice(0, 16).replace('T', ' ') ?? ''}` : item.transferFrom ? 'transfer from another school' : 'flight TBC',
       ].filter(Boolean).join(' | '));
     const text = `Sida Qihang students arriving at ${group.school}:\n${lines.join('\n')}`;

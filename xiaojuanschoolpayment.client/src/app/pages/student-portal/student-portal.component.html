@@ -57,7 +57,6 @@
       <div><span>报名日期</span><strong>{{ (application.enrollmentDate || application.createdAt) | date:'yyyy-MM-dd' }}</strong></div>
       <div *ngIf="sees(application, 'personal') && application.studentGender"><span>性别</span><strong>{{ application.studentGender }}</strong></div>
       <div *ngIf="sees(application, 'personal') && application.studentPassportNumber"><span>证件号</span><strong>{{ application.studentPassportNumber }}</strong></div>
-      <div *ngIf="sees(application, 'visa')"><span>签证进度</span><strong>{{ application.visaStatus || '未确认' }}</strong></div>
       <div *ngIf="sees(application, 'plans')"><span>课程</span><strong>{{ application.courseName || '待确认' }}</strong></div>
       <div *ngIf="sees(application, 'plans')"><span>住宿</span><strong>{{ application.accommodationName || '待确认' }}</strong></div>
       <div *ngIf="sees(application, 'plans')"><span>学习周期</span><strong>{{ application.studyWeeks ? application.studyWeeks + ' 周' : '待确认' }}</strong></div>
