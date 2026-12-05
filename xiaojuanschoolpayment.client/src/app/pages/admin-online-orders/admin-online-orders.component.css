@@ -82,6 +82,8 @@ label input, label select, label textarea { width: 100%; }
 .tile.t-makeup, .tile.t-no-schedule, .tile.t-book, .tile.t-unpaid, .tile.t-account { border-left-color: #f79009; }
 .tile.t-makeup .num, .tile.t-no-schedule .num, .tile.t-book .num, .tile.t-unpaid .num, .tile.t-account .num { color: #9a4a12; }
 .tile.t-start, .tile.t-pending { border-left-color: #2e90fa; }
+.tile.t-stale { border-left-color: #98a2b3; }
+.tile.t-stale .num { color: #475467; }
 .tile.calm { border-left-color: #12b76a; cursor: default; }
 .list-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .list-bar .filters { margin-bottom: 0; }

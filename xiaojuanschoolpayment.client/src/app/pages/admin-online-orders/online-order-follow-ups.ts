@@ -7,6 +7,7 @@ import { OnlineOrderDTO } from '../../../interfaces/student-order.dto';
 export type FollowUpKey =
   | 'renew'
   | 'ended'
+  | 'stale'
   | 'notify'
   | 'makeup'
   | 'pause-due'
@@ -32,6 +33,7 @@ export interface FollowUp {
 export const FOLLOW_UP_GROUPS: { key: FollowUpKey; label: string; hint: string }[] = [
   { key: 'renew', label: '问续课', hint: '一周内结课，问学生要不要续' },
   { key: 'ended', label: '结课未续', hint: '课上完或到期了，还没续费' },
+  { key: 'stale', label: '到期未结单', hint: '到期超过 30 天还是进行中，核对后改为已结束或续费' },
   { key: 'notify', label: '待通知学生', hint: '老师请假或代课，还没告诉学生' },
   { key: 'makeup', label: '待补课', hint: '老师请假选了补课，还没排' },
   { key: 'pause-due', label: '暂停到期', hint: '到了预计恢复日期，联系学生恢复上课' },
@@ -44,6 +46,19 @@ export const FOLLOW_UP_GROUPS: { key: FollowUpKey; label: string; hint: string }
 ];
 
 export const RENEW_DAYS = 7;
+/** Days after the end during which 结课未续 is still a sales call; later it is old data to close (130 imported orders, 2026-12-05). */
+export const STALE_DAYS = 30;
+
+/** Orders from the 2026-12-02 spreadsheet import: like 异常待办 (user decision 2026-12-04), they are not asked for account opening. */
+export function isImported(order: OnlineOrderDTO): boolean {
+  return order.createdByName === '财务总表导入';
+}
+
+/** Whether any lesson was recorded: a fixed time, a booking or another event. Imported orders have none until a fixed time is added. */
+export function hasLessonRecords(order: OnlineOrderDTO): boolean {
+  const summary = order.lessonSummary;
+  return order.schedules.length > 0 || !!summary && (summary.taken > 0 || summary.upcoming > 0 || !!summary.lastAt);
+}
 
 export function dayString(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -81,7 +96,9 @@ export function followUps(order: OnlineOrderDTO, today: string): FollowUp[] {
   if (isActive(order) && summary && summary.total > 0 && !renewed) {
     const finish = daysUntil(summary.finishOn, today);
     const usedUp = summary.left === 0;
-    if (usedUp || (finish != null && finish < 0)) {
+    if (finish != null && finish < -STALE_DAYS) {
+      items.push({ key: 'stale', label: '到期已久·请结单', tone: 'blue', part: 'course' });
+    } else if (usedUp || (finish != null && finish < 0)) {
       items.push({ key: 'ended', label: usedUp ? '课已上完·未续' : '已到期·未续', tone: 'red', part: 'renew', mark: 'renew' });
     } else if (finish != null && finish <= RENEW_DAYS) {
       items.push({ key: 'renew', label: finish === 0 ? '今天结课·问续课' : `还有 ${finish} 天结课`, tone: 'red', part: 'renew', mark: 'renew' });
@@ -92,7 +109,8 @@ export function followUps(order: OnlineOrderDTO, today: string): FollowUp[] {
   if (isPaused(order) && order.pausedUntil && order.pausedUntil.slice(0, 10) <= today) {
     items.push({ key: 'pause-due', label: `${order.status}到期`, tone: 'red', part: 'pause' });
   }
-  if (isActive(order) && summary && summary.left > 0) {
+  const expired = (daysUntil(summary?.finishOn, today) ?? 0) < 0;
+  if (isActive(order) && summary && summary.left > 0 && !expired) {
     // 自由预约 is an 11 Talk course type; an order of another partner with bookings and no fixed time is treated the same way.
     const fixed = order.courseType !== '自由预约' && (order.schedules.length > 0 || (!summary.nextAt && !summary.lastAt));
     const started = !!order.startDate && order.startDate.slice(0, 10) <= addDays(today, 7);
@@ -110,7 +128,7 @@ export function followUps(order: OnlineOrderDTO, today: string): FollowUp[] {
     items.push({ key: 'unpaid', label: `未收 ¥${Math.round(order.remainingCny).toLocaleString('zh-CN')}`, tone: marks['pay'] ? 'blue' : 'amber', part: 'payments', mark: 'pay' });
   }
   if (order.payments.some((payment) => payment.reviewStatus === 'PendingReview')) items.push({ key: 'pending', label: '收款待确认', tone: 'blue', part: 'payments' });
-  if ((isActive(order) || isPaused(order)) && !order.accountOpened) items.push({ key: 'account', label: '账号未开通', tone: 'amber', part: 'course' });
+  if ((isActive(order) || isPaused(order)) && !order.accountOpened && !isImported(order)) items.push({ key: 'account', label: '账号未开通', tone: 'amber', part: 'course' });
   return items;
 }
 

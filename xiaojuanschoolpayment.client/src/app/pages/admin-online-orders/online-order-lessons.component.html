@@ -43,7 +43,7 @@
     </div>
   </div>
   <p class="hint" *ngIf="freeBooking && !liveSchedules.length">自由预约课程：学生每约一节，点「登记预约」记一下，课表和剩余课时就会更新。</p>
-  <p class="hint" *ngIf="!freeBooking && !liveSchedules.length && open">还没有排固定时间。排好后，每日课表、下节课、预计结课和续课提醒都会自动算出来。</p>
+  <p class="hint" *ngIf="!freeBooking && !liveSchedules.length && open">还没有排固定时间。排好后，每日课表、下节课、预计结课和续课提醒都会自动算出来。已经上了一段时间的学生，开始日期选实际开课那天，已上节数会按固定时间算出来，请假的课再在「已上的课」里改。</p>
 
   <ul class="segments" *ngIf="liveSchedules.length">
     <li *ngFor="let item of liveSchedules" [class.future]="item.state === 'future'">

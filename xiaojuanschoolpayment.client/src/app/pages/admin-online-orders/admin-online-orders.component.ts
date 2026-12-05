@@ -30,7 +30,7 @@ import { MoneyService } from '../../../services/money.service';
 import { moneyTime, nowParts } from '../../../interfaces/money.dto';
 import { OnlineCourseService } from '../../../services/online-course.service';
 import { AdminAskService } from '../../components/admin-ask.service';
-import { FOLLOW_UP_GROUPS, FollowUp, FollowUpKey, dayString, followUps, isPaused, lessonWhen, progress, urgency } from './online-order-follow-ups';
+import { FOLLOW_UP_GROUPS, FollowUp, FollowUpKey, dayString, followUps, hasLessonRecords, isPaused, lessonWhen, progress, urgency } from './online-order-follow-ups';
 import { OnlineOrderLessonsComponent } from './online-order-lessons.component';
 import { OnlineOrderMoneyComponent } from './online-order-money.component';
 import { OnlineTimetableComponent } from './online-timetable.component';
@@ -226,6 +226,14 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
     if (days == null) return null;
     if (days < 0) return { big: '已到期', small: order.expiryDate ? `有效期到 ${order.expiryDate.slice(0, 10)}` : '', soon: true };
     return { big: days === 0 ? '今天结课' : `还有 ${days} 天`, small: `预计 ${summary.finishOn!.slice(0, 10)} 结课`, soon: days <= 7 };
+  }
+
+  recorded(order: OnlineOrderDTO): boolean {
+    return hasLessonRecords(order);
+  }
+
+  started(order: OnlineOrderDTO): boolean {
+    return !!order.startDate && order.startDate.slice(0, 10) <= this.today;
   }
 
   /** What the card says when no lesson is coming. */

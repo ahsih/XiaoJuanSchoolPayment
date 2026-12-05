@@ -56,6 +56,16 @@ describe('online order follow-ups', () => {
     expect(followUps(booked(), today).map((item) => item.key)).toEqual(['book']);
   });
 
+  it('keeps old imported orders quiet: 到期未结单 instead of 续费 alarms, no 未排课 or 账号未开通', () => {
+    const imported = (finishOn: string) => order({
+      createdByName: '财务总表导入', accountOpened: false, schedules: [], expiryDate: finishOn,
+      lessonSummary: { ...order().lessonSummary!, taken: 0, upcoming: 0, left: 48, unscheduled: 48, finishOn },
+    });
+    expect(followUps(imported('2026-09-30'), today).map((item) => item.key)).toEqual(['stale']);
+    expect(followUps(imported('2026-11-20'), today).map((item) => item.key)).toEqual(['ended']);
+    expect(followUps(imported('2026-12-09'), today).map((item) => item.key)).toEqual(['renew', 'no-schedule']);
+  });
+
   it('reports a pause that reached its planned end', () => {
     const paused = order({ status: '暂停', pausedFrom: '2026-10-01', pausedUntil: '2026-12-01' });
     expect(followUps(paused, today).map((item) => item.key)).toEqual(['pause-due']);

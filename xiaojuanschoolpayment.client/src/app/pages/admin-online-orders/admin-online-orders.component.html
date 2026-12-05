@@ -60,6 +60,7 @@
         </div>
         <div class="col course">
           <ng-container *ngIf="order.lessonSummary as s">
+            <ng-container *ngIf="recorded(order) || !started(order); else noRecords">
             <div class="prog-line">
               <span>已上 <b>{{ s.taken }}</b> / {{ s.total }} 节</span>
               <span [class.low]="s.left <= 4 && order.status === '进行中'">剩 <b>{{ s.left }}</b> 节</span>
@@ -68,6 +69,11 @@
             <small class="next" *ngIf="s.nextAt; else noNext"><mat-icon>event</mat-icon>下节 {{ when(s.nextAt) }}{{ s.nextTeacherName ? ' · ' + s.nextTeacherName : '' }}</small>
             <ng-template #noNext><small class="next muted">{{ noNextText(order) }}</small></ng-template>
             <small class="plan" *ngIf="s.planLines.length">{{ s.planLines.join('；') }}</small>
+            </ng-container>
+            <ng-template #noRecords>
+              <div class="prog-line"><span>共 <b>{{ s.total }}</b> 节</span><span>未登记上课</span></div>
+              <small class="next muted">{{ order.status === '进行中' && (daysLeft(order) ?? 0) >= 0 ? '添加固定时间后，已上和剩余节数自动算' : '没有上课记录' }}</small>
+            </ng-template>
           </ng-container>
         </div>
         <div class="col end">

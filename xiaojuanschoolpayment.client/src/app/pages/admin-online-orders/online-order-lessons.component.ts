@@ -175,7 +175,10 @@ export class OnlineOrderLessonsComponent implements OnChanges {
     const current = this.liveSchedules[0];
     this.scheduleForm = {
       editingId: null, replacesId: null, teacherId: current?.teacherId ?? null, weekdays: [], startTime: current?.startTime ?? '19:00',
-      minutes: this.order.lessonMinutes, from: this.order.startDate?.slice(0, 10) && this.order.startDate.slice(0, 10) > dayString(new Date())
+      // The first fixed time starts with the course, so lessons already taken are counted (imported orders, 2026-12-05);
+      // a further one starts today or at a later start date.
+      minutes: this.order.lessonMinutes, from: this.order.startDate?.slice(0, 10)
+        && (!(this.data?.schedules ?? this.order.schedules).length || this.order.startDate.slice(0, 10) > dayString(new Date()))
         ? this.order.startDate.slice(0, 10) : dayString(new Date()), to: '', note: '',
     };
   }
