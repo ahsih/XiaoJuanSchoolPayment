@@ -119,8 +119,15 @@ export interface WestPriceTable {
 
 export interface WestFixedTable {
   title: string;
+  /**
+   * Optional key above the table, for a timetable that differs by course (GEC: the afternoon starts at 14:00 for
+   * IEP and children's English, 13:00 for IELTS and TOEFL). `accent` items share the orange of the cell marks.
+   */
+  legend?: Array<{ label: string; text: string; accent?: boolean }>;
   columns: string[];
   rows: string[][];
+  /** Optional small orange line under a cell, same shape as `rows` ('' for none). */
+  marks?: string[][];
   note: string;
 }
 

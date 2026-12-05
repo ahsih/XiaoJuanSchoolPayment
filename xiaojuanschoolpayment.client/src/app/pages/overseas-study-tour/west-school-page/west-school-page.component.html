@@ -189,10 +189,13 @@
         </ng-container>
         <div class="ws-fixed" *ngIf="p.courses.fixed as fixed">
           <h4>{{ fixed.title }}</h4>
+          <ul class="ws-fixed-legend" *ngIf="fixed.legend?.length">
+            <li *ngFor="let item of fixed.legend" [class.accent]="item.accent"><b>{{ item.label }}</b><span>{{ item.text }}</span></li>
+          </ul>
           <div class="ws-table-wrap">
             <table class="ws-table ws-table--fixed">
               <thead><tr><th *ngFor="let column of fixed.columns">{{ column }}</th></tr></thead>
-              <tbody><tr *ngFor="let row of fixed.rows"><td *ngFor="let cell of row">{{ cell }}</td></tr></tbody>
+              <tbody><tr *ngFor="let row of fixed.rows; let i = index"><td *ngFor="let cell of row; let j = index">{{ cell }}<small class="ws-fixed-mark" *ngIf="fixed.marks?.[i]?.[j] as mark">{{ mark }}</small></td></tr></tbody>
             </table>
           </div>
           <p class="ws-table-note">{{ fixed.note }}</p>
