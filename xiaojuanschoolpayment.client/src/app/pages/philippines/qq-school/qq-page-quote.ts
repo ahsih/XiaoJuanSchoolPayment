@@ -265,7 +265,7 @@ export class QqPageStudent implements PhPageStudent {
   get peakSurchargeDays(): number {
     return this.quotePlan.courses.reduce((sum, row) => sum + qqPeakSurchargeDays(this.campus, row.startDate, row.weeks), 0);
   }
-  /** Course weeks with class inside the surcharge window. */
+  /** Course weeks with class inside the surcharge period. */
   get peakWeeks(): number {
     return this.quotePlan.courses.reduce((sum, row) => {
       let weeks = 0;
