@@ -22,6 +22,7 @@ import { CnyRates, FinanceService } from '../../../services/finance.service';
 import { ReceivingAccountService } from '../../../services/receiving-account.service';
 import { StaffPermissionService } from '../../../services/staff-permission.service';
 import { StudentProfilePickerComponent } from '../../components/student-profile-picker.component';
+import { AnomalyFixBannerComponent } from '../../components/anomaly-fix-banner.component';
 import { HasUnsavedChanges } from '../../../guard/unsaved-changes.guard';
 import { FileDropDirective } from '../../components/file-drop.directive';
 import { FilePreviewService } from '../../components/file-preview.component';
@@ -37,7 +38,7 @@ type OnlineFilter = 'all' | 'active' | 'pending' | 'unpaid' | 'closed-account' |
 @Component({
   selector: 'app-admin-online-orders',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, StudentProfilePickerComponent, FileDropDirective],
+  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, StudentProfilePickerComponent, FileDropDirective, AnomalyFixBannerComponent],
   templateUrl: './admin-online-orders.component.html',
   styleUrls: ['../admin-finance.css', './admin-online-orders.component.css'],
 })
@@ -166,13 +167,39 @@ export class AdminOnlineOrdersComponent implements OnInit, HasUnsavedChanges {
         this.loading = false;
         if (this.current) this.current = orders.find((order) => order.id === this.current!.id) ?? this.current;
         const target = openId ? orders.find((order) => order.id === openId) : undefined;
-        if (target) this.open(target);
+        if (target) {
+          this.open(target);
+          // 异常待办's links (2026-12-05): ?part=course|consultant|payments opens the drawer at that block, lit up.
+          const part = this.route.snapshot.queryParamMap.get('part');
+          if (part && /^[a-z]+$/.test(part)) this.focusPart(part);
+        }
       },
       error: () => {
         this.loading = false;
         this.error = '线上订单读取失败，请稍后刷新。';
       },
     });
+  }
+
+  private focusPart(part: string): void {
+    let tries = 0;
+    const go = (): void => {
+      const drawer = document.querySelector('aside.drawer') as HTMLElement | null;
+      const target = drawer?.querySelector(`[data-part="${part}"]`) as HTMLElement | null;
+      if (!drawer || !target) {
+        if (++tries < 40) window.setTimeout(go, 150);
+        return;
+      }
+      const header = drawer.querySelector(':scope > header') as HTMLElement | null;
+      const top = target.getBoundingClientRect().top - drawer.getBoundingClientRect().top + drawer.scrollTop - (header?.offsetHeight ?? 0) - 12;
+      drawer.scrollTo({ top: Math.max(0, top) });
+      target.animate?.([
+        { boxShadow: '0 0 0 3px #f59e0b', backgroundColor: '#fff8e8' },
+        { boxShadow: '0 0 0 3px #f59e0b', backgroundColor: '#fff8e8', offset: 0.7 },
+        { boxShadow: '0 0 0 3px transparent', backgroundColor: 'transparent' },
+      ], { duration: 4000, easing: 'ease-out' });
+    };
+    window.setTimeout(go, 200);
   }
 
   // ----- editor -----

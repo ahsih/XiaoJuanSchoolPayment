@@ -1,3 +1,4 @@
+<app-anomaly-fix-banner></app-anomaly-fix-banner>
 <div class="page-heading orders-heading">
   <div>
     <h1>线下订单<small>游学 · 留学报名</small></h1>
@@ -572,7 +573,7 @@
               <input type="checkbox" formControlName="schoolPending" (change)="onSchoolPendingChange(orderGroup.controls.schoolPending.value === true)" />
               已交定金，学校和日期待定（先选意向学校；课程、住宿和日期可以以后再定，订单按“保留”处理）
             </label>
-            <mat-form-field appearance="outline" *ngIf="isHolding">
+            <mat-form-field appearance="outline" *ngIf="isHolding" data-fix="hold">
               <mat-label>保留到期日</mat-label>
               <input matInput [matDatepicker]="datePicker2" formControlName="holdUntil" [max]="holdUntilMax" /><mat-datepicker-toggle matIconSuffix [for]="datePicker2"></mat-datepicker-toggle><mat-datepicker #datePicker2></mat-datepicker>
               <mat-hint>定金从原定入学日起最长保留一年；不填就按这个算，到期前会提醒</mat-hint>
@@ -726,7 +727,7 @@
 
       <section class="form-section">
         <div class="form-section-title"><b>3</b><span><strong>顾问、费用和学员资料</strong><small>发布后学员在学员中心看到负责顾问、应付费用和需要上传的资料</small></span></div>
-        <div class="form-grid">
+        <div class="form-grid" data-fix="consultant">
           <mat-form-field appearance="outline">
             <mat-label>主顾问（负责顾问）</mat-label>
             <mat-select formControlName="consultantUserId">
@@ -1371,6 +1372,7 @@
      never on the page twice. -->
 <ng-template #moneyWork let-app>
   <div id="order-section-money"></div>
+  <div id="part-fees"></div>
   <section class="fee-overview" *ngIf="feeSummaries(app).length; else noFees">
     <div class="checklist-heading"><strong>费用汇总</strong><small>按已登记的应付费用和已确认的付款自动计算；学员中心显示的是最近一次发布的费用</small></div>
     <div class="fee-overview-grid">
@@ -1521,8 +1523,11 @@
     </form>
   </section>
 
-  <app-student-refunds-panel [application]="app" [canConfirm]="moneyRights.refunds" [openRefundId]="refundToOpen" (changed)="loadApplications()"></app-student-refunds-panel>
+  <div id="part-refunds">
+    <app-student-refunds-panel [application]="app" [canConfirm]="moneyRights.refunds" [openRefundId]="refundToOpen" (changed)="loadApplications()"></app-student-refunds-panel>
+  </div>
 
+  <div id="part-school"></div>
   <app-school-payments-panel *ngIf="!isAssistant" [applicationId]="app.id" [schoolId]="app.schoolId"
     [schoolName]="app.schoolName || ''" [canPay]="moneyRights.schoolPayments" [canManage]="canPublish"></app-school-payments-panel>
 </ng-template>

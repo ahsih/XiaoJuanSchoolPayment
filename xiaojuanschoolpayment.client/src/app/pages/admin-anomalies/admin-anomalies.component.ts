@@ -2,18 +2,30 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AnomalyDTO } from '../../../interfaces/student-order.dto';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AnomalyDTO, AnomalyFixDTO } from '../../../interfaces/student-order.dto';
 import { FinanceService } from '../../../services/finance.service';
 import { AuthService } from '../../../services/auth.service';
 import { downloadCsv } from '../admin-export';
+import { saveAnomalyFix } from '../../components/anomaly-fix-banner.component';
+
+const HISTORY = '历史订单（不用改）';
+/** Money first, then what consultants fix, then the student files (owner decision 2026-12-05). */
+const ORDER = [
+  '待确认收款', '已收尾款未付学校', '学校账单和付款待补', '学生收款待核对', '退款和返利待登记', '取消订单待结清', '推荐费待补', '推荐费未付',
+  '提成待核对', '提成算不出', '线上课程与提成待核', '工资、借款和学校余额', '待顾问确认', '待入学·保留资料不全',
+];
+
+type Mode = 'done' | 'confirm' | 'history' | 'withdraw';
 
 /**
- * 异常待办 (finance phase 3): order problems counted by type; each item opens its order and disappears once fixed. Orders from the
- * spreadsheet import list only problems that can cost the company money; orders created by hand list every gap (user decision
- * 2026-12-04). 管理 sees every type; a 顾问 sees the gaps on their own orders (student record, quote, account, online expiry or
- * account opening) and their money problems. 待顾问确认 (owner request 2026-12-04) lists what 老板 or 管理 asked an order's 顾问 to
- * confirm; the 顾问 opens the order to fix it, then confirms here with one line, which 老板 and 管理 are told.
+ * 异常待办 (finance phase 3, reworked 2026-12-05 on the owner's request: "这些异常问题，你要描述清楚，要确认什么问题，点击后，要能直接跳到对应订单，
+ * 直接修改和更新这个问题"). The server sorts every item: what touches pay from the payroll start (2026-11) on, the books of those months, or
+ * a student not started (待入学 / 保留) is listed to fix, grouped by what has to be done, each with why it matters, what to do and a button
+ * that opens the exact place it is fixed (the order editor at that step, the order's 费用付款 part, the online order, the student file
+ * or a finance page). Finished students whose problems no longer touch pay or those books are history: kept, searchable, nothing to change.
+ * Items the data closes (资料不全, 已收尾款未付学校 …) disappear once fixed; finance-sheet items and 待顾问确认 are closed with one line
+ * (处理好了 / 确认), which 老板 and 管理 are told.
  */
 @Component({
   selector: 'app-admin-anomalies',
@@ -25,79 +37,38 @@ import { downloadCsv } from '../admin-export';
 export class AdminAnomaliesComponent implements OnInit {
   private readonly finance = inject(FinanceService);
   private readonly route = inject(ActivatedRoute);
-  /** 老板 and 管理 can take back (撤回) a 待顾问确认 item, e.g. when the student has finished (2026-12-04). */
-  readonly canWithdraw = inject(AuthService).getRoles().some((role) => role === 'Admin' || role === 'Manager');
+  private readonly router = inject(Router);
+  /** 老板 and 管理 can take back (撤回) a 待顾问确认 item or file any item as history (2026-12-04, 2026-12-05). */
+  readonly canManage = inject(AuthService).getRoles().some((role) => role === 'Admin' || role === 'Manager');
+  readonly historyGroup = HISTORY;
   items: AnomalyDTO[] = [];
-  confirming: AnomalyDTO | null = null;
-  note = '';
-  saving = false;
   groups: { type: string; items: AnomalyDTO[] }[] = [];
+  history: AnomalyDTO[] = [];
+  historySearch = '';
   open: string | null = null;
   loading = true;
   error = '';
-
-  resolve(item: AnomalyDTO): void {
-    if (!item.importedIssueId || !window.confirm('这条财务总表遗留问题已经处理好了吗？')) return;
-    this.finance.resolveImportedIssue(item.importedIssueId).subscribe({
-      next: () => this.drop(item),
-      error: () => window.alert('操作失败，请稍后重试。'),
-    });
-  }
-
-  startConfirm(item: AnomalyDTO): void {
-    this.confirming = item;
-    this.note = '';
-  }
-
-  confirmCheck(item: AnomalyDTO): void {
-    const note = this.note.trim();
-    if (!item.orderCheckId || !note || this.saving) return;
-    this.saving = true;
-    this.finance.confirmOrderCheck(item.orderCheckId, note).subscribe({
-      next: () => {
-        this.saving = false;
-        this.confirming = null;
-        this.drop(item);
-      },
-      error: () => {
-        this.saving = false;
-        window.alert('确认失败，请稍后重试。');
-      },
-    });
-  }
-
-  withdraw(item: AnomalyDTO): void {
-    if (!item.orderCheckId || this.saving) return;
-    const note = window.prompt('撤回这条待顾问确认（顾问那边的提醒会消失）。写一句原因：', '学生已结课，不用顾问补');
-    if (note === null) return;
-    this.saving = true;
-    this.finance.withdrawOrderCheck(item.orderCheckId, note.trim()).subscribe({
-      next: () => {
-        this.saving = false;
-        this.drop(item);
-      },
-      error: () => {
-        this.saving = false;
-        window.alert('撤回失败，请稍后重试。');
-      },
-    });
-  }
-
-  private drop(item: AnomalyDTO): void {
-    this.items = this.items.filter((x) => x !== item);
-    this.groups = this.groups.map((g) => ({ ...g, items: g.items.filter((x) => x !== item) })).filter((g) => g.items.length);
-    if (!this.groups.some((g) => g.type === this.open)) this.open = this.groups[0]?.type ?? null;
-  }
+  /** The item whose 处理好了 / 确认 / 登记为历史 box is open. */
+  editing: AnomalyDTO | null = null;
+  mode: Mode = 'done';
+  note = '';
+  saving = false;
 
   ngOnInit(): void {
     this.finance.anomalies().subscribe({
       next: (items) => {
         this.items = items;
-        const types = [...new Set(items.map((item) => item.type))];
-        this.groups = types.map((type) => ({ type, items: items.filter((item) => item.type === type) }));
+        this.regroup();
         const wanted = this.route.snapshot.queryParamMap.get('type');
-        this.open = this.groups.find((g) => g.type === wanted)?.type ?? this.groups[0]?.type ?? null;
+        const done = this.route.snapshot.queryParamMap.get('done');
+        const back = done ? items.find((item) => this.key(item) === done && !item.history) : undefined;
+        this.open = back ? this.groupOf(back) : this.groups.find((g) => g.type === wanted)?.type ?? (wanted === HISTORY ? HISTORY : this.groups[0]?.type ?? null);
         this.loading = false;
+        // Back from the order (改好了，回去写处理结果): that item's box is open, ready for one line.
+        if (back) {
+          this.start(back, back.orderCheckId ? 'confirm' : 'done');
+          setTimeout(() => document.getElementById(`item-${this.key(back)}`)?.scrollIntoView({ block: 'center' }));
+        }
       },
       error: () => {
         this.loading = false;
@@ -106,15 +77,128 @@ export class AdminAnomaliesComponent implements OnInit {
     });
   }
 
-  export(): void {
-    downloadCsv('异常待办', ['类型', '订单', '学生', '线上/线下', '说明'],
-      this.items.map((item) => [item.type, item.orderNumber, item.studentName, item.online ? '线上' : '线下', item.message]));
+  get openCount(): number {
+    return this.items.filter((item) => !item.history).length;
   }
 
-  /** Opens the order where the problem is fixed (user request 2026-12-03): the editor for missing records, the money part for money. */
-  openPart(type: string): string | null {
-    if (['缺学生档案', '缺学生报价', '推荐费未付', '提成算不出', '待顾问确认'].includes(type)) return 'edit';
-    if (['收款缺账户', '外币收款缺人民币', '疑似重复收款', '多收待退', '待确认收款', '学校付款暂估', '学校账单不符', '已收尾款未付学校', '直付学校缺中介金额'].includes(type)) return 'money';
-    return null;
+  get shownHistory(): AnomalyDTO[] {
+    const query = this.historySearch.trim().toLocaleLowerCase();
+    if (!query) return this.history;
+    return this.history.filter((item) =>
+      [item.studentName, item.orderNumber, item.consultantName, item.type, item.message, item.detail, item.outcome]
+        .some((value) => value?.toLocaleLowerCase().includes(query)));
+  }
+
+  groupOf(item: AnomalyDTO): string {
+    return item.group || item.type;
+  }
+
+  key(item: AnomalyDTO): string {
+    if (item.importedIssueId) return `issue:${item.importedIssueId}`;
+    if (item.orderCheckId) return `check:${item.orderCheckId}`;
+    return `${item.type}:${item.orderId ?? item.message}`;
+  }
+
+  /** Closed by hand (finance-sheet items and 待顾问确认); the others go by themselves once the data is right. */
+  closesByHand(item: AnomalyDTO): boolean {
+    return !!item.importedIssueId || !!item.orderCheckId;
+  }
+
+  /** Opens the exact place the problem is fixed, with a bar there that repeats what to do (owner request 2026-12-05). */
+  go(item: AnomalyDTO, fix: AnomalyFixDTO): void {
+    const target = fix.target;
+    if (target.startsWith('/')) {
+      this.router.navigateByUrl(target);
+      return;
+    }
+    const [kind, part = '', line = ''] = target.split(':');
+    const targetId = kind === 'profile' ? part : item.orderId;
+    if (!targetId) return;
+    // A history item only opens its order to look: no 要处理 bar there.
+    const fixParam = item.history ? null : 1;
+    if (fixParam) {
+      saveAnomalyFix({
+        key: this.key(item), group: this.groupOf(item), targetId, student: item.studentName, orderNumber: item.orderNumber,
+        message: item.message, action: item.action, needsConfirm: this.closesByHand(item),
+      });
+    }
+    if (kind === 'profile') {
+      this.router.navigate(['/admin/students'], { queryParams: { profileId: part, fix: fixParam } });
+    } else if (kind === 'online') {
+      this.router.navigate(['/admin/online-orders'], { queryParams: { orderId: targetId, part: part || null, fix: fixParam } });
+    } else if (kind === 'edit') {
+      this.router.navigate(['/admin/student-applications'], { queryParams: { applicationId: targetId, open: 'edit', item: part || null, fix: fixParam } });
+    } else {
+      this.router.navigate(['/admin/student-applications'], { queryParams: { applicationId: targetId, open: part || null, item: line || null, fix: fixParam } });
+    }
+  }
+
+  /** The name opens the order (the main fix when it is on that order). */
+  openOrder(item: AnomalyDTO): void {
+    const fix = item.history ? undefined : item.fixes?.find((x) => !x.target.startsWith('/') && !x.target.startsWith('profile:'));
+    if (fix) this.go(item, fix);
+    else if (item.orderId) this.go(item, { label: '', target: item.online ? 'online:' : 'window::' });
+  }
+
+  start(item: AnomalyDTO, mode: Mode): void {
+    this.editing = item;
+    this.mode = mode;
+    this.note = mode === 'history' ? '学生已结课，不影响 11 月起的工资和做账' : '';
+  }
+
+  cancel(): void {
+    this.editing = null;
+  }
+
+  submit(item: AnomalyDTO): void {
+    const note = this.note.trim();
+    if (this.saving || (!note && this.mode !== 'history')) return;
+    this.saving = true;
+    const done = (outcome: string) => {
+      this.saving = false;
+      this.editing = null;
+      item.history = true;
+      item.outcome = `${outcome}：${note}`;
+      this.regroup();
+      if (!this.groups.some((g) => g.type === this.open) && this.open !== HISTORY) this.open = this.groups[0]?.type ?? null;
+    };
+    const failed = () => {
+      this.saving = false;
+      window.alert('保存失败，请稍后重试。');
+    };
+    if (item.orderCheckId && this.mode === 'confirm') {
+      this.finance.confirmOrderCheck(item.orderCheckId, note).subscribe({ next: () => done('顾问已确认'), error: failed });
+    } else if (item.orderCheckId) {
+      this.finance.withdrawOrderCheck(item.orderCheckId, note, this.mode === 'history')
+        .subscribe({ next: () => done(this.mode === 'history' ? '历史订单' : '已撤回'), error: failed });
+    } else if (item.importedIssueId) {
+      this.finance.resolveImportedIssue(item.importedIssueId, note, this.mode === 'history')
+        .subscribe({ next: () => done(this.mode === 'history' ? '历史订单' : '已处理'), error: failed });
+    } else {
+      this.saving = false;
+    }
+  }
+
+  placeholder(): string {
+    if (this.mode === 'confirm') return '写一句结果，例如：以登记表为准，订单已改';
+    if (this.mode === 'withdraw') return '写一句原因，例如：学生已结课，不用顾问补';
+    if (this.mode === 'history') return '写一句原因（可不改）';
+    return '写一句处理结果，例如：学校账单已上传，付款已登记';
+  }
+
+  export(): void {
+    downloadCsv('异常待办', ['分组', '原问题', '订单', '学生', '主顾问', '线上/线下', '说明', '影响', '怎么改', '谁处理', '财务总表原话', '结果'],
+      this.items.map((item) => [
+        item.history ? HISTORY : this.groupOf(item), item.type, item.orderNumber, item.studentName, item.consultantName,
+        item.online ? '线上' : '线下', item.message, item.impact, item.action, item.handler, item.detail, item.outcome,
+      ]));
+  }
+
+  private regroup(): void {
+    const open = this.items.filter((item) => !item.history);
+    const types = [...new Set(open.map((item) => this.groupOf(item)))];
+    const rank = (type: string) => (ORDER.indexOf(type) + 1 || ORDER.length + 1);
+    this.groups = types.sort((a, b) => rank(a) - rank(b)).map((type) => ({ type, items: open.filter((item) => this.groupOf(item) === type) }));
+    this.history = this.items.filter((item) => item.history);
   }
 }

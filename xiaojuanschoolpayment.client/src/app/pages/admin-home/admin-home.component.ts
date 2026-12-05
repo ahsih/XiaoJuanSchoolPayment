@@ -141,7 +141,7 @@ export class AdminHomeComponent implements OnInit {
     this.referrals.todo().subscribe({ next: (due) => (this.referralDue = due) });
     // 手机卡 and 入境二维码 are on the reminder board above (user rules 2026-12-03), so the 学生服务 list leaves them out.
     this.loadServiceTodo();
-    this.finance.anomalies().subscribe({ next: (items) => (this.anomalyCount = items.filter((item) => item.type !== '待确认收款').length) });
+    this.finance.anomalies().subscribe({ next: (items) => (this.anomalyCount = items.filter((item) => item.type !== '待确认收款' && !item.history).length) });
     this.students.getMonthlySummary(localMonth(this.today)).subscribe({
       next: (summary) => { this.thisMonth = summary; this.buildTiles(); },
       error: () => { this.thisMonth = null; this.buildTiles(); },

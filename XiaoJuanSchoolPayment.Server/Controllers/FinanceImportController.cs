@@ -10,7 +10,7 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 {
   /// <summary>
   /// Imports the finance spreadsheet (Admin only): preview first (counts, existing numbers, the schools, people and accounts to map),
-  /// then commit with the confirmed mapping. Also lets 管理 close the imported 问题明细 items.
+  /// then commit with the confirmed mapping. Closing the imported 问题明细 items is in FinanceOpsController (异常待办).
   /// </summary>
   [ApiController]
   [Route("finance")]
@@ -61,20 +61,6 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       {
         return BadRequest(ex.Message);
       }
-    }
-
-    [Authorize(Roles = "Admin,Manager")]
-    [HttpPost("imported-issues/{id:guid}/resolve")]
-    public async Task<IActionResult> Resolve(Guid id, CancellationToken cancellationToken)
-    {
-      var issue = await _context.ImportedIssues.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-      if (issue == null) return NotFound();
-      issue.Resolved = true;
-      issue.ResolvedAt = DateTime.UtcNow;
-      issue.ResolvedByName = User.Identity?.Name;
-      new ChangeLog(_context, User).Field("ImportedIssue", id.ToString(), issue.StudentApplicationId, "处理财务总表遗留问题", $"{issue.IssueType} · {issue.Reference}", "已处理");
-      await _context.SaveChangesAsync(cancellationToken);
-      return NoContent();
     }
 
     private static async Task<(SpreadsheetImport? Import, string? Error)> OpenAsync(IFormFile? file)

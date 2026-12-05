@@ -371,6 +371,8 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
   {
     /// <summary>The 顾问's answer, such as 以登记表为准，订单已改.</summary>
     public string Note { get; set; } = "";
+    /// <summary>撤回 only: file it as history (学生已结课，不影响 11 月起的工资和做账), shown under 历史订单 (2026-12-05).</summary>
+    public bool History { get; set; }
   }
 
   public class BulkOrderResultDTO

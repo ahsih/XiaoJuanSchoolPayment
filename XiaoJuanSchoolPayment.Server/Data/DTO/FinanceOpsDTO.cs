@@ -109,6 +109,40 @@ namespace XiaoJuanSchoolPayment.Server.Data.DTO
     public Guid? ImportedIssueId { get; set; }
     /// <summary>A 待顾问确认 item the order's 顾问 confirms with a note.</summary>
     public Guid? OrderCheckId { get; set; }
+    /// <summary>The chip it is counted under (owner decision 2026-12-05): finance-sheet items are grouped by what has to be done.</summary>
+    public string? Group { get; set; }
+    /// <summary>Why it matters now (pay or the books from the payroll start, a student not started yet); for history, why it does not.</summary>
+    public string? Impact { get; set; }
+    /// <summary>What to do, in plain words, and where.</summary>
+    public string? Action { get; set; }
+    /// <summary>The finance sheet's own words, with its Excel day numbers shown as dates.</summary>
+    public string? Detail { get; set; }
+    /// <summary>顾问 or 老板/管理: who fixes it.</summary>
+    public string? Handler { get; set; }
+    public string? ConsultantName { get; set; }
+    /// <summary>Nothing to change: it affects neither pay from the payroll start nor the books of those months, or it was handled.</summary>
+    public bool History { get; set; }
+    /// <summary>For history: how it ended (已处理, 顾问已确认, 已撤回, 历史订单) with the note.</summary>
+    public string? Outcome { get; set; }
+    /// <summary>Where it is fixed: the first is the main button.</summary>
+    public List<AnomalyFixDTO> Fixes { get; set; } = new();
+  }
+
+  /// <summary>
+  /// A link to the exact place a problem is fixed. Target: edit:&lt;part&gt; (offline order editor), window:&lt;section&gt;:&lt;line&gt; (offline
+  /// order window), online:&lt;part&gt; (online order), profile:&lt;id&gt; (student file) or an admin page path.
+  /// </summary>
+  public class AnomalyFixDTO
+  {
+    public required string Label { get; set; }
+    public required string Target { get; set; }
+  }
+
+  /// <summary>Closes a finance-sheet item: a 顾问 on their own order, or 老板/管理 (who can also file it as history).</summary>
+  public class ResolveIssueDTO
+  {
+    public string? Note { get; set; }
+    public bool History { get; set; }
   }
 
   public class OverviewAmountDTO

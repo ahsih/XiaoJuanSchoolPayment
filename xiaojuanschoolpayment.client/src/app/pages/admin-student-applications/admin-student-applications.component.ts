@@ -53,6 +53,7 @@ import { takeQuoteOrderDraft } from '../../../services/quote-order-draft';
 import { ReferralAgentDTO, StudentServiceService } from '../../../services/student-service.service';
 import { StudentProfilePickerComponent } from '../../components/student-profile-picker.component';
 import { SchoolPaymentsPanelComponent } from '../../components/school-payments-panel.component';
+import { AnomalyFixBannerComponent } from '../../components/anomaly-fix-banner.component';
 import { StudentLibraryPanelComponent } from '../../components/student-library-panel.component';
 import { StudentServicePanelComponent } from '../../components/student-service-panel.component';
 import { SearchSelectComponent, SearchSelectOption } from '../../components/search-select.component';
@@ -151,6 +152,7 @@ export function looksLikeAgencyFile(...names: (string | null | undefined)[]): bo
     RouterLink,
     OrderAlertBoardComponent,
     OrderTodoListComponent,
+    AnomalyFixBannerComponent,
     StudentProfilePickerComponent,
     SchoolPaymentsPanelComponent,
     StudentLibraryPanelComponent,
@@ -1609,7 +1611,11 @@ export class AdminStudentApplicationsComponent implements OnInit {
           const item = this.route.snapshot.queryParamMap.get('item') ?? '';
           this.returnHome = !!target && !!open && this.route.snapshot.queryParamMap.get('from') === 'home';
           if (!target) this.notify('没找到这张订单：可能已删除，或不在你能看到的订单里');
-          else if (open === 'edit') this.edit(target);
+          else if (open === 'edit') {
+            this.edit(target);
+            // 异常待办's 去订单补… (2026-12-05): the editor opens at the step where the gap is, lit up.
+            if (/^[a-z]+$/.test(item)) this.focusEditorPart(item);
+          }
           else if (open && ['sync', 'notice', 'follow-ups', 'money', 'service', 'files', 'school'].includes(open)) this.openAt(target, open as OrderWindowSection, item);
           else if (this.targetPaymentId) {
             this.selectApplication(target);
@@ -3524,7 +3530,7 @@ export class AdminStudentApplicationsComponent implements OnInit {
     } else if (section === 'follow-ups' && /^remind-[a-z]+$/.test(item)) {
       this.selectApplication(application);
       this.jumpTo(section, `order-${item}`);
-    } else if (section === 'money' && /^(payment|refund|school-request)-[A-Za-z0-9-]+$/.test(item)) {
+    } else if (section === 'money' && /^(payment|refund|school-request|part)-[A-Za-z0-9-]+$/.test(item)) {
       // 审核与发布's 去登记退款 and 核对发票并付款: the very refund or 付学校申请 line (2026-12-04); a refund also opens its 登记退款
       // form for whoever can register it.
       this.selectApplication(application);
@@ -3533,6 +3539,31 @@ export class AdminStudentApplicationsComponent implements OnInit {
     } else {
       this.selectApplication(application, section);
     }
+  }
+
+  /**
+   * Scrolls the open editor to one of its steps (data-renew / data-fix: people, school, course, room, fees, visa, consultant, hold,
+   * referral) and lights it up, for 异常待办's 去订单补… links (owner request 2026-12-05: "点击后，要能直接跳到对应订单，直接修改").
+   */
+  focusEditorPart(key: string): void {
+    let tries = 0;
+    const go = (): void => {
+      const drawer = document.querySelector('.editor-drawer') as HTMLElement | null;
+      const target = drawer?.querySelector(`[data-renew="${key}"], [data-fix="${key}"]`) as HTMLElement | null;
+      if (!drawer || !target) {
+        if (++tries < 40) window.setTimeout(go, 150);
+        return;
+      }
+      const header = drawer.querySelector(':scope > header') as HTMLElement | null;
+      const top = target.getBoundingClientRect().top - drawer.getBoundingClientRect().top + drawer.scrollTop - (header?.offsetHeight ?? 0) - 12;
+      drawer.scrollTo({ top: Math.max(0, top) });
+      target.animate?.([
+        { boxShadow: '0 0 0 3px #f59e0b', backgroundColor: '#fff8e8' },
+        { boxShadow: '0 0 0 3px #f59e0b', backgroundColor: '#fff8e8', offset: 0.7 },
+        { boxShadow: '0 0 0 3px transparent', backgroundColor: 'transparent' },
+      ], { duration: 4000, easing: 'ease-out' });
+    };
+    window.setTimeout(go, 200);
   }
 
   /** A 收款 / 签证 / 入境 / 手机卡 chip on a row opens the window at that 提醒学员 line, where it is marked done. */

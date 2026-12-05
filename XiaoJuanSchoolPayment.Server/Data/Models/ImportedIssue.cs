@@ -37,6 +37,9 @@ namespace XiaoJuanSchoolPayment.Server.Data.Models
     [MaxLength(256)]
     public string? ResolvedByName { get; set; }
     public DateTime? ResolvedAt { get; set; }
+    /// <summary>What whoever closed a finance-sheet item wrote (2026-12-05); 待顾问确认 items keep their answer in Note.</summary>
+    [MaxLength(500)]
+    public string? ResolutionNote { get; set; }
     public DateTime ImportedAt { get; set; }
   }
 }

@@ -874,6 +874,10 @@ namespace XiaoJuanSchoolPayment.Server.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("varchar(120)");
 
+                    b.Property<string>("ResolutionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
                     b.Property<bool>("Resolved")
                         .HasColumnType("tinyint(1)");
 

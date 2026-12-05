@@ -2168,8 +2168,8 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       check.Resolved = true;
       check.ResolvedAt = DateTime.UtcNow;
       check.ResolvedByName = Limit(CurrentUserName(), 256);
-      check.Status = "已撤回";
-      check.Note = Limit(TrimToNull(request?.Note), 500) ?? "老板撤回，不用顾问处理";
+      check.Status = request?.History == true ? "历史订单" : "已撤回";
+      check.Note = Limit(TrimToNull(request?.Note), 500) ?? (request?.History == true ? "学生已结课，不影响 11 月起的工资和做账" : "老板撤回，不用顾问处理");
       await _context.SaveChangesAsync(cancellationToken);
       _notifier.Resolve(Topics.OrderCheck(check.Id), User);
       return NoContent();

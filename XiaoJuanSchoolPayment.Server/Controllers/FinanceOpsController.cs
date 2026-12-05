@@ -9,6 +9,7 @@ using XiaoJuanSchoolPayment.Server.Data.DTO;
 using XiaoJuanSchoolPayment.Server.Data.Models;
 using XiaoJuanSchoolPayment.Server.Services;
 using XiaoJuanSchoolPayment.Server.Services.Finance;
+using XiaoJuanSchoolPayment.Server.Services.Notifications;
 
 namespace XiaoJuanSchoolPayment.Server.Controllers
 {
@@ -33,11 +34,13 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
 
     private readonly AppDbContext _context;
     private readonly UserManager<SchoolUser> _userManager;
+    private readonly EmployeeNotifier _notifier;
 
-    public FinanceOpsController(AppDbContext context, UserManager<SchoolUser> userManager)
+    public FinanceOpsController(AppDbContext context, UserManager<SchoolUser> userManager, EmployeeNotifier notifier)
     {
       _context = context;
       _userManager = userManager;
+      _notifier = notifier;
     }
 
     // ----- balances -----
@@ -265,10 +268,36 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
       var seesAll = SeesAll();
       var userId = await CurrentUserIdAsync() ?? "";
       var list = new List<AnomalyDTO>();
-      void Add(string type, Guid id, string? number, string? student, string message, bool online = false, bool managerOnly = false)
+      var today = DateTime.UtcNow.AddHours(8).Date;
+      var rules = new RuleBook(await _context.FinanceRules.AsNoTracking().ToListAsync(cancellationToken));
+      // Owner decision 2026-12-05: a problem matters when it touches pay from the payroll start (2026-11) on or the books of those
+      // months, or a student who has not started; the rest is history, kept for lookup.
+      var cutoff = DateTime.ParseExact(rules.StartMonth(today), "yyyy-MM", CultureInfo.InvariantCulture);
+      var people = (await _context.Users.AsNoTracking().Select(x => new { x.Id, x.FirstName, x.LastName, x.Email }).ToListAsync(cancellationToken))
+        .ToDictionary(x => x.Id, x => string.IsNullOrWhiteSpace($"{x.FirstName} {x.LastName}".Trim()) ? (x.Email ?? "员工") : $"{x.FirstName} {x.LastName}".Trim());
+      string? Person(string? id) => id == null ? null : people.GetValueOrDefault(id);
+      // Money that moved from the cutoff on, by order (rows whose date the import could not read sit on a placeholder date: left out).
+      var moneyDates = (await _context.LedgerEntries.AsNoTracking()
+          .Where(x => x.Date >= cutoff && (x.StudentApplicationId != null || x.OnlineOrderId != null) && (x.Note == null || !x.Note.StartsWith(SpreadsheetImport.DateMissing)))
+          .Select(x => new { Id = x.StudentApplicationId ?? x.OnlineOrderId, x.Date }).ToListAsync(cancellationToken))
+        .GroupBy(x => x.Id!.Value).ToDictionary(g => g.Key, g => g.Select(x => x.Date).ToList());
+      List<DateTime> MoneyOf(Guid id, IEnumerable<DateTime>? pending = null) =>
+        (moneyDates.GetValueOrDefault(id) ?? new List<DateTime>()).Concat(pending ?? Enumerable.Empty<DateTime>()).ToList();
+      string? OfflineImpact(StudentApplication order, IEnumerable<DateTime>? pending = null) =>
+        AnomalyTriage.OfflineImpact(order, cutoff, today, MoneyOf(order.Id, pending));
+
+      void Add(string type, StudentApplication? order, OnlineOrder? onlineOrder, Guid? id, string? number, string? student, string message,
+        bool managerOnly = false, string? impact = null)
       {
         if (managerOnly && !seesAll) return;
-        list.Add(new AnomalyDTO { Type = type, OrderId = id, OrderNumber = number, StudentName = student, Message = message, Online = online });
+        var online = onlineOrder != null;
+        var (group, handler, action, fix) = AnomalyTriage.ForNative(type, online);
+        list.Add(new AnomalyDTO
+        {
+          Type = type, Group = group, OrderId = id, OrderNumber = number, StudentName = student, Message = message, Online = online,
+          Handler = handler, Action = action, Impact = impact, ConsultantName = Person(order?.ConsultantUserId ?? onlineOrder?.ConsultantUserId),
+          Fixes = fix == null || id == null && !fix.Target.StartsWith('/') ? new() : new() { fix },
+        });
       }
 
       IQueryable<StudentApplication> offline = _context.StudentApplications.AsNoTracking();
@@ -281,7 +310,6 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         .Select(x => x.CreatedAt).Distinct().ToListAsync(cancellationToken)).ToHashSet();
       var ledgered = (await _context.LedgerEntries.AsNoTracking().Where(x => x.StudentPaymentId != null).Select(x => x.StudentPaymentId!.Value).ToListAsync(cancellationToken)).ToHashSet();
       var schoolPayments = (await _context.SchoolPayments.AsNoTracking().ToListAsync(cancellationToken)).GroupBy(x => x.StudentApplicationId).ToDictionary(g => g.Key, g => g.ToList());
-      var today = DateTime.UtcNow.AddHours(8).Date;
       var refundedByPayment = (await _context.StudentRefunds.AsNoTracking().Where(x => x.Status == "Confirmed")
         .Select(x => new { x.StudentPaymentId, x.Amount }).ToListAsync(cancellationToken))
         .GroupBy(x => x.StudentPaymentId).ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
@@ -297,26 +325,26 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
         var name = $"{order.StudentFirstName} {order.StudentLastName}".Trim();
         var confirmed = order.Payments.Where(x => x.ReviewStatus == "Confirmed").ToList();
         var paid = schoolPayments.GetValueOrDefault(order.Id) ?? new List<SchoolPayment>();
-        if (order.Payments.Any(x => x.ReviewStatus == "PendingReview")) Add("待确认收款", order.Id, order.OrderNumber, name, "有顾问提交的收款等待确认到账", managerOnly: true);
+        var pending = order.Payments.Where(x => x.ReviewStatus == "PendingReview").Select(x => x.PaidAt).ToList();
+        var impact = OfflineImpact(order, pending) ?? "钱还没结清";
+        void AddOffline(string type, string message, bool managerOnly = false, string? why = null) =>
+          Add(type, order, null, order.Id, order.OrderNumber, name, message, managerOnly, why ?? impact);
+        if (pending.Count > 0) AddOffline("待确认收款", "有顾问提交的收款等待确认到账", managerOnly: true);
         // A student who has started is done (user decision 2026-12-03): no anomalies, only the 推荐费 still to pay.
         var started = StudentApplicationsController.HasStarted(order);
         if (confirmed.Count == 0 || started)
         {
           if (started && order.ReferralFee > 0 && !order.ReferralFeePaid && order.StartDate is DateTime begun && today >= new DateTime(begun.Year, begun.Month, 1).AddMonths(2))
           {
-            Add("推荐费未付", order.Id, order.OrderNumber, name, $"推荐人 {order.ReferrerName} ¥{order.ReferralFee:#,0.##}，应在 {new DateTime(begun.Year, begun.Month, 1).AddMonths(1):yyyy-MM} 付", managerOnly: true);
+            AddOffline("推荐费未付", $"推荐人 {order.ReferrerName} ¥{order.ReferralFee:#,0.##}，应在 {new DateTime(begun.Year, begun.Month, 1).AddMonths(1):yyyy-MM} 付", true,
+              $"推荐费 ¥{order.ReferralFee:#,0.##} 还没付：付的那个月要记账");
           }
           continue;
         }
         var imported = importRuns.Contains(order.CreatedAt);
-        if (!imported)
-        {
-          if (order.StudentProfileId == null) Add("缺学生档案", order.Id, order.OrderNumber, name, "订单还没关联学生档案");
-          if (order.QuoteAmount == null) Add("缺学生报价", order.Id, order.OrderNumber, name, "没有填学生报价（原币和人民币）");
-        }
         foreach (var payment in order.Payments.Where(x => x.ReviewStatus != "Returned" && x.FileSha256 != null && duplicateShas.Contains(x.FileSha256)))
         {
-          Add("疑似重复收款", order.Id, order.OrderNumber, name, $"{payment.PaymentType} {ChangeLog.Money(payment.Amount, payment.CurrencyCode)}（{ChangeLog.Date(payment.PaidAt)}）的截图在别的收款里也用过", managerOnly: true);
+          AddOffline("疑似重复收款", $"{payment.PaymentType} {ChangeLog.Money(payment.Amount, payment.CurrencyCode)}（{ChangeLog.Date(payment.PaidAt)}）的截图在别的收款里也用过", managerOnly: true);
         }
         foreach (var group in DeserializeFees(order.FeeItemsJson).GroupBy(x => x.CurrencyCode.ToUpperInvariant()))
         {
@@ -325,34 +353,34 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
             .Sum(x => x.Amount - refundedByPayment.GetValueOrDefault(x.Id));
           if (due > 0 && paidIn > due + 0.005m)
           {
-            Add("多收待退", order.Id, order.OrderNumber, name, $"已收 {ChangeLog.Money(paidIn, group.Key)}，应收 {ChangeLog.Money(due, group.Key)}，多收 {ChangeLog.Money(paidIn - due, group.Key)}，请退款或转到下一笔");
+            AddOffline("多收待退", $"已收 {ChangeLog.Money(paidIn, group.Key)}，应收 {ChangeLog.Money(due, group.Key)}，多收 {ChangeLog.Money(paidIn - due, group.Key)}，请退款或转到下一笔");
           }
         }
         if (!imported)
         {
           foreach (var payment in confirmed.Where(x => !x.PaidToSchool && string.IsNullOrWhiteSpace(x.ReceivingAccount)))
           {
-            Add("收款缺账户", order.Id, order.OrderNumber, name, $"{payment.PaymentType} {ChangeLog.Money(payment.Amount, payment.CurrencyCode)}（{ChangeLog.Date(payment.PaidAt)}）没有收款账户");
+            AddOffline("收款缺账户", $"{payment.PaymentType} {ChangeLog.Money(payment.Amount, payment.CurrencyCode)}（{ChangeLog.Date(payment.PaidAt)}）没有收款账户");
           }
           foreach (var payment in confirmed.Where(x => !x.CurrencyCode.Equals("CNY", StringComparison.OrdinalIgnoreCase) && !ledgered.Contains(x.Id) && !(x.PaidToSchool && x.CnyAmount != null)))
           {
-            Add("外币收款缺人民币", order.Id, order.OrderNumber, name, $"{ChangeLog.Money(payment.Amount, payment.CurrencyCode)} 没有实际到账人民币", managerOnly: true);
+            AddOffline("外币收款缺人民币", $"{ChangeLog.Money(payment.Amount, payment.CurrencyCode)} 没有实际到账人民币", managerOnly: true);
           }
           foreach (var payment in paid.Where(x => x.CnyActual == null && x.FinanceBalanceId == null))
           {
-            Add("学校付款暂估", order.Id, order.OrderNumber, name, $"{payment.Stage} {ChangeLog.Money(payment.Amount, payment.CurrencyCode)} 还是暂估 ¥{payment.CnyEstimate:#,0.##}，实际扣款待补", managerOnly: true);
+            AddOffline("学校付款暂估", $"{payment.Stage} {ChangeLog.Money(payment.Amount, payment.CurrencyCode)} 还是暂估 ¥{payment.CnyEstimate:#,0.##}，实际扣款待补", managerOnly: true);
           }
         }
         var schoolFull = CommissionEngine.SchoolPaidInFull(paid) != null;
         if (confirmed.Any(x => x.PaymentType is "尾款" or "学费/住宿费" or "全款") && !schoolFull)
         {
-          Add("已收尾款未付学校", order.Id, order.OrderNumber, name, $"学生尾款已到账，学校尾款还没登记{(order.StartDate is DateTime s ? $"（{ChangeLog.Date(s)} 入学）" : "")}", managerOnly: true);
+          AddOffline("已收尾款未付学校", $"学生尾款已到账，学校尾款还没登记{(order.StartDate is DateTime s ? $"（{ChangeLog.Date(s)} 入学）" : "")}", managerOnly: true);
         }
         // 学生直付学校 without the school's own price: its 付学校款 and 在校佣金 are recorded by themselves once it is filled in.
         var noNet = confirmed.Where(x => x.PaidToSchool && x.SchoolNetAmount == null).ToList();
         if (noNet.Count > 0)
         {
-          Add("直付学校缺中介金额", order.Id, order.OrderNumber, name, $"学生直接付给学校 {string.Join("、", noNet.Select(x => ChangeLog.Money(x.Amount, x.CurrencyCode)))}，还没填应付学校的中介金额；填好后自动记付学校款和在校佣金");
+          AddOffline("直付学校缺中介金额", $"学生直接付给学校 {string.Join("、", noNet.Select(x => ChangeLog.Money(x.Amount, x.CurrencyCode)))}，还没填应付学校的中介金额；填好后自动记付学校款和在校佣金");
         }
         // What we paid the school (by transfer or from money it holds for us) against its bill; only comparable in one currency.
         if (order.SchoolInvoiceAmount is decimal invoice && order.SchoolInvoiceCurrency is string billCurrency && (schoolFull || paid.Count > 0)
@@ -362,110 +390,238 @@ namespace XiaoJuanSchoolPayment.Server.Controllers
           var diff = sameCurrency - invoice;
           if ((schoolFull || diff > 0) && Math.Abs(diff) > OneDollar.GetValueOrDefault(billCurrency, 1))
           {
-            Add("学校账单不符", order.Id, order.OrderNumber, name, $"学校账单 {ChangeLog.Money(invoice, billCurrency)}，已付 {ChangeLog.Money(sameCurrency, billCurrency)}，差 {ChangeLog.Money(diff, billCurrency)}", managerOnly: true);
+            AddOffline("学校账单不符", $"学校账单 {ChangeLog.Money(invoice, billCurrency)}，已付 {ChangeLog.Money(sameCurrency, billCurrency)}，差 {ChangeLog.Money(diff, billCurrency)}", managerOnly: true);
           }
         }
         // Due the month after the start month (user decision 2026-12-01); flagged once that month is over.
         if (order.ReferralFee > 0 && !order.ReferralFeePaid && order.StartDate is DateTime start && today >= new DateTime(start.Year, start.Month, 1).AddMonths(2))
         {
-          Add("推荐费未付", order.Id, order.OrderNumber, name, $"推荐人 {order.ReferrerName} ¥{order.ReferralFee:#,0.##}，应在 {new DateTime(start.Year, start.Month, 1).AddMonths(1):yyyy-MM} 付", managerOnly: true);
+          AddOffline("推荐费未付", $"推荐人 {order.ReferrerName} ¥{order.ReferralFee:#,0.##}，应在 {new DateTime(start.Year, start.Month, 1).AddMonths(1):yyyy-MM} 付", managerOnly: true);
         }
+      }
+
+      // 待入学 and 保留 students (owner decision 2026-12-05): every gap is listed, imported orders included, because the student may
+      // contact us any day. One line per order, with a button for each place the gaps are filled in.
+      var upcoming = await offline.Include(x => x.StudentProfile).Include(x => x.Documents).Include(x => x.Submissions).AsSplitQuery()
+        .Where(x => x.Status != "已取消" && x.Status != "已完成" && x.Status != "已入学").ToListAsync(cancellationToken);
+      foreach (var order in upcoming.Where(x => !StudentApplicationsController.HasStarted(x)).OrderBy(x => x.StartDate ?? DateTime.MaxValue))
+      {
+        var missing = AnomalyTriage.MissingInfo(order, OrderChecks.Open(order, returning: false));
+        if (missing.Count == 0) continue;
+        string Fields(IEnumerable<AnomalyTriage.Missing> items) => string.Join("、", items.Select(x => x.Field));
+        var fixes = new List<AnomalyFixDTO>();
+        var inOrder = missing.Where(x => x.Where is not ("profile" or "files")).ToList();
+        if (inOrder.Count > 0) fixes.Add(AnomalyTriage.Edit($"去订单补{Fields(inOrder)}", inOrder[0].Where));
+        var inProfile = missing.Where(x => x.Where == "profile").ToList();
+        if (inProfile.Count > 0 && order.StudentProfileId is Guid profileId) fixes.Add(new AnomalyFixDTO { Label = $"去学生档案补{Fields(inProfile)}", Target = $"profile:{profileId}" });
+        if (missing.Any(x => x.Where == "files")) fixes.Add(AnomalyTriage.Window("去上传护照首页", "files", ""));
+        list.Add(new AnomalyDTO
+        {
+          Type = "资料不全", Group = AnomalyTriage.IncompleteGroup, OrderId = order.Id, OrderNumber = order.OrderNumber,
+          StudentName = $"{order.StudentFirstName} {order.StudentLastName}".Trim(), Message = $"缺 {Fields(missing)}",
+          Impact = AnomalyTriage.UpcomingImpact(order), Handler = AnomalyTriage.ConsultantHandles, ConsultantName = Person(order.ConsultantUserId),
+          Action = "点下面的按钮直接打开要补的地方：订单里的在「编辑订单」补，性别、护照、紧急联系人、出生日期在学生档案补，护照首页在订单「资料」里上传。补齐后这一条自动消失。",
+          Fixes = fixes,
+        });
       }
 
       IQueryable<OnlineOrder> online = _context.OnlineOrders.AsNoTracking();
       if (!seesAll) online = online.Where(StudentOwnership.OnlineVisibleTo(userId));
       var onlineOrders = await online.Include(x => x.Payments).Include(x => x.StudentProfile).AsSplitQuery().Where(x => x.Status != "已取消").ToListAsync(cancellationToken);
+      string? OnlineImpactOf(OnlineOrder order) => AnomalyTriage.OnlineImpact(order, AnomalyTriage.FullyPaid(order), cutoff,
+        MoneyOf(order.Id, order.Payments.Where(x => x.ReviewStatus == "PendingReview").Select(x => x.PaidAt)));
       foreach (var order in onlineOrders)
       {
         var name = order.StudentProfile == null ? null : StudentProfilesController.DisplayName(order.StudentProfile);
-        if (order.Payments.Any(x => x.ReviewStatus == "PendingReview")) Add("待确认收款", order.Id, order.OrderNumber, name, "有线上收款等待确认到账", true, true);
+        var impact = OnlineImpactOf(order) ?? "钱还没结清";
+        if (order.Payments.Any(x => x.ReviewStatus == "PendingReview")) Add("待确认收款", null, order, order.Id, order.OrderNumber, name, "有线上收款等待确认到账", true, impact);
         if (order.CreatedByName == SpreadsheetImport.Importer) continue;
         var received = order.Payments.Where(x => x.ReviewStatus == "Confirmed" && x.CurrencyCode == "CNY").Sum(x => x.Amount);
-        if (received >= order.DealAmount && !order.AccountOpened) Add("线上账号未开通", order.Id, order.OrderNumber, name, "已收齐，课程账号还没开通", true);
-        if (order.ExpiryDate == null) Add("线上缺有效期", order.Id, order.OrderNumber, name, "没有填开课日期或有效期", true);
+        if (received >= order.DealAmount && !order.AccountOpened) Add("线上账号未开通", null, order, order.Id, order.OrderNumber, name, "已收齐，课程账号还没开通", impact: "学生已付清，等着上课");
+        if (order.ExpiryDate == null) Add("线上缺有效期", null, order, order.Id, order.OrderNumber, name, "没有填开课日期或有效期", impact: impact);
       }
 
       // 待顾问确认 (owner request 2026-12-04): what 老板 or 管理 asked an order's 顾问 to confirm, on every order the employee can see,
-      // cancelled ones included, until somebody confirms it with a note.
+      // cancelled ones included, until somebody confirms it with a note. Closed ones stay under history for lookup (2026-12-05).
       var checks = await _context.ImportedIssues.AsNoTracking()
-        .Where(x => x.Sheet == StudentApplicationsController.OrderCheckSheet && !x.Resolved)
+        .Where(x => x.Sheet == StudentApplicationsController.OrderCheckSheet)
         .OrderBy(x => x.ImportedAt).ToListAsync(cancellationToken);
-      if (checks.Count > 0)
+      // Finance-sheet items (问题明细), open and closed.
+      var sheetIssues = await _context.ImportedIssues.AsNoTracking().Where(x => x.Sheet != StudentApplicationsController.OrderCheckSheet)
+        .OrderBy(x => x.IssueType).ToListAsync(cancellationToken);
+      var offlineIds = checks.Concat(sheetIssues).Where(x => x.StudentApplicationId != null).Select(x => x.StudentApplicationId!.Value).Distinct().ToList();
+      var onlineIds = checks.Concat(sheetIssues).Where(x => x.OnlineOrderId != null).Select(x => x.OnlineOrderId!.Value).Distinct().ToList();
+      var issueOrders = await offline.Include(x => x.Payments).AsSplitQuery().Where(x => offlineIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, cancellationToken);
+      var issueOnline = await online.Include(x => x.Payments).Where(x => onlineIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, cancellationToken);
+      string NameOf(StudentApplication order) => $"{order.StudentFirstName} {order.StudentLastName}".Trim();
+      static string Closed(ImportedIssue issue, string? note) =>
+        $"{issue.Status ?? "已处理"}（{issue.ResolvedByName}{(issue.ResolvedAt is DateTime at ? " " + at.AddHours(8).ToString("yyyy-MM-dd") : "")}）{(string.IsNullOrWhiteSpace(note) ? "" : "：" + note)}";
+
+      foreach (var check in checks)
       {
-        var checkIds = checks.Where(x => x.StudentApplicationId != null).Select(x => x.StudentApplicationId!.Value).Distinct().ToList();
-        var checkOrders = await offline.Where(x => checkIds.Contains(x.Id))
-          .Select(x => new { x.Id, x.OrderNumber, x.StudentFirstName, x.StudentLastName }).ToDictionaryAsync(x => x.Id, cancellationToken);
-        // Online orders and questions with no order yet (owner request 2026-12-04).
-        var onlineIds = checks.Where(x => x.OnlineOrderId != null).Select(x => x.OnlineOrderId!.Value).Distinct().ToList();
-        IQueryable<OnlineOrder> onlineVisible = _context.OnlineOrders.AsNoTracking();
-        if (!seesAll) onlineVisible = onlineVisible.Where(StudentOwnership.OnlineVisibleTo(userId));
-        var checkOnline = await onlineVisible.Where(x => onlineIds.Contains(x.Id)).Select(x => new { x.Id, x.OrderNumber }).ToDictionaryAsync(x => x.Id, cancellationToken);
-        foreach (var check in checks)
+        var item = new AnomalyDTO
         {
-          if (check.StudentApplicationId is Guid applicationId)
-          {
-            if (!checkOrders.TryGetValue(applicationId, out var order)) continue;
-            list.Add(new AnomalyDTO
-            {
-              Type = "待顾问确认", OrderId = order.Id, OrderNumber = order.OrderNumber, OrderCheckId = check.Id,
-              StudentName = $"{order.StudentFirstName} {order.StudentLastName}".Trim(), Message = $"{check.IssueType}：{check.Suggestion}",
-            });
-          }
-          else if (check.OnlineOrderId is Guid onlineId)
-          {
-            if (!checkOnline.TryGetValue(onlineId, out var order)) continue;
-            list.Add(new AnomalyDTO
-            {
-              Type = "待顾问确认", OrderId = order.Id, OrderNumber = order.OrderNumber, Online = true, OrderCheckId = check.Id,
-              StudentName = check.StudentName, Message = $"{check.IssueType}：{check.Suggestion}",
-            });
-          }
-          else if (seesAll || check.AssignedUserId == userId)
-          {
-            list.Add(new AnomalyDTO
-            {
-              Type = "待顾问确认", OrderCheckId = check.Id, StudentName = check.StudentName, Message = $"{check.IssueType}：{check.Suggestion}",
-            });
-          }
+          Type = "待顾问确认", Group = "待顾问确认", OrderCheckId = check.Id, StudentName = check.StudentName, Message = $"{check.IssueType}：{check.Suggestion}",
+          Handler = AnomalyTriage.ConsultantHandles, Action = AnomalyTriage.ForNative("待顾问确认", false).Action,
+        };
+        if (check.StudentApplicationId is Guid applicationId)
+        {
+          if (!issueOrders.TryGetValue(applicationId, out var order)) continue;
+          item.OrderId = order.Id;
+          item.OrderNumber = order.OrderNumber;
+          item.StudentName = NameOf(order);
+          item.ConsultantName = Person(order.ConsultantUserId);
+          item.Impact = OfflineImpact(order);
+          item.Fixes.Add(AnomalyTriage.Edit("去订单修改", ""));
         }
+        else if (check.OnlineOrderId is Guid onlineId)
+        {
+          if (!issueOnline.TryGetValue(onlineId, out var order)) continue;
+          item.OrderId = order.Id;
+          item.OrderNumber = order.OrderNumber;
+          item.Online = true;
+          item.ConsultantName = Person(order.ConsultantUserId);
+          item.Impact = OnlineImpactOf(order);
+          item.Fixes.Add(AnomalyTriage.Online("去订单修改", "consultant"));
+        }
+        else if (!seesAll && check.AssignedUserId != userId) continue;
+        else item.ConsultantName = Person(check.AssignedUserId);
+        if (check.Resolved)
+        {
+          item.History = true;
+          item.Outcome = Closed(check, check.Note);
+        }
+        item.Impact ??= "老板或管理请你确认";
+        list.Add(item);
+      }
+
+      var balances = await _context.FinanceBalances.AsNoTracking().Include(x => x.Uses).ToListAsync(cancellationToken);
+      decimal? BalanceLeft(string number) => balances.FirstOrDefault(x => x.Number == number) is FinanceBalance b
+        ? (b.Closed ? 0 : b.OriginalAmount - b.Uses.Sum(u => u.Amount)) : null;
+      foreach (var issue in sheetIssues)
+      {
+        StudentApplication? order = null;
+        OnlineOrder? onlineOrder = null;
+        if (issue.StudentApplicationId is Guid applicationId && !issueOrders.TryGetValue(applicationId, out order)) continue;
+        if (issue.OnlineOrderId is Guid onlineId && !issueOnline.TryGetValue(onlineId, out onlineOrder)) continue;
+        var hasOrder = order != null || onlineOrder != null;
+        if (!hasOrder && !seesAll) continue;
+        var guide = AnomalyTriage.ForSheetIssue(issue, onlineOrder != null, hasOrder);
+        var item = new AnomalyDTO
+        {
+          Type = $"财务总表 · {issue.IssueType}", Group = guide.Group, OrderId = order?.Id ?? onlineOrder?.Id, Online = onlineOrder != null,
+          OrderNumber = order?.OrderNumber ?? onlineOrder?.OrderNumber, StudentName = order != null ? NameOf(order) : issue.StudentName,
+          ImportedIssueId = issue.Id, Message = issue.IssueType, Detail = AnomalyTriage.SheetText(issue), Handler = guide.Handler, Action = guide.Action,
+          ConsultantName = Person(order?.ConsultantUserId ?? onlineOrder?.ConsultantUserId), Fixes = new() { guide.Fix },
+        };
+        string? impact = null;
+        if (issue.Resolved)
+        {
+          item.Outcome = Closed(issue, issue.ResolutionNote);
+        }
+        else if (!AffectsCompanyMoney(issue))
+        {
+          item.Outcome = "不涉及钱款（缺日期、凭证、口径说明之类），不用改";
+        }
+        else
+        {
+          impact = order != null ? OfflineImpact(order, order.Payments.Where(x => x.ReviewStatus == "PendingReview").Select(x => x.PaidAt))
+            : onlineOrder != null ? OnlineImpactOf(onlineOrder)
+            : AnomalyTriage.NoOrderImpact(issue, cutoff, BalanceLeft);
+          // The sheet says money is still to be paid: it will move from now on (a referral fee, a refund, a school balance).
+          if (AnomalyTriage.SheetSaysUnpaid(issue) && !(issue.IssueType.Contains("工资") && impact == null))
+          {
+            impact = impact == null ? "财务总表标着这笔钱还没付：付出去那个月要记账" : $"{impact}；财务总表标着钱还没付";
+          }
+          if (impact == null) item.Outcome = "不用改";
+        }
+        if (impact != null)
+        {
+          // 顾问 see what they fix on their own orders; 老板 and 管理 see everything.
+          if (!seesAll && guide.Handler != AnomalyTriage.ConsultantHandles) continue;
+          item.Impact = impact;
+        }
+        else
+        {
+          item.History = true;
+          item.Impact = order != null ? AnomalyTriage.OfflineHistoryReason(order, cutoff)
+            : onlineOrder != null ? AnomalyTriage.OnlineHistoryReason(AnomalyTriage.FullyPaid(onlineOrder), cutoff)
+            : AnomalyTriage.NoOrderHistoryReason(issue, cutoff);
+        }
+        list.Add(item);
       }
 
       if (seesAll)
       {
-        var sheetIssues = await _context.ImportedIssues.AsNoTracking().Where(x => !x.Resolved && x.Sheet != StudentApplicationsController.OrderCheckSheet)
-          .OrderBy(x => x.IssueType).ToListAsync(cancellationToken);
-        foreach (var issue in sheetIssues.Where(AffectsCompanyMoney))
-        {
-          list.Add(new AnomalyDTO
-          {
-            Type = $"财务总表 · {issue.IssueType}", OrderId = issue.StudentApplicationId ?? issue.OnlineOrderId, Online = issue.OnlineOrderId != null,
-            StudentName = issue.StudentName, ImportedIssueId = issue.Id,
-            Message = string.Join("；", new[] { issue.Reference, issue.Suggestion, issue.Status, issue.Note }.Where(x => !string.IsNullOrWhiteSpace(x))),
-          });
-        }
         // Money a school has held for over 90 days without paying a school fee or coming back to us (user request 2026-12-03).
         var heldSince = today.AddDays(-90);
-        var heldOld = await _context.FinanceBalances.AsNoTracking().Include(x => x.Uses)
-          .Where(x => !x.Closed && MoneyRequestsController.SchoolHeldKinds.Contains(x.Kind) && x.Date < heldSince).ToListAsync(cancellationToken);
-        foreach (var balance in heldOld.Where(x => x.OriginalAmount - x.Uses.Sum(u => u.Amount) > 0))
+        foreach (var balance in balances.Where(x => !x.Closed && MoneyRequestsController.SchoolHeldKinds.Contains(x.Kind) && x.Date < heldSince
+          && x.OriginalAmount - x.Uses.Sum(u => u.Amount) > 0))
         {
           var left = balance.OriginalAmount - balance.Uses.Sum(u => u.Amount);
-          list.Add(new AnomalyDTO { Type = "在校佣金超90天", OrderId = balance.StudentApplicationId,
-            Message = $"{balance.Holder} {balance.Number} 还有 {ChangeLog.Money(left, balance.CurrencyCode)} 放在学校 {(today - balance.Date.Date).Days} 天，没抵扣学校款也没打回" });
+          Add("在校佣金超90天", null, null, balance.StudentApplicationId, null, null,
+            $"{balance.Holder} {balance.Number} 还有 {ChangeLog.Money(left, balance.CurrencyCode)} 放在学校 {(today - balance.Date.Date).Days} 天，没抵扣学校款也没打回",
+            impact: "钱还在学校：抵扣或打回那个月要记账");
         }
-        var rules = new RuleBook(await _context.FinanceRules.AsNoTracking().ToListAsync(cancellationToken));
         var (_, issues) = await CommissionEngine.ComputeAsync(_context, rules, cancellationToken);
         // Only orders still in progress (user decisions 2026-12-03 and 2026-12-04): started and finished students, cancelled orders
         // and the orders from the spreadsheet import, whose commission the spreadsheet settled, are left out; the 工资 page still
         // shows their issues.
-        var openIds = orders.Where(x => !StudentApplicationsController.HasStarted(x) && !importRuns.Contains(x.CreatedAt)).Select(x => x.Id)
-          .Concat(onlineOrders.Where(x => x.CreatedByName != SpreadsheetImport.Importer).Select(x => x.Id)).ToHashSet();
-        foreach (var issue in issues.Where(x => x.OrderId is Guid id && openIds.Contains(id)))
+        var openOffline = orders.Where(x => !StudentApplicationsController.HasStarted(x) && !importRuns.Contains(x.CreatedAt)).ToDictionary(x => x.Id);
+        var openOnline = onlineOrders.Where(x => x.CreatedByName != SpreadsheetImport.Importer).ToDictionary(x => x.Id);
+        foreach (var issue in issues.Where(x => x.OrderId is Guid id && (openOffline.ContainsKey(id) || openOnline.ContainsKey(id))))
         {
-          list.Add(new AnomalyDTO { Type = "提成算不出", OrderId = issue.OrderId, OrderNumber = issue.OrderNumber, Online = issue.Online, Message = issue.Message });
+          var order = openOffline.GetValueOrDefault(issue.OrderId!.Value);
+          var onlineOrder = openOnline.GetValueOrDefault(issue.OrderId!.Value);
+          Add("提成算不出", order, onlineOrder, issue.OrderId, issue.OrderNumber, order != null ? NameOf(order) : null, issue.Message,
+            impact: order != null ? OfflineImpact(order) : OnlineImpactOf(onlineOrder!));
         }
       }
       return Ok(list);
+    }
+
+    /// <summary>
+    /// Closes a finance-sheet item (2026-12-05): the order's 顾问 after fixing it in the order (老板 and 管理 are told what they wrote), or
+    /// 老板 / 管理, who may also file it as history (nothing to change). The note goes to the order's change log.
+    /// </summary>
+    [HttpPost("imported-issues/{id:guid}/resolve")]
+    public async Task<IActionResult> ResolveImportedIssue(Guid id, [FromBody] ResolveIssueDTO? request, CancellationToken cancellationToken)
+    {
+      var issue = await _context.ImportedIssues.FirstOrDefaultAsync(x => x.Id == id && x.Sheet != StudentApplicationsController.OrderCheckSheet, cancellationToken);
+      if (issue == null) return NotFound();
+      var seesAll = SeesAll();
+      var history = request?.History == true;
+      if (history && !seesAll) return Forbid();
+      var note = Clean(request?.Note);
+      if (note == null && !history) return BadRequest("请写一句处理结果，例如：学校账单已上传，付款已登记。");
+      var userId = await CurrentUserIdAsync() ?? "";
+      StudentApplication? order = issue.StudentApplicationId is Guid applicationId
+        ? await _context.StudentApplications.AsNoTracking().FirstOrDefaultAsync(x => x.Id == applicationId, cancellationToken) : null;
+      OnlineOrder? onlineOrder = issue.OnlineOrderId is Guid onlineId
+        ? await _context.OnlineOrders.AsNoTracking().FirstOrDefaultAsync(x => x.Id == onlineId, cancellationToken) : null;
+      if (!seesAll)
+      {
+        var mine = order != null ? StudentOwnership.CanSee(order.ConsultantUserId, order.AssistantUserId, userId)
+          : onlineOrder != null && StudentOwnership.CanSee(onlineOrder.ConsultantUserId, onlineOrder.AssistantUserId, userId);
+        if (!mine) return Forbid();
+      }
+      if (issue.Resolved) return NoContent();
+      var who = await CurrentUserNameAsync();
+      issue.Resolved = true;
+      issue.ResolvedAt = DateTime.UtcNow;
+      issue.ResolvedByName = who;
+      issue.Status = history ? "历史订单" : "已处理";
+      issue.ResolutionNote = note == null ? "学生已结课，不影响 11 月起的工资和做账" : note.Length > 500 ? note[..500] : note;
+      new ChangeLog(_context, User).Field("ImportedIssue", id.ToString(), issue.StudentApplicationId, history ? "财务总表问题登记为历史" : "处理财务总表问题",
+        $"{issue.IssueType} · {issue.Reference}", issue.ResolutionNote);
+      await _context.SaveChangesAsync(cancellationToken);
+      if (!seesAll)
+      {
+        var link = order != null ? AdminLinks.Order(order.Id) : onlineOrder != null ? AdminLinks.OnlineOrder(onlineOrder.Id) : "/admin/anomalies";
+        _notifier.Send(Recipients.Publishers, new Notice(NoticeCategory.Order, "order-check-done",
+          $"{order?.OrderNumber ?? onlineOrder?.OrderNumber} {issue.StudentName} 的财务问题已处理", $"{issue.IssueType}：{issue.ResolutionNote}（{who}）", link), User);
+      }
+      return NoContent();
     }
 
     // Items of the spreadsheet's 问题明细 that can cost the company money (user decision 2026-12-04): money still to collect or pay, a mismatch

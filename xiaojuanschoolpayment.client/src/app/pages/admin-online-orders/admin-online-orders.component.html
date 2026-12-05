@@ -1,3 +1,4 @@
+<app-anomaly-fix-banner></app-anomaly-fix-banner>
 <div class="fin-page">
   <header class="page-heading">
     <div>
@@ -60,7 +61,7 @@
       <app-student-profile-picker [selectedId]="draft.studentProfileId || undefined" [selectedLabel]="profileLabel" (picked)="onProfilePicked($event)"></app-student-profile-picker>
     </section>
 
-    <section class="block grid" (keydown.enter)="$event.preventDefault()">
+    <section class="block grid" data-part="course" (keydown.enter)="$event.preventDefault()">
       <h3 class="wide">课程套餐</h3>
       <label>合作方
         <select [(ngModel)]="draft.partner" (ngModelChange)="changed()"><option *ngFor="let partner of partners" [value]="partner">{{ partner }}</option></select>
@@ -92,7 +93,7 @@
       </label>
     </section>
 
-    <section class="block grid" (keydown.enter)="$event.preventDefault()">
+    <section class="block grid" data-part="consultant" (keydown.enter)="$event.preventDefault()">
       <h3 class="wide">顾问与提成归属</h3>
       <label>主顾问（负责顾问）
         <select [(ngModel)]="draft.consultantUserId" (ngModelChange)="changed()">
@@ -133,7 +134,7 @@
     </div>
 
     <ng-container *ngIf="current">
-      <section class="block">
+      <section class="block" data-part="payments">
         <h3>收款 <small>已确认 {{ money(current.paidCny, 'CNY') }}，未收 {{ money(current.remainingCny, 'CNY') }}<ng-container *ngIf="current.fullyPaidDate">，{{ current.fullyPaidDate | date: 'yyyy-MM-dd' }} 收齐</ng-container></small></h3>
         <p class="empty" *ngIf="!current.payments.length">还没有登记收款。</p>
         <ul class="payments">

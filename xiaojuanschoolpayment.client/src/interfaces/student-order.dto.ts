@@ -555,6 +555,29 @@ export interface AnomalyDTO {
   importedIssueId?: string;
   /** A 待顾问确认 item the order's 顾问 confirms with a note. */
   orderCheckId?: string;
+  /** The chip it is counted under (2026-12-05): finance-sheet items are grouped by what has to be done. */
+  group?: string;
+  /** Why it matters now (pay or the books from the payroll start, a student not started); for history, why it does not. */
+  impact?: string;
+  /** What to do, in plain words, and where. */
+  action?: string;
+  /** The finance sheet's own words. */
+  detail?: string;
+  /** 顾问 or 老板/管理. */
+  handler?: string;
+  consultantName?: string;
+  /** Nothing to change (no effect on pay or the books from the payroll start, or already handled): listed under 历史订单. */
+  history?: boolean;
+  /** For history: how it ended, with the note. */
+  outcome?: string;
+  /** Where it is fixed; the first is the main button. */
+  fixes?: AnomalyFixDTO[];
+}
+
+/** edit:<part> (offline order editor), window:<section>:<line> (offline order window), online:<part>, profile:<id> or an admin page path. */
+export interface AnomalyFixDTO {
+  label: string;
+  target: string;
 }
 
 export interface FinanceOverviewDTO {

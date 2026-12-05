@@ -3,7 +3,7 @@
     <div>
       <span class="eyebrow">财务</span>
       <h1>异常待办</h1>
-      <p>按问题类型计数，点开是具体订单。资料补齐或处理好以后，这一条会自动消失。财务总表导入的旧订单只提示影响钱款的问题。「待顾问确认」请先点学生姓名打开订单改好，再点「确认」写一句结果。</p>
+      <p>这里只列要改的：会影响 11 月起的工资、11 月起的账，或者还没开学、保留中的学生资料不全。每条写了为什么要改、怎么改，点绿色按钮直接打开要改的地方；改好后回来点「处理好了」写一句结果（资料类补齐后自动消失）。已结课、不影响工资和做账的旧问题都在最后的「{{ historyGroup }}」里，只留着查。</p>
     </div>
     <div class="toolbar">
       <button type="button" class="secondary" [disabled]="!items.length" (click)="export()"><mat-icon>download</mat-icon>导出 Excel</button>
@@ -12,11 +12,14 @@
 
   <p class="state" *ngIf="loading">正在检查…</p>
   <p class="state error" *ngIf="error" role="alert">{{ error }}</p>
-  <section class="card" *ngIf="!loading && !error && !items.length"><p class="empty">现在没有需要处理的问题。</p></section>
+  <section class="card" *ngIf="!loading && !error && !openCount"><p class="empty">现在没有需要处理的问题。</p></section>
 
-  <div class="types" *ngIf="groups.length">
+  <div class="types" *ngIf="groups.length || history.length">
     <button type="button" *ngFor="let group of groups" [class.active]="open === group.type" (click)="open = group.type">
       {{ group.type }}<b>{{ group.items.length }}</b>
+    </button>
+    <button type="button" class="history-chip" *ngIf="history.length" [class.active]="open === historyGroup" (click)="open = historyGroup">
+      <mat-icon>inventory_2</mat-icon>{{ historyGroup }}<b>{{ history.length }}</b>
     </button>
   </div>
 
@@ -24,24 +27,56 @@
     <section class="card" *ngIf="open === group.type">
       <h2>{{ group.type }} <small>{{ group.items.length }} 条</small></h2>
       <ul class="items">
-        <li *ngFor="let item of group.items">
-          <span class="who-cell">
-            <a class="who" *ngIf="item.orderId && !item.online" routerLink="/admin/student-applications" [queryParams]="{ applicationId: item.orderId, open: openPart(item.type) }" title="打开这张订单去处理">{{ item.studentName || '未填姓名' }}</a>
-            <a class="who" *ngIf="item.orderId && item.online" routerLink="/admin/online-orders" [queryParams]="{ orderId: item.orderId }" title="打开这张订单去处理">{{ item.studentName || '未填姓名' }}</a>
-            <strong class="who" *ngIf="!item.orderId && item.studentName">{{ item.studentName }}</strong>
+        <li *ngFor="let item of group.items" [id]="'item-' + key(item)">
+          <div class="item-head">
+            <a class="who" *ngIf="item.orderId" href="" (click)="$event.preventDefault(); openOrder(item)" title="打开这张订单">{{ item.studentName || '未填姓名' }}</a>
+            <strong class="who" *ngIf="!item.orderId">{{ item.studentName || '公司' }}</strong>
             <span class="order-no" *ngIf="item.orderNumber">{{ item.orderNumber }}</span>
-          </span>
-          <span>{{ item.message }}
-            <button *ngIf="item.importedIssueId" type="button" class="secondary small" (click)="resolve(item)">标记已处理</button>
-            <button *ngIf="item.orderCheckId && confirming !== item" type="button" class="secondary small" (click)="startConfirm(item)">确认</button>
-            <button *ngIf="item.orderCheckId && canWithdraw && confirming !== item" type="button" class="secondary small" (click)="withdraw(item)" title="不用顾问处理了，撤回这条">撤回</button>
-            <span class="confirm-row" *ngIf="item.orderCheckId && confirming === item">
-              <input type="text" [(ngModel)]="note" maxlength="500" placeholder="写一句结果，例如：以登记表为准，订单已改" aria-label="确认结果" (keydown.enter)="confirmCheck(item)" />
-              <button type="button" class="primary small" [disabled]="!note.trim() || saving" (click)="confirmCheck(item)">提交</button>
-              <button type="button" class="secondary small" (click)="confirming = null">取消</button>
-            </span></span>
+            <span class="tag" *ngIf="item.consultantName">主顾问 {{ item.consultantName }}</span>
+            <span class="tag handler" *ngIf="item.handler">{{ item.handler }}处理</span>
+          </div>
+          <p class="line problem"><b>问题</b><span>{{ item.message }}<small class="raw-type" *ngIf="item.importedIssueId">（财务总表）</small></span></p>
+          <p class="line impact" *ngIf="item.impact"><b>影响</b><span>{{ item.impact }}</span></p>
+          <p class="line" *ngIf="item.action"><b>怎么改</b><span>{{ item.action }}</span></p>
+          <details class="raw" *ngIf="item.detail"><summary>财务总表原话</summary>{{ item.detail }}</details>
+          <div class="item-actions">
+            <button type="button" class="primary small" *ngFor="let fix of item.fixes ?? []" (click)="go(item, fix)">{{ fix.label }}<mat-icon>arrow_forward</mat-icon></button>
+            <ng-container *ngIf="editing !== item">
+              <button *ngIf="item.importedIssueId" type="button" class="secondary small" (click)="start(item, 'done')">处理好了</button>
+              <button *ngIf="item.orderCheckId" type="button" class="secondary small" (click)="start(item, 'confirm')">确认</button>
+              <button *ngIf="item.orderCheckId && canManage" type="button" class="secondary small" (click)="start(item, 'withdraw')" title="不用顾问处理了，撤回这条">撤回</button>
+              <button *ngIf="closesByHand(item) && canManage" type="button" class="secondary small quiet" (click)="start(item, 'history')" title="不影响工资和做账，放进历史订单">登记为历史</button>
+              <span class="auto-note" *ngIf="!closesByHand(item)">改好后这一条自动消失</span>
+            </ng-container>
+          </div>
+          <div class="confirm-row" *ngIf="editing === item">
+            <input type="text" [(ngModel)]="note" maxlength="500" [placeholder]="placeholder()" aria-label="处理结果" (keydown.enter)="submit(item)" />
+            <button type="button" class="primary small" [disabled]="(!note.trim() && mode !== 'history') || saving" (click)="submit(item)">{{ mode === 'history' ? '登记为历史' : '提交' }}</button>
+            <button type="button" class="secondary small" (click)="cancel()">取消</button>
+          </div>
         </li>
       </ul>
     </section>
   </ng-container>
+
+  <section class="card" *ngIf="open === historyGroup">
+    <h2>{{ historyGroup }} <small>{{ history.length }} 条</small></h2>
+    <p class="history-note">学生已结课或已取消，11 月起没有收付款，改了也不影响工资和做账；还有已经处理好、已确认的问题。都留着，搜学生姓名或订单号就能查到。</p>
+    <input class="history-search" type="search" [(ngModel)]="historySearch" placeholder="搜学生、订单号、顾问或问题" aria-label="搜索历史订单" />
+    <ul class="items history-items">
+      <li *ngFor="let item of shownHistory">
+        <div class="item-head">
+          <a class="who" *ngIf="item.orderId" href="" (click)="$event.preventDefault(); openOrder(item)" title="打开这张订单">{{ item.studentName || '未填姓名' }}</a>
+          <strong class="who" *ngIf="!item.orderId">{{ item.studentName || '公司' }}</strong>
+          <span class="order-no" *ngIf="item.orderNumber">{{ item.orderNumber }}</span>
+          <span class="tag" *ngIf="item.consultantName">主顾问 {{ item.consultantName }}</span>
+        </div>
+        <p class="line problem"><b>问题</b><span>{{ item.message }}</span></p>
+        <p class="line" *ngIf="item.outcome"><b>结果</b><span>{{ item.outcome }}</span></p>
+        <p class="line muted" *ngIf="item.impact"><b>为什么不用改</b><span>{{ item.impact }}</span></p>
+        <details class="raw" *ngIf="item.detail"><summary>财务总表原话</summary>{{ item.detail }}</details>
+      </li>
+      <li class="empty" *ngIf="!shownHistory.length">没有找到。</li>
+    </ul>
+  </section>
 </div>

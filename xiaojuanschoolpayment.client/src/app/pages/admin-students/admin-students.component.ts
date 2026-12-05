@@ -4,7 +4,8 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { AnomalyFixBannerComponent } from '../../components/anomaly-fix-banner.component';
 import { Subject, catchError, debounceTime, forkJoin, of } from 'rxjs';
 import {
   SaveStudentProfileDTO,
@@ -27,12 +28,13 @@ import { parseStudentPaste, passportPinyin, samePassportName } from '../../../se
 @Component({
   selector: 'app-admin-students',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, StudentProfilePickerComponent],
+  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, StudentProfilePickerComponent, AnomalyFixBannerComponent],
   templateUrl: './admin-students.component.html',
   styleUrls: ['../admin-finance.css', './admin-students.component.css'],
 })
 export class AdminStudentsComponent implements OnInit {
   private readonly finance = inject(FinanceService);
+  private readonly route = inject(ActivatedRoute);
   private readonly referrals = inject(ReferralService);
   private readonly staffPermissions = inject(StaffPermissionService);
   /** Employee names for the 顾问 line. */
@@ -103,6 +105,9 @@ export class AdminStudentsComponent implements OnInit {
     this.search$.pipe(debounceTime(250)).subscribe(() => this.load());
     this.staffPermissions.getDirectory().subscribe({ next: (entries) => (this.directory = entries) });
     this.load();
+    // ?profileId= (异常待办's 去学生档案补…, 2026-12-05): opens that student's file to fill in.
+    const profileId = this.route.snapshot.queryParamMap.get('profileId');
+    if (profileId) this.finance.getProfile(profileId).subscribe({ next: (profile) => this.open(profile), error: () => (this.error = '没找到这个学生档案。') });
   }
 
   get listFull(): boolean {

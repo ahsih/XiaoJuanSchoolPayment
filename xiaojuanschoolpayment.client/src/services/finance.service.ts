@@ -202,8 +202,9 @@ export class FinanceService {
     return this.http.put<void>(`/finance/school-bill/${applicationId}`, { amount, currencyCode }, { headers: this.authHeaders() });
   }
 
-  resolveImportedIssue(id: string): Observable<void> {
-    return this.http.post<void>(`/finance/imported-issues/${id}/resolve`, {}, { headers: this.authHeaders() });
+  /** Closes a finance-sheet item with what was done; 老板 or 管理 may file it as history instead (2026-12-05). */
+  resolveImportedIssue(id: string, note: string, history = false): Observable<void> {
+    return this.http.post<void>(`/finance/imported-issues/${id}/resolve`, { note, history }, { headers: this.authHeaders() });
   }
 
   /** Confirms a 待顾问确认 item on an offline or online order, or one with no order yet. */
@@ -212,8 +213,8 @@ export class FinanceService {
   }
 
   /** 老板 or 管理 takes back a 待顾问确认 item that no longer needs the consultant (2026-12-04). */
-  withdrawOrderCheck(checkId: string, note: string): Observable<void> {
-    return this.http.post<void>(`/student-applications/order-checks/${checkId}/withdraw`, { note }, { headers: this.authHeaders() });
+  withdrawOrderCheck(checkId: string, note: string, history = false): Observable<void> {
+    return this.http.post<void>(`/student-applications/order-checks/${checkId}/withdraw`, { note, history }, { headers: this.authHeaders() });
   }
 
   /** The employee checks their lines; with asMain, a main consultant checks an assistant's lines. */
