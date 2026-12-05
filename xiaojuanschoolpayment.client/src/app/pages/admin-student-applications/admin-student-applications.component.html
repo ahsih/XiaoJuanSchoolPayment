@@ -662,8 +662,9 @@
           </div>
           <div class="walk-in-box" *ngIf="walkIn">
             <mat-form-field appearance="outline" class="block-field" subscriptSizing="dynamic">
-              <mat-label>住在哪里（接机送到哪里、有事找人用）</mat-label>
+              <mat-label>走读住在哪里</mat-label>
               <input matInput [formControl]="orderGroup.controls.stayAddress" maxlength="200" placeholder="例如：学校附近的公寓，或和家人同住" />
+              <mat-hint>接机送到哪里、有事找人用</mat-hint>
             </mat-form-field>
             <p>学校报价器有走读价的，系统按走读价算；没有的，请按学校的走读价手填学生报价。宿舍相关的到校杂费（电费、水费、宿舍管理费等）一般不收，以学校费用表为准。一家人只有部分人住校的，不要勾走读，只给住校的人添加住宿。</p>
           </div>
