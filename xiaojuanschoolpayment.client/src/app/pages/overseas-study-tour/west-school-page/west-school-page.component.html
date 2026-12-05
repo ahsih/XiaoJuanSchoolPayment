@@ -128,6 +128,7 @@
       <div class="ws-video-grid">
         <figure class="ws-video" *ngFor="let video of p.videos.items">
           <video [src]="video.src" [poster]="video.poster" controls preload="none" playsinline></video>
+          <button *ngIf="canShare(video)" type="button" class="ws-video-share" (touchstart)="videoButtonTouchStart($event)" (touchend)="videoButtonTouchEnd($event)" (click)="shareVideo(video, $event)" [attr.aria-label]="'转发视频：' + video.title"><mat-icon>share</mat-icon>转发</button>
           <figcaption>
             <strong>{{ video.title }}<span>{{ video.duration }}</span></strong>
             <p>{{ video.text }}</p>
@@ -339,6 +340,7 @@
       </div>
       <figure class="ws-video" *ngIf="p.junior.video as video">
         <video [src]="video.src" [poster]="video.poster" controls preload="none" playsinline></video>
+        <button *ngIf="canShare(video)" type="button" class="ws-video-share" (touchstart)="videoButtonTouchStart($event)" (touchend)="videoButtonTouchEnd($event)" (click)="shareVideo(video, $event)" [attr.aria-label]="'转发视频：' + video.title"><mat-icon>share</mat-icon>转发</button>
         <figcaption>
           <strong>{{ video.title }}<span>{{ video.duration }}</span></strong>
           <p>{{ video.text }}</p>
@@ -471,4 +473,6 @@
       <button type="button" class="ws-lightbox-nav next" (click)="stepPhoto(1, $event)" aria-label="下一张"><mat-icon>chevron_right</mat-icon></button>
     </ng-container>
   </div>
+
+  <p class="ws-video-share-notice" *ngIf="videoShareNotice" role="status">{{ videoShareNotice }}</p>
 </div>

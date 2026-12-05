@@ -220,6 +220,7 @@ export const GEC_PROFILE: WestSchoolProfile = {
         src: '/assets/gec/videos/gec-camp.mp4',
         poster: '/assets/gec/videos/gec-camp.jpg',
         title: '2026年夏令营回顾',
+        shape: 'wide',
         duration: '12:16',
         text: '学校制作的2026年夏令营回顾，英文原声，配中文字幕：营员上课、出游、运动和结营典礼，还有老师们的自我介绍。',
         note: '视频是2026年夏令营的情况，每年的营期、活动和住宿以学校当年安排为准。',
@@ -228,6 +229,7 @@ export const GEC_PROFILE: WestSchoolProfile = {
         src: '/assets/gec/videos/gec-team-greeting.mp4',
         poster: '/assets/gec/videos/gec-team-greeting.jpg',
         title: 'GEC学校团队的问候',
+        shape: 'wide',
         duration: '0:05',
         text: '学校为思达启航录制的问候视频，在学校前台拍摄。',
       },
@@ -327,6 +329,8 @@ export const GEC_PROFILE: WestSchoolProfile = {
     ],
     note: SCHOOL_REFERENCE_NOTE,
   },
+  // 转发 on every video (user report 2026-12-05: "gec的视频不能转发给学生"): 「GEC 学校团队的问候」, corner code GEC-02.
+  videoShare: { schoolName: 'GEC', shape: 'tall' },
   courses: {
     title: '课程和学费',
     intro: '所有课程都是每周一开课、周一至周五上课，到校至少2周前做在线分级测试。学费按每周价格乘以周数计算，报名周数多少不影响每周价格。',

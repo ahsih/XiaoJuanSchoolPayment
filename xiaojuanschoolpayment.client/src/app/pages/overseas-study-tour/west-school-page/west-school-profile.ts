@@ -5,6 +5,7 @@
 // life → junior programme → calendar → who it suits → why 思达启航 → consultants → FAQ → closing call to action.
 // An empty or missing optional block hides its section. Pure data: no Angular, DOM, storage or regex lookbehind.
 import type { SidaConsultantName } from '../../../components/sida-consultants';
+import type { VideoShareShape } from '../../../components/video-share';
 
 export interface WestImage {
   src: string;
@@ -72,6 +73,21 @@ export interface WestVideo {
   text: string;
   duration: string;
   note?: string;
+  /** How the shared video page frames it; defaults to the profile's `videoShare.shape`, else wide. */
+  shape?: VideoShareShape;
+}
+
+/**
+ * Optional 转发 button on every video (as on the Philippine template, `docs/agents/pages/video-share.md`), so a
+ * consultant can send one video to a student on its own. Pages that leave it out render as before.
+ */
+export interface WestVideoShare {
+  /** The school as the shared video names it: 「GEC 学校团队的问候」 and the corner code GEC-02. */
+  schoolName: string;
+  /** Other spellings of the school taken out of a video title, so the school is never named twice. */
+  otherNames?: string[];
+  /** Shape of the videos that set none (GEC's are portrait phone videos). */
+  shape?: VideoShareShape;
 }
 
 export interface WestCourseCard {
@@ -202,6 +218,7 @@ export interface WestSchoolProfile {
   trust: { title: string; intro: string; items: WestTrustItem[]; badges: string[] };
   campuses?: { title: string; intro: string; items: WestCampus[] };
   videos: { title: string; intro: string; items: WestVideo[]; note: string };
+  videoShare?: WestVideoShare;
   courses: {
     title: string;
     intro: string;
